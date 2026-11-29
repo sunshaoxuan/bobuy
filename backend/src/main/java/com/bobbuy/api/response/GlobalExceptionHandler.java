@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.stream.Collectors;
+import com.bobbuy.livecart.LiveCartException;
 import com.bobbuy.service.PublicationValidationException;
 
 @RestControllerAdvice
@@ -21,6 +22,11 @@ public class GlobalExceptionHandler {
 
   public GlobalExceptionHandler(MessageSource messageSource) {
     this.messageSource = messageSource;
+  }
+
+  @ExceptionHandler(LiveCartException.class)
+  public ResponseEntity<java.util.Map<String, String>> handleLiveCart(LiveCartException error) {
+    return ResponseEntity.status(error.status()).body(java.util.Map.of("code", error.code()));
   }
 
   @ExceptionHandler(ApiException.class)
