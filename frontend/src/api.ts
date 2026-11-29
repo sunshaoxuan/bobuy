@@ -784,6 +784,7 @@ type ApiResponse<T> = {
 type ApiErrorResponse = {
     status: 'error';
     errorCode?: string;
+    code?: string;
     message?: string;
     conditions?: PublicationCondition[];
 };
@@ -939,6 +940,11 @@ async function parseErrorMessage(response: Response, requestUrl = ''): Promise<s
         const payload = (await response.json()) as ApiErrorResponse;
         if (![401, 403].includes(response.status) && (payload?.errorCode === 'RELEASE_MAINTENANCE' || payload?.message === 'Release maintenance in progress')) {
             return translate(getStoredLocale(), 'maintenance.title');
+        }
+        if (payload?.code && payload.code.startsWith('CART_')) {
+            const key = 'purchase.err.' + payload.code;
+            const translated = translate(getStoredLocale(), key);
+            return translated === key ? translate(getStoredLocale(), 'purchase.failed') : translated;
         }
         if (payload?.message) {
             if(payload.message.startsWith('onboarding.')||payload.message.startsWith('master.'))return translate(getStoredLocale(),payload.message);
@@ -1653,6 +1659,25 @@ export const api = {
 };
 
 export type StoreTrip = { id: number; merchantId: number; merchantName: string; deliveryArea: string; deliveryDate: string };
+export type LiveCartCandidate = {productId:string;name:Record<string,string>;itemNumber?:string|null};
+export type LiveCartLine = {id:number;productId:string|null;quantity:number;unitPrice:number|null;currency:string;ready:boolean;settlementId:number|null;version:number;productName:Record<string,string>;itemNumber?:string|null;productSpecification?:Record<string,string>;originalRequest?:string|null;originalSubmission?:string|null;requestedName?:string|null;requestedUnit?:string|null;requestConstraints?:string|null;quantityConfirmed?:boolean;requestBatchId?:string|null;temporary?:boolean;dismissed?:boolean;candidates?:LiveCartCandidate[]};
+export type LiveCart = {id:number;customerId?:number;merchantId:number;version:number;customerName?:string;emailVerified?:boolean;openLines:LiveCartLine[];openTotal:{amount:number;unpricedLineCount:number;itemCount?:number}};
+export type TextPurchaseResult = {batchId:string;cart:LiveCart;replayed:boolean;alreadyPresent:{lineId:number;name:Record<string,string>;requestedName:string;quantity:number}[]};
+async function cartJson<T>(path:string, method:string, body?:unknown):Promise<T>{const response=await authorizedFetch(path,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});if(!response.ok)throw new Error(await parseErrorMessage(response));return response.json() as Promise<T>;}
+export const liveCartApi = {
+ customer:()=>cartJson<LiveCart[]>('/api/cart','GET'),
+ addText:(input:{operationId:string;merchantId:number;expectedVersion:number;text:string;recognize:boolean})=>cartJson<TextPurchaseResult>('/api/cart/text-requests','POST',input),
+ change:(cart:number,line:number,quantity:number,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}`,'PATCH',{quantity,expectedVersion:version}),
+ link:(cart:number,line:number,productId:string,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}/link`,'POST',{productId,expectedVersion:version}),
+ unlink:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}/link?expectedVersion=${version}`,'DELETE'),
+ undo:(batch:string,version:number)=>cartJson<LiveCart>(`/api/cart/text-requests/${batch}?expectedVersion=${version}`,'DELETE'),
+ merchantChanges:(since=0)=>cartJson<{changes:LiveCart[];version:number}>(`/api/merchant/live-carts?status=OPEN&since=${since}`,'GET'),
+ merchantAdd:(cart:number,input:{operationId:string;expectedVersion:number;text:string;recognize:boolean})=>cartJson<TextPurchaseResult>(`/api/merchant/live-carts/${cart}/text-requests`,'POST',input),
+ merchantAddForTarget:(input:{operationId:string;expectedVersion:number;text:string;recognize:boolean;customerId?:number;orderId?:number})=>cartJson<TextPurchaseResult>('/api/merchant/live-carts/text-requests','POST',input),
+ merchantLink:(cart:number,line:number,productId:string,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/link`,'POST',{productId,expectedVersion:version}),
+ merchantTemporary:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/temporary`,'POST',{expectedVersion:version}),
+ merchantDismiss:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/dismiss`,'POST',{expectedVersion:version})
+};
 export type StoreProduct = { id: string; merchantId: number; name: Record<string, string>; description: Record<string, string>; brand: string; price: number; categoryId: string; images: string[]; cartEnabled?:boolean;recommendationReady?:boolean;currency?:string;saleUnit?:string;priceRevision?:number;priceToken?:string;regularPrice?:number;priceAdjustmentId?:number;priceValidFrom?:string;priceValidUntil?:string;priceChange?:PriceChangeView|null };
 export type PublicReferencePrice={documentId:number;documentNumber:string;channel:string;currency:string;unit:string;amount:number;regularAmount:number|null;promotion:boolean;startsAt:string;endsAt:string|null;type:PriceChangeView['type'];state:string};
 export type PublicCatalogEntry = {cartEnabled?:boolean;rating?:number|null;introduction?:Record<string,string>;referencePrices?:PublicReferencePrice[];

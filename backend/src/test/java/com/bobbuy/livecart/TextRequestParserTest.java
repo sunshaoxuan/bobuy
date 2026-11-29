@@ -1,0 +1,44 @@
+package com.bobbuy.livecart;
+
+import com.bobbuy.service.LlmGateway;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+class TextRequestParserTest {
+    private final LlmGateway llm = mock(LlmGateway.class);
+    private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void asWrittenDoesNotCallTheModel() {
+        var items = TextRequestParser.parse("黄心猕猴桃两箱", false, llm, json);
+        assertThat(items).singleElement().satisfies(item -> assertThat(item.fragment()).isEqualTo("黄心猕猴桃两箱"));
+        verifyNoInteractions(llm);
+    }
+
+    @Test
+    void incompleteCoverageIsRejected() {
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("[{\"fragment\":\"牛奶\",\"name\":\"牛奶\",\"quantity\":1}]"));
+        assertThatThrownBy(() -> TextRequestParser.parse("牛奶，草莓", true, llm, json))
+            .isInstanceOf(LiveCartException.class).hasMessage("CART_REQUEST_RECOGNITION_FAILED");
+    }
+
+    @Test
+    void exactFragmentsAndSemanticHintsAreKept() {
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
+            [{"fragment":"黄心猕猴桃两箱","name":"黄心猕猴桃","quantity":2,"unit":"箱","quantityConfirmed":true,"hints":["猕猴桃","kiwi"]},
+             {"fragment":"草莓","name":"草莓","quantity":1,"hints":[]}]
+            """));
+        var items = TextRequestParser.parse("黄心猕猴桃两箱，草莓", true, llm, json);
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).hints()).contains("kiwi");
+        assertThat(items.get(1).name()).isEqualTo("草莓");
+    }
+}
