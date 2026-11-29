@@ -3,10 +3,12 @@ import {fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import {I18nProvider} from '../i18n';
 import {ForgotPassword,ResetPassword,takePasswordResetToken} from './PasswordRecovery';
+import {injectAccountCapabilitiesForTests,resetAccountCapabilitiesForTests} from '../accountCapabilities';
 
 const mount=(node:React.ReactNode)=>render(<I18nProvider><MemoryRouter>{node}</MemoryRouter></I18nProvider>);
-beforeEach(()=>{vi.stubEnv('VITE_ACCOUNT_PASSWORD_RESET_ENABLED','true');localStorage.clear();localStorage.setItem('bobbuy_locale','en-US');vi.restoreAllMocks();history.replaceState(null,'','/');});
-afterEach(()=>{vi.unstubAllEnvs();});
+const available={status:'ready' as const,capabilities:{registrationOpen:false,passwordResetAvailable:true,emailVerificationRequired:false}};
+beforeEach(()=>{injectAccountCapabilitiesForTests(available);localStorage.clear();localStorage.setItem('bobbuy_locale','en-US');vi.restoreAllMocks();history.replaceState(null,'','/');});
+afterEach(()=>{resetAccountCapabilitiesForTests();});
 
 it('shows the same request success copy without exposing account existence',async()=>{
  const fetch=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({status:'success',data:{accepted:true}}),{status:200}));mount(<ForgotPassword/>);
@@ -34,6 +36,21 @@ it('does not show a stale network error while a request is pending or retried',a
  expect(await screen.findByRole('alert')).toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Try again'}));expect(screen.queryByRole('alert')).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Save new password'}));
  expect(screen.queryByRole('alert')).not.toBeInTheDocument();expect(await screen.findByRole('heading',{name:'Password updated'})).toBeInTheDocument();
 });
-it('redirects recovery pages when the build-time feature flag is disabled',()=>{
- vi.stubEnv('VITE_ACCOUNT_PASSWORD_RESET_ENABLED','false');mount(<ForgotPassword/>);expect(screen.queryByRole('heading',{name:'Reset your password'})).not.toBeInTheDocument();
+it('shows the closed card instead of the request form when recovery is unavailable',()=>{
+ injectAccountCapabilitiesForTests({status:'ready',capabilities:{registrationOpen:false,passwordResetAvailable:false,emailVerificationRequired:false}});
+ mount(<ForgotPassword/>);
+ expect(screen.getByRole('heading',{name:'Password recovery is not open yet'})).toBeInTheDocument();
+ expect(screen.getByText('Password recovery is not open yet. You can still sign in with an existing account.')).toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Send reset instructions'})).not.toBeInTheDocument();
+ expect(screen.queryByText('The site is being updated')).not.toBeInTheDocument();
+ expect(document.body).not.toHaveTextContent('RELEASE_MAINTENANCE');
+});
+it('shows the same closed card when the edge refuses the request',async()=>{
+ vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({errorCode:'RELEASE_MAINTENANCE',message:'Release maintenance in progress'}),{status:503}));
+ mount(<ForgotPassword/>);
+ fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'person@example.test'}});fireEvent.click(screen.getByRole('button',{name:'Send reset instructions'}));
+ expect(await screen.findByRole('heading',{name:'Password recovery is not open yet'})).toBeInTheDocument();
+ expect(screen.queryByText('Release maintenance in progress')).not.toBeInTheDocument();
+ expect(screen.queryByText('The site is being updated')).not.toBeInTheDocument();
+ expect(document.body).not.toHaveTextContent('RELEASE_MAINTENANCE');
 });

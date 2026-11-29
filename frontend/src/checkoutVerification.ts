@@ -1,7 +1,3 @@
-export function checkoutVerificationEnabled() {
-  return String(import.meta.env.VITE_CHECKOUT_EMAIL_VERIFICATION_ENABLED ?? '').trim().toLowerCase() === 'true';
-}
-
 export function maskEmail(email = '') {
   const at = email.lastIndexOf('@');
   if (at < 1) return email;

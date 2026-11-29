@@ -63,6 +63,19 @@ class ProductionProfileRouteTest {
     assertThat(destination(properties, "GET", "/api/ai/costco-onboarding/status")).isEqualTo("lb://ai-service");
   }
 
+  @Test void capabilitiesAndPasswordRecoveryReachCoreBeforeTheBroadAuthRoute() throws Exception {
+    var properties = productionRoutes();
+    assertThat(destination(properties, "GET", "/api/auth/capabilities")).isEqualTo("lb://core-service");
+    for (String path : List.of("/api/auth/forgot-password", "/api/auth/reset-password")) {
+      assertThat(destination(properties, "POST", path)).isEqualTo("lb://core-service");
+    }
+    assertThat(properties.getRoutes().stream().map(route -> route.getId()).toList())
+        .containsSubsequence("account-capabilities-route", "password-reset-route", "auth-route");
+    properties.getRoutes().removeIf(route -> route.getId().equals("password-reset-route") || route.getId().equals("account-capabilities-route"));
+    assertThat(destination(properties, "POST", "/api/auth/forgot-password")).isEqualTo("lb://auth-service");
+    assertThat(destination(properties, "GET", "/api/auth/login")).isEqualTo("lb://auth-service");
+  }
+
   @Test void signupAndVerificationUseTheCoreMailConfiguration() throws Exception {
     var properties = productionRoutes();
     for (String path : List.of("/api/auth/register", "/api/auth/register-account",
@@ -83,7 +96,7 @@ class ProductionProfileRouteTest {
 
   @Test void existingServiceBoundariesStayIntact() throws Exception {
     var properties = productionRoutes();
-    for (String path : List.of("/api/auth/login", "/api/auth/refresh", "/api/auth/me", "/api/auth/profile-other", "/api/auth/forgot-password", "/api/auth/reset-password")) {
+    for (String path : List.of("/api/auth/login", "/api/auth/refresh", "/api/auth/me", "/api/auth/profile-other")) {
       assertThat(destination(properties, "POST", path)).isEqualTo("lb://auth-service");
     }
     assertThat(destination(properties, "GET", "/api/storefront/products")).isEqualTo("lb://core-service");

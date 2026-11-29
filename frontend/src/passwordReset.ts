@@ -1,6 +1,4 @@
-export const passwordResetEnabled = () => /^(1|true|yes|on)$/i.test(import.meta.env.VITE_ACCOUNT_PASSWORD_RESET_ENABLED ?? '');
-
-type ResetFailure = 'invalid' | 'rate' | 'network';
+type ResetFailure = 'invalid' | 'rate' | 'network' | 'closed';
 export class PasswordResetError extends Error {
   constructor(readonly kind: ResetFailure) { super(kind); }
 }
@@ -15,6 +13,7 @@ async function send(path: string, body: object): Promise<void> {
     });
   } catch { throw new PasswordResetError('network'); }
   if (response.ok) return;
+  if (response.status === 503) throw new PasswordResetError('closed');
   if (response.status === 429) throw new PasswordResetError('rate');
   if (path.endsWith('/reset-password') && response.status === 400) throw new PasswordResetError('invalid');
   throw new PasswordResetError('network');

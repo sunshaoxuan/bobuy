@@ -111,7 +111,26 @@ services:
       BOBUY_MAIL_KEYRING_FILE: /run/bobuy-mail/keyring.properties
       BOBUY_MAIL_ACTIVE_KEY_ID: mail_20261112
       BOBUY_MAIL_TEST_RECIPIENTS: postmaster@bobuy.cc
-    volumes: *media-files
+      BOBBUY_ACCOUNT_PASSWORD_RESET_ENABLED: ${BOBBUY_ACCOUNT_PASSWORD_RESET_ENABLED:-false}
+      BOBBUY_ACCOUNT_REGISTRATION_MARKER: /var/www/acme/.customer-registration-open
+      BOBBUY_ACCOUNT_PASSWORD_RESET_MARKER: /var/www/acme/.password-reset-open
+    volumes:
+      - type: bind
+        source: /etc/bobuy/secrets/rustfs/app-access
+        target: /run/secrets/media-access
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /etc/bobuy/secrets/rustfs/app-secret
+        target: /run/secrets/media-secret
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: /etc/bobuy/secrets/rustfs/ca.pem
+        target: /run/secrets/media-ca.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - ./data/acme:/var/www/acme:ro
     secrets:
       - source: bobuy-mail-keyring
         target: /run/bobuy-mail/keyring.properties

@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, Route, Routes } from 'react-router-dom';
 import LoginPage from './LoginPage';
+import {injectAccountCapabilitiesForTests,resetAccountCapabilitiesForTests} from '../accountCapabilities';
 import { UserRoleProvider } from '../context/UserRoleContext';
 import { I18nProvider } from '../i18n';
 
@@ -20,11 +21,12 @@ vi.mock('../api', () => ({
 }));
 
 describe('LoginPage', () => {
-  afterEach(()=>{vi.unstubAllGlobals();});
+  afterEach(()=>{vi.unstubAllGlobals();resetAccountCapabilitiesForTests();});
   beforeEach(async () => {
     const {transferableAbortController}=await vi.importActual<{transferableAbortController:()=>AbortController}>('node:util');
     vi.stubGlobal('AbortController',class {constructor(){return transferableAbortController();}});
     localStorage.clear();
+    injectAccountCapabilitiesForTests({status:'ready',capabilities:{registrationOpen:false,passwordResetAvailable:false,emailVerificationRequired:false}});
     mocks.login.mockReset();
     mocks.me.mockReset();
   });
@@ -57,5 +59,20 @@ describe('LoginPage', () => {
     await waitFor(() => expect(screen.getByText('dashboard-home')).toBeInTheDocument());
     expect(mocks.login).toHaveBeenCalledWith({ username: 'agent', password: 'agent-pass' });
     expect(mocks.me).toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: '忘记密码？' })).not.toBeInTheDocument();
+  });
+
+  it('shows the forgot-password entry only when recovery is available', () => {
+    injectAccountCapabilitiesForTests({status:'ready',capabilities:{registrationOpen:false,passwordResetAvailable:true,emailVerificationRequired:false}});
+    render(
+      <I18nProvider>
+        <UserRoleProvider>
+          <RouterProvider router={createMemoryRouter([{path:'*',element:<Routes>
+              <Route path="/login" element={<LoginPage />} />
+            </Routes>}],{initialEntries:['/login']})}/>
+        </UserRoleProvider>
+      </I18nProvider>
+    );
+    expect(screen.getByRole('link', { name: '忘记密码？' })).toHaveAttribute('href', '/admin/forgot-password');
   });
 });

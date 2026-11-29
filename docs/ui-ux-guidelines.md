@@ -165,6 +165,7 @@ Ant Design `Switch` 只用于后台。公开商城布尔筛选使用 `button` + 
 
 ## 6.2 密码恢复表单
 - 密码恢复请求、重置、失效和完成态复用 `.password-recovery-card`：内容卡使用 16px 圆角，输入、按钮与恢复链接计算高度至少 48px、8px 圆角；storefront 主操作沿用 `#d93630`，merchant/admin 沿用 `#252529`。
+- 注册或密码找回未开放，以及能力状态暂时无法获取时，说明卡沿用同一张卡片的 16px 圆角、`1px solid #e8e3df` 边框、白底和 `0 3px 14px #38271b0a` 阴影。商城登录、账户和结账中的 `.account-unavailable-card` 使用同样的圆角、边框、背景、阴影和 32px 内边距；主移动断点 `max-width: 767px` 改为 `24px 20px`。重试按钮与恢复链接计算高度至少 48px、圆角 8px。选择器 `.storefront .account-form .account-unavailable-card .ant-btn` 必须高于 `.storefront .ant-btn`，避免被盖回 6px 按钮圆角。卡片只展示四语业务句，不展示内部键、错误码、HTTP 状态或维护原文。
 - 移动端卡片使用 20px 横向内边距并允许四语长文案自然换行；恢复动作须有 hover、focus-visible 状态，且无横向溢出。
 - 重置链接 token 只允许从 fragment 进入内存，必须在首个 DOM 渲染前清理地址栏；页面使用 `no-referrer`，不得将 token 放入 DOM、持久存储、遥测或后续 URL。
 

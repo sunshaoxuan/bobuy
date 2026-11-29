@@ -20,6 +20,7 @@ export const productTrashApi={
  restore:(row:{id:string;version:number})=>postJson<boolean,typeof row>('/api/admin/products/trash/restore',row)
 };
 import { getStoredLocale, translate } from './i18n';
+import { accountGateMessage } from './accountAvailability';
 
 export type Metrics = {
     users: number;
@@ -928,7 +929,9 @@ export async function refreshAuthSession(): Promise<AuthSessionResponse | null> 
     return refreshSessionPromise;
 }
 
-async function parseErrorMessage(response: Response): Promise<string> {
+async function parseErrorMessage(response: Response, requestUrl = ''): Promise<string> {
+    const gated = accountGateMessage(requestUrl || response.url, response.status);
+    if (gated) return gated;
     if ([502, 504].includes(response.status)) {
         return translate(getStoredLocale(), 'maintenance.title');
     }
@@ -995,7 +998,7 @@ async function postJson<TResponse, TBody>(url: string, body: TBody, options?: Js
         if (response.status === 401) {
             clearAuthSession();
         }
-        const errorMessage = await parseErrorMessage(response);
+        const errorMessage = await parseErrorMessage(response, url);
         if (options?.notifyOnError !== false) {
             console.error(`[API ERROR] POST failure at ${url} (Status: ${response.status})`);
             message.error(errorMessage);

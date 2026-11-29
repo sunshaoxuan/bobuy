@@ -38,5 +38,11 @@ html:has(.storefront),body:has(.storefront) { height:auto; min-height:100%; over
 .checkout-verification-heading { display:flex; gap:12px; align-items:flex-start; }.checkout-verification-heading>.anticon { margin-top:3px; color:#d93630; font-size:20px; }.checkout-verification-heading h3 { margin:0; font-size:18px; }.checkout-verification-heading p { margin:4px 0 0; color:#626262; line-height:1.55; }
 .checkout-verification-email { margin:16px 0 12px; font-weight:600; overflow-wrap:anywhere; }.checkout-verification .ant-alert { margin:12px 0; }.checkout-verification .ant-form-item { margin-bottom:12px; }.checkout-verification .ant-input { min-height:44px; border-radius:8px; }
 .checkout-verification-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }.checkout-verification-actions .ant-btn,.checkout-verification-change { min-height:44px; border-radius:8px; }.checkout-verification-change { display:inline-flex; align-items:center; padding:0 8px; color:#8f241f; font-weight:600; }.checkout-verification-change:hover { color:#ce3028; }.checkout-verification-change:active { color:#a42823; }.checkout-verification-change:focus-visible { outline:2px solid #795908; outline-offset:2px; }
+.storefront .account-unavailable-card { box-sizing:border-box; width:100%; margin:0 0 16px; padding:32px; border:1px solid #e8e3df; border-radius:16px; background:#fff; box-shadow:0 3px 14px #38271b0a; }
+.storefront .account-unavailable-card p { margin:0; color:#666; line-height:1.65; overflow-wrap:anywhere; }
+.storefront .account-form .account-unavailable-card .ant-btn { min-height:48px; margin-top:16px; border-radius:8px; }
+.storefront .account-form .account-unavailable-card .ant-btn:hover { background:#ce3028; }
+.storefront .account-form .account-unavailable-card .ant-btn:focus-visible { outline:2px solid #795908; outline-offset:2px; }
+@media (max-width:767px) { .storefront .account-unavailable-card { padding:24px 20px; } }
 .checkout-verification-cooldown { margin:10px 0 0; color:#626262; font-size:14px; }
 @media(max-width:767px) { .checkout-verification { padding:18px 16px; }.checkout-verification-actions { display:grid; grid-template-columns:1fr; }.checkout-verification-actions .ant-btn,.checkout-verification-change { width:100%; justify-content:center; } }

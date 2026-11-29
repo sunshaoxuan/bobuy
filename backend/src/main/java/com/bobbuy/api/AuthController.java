@@ -4,6 +4,7 @@ import com.bobbuy.api.response.ApiException;
 import com.bobbuy.api.response.ApiResponse;
 import com.bobbuy.api.response.ErrorCode;
 import com.bobbuy.security.AuthCookieService;
+import com.bobbuy.service.AccountCapabilitiesService;
 import com.bobbuy.service.AuthService;
 import com.bobbuy.service.AuthAbuseService;
 import com.bobbuy.service.PasswordResetService;
@@ -13,7 +14,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Email;
+import java.util.concurrent.TimeUnit;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,12 +32,21 @@ public class AuthController {
     private final AuthAbuseService abuse;
     private final TrustedClientIpResolver clientIps;
     private final PasswordResetService passwordResetService;
+    private final AccountCapabilitiesService accountCapabilities;
 
-    public AuthController(AuthService authService, AuthCookieService authCookieService, AuthAbuseService abuse, TrustedClientIpResolver clientIps, PasswordResetService passwordResetService) {
+    public AuthController(AuthService authService, AuthCookieService authCookieService, AuthAbuseService abuse, TrustedClientIpResolver clientIps, PasswordResetService passwordResetService, AccountCapabilitiesService accountCapabilities) {
         this.authService = authService;
         this.authCookieService = authCookieService;
         this.abuse=abuse; this.clientIps=clientIps;
         this.passwordResetService=passwordResetService;
+        this.accountCapabilities=accountCapabilities;
+    }
+
+    @GetMapping("/capabilities")
+    public ResponseEntity<ApiResponse<AccountCapabilitiesService.Capabilities>> capabilities() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(15, TimeUnit.SECONDS).cachePublic())
+                .body(ApiResponse.success(accountCapabilities.current()));
     }
 
     @PostMapping("/forgot-password")
