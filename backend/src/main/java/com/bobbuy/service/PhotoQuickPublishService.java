@@ -32,6 +32,29 @@ public class PhotoQuickPublishService {
  }
  @Transactional public Batch exclude(String batchId,String itemId,long revision){long owner=owner();int n=jdbc.update("update bb_photo_publish_item set excluded=true,state='EXCLUDED',revision=revision+1,updated_at=current_timestamp where id=cast(? as uuid) and batch_id=cast(? as uuid) and merchant_id=? and revision=? and state not in ('PUBLISHED','EXISTING')",itemId,batchId,owner,revision);if(n!=1)throw new ApiException(ErrorCode.INVALID_STATUS,"quick_publish.conflict");finish(batchId,owner);return get(batchId);}
  @Transactional public Batch supplement(String batchId,String itemId,long revision,byte[] photo){long owner=owner();String jobId=jdbc.query("select onboarding_job_id from bb_photo_publish_item where id=cast(? as uuid) and batch_id=cast(? as uuid) and merchant_id=? and revision=? and state in ('NEEDS_INFORMATION','FAILED') for update",(r,n)->r.getString(1),itemId,batchId,owner,revision).stream().findFirst().orElseThrow(()->new ApiException(ErrorCode.INVALID_STATUS,"quick_publish.conflict"));String hash=evidence.putPrivatePhoto(owner,photo);var job=jobs.findOwned(jobId,owner).orElseThrow();jobs.restartWithPackagingPhoto(job,hash);jdbc.update("update bb_photo_publish_item set state='PROCESSING',issue_code=null,revision=revision+1,updated_at=current_timestamp where id=cast(? as uuid)",itemId);return get(batchId);}
+ @Transactional public Batch retry(String batchId,String itemId,long revision) {
+  long owner=owner();
+  String jobId=jdbc.query("""
+      select i.onboarding_job_id
+      from bb_photo_publish_item i
+      join bb_photo_publish_batch b on b.id=i.batch_id and b.merchant_id=i.merchant_id
+      where i.id=cast(? as uuid) and i.batch_id=cast(? as uuid) and i.merchant_id=?
+        and i.revision=? and i.state='FAILED' and i.excluded=false and i.product_id is null
+        and b.state='SEALED'
+      for update of i
+      """,(r,n)->r.getString(1),itemId,batchId,owner,revision).stream().findFirst()
+      .orElseThrow(()->new ApiException(ErrorCode.INVALID_STATUS,"quick_publish.conflict"));
+  var job=jobs.findOwned(jobId,owner).orElseThrow();
+  var queued=jobs.retryPhoto(job);
+  if(queued.state()!=CostcoOnboardingJob.State.QUEUED||queued.revision()!=job.revision()+1)
+   throw new ApiException(ErrorCode.INVALID_STATUS,"quick_publish.conflict");
+  jdbc.update("""
+      update bb_photo_publish_item
+      set state='PROCESSING',issue_code=null,revision=revision+1,updated_at=current_timestamp
+      where id=cast(? as uuid)
+      """,itemId);
+  return get(batchId);
+ }
  @Transactional public Batch retryImage(String batchId,String itemId,long revision){long owner=owner();int n=jdbc.update("update bb_official_image_lookup g set state='RETRY',issue_code=null,lease_token=null,lease_until=null,updated_at=current_timestamp from bb_photo_publish_item i where g.item_id=i.id and i.id=cast(? as uuid) and i.batch_id=cast(? as uuid) and i.merchant_id=? and i.revision=? and g.state in ('NOT_FOUND','FAILED')",itemId,batchId,owner,revision);if(n!=1)throw new ApiException(ErrorCode.INVALID_STATUS,"quick_publish.conflict");return get(batchId);}
  @Transactional public Batch seal(String batchId){long owner=owner();int changed=jdbc.update("update bb_photo_publish_batch set state='SEALED',updated_at=current_timestamp where id=cast(? as uuid) and merchant_id=? and state='OPEN' and exists(select 1 from bb_photo_publish_item where batch_id=cast(? as uuid))",batchId,owner,batchId);if(changed==0&&jdbc.queryForObject("select count(*) from bb_photo_publish_batch where id=cast(? as uuid) and merchant_id=? and state in ('SEALED','PUBLISHED')",Long.class,batchId,owner)==0)throw new ApiException(ErrorCode.INVALID_STATUS,"quick_publish.empty");finish(batchId,owner);return get(batchId);}
  @Transactional(readOnly=true) public Batch get(String id){long owner=owner();return read(id,owner);}

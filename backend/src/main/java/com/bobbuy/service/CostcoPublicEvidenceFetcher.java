@@ -22,7 +22,8 @@ import static com.bobbuy.service.CostcoEvidenceAcquisitionPlanner.Kind.*;
 
 /** Bounded public retrieval of real-engine proposed URLs. Never grants semantic admission. */
 public final class CostcoPublicEvidenceFetcher implements CostcoOfficialEvidenceFetcher {
-    public static final int MAX_DOCUMENT_BYTES = 1024 * 1024;
+    /** Official pages are bounded independently from images and the 24 MiB aggregate budget. */
+    public static final int MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
     public static final int MAX_IMAGE_BYTES = RecommendationImageValidator.MAX_BYTES;
     public record Response(int status, Map<String,List<String>> headers, byte[] body) {
         public Response { headers=Map.copyOf(headers); body=body.clone(); }
