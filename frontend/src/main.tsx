@@ -6,6 +6,8 @@ import './styles.css';
 import { I18nProvider } from './i18n';
 import { UserRoleProvider } from './context/UserRoleContext';
 import {capturePasswordResetToken} from './passwordResetBootstrap';
+import './purchaseVoiceBootstrap';
+import './purchase-recorder.css';
 
 // The data router can block POP/PUSH/REPLACE before an editor is unmounted.
 // Capture and scrub the fragment before React starts. StrictMode may replay every

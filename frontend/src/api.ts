@@ -849,7 +849,7 @@ function isAuthEndpoint(url: string) {
     return url === '/api/auth/login' || url === '/api/auth/refresh' || url === '/api/auth/logout';
 }
 
-async function authorizedFetch(url: string, init?: RequestInit, options?: RequestOptions): Promise<Response> {
+export async function authorizedFetch(url: string, init?: RequestInit, options?: RequestOptions): Promise<Response> {
     const requestOptions = options ?? {};
     const response = await fetch(url, {
         ...init,
