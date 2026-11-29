@@ -1,6 +1,6 @@
 import {Alert,Button,Form,Input} from 'antd';
 import {CheckCircleOutlined,MailOutlined} from '@ant-design/icons';
-import {useState,type ReactNode} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import {Link} from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
 import LanguageSwitcher from '../components/LanguageSwitcher';
@@ -23,7 +23,9 @@ function UnavailableCard({surface,kind,onRetry}:{surface:Surface;kind:'closed'|'
 
 export function ForgotPassword({surface='store'}:{surface?:Surface}){
  const {t}=useI18n();const capabilities=useAccountCapabilities();const[done,setDone]=useState(false),[busy,setBusy]=useState(false),[failure,setFailure]=useState<'rate'|'network'>(),[edgeClosed,setEdgeClosed]=useState(false);
- const available=capabilities.status==='ready'&&capabilities.capabilities.passwordResetAvailable&&!edgeClosed;
+ const recoveryReportedOpen=capabilities.status==='ready'&&capabilities.capabilities.passwordResetAvailable;
+ const available=recoveryReportedOpen&&!edgeClosed;
+ useEffect(()=>{if(recoveryReportedOpen)setEdgeClosed(false);},[capabilities.revision,recoveryReportedOpen]);
  if(capabilities.status==='loading')return <Shell surface={surface}><p className="password-recovery-pending" aria-busy="true"/></Shell>;
  if(!available)return <UnavailableCard surface={surface} kind={capabilities.status==='unavailable'&&!edgeClosed?'offline':'closed'} onRetry={capabilities.retry}/>;
  async function submit({email}:{email:string}){setBusy(true);setFailure(undefined);try{await passwordResetApi.request(email);setDone(true);}catch(e){if(e instanceof PasswordResetError&&e.kind==='closed')setEdgeClosed(true);else setFailure(e instanceof PasswordResetError&&e.kind==='rate'?'rate':'network');}finally{setBusy(false);}}
@@ -37,7 +39,9 @@ export function takePasswordResetToken():string{
 }
 export function ResetPassword({surface='store',token}:{surface?:Surface;token:string}){
  const {t}=useI18n();const capabilities=useAccountCapabilities();const[done,setDone]=useState(false),[busy,setBusy]=useState(false);const[failure,setFailure]=useState<'invalid'|'rate'|'network'>(),[edgeClosed,setEdgeClosed]=useState(false);
- const available=capabilities.status==='ready'&&capabilities.capabilities.passwordResetAvailable&&!edgeClosed;
+ const recoveryReportedOpen=capabilities.status==='ready'&&capabilities.capabilities.passwordResetAvailable;
+ const available=recoveryReportedOpen&&!edgeClosed;
+ useEffect(()=>{if(recoveryReportedOpen)setEdgeClosed(false);},[capabilities.revision,recoveryReportedOpen]);
  if(capabilities.status==='loading')return <Shell surface={surface}><p className="password-recovery-pending" aria-busy="true"/></Shell>;
  if(!available)return <UnavailableCard surface={surface} kind={capabilities.status==='unavailable'&&!edgeClosed?'offline':'closed'} onRetry={capabilities.retry}/>;
  async function submit({password}:{password:string}){setBusy(true);setFailure(undefined);try{await passwordResetApi.reset(token,password);setDone(true);}catch(e){if(e instanceof PasswordResetError&&e.kind==='closed')setEdgeClosed(true);else if(e instanceof PasswordResetError&&(e.kind==='invalid'||e.kind==='rate'||e.kind==='network'))setFailure(e.kind);else setFailure('network');}finally{setBusy(false);}}

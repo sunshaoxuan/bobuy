@@ -66,7 +66,9 @@ export function AccountForm({ afterLogin, checkout = false }: { afterLogin: () =
   const { login } = useUserRole();
   const capabilities = useAccountCapabilities();
   const [edgeClosed, setEdgeClosed] = useState(false);
-  const registrationOpen = !edgeClosed && capabilities.status === 'ready' && capabilities.capabilities.registrationOpen;
+  const registrationReportedOpen = capabilities.status === 'ready' && capabilities.capabilities.registrationOpen;
+  const registrationOpen = !edgeClosed && registrationReportedOpen;
+  useEffect(() => { if (registrationReportedOpen) setEdgeClosed(false); }, [capabilities.revision, registrationReportedOpen]);
   const passwordResetAvailable = capabilities.status === 'ready' && capabilities.capabilities.passwordResetAvailable;
   const [mode, setMode] = useState('register');
   const [busy, setBusy] = useState(false);
