@@ -21,10 +21,10 @@ public class ProductCatalogService {
  public ProductCatalogService(ProductRepository products,RecommendationItemRepository items,RecommendationImageRepository images,
   RecommendationPostRepository posts,UserRepository users,RecommendationTaxonomyService taxonomy,MediaBinaryService binaries,ProductCatalogRecoveryRepository recoveries){this.products=products;this.items=items;this.images=images;this.posts=posts;this.users=users;this.taxonomy=taxonomy;this.binaries=binaries;this.recoveries=recoveries;}
  public record Input(String productId,long version,Map<String,String> name,Map<String,String> description,String itemNumber,String brand,
-  Map<String,String> specification,String model,String packaging,List<String> categoryIds,String supplierId,List<MediaGalleryItem> gallery,boolean translationsReviewed,String defaultImageSourceUrl) {
+  Map<String,String> specification,String model,String packaging,List<String> categoryIds,String supplierId,List<MediaGalleryItem> gallery,boolean translationsReviewed,String defaultImageSourceUrl,String managementNote) {
   public Input(String productId,long version,Map<String,String> name,Map<String,String> description,String itemNumber,String brand,
    Map<String,String> specification,String model,String packaging,List<String> categoryIds,String supplierId,List<MediaGalleryItem> gallery,boolean translationsReviewed){
-   this(productId,version,name,description,itemNumber,brand,specification,model,packaging,categoryIds,supplierId,gallery,translationsReviewed,null);
+   this(productId,version,name,description,itemNumber,brand,specification,model,packaging,categoryIds,supplierId,gallery,translationsReviewed,null,null);
   }
  }
  public record Profile(Input value,boolean canonical,List<Long> sourceItemIds,String recoveryId) {public Profile(Input value,boolean canonical,List<Long> sourceItemIds){this(value,canonical,sourceItemIds,null);}}
@@ -39,14 +39,20 @@ public class ProductCatalogService {
  private Long owner(){var id=MerchantScope.current();if(id==null)throw new ApiException(ErrorCode.FORBIDDEN,"error.auth.forbidden");return id;}
  private Product owned(String id,boolean lock){return (lock?products.lockById(id):products.findById(id)).filter(p->owner().equals(p.getMerchantId())).orElseThrow(()->new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"error.product.not_found"));}
  private List<RecommendationItem> sources(String id){Long owner=owner();return items.findByProductIdInOrderById(List.of(id)).stream().filter(i->posts.findById(i.postId).map(p->owner.equals(p.merchantId)).orElse(false)).toList();}
+ private Map<String,List<Long>> sourceIds(Collection<String> ids){
+  var rows=items.findByProductIdInOrderById(ids);var ownedPosts=posts.findAllById(rows.stream().map(i->i.postId).distinct().toList()).stream().filter(p->owner().equals(p.merchantId)).map(p->p.id).collect(java.util.stream.Collectors.toSet());
+  return rows.stream().filter(i->ownedPosts.contains(i.postId)).collect(java.util.stream.Collectors.groupingBy(i->i.productId,LinkedHashMap::new,java.util.stream.Collectors.mapping(i->i.id,java.util.stream.Collectors.toList())));
+ }
  public static String text(Map<String,String> values,String locale){return values==null?"":Objects.toString(values.get(locale),"");}
  public static String sourceHash(Product product){var data=product.getCatalogData();return hash(List.of(text(product.getName(),"ja-JP"),text(product.getDescription(),"ja-JP"),data==null?"":text(data.specification(),"ja-JP"),data==null?"":Objects.toString(data.model(),""),data==null?"":Objects.toString(data.packaging(),"")));}
  private static String hash(Object value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(value)));}catch(Exception error){throw new IllegalStateException(error);}}
  public static boolean translationsCurrent(Product product){return product.getCatalogData()!=null&&sourceHash(product).equals(product.getCatalogData().translatedSource());}
- private Input input(Product product){var data=product.getCatalogData();return new Input(product.getId(),Objects.requireNonNullElse(product.getRecordVersion(),0L),Map.copyOf(product.getName()),Map.copyOf(product.getDescription()),product.getItemNumber(),product.getBrand(),data==null?Map.of():data.specification(),data==null?null:data.model(),data==null?null:data.packaging(),data==null?(product.getCategoryId()==null?List.of():List.of(product.getCategoryId())):data.categoryIds(),data==null?null:data.supplierId(),List.copyOf(product.getMediaGallery()),translationsCurrent(product),product.getDefaultImageSourceUrl());}
+ private Input input(Product product){var data=product.getCatalogData();return new Input(product.getId(),Objects.requireNonNullElse(product.getRecordVersion(),0L),Map.copyOf(product.getName()),Map.copyOf(product.getDescription()),product.getItemNumber(),product.getBrand(),data==null?Map.of():data.specification(),data==null?null:data.model(),data==null?null:data.packaging(),data==null?(product.getCategoryId()==null?List.of():List.of(product.getCategoryId())):data.categoryIds(),data==null?null:data.supplierId(),List.copyOf(product.getMediaGallery()),translationsCurrent(product),product.getDefaultImageSourceUrl(),product.getManagementNote());}
  private Profile profile(Product p){var latest=recoveries.findTopByProductIdAndMerchantIdOrderByVersionAfterDesc(p.getId(),owner()).filter(r->Objects.equals(p.getRecordVersion(),r.versionAfter));return new Profile(input(p),p.getCatalogData()!=null,sources(p.getId()).stream().map(i->i.id).toList(),latest.map(r->r.id).orElse(null));}
+ private Profile profile(Product p,List<Long> sourceIds,String recoveryId){return new Profile(input(p),p.getCatalogData()!=null,sourceIds,recoveryId);}
  @Transactional(readOnly=true) public Profile get(String id){return profile(owned(id,false));}
  private ProductCatalogRecovery checkpoint(Product p,String restoredFrom){var r=new ProductCatalogRecovery();r.id=UUID.randomUUID().toString();r.merchantId=owner();r.productId=p.getId();r.createdAt=Instant.now();r.restoredFromId=restoredFrom;r.defaultImageSourceUrl=Objects.toString(p.getDefaultImageSourceUrl(),"");r.original=ProductCatalogRecovery.capture(p,sources(p.getId()).stream().map(i->i.id).toList());return r;}
+ private ProductCatalogRecovery checkpoint(Product p,String restoredFrom,List<Long> sourceIds){var r=new ProductCatalogRecovery();r.id=UUID.randomUUID().toString();r.merchantId=owner();r.productId=p.getId();r.createdAt=Instant.now();r.restoredFromId=restoredFrom;r.defaultImageSourceUrl=Objects.toString(p.getDefaultImageSourceUrl(),"");r.original=ProductCatalogRecovery.capture(p,sourceIds);return r;}
  private void retainCheckpoint(ProductCatalogRecovery r,Product p){r.versionAfter=p.getRecordVersion();recoveries.saveAndFlush(r);}
  @Transactional public Profile restore(String id,String checkpointId,long version,boolean reviewed){
   if(!reviewed)throw invalid("master.review_required");if(checkpointId==null||checkpointId.isBlank()||checkpointId.length()>36)throw invalid("master.conflict");users.lockById(owner()).orElseThrow();var p=owned(id,true);
@@ -96,7 +102,7 @@ public class ProductCatalogService {
   if(source.stream().anyMatch(i->!Objects.equals(i.specification,preferred.specification)||!i.categoryIds.equals(preferred.categoryIds)))warnings.add("master.source_conflict");
   var categories=taxonomy.currentIds(current.categoryIds().isEmpty()?preferred.categoryIds:current.categoryIds(),product.getMerchantId());
   String supplier=current.supplierId()==null?preferred.supplierId:current.supplierId();
-  var candidate=new Input(current.productId(),current.version(),names,descriptions,current.itemNumber()==null?preferred.itemNumber:current.itemNumber(),current.brand(),specifications,current.model(),current.packaging(),categories,supplier,gallery,reviewed||current.translationsReviewed(),current.defaultImageSourceUrl());
+  var candidate=new Input(current.productId(),current.version(),names,descriptions,current.itemNumber()==null?preferred.itemNumber:current.itemNumber(),current.brand(),specifications,current.model(),current.packaging(),categories,supplier,gallery,reviewed||current.translationsReviewed(),current.defaultImageSourceUrl(),current.managementNote());
   if(!names.equals(current.name()))changes.add("master.names");if(!descriptions.equals(current.description()))changes.add("master.descriptions");
   if(!specifications.equals(current.specification()))changes.add("master.specifications");if(!categories.equals(current.categoryIds()))changes.add("master.categories");if(!Objects.equals(supplier,current.supplierId()))changes.add("master.supplier");
   var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
@@ -119,6 +125,7 @@ public class ProductCatalogService {
   String ja=text(names,"ja-JP");if(ja.isBlank())throw invalid("master.japanese_required");
   if(names.entrySet().stream().anyMatch(e->!e.getKey().equals("ja-JP")&&e.getValue().endsWith("（"+ja+"）")))throw invalid("master.pure_name");
   if((value.itemNumber()!=null&&value.itemNumber().length()>100)||(value.brand()!=null&&value.brand().length()>200)||(value.model()!=null&&value.model().length()>300)||(value.packaging()!=null&&value.packaging().length()>1000))throw invalid("master.invalid");
+  if(value.managementNote()!=null&&value.managementNote().length()>2000)throw invalid("master.invalid");
   taxonomy.validate(value.categoryIds(),value.supplierId(),false);var urls=new HashSet<String>();
   for(var picture:value.gallery()){
    // Preserve an unchanged video already supplied by this owner during manual creation.
@@ -147,14 +154,15 @@ public class ProductCatalogService {
   return saveValidated(values,job,candidate);
  }
  private List<Profile> saveValidated(List<Input> values,CostcoOnboardingJob automaticJob,CostcoOnboardingDecision.Candidate automaticCandidate){
-  boolean automated=automaticJob!=null;users.lockById(owner()).orElseThrow();preview(values);
+  boolean automated=automaticJob!=null;users.lockById(owner()).orElseThrow();
+  if(values==null||values.isEmpty()||values.size()>500||values.stream().anyMatch(v->v==null||v.productId()==null||v.productId().isBlank())||values.stream().map(Input::productId).distinct().count()!=values.size())throw invalid("master.invalid");
   var locked=new LinkedHashMap<String,Product>();
   for(var value:values.stream().sorted(Comparator.comparing(Input::productId)).toList()){
    var p=owned(value.productId(),true);
    if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");
    validate(value,p);locked.put(value.productId(),p);
   }
-  var result=new ArrayList<Profile>();for(var value:values.stream().sorted(Comparator.comparing(Input::productId)).toList()){
+  var sources=sourceIds(locked.keySet());var pending=new ArrayList<ProductCatalogRecovery>();for(var value:values.stream().sorted(Comparator.comparing(Input::productId)).toList()){
    var p=locked.get(value.productId());
    if(automated){
     if(!sourceHash(p).equals(automaticCandidate.target().sourceHash())||p.getCatalogData()==null||!automaticJob.supplierId().equals(p.getCatalogData().supplierId())||!automaticJob.market().equals(p.getAttributes().get("sourceMarket")))throw invalid("master.conflict");
@@ -162,14 +170,18 @@ public class ProductCatalogService {
     if(!Objects.equals(value.specification(),specification)||!Objects.equals(value.description(),p.getDescription())||!Objects.equals(value.brand(),automaticCandidate.brand()==null?p.getBrand():automaticCandidate.brand())
      ||!Objects.equals(value.model(),automaticCandidate.model()==null?p.getCatalogData().model():automaticCandidate.model())||!Objects.equals(value.packaging(),automaticCandidate.packaging()==null?p.getCatalogData().packaging():automaticCandidate.packaging()))throw invalid("master.invalid");
    }
-   var recovery=checkpoint(p,null);
+   var recovery=checkpoint(p,null,sources.getOrDefault(p.getId(),List.of()));
    p.setName(clean(value.name(),400));p.setDescription(clean(value.description(),8000));p.setItemNumber(value.itemNumber());p.setBrand(value.brand());p.setCategoryId(value.categoryIds().isEmpty()?null:value.categoryIds().get(0));p.setMediaGallery(new ArrayList<>(value.gallery()));
    if(!automated&&value.defaultImageSourceUrl()!=null)
     p.setDefaultImageSourceUrl(value.defaultImageSourceUrl().isEmpty()?null:value.defaultImageSourceUrl());
+   if(!automated&&value.managementNote()!=null)p.setManagementNote(value.managementNote().isBlank()?null:value.managementNote().trim());
    p.setCatalogData(new ProductCatalogData(clean(value.specification(),1000),value.model(),value.packaging(),List.copyOf(value.categoryIds()),value.supplierId(),null,automated?null:owner(),automated?null:Instant.now()));
    if(!automated&&value.translationsReviewed()){var d=p.getCatalogData();p.setCatalogData(new ProductCatalogData(d.specification(),d.model(),d.packaging(),d.categoryIds(),d.supplierId(),sourceHash(p),d.reviewedBy(),d.reviewedAt()));}
-   products.saveAndFlush(p);retainCheckpoint(recovery,p);result.add(profile(p));
-  }return result;
+   products.save(p);pending.add(recovery);
+  }
+  products.flush();for(var recovery:pending)recovery.versionAfter=locked.get(recovery.productId).getRecordVersion();recoveries.saveAllAndFlush(pending);
+  var recoveryByProduct=pending.stream().collect(java.util.stream.Collectors.toMap(r->r.productId,r->r.id));
+  return values.stream().map(v->{var p=locked.get(v.productId());return profile(p,sources.getOrDefault(p.getId(),List.of()),recoveryByProduct.get(p.getId()));}).toList();
  }
  @Transactional public MediaGalleryItem upload(String id,RecommendationImageValidator.Image image,String sourceUrl,String label,Boolean verified){
   owned(id,false);if(!Boolean.TRUE.equals(verified))throw invalid("gallery.verification_required");

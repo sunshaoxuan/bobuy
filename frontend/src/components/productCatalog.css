@@ -53,3 +53,5 @@
 @media(max-width:767px){.photo-quick-publish li{align-items:stretch;flex-direction:column}.quick-publish-history .ant-btn{width:100%}}
 .photo-quick-publish .ant-modal-body>.ant-btn+.ant-btn{margin-inline-start:8px}
 @media(max-width:767px){.photo-quick-publish .ant-modal-body>.ant-btn+.ant-btn{margin-block-start:8px;margin-inline-start:0}}
+
+.catalog-identity-grid .catalog-management-note{grid-column:1 / -1;min-width:0}

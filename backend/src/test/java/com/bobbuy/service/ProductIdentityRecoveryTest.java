@@ -18,7 +18,8 @@ class ProductIdentityRecoveryTest {
  private ProductCatalogService service(Product product){
   var products=stub(ProductRepository.class,(p,m,a)->switch(m.getName()){
    case "findById","lockById" -> Optional.of(product);
-   case "saveAndFlush" -> product;
+   case "save" -> product;
+   case "flush" -> null;
    default -> throw new AssertionError(m.getName());
   });
   var items=stub(RecommendationItemRepository.class,(p,m,a)->{if(m.getName().equals("findByProductIdInOrderById"))return List.of();throw new AssertionError(m.getName());});
@@ -28,10 +29,11 @@ class ProductIdentityRecoveryTest {
   var saved=new ArrayList<ProductCatalogRecovery>();
   var recoveries=stub(ProductCatalogRecoveryRepository.class,(p,m,a)->switch(m.getName()){
    case "findTopByProductIdAndMerchantIdOrderByVersionAfterDesc" -> saved.isEmpty()?Optional.empty():Optional.of(saved.get(saved.size()-1));
-   case "saveAndFlush" -> {saved.add((ProductCatalogRecovery)a[0]);yield a[0];}
+   case "saveAllAndFlush" -> {saved.addAll((Collection<ProductCatalogRecovery>)a[0]);yield a[0];}
    default -> throw new AssertionError(m.getName());
   });
-  return new ProductCatalogService(products,items,null,null,users,taxonomy,null,recoveries);
+  var posts=stub(RecommendationPostRepository.class,(p,m,a)->{if(m.getName().equals("findAllById"))return List.of();throw new AssertionError(m.getName());});
+  return new ProductCatalogService(products,items,null,posts,users,taxonomy,null,recoveries);
  }
  private Product product(){var p=new Product();p.setId("offline");p.setMerchantId(1000L);p.setRecordVersion(4L);p.setItemNumber("independent-ITEM");p.setBrand("Brand");p.setName(Map.of("ja-JP","Original"));return p;}
  private ProductCatalogService.Input rename(ProductCatalogService.Input v,String name){return new ProductCatalogService.Input(v.productId(),v.version(),Map.of("ja-JP",name),v.description(),v.itemNumber(),v.brand(),v.specification(),v.model(),v.packaging(),v.categoryIds(),v.supplierId(),v.gallery(),v.translationsReviewed());}

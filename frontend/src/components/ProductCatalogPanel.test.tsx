@@ -27,13 +27,20 @@ it('saves only categories for a legacy master missing ja-JP without catalog vali
  const checks=screen.getAllByRole('checkbox');fireEvent.click(checks[checks.length-1]);fireEvent.click(screen.getByRole('button',{name:/confirm and save/i}));
  await waitFor(()=>expect(tree.assign).toHaveBeenCalledWith('p1',[],null,0));expect(screen.queryByText('Japanese source name is required')).not.toBeInTheDocument();expect(mock.preview).not.toHaveBeenCalled();expect(mock.save).not.toHaveBeenCalled();
 });
-it('edits four languages and requires review before versioned preview/save',async()=>{
+it('edits four languages and saves once after review',async()=>{
  const onSaved=vi.fn();render(<I18nProvider><ProductCatalogPanel entries={[]} id="p1" onChoose={vi.fn()} onSaved={onSaved}/></I18nProvider>);
  await screen.findByDisplayValue('000123');fireEvent.click(screen.getByRole('tab',{name:'Languages & descriptions'}));await screen.findByDisplayValue('日本商品');expect(screen.getByRole('radio',{name:'繁體中文'})).toBeInTheDocument();
  const save=screen.getByRole('button',{name:/confirm and save/i});expect(save).toBeDisabled();
  const checks=screen.getAllByRole('checkbox');fireEvent.click(checks[checks.length-1]);fireEvent.click(save);
- await waitFor(()=>expect(onSaved).toHaveBeenCalled());expect(mock.preview).toHaveBeenCalledWith([value]);expect(mock.save).toHaveBeenCalledWith([value]);
+ await waitFor(()=>expect(onSaved).toHaveBeenCalled());expect(mock.preview).not.toHaveBeenCalled();expect(mock.save).toHaveBeenCalledWith([value]);
  expect(mock.save.mock.calls[0][0][0]).not.toHaveProperty('basePrice');expect(mock.save.mock.calls[0][0][0]).not.toHaveProperty('sale');
+});
+it('reloads and explicitly clears the private management note in the single save request',async()=>{
+ mock.get.mockResolvedValue({value:{...value,managementNote:'Follow up privately'},canonical:true,sourceItemIds:[1]});
+ render(<I18nProvider><ProductCatalogPanel entries={[]} id="p1" onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);
+ const note=await screen.findByDisplayValue('Follow up privately');expect(note).toHaveValue('Follow up privately');fireEvent.change(note,{target:{value:''}});
+ const checks=screen.getAllByRole('checkbox');fireEvent.click(checks[checks.length-1]);fireEvent.click(screen.getByRole('button',{name:/confirm and save/i}));
+ await waitFor(()=>expect(mock.save).toHaveBeenCalled());expect(mock.preview).not.toHaveBeenCalled();expect(mock.save.mock.calls[0][0][0].managementNote).toBe('');
 });
 it('exports actual audit originals without previewing or canonicalizing legacy masters',async()=>{
  const original={current:{value,canonical:false,sourceItemIds:[248]},originalCatalogData:null,sources:[{itemId:248,postId:7,referencePrice:1234}]};mock.audit.mockResolvedValue([original]);

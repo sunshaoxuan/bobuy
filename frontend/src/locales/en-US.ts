@@ -1452,6 +1452,7 @@ const messages: Dictionary = {
   "master.audit": "Read original masters and linked issues (read only)",
   "master.active": "Recommendations read product information from this master.",
   "master.not_adopted": "Legacy profile: after reviewed save, linked recommendations read this master.",
+  "master.management_note": "Management note",
   "master.model": "Model",
   "master.packaging": "Packaging",
   "master.names": "Name (translation only; no Japanese suffix)",
