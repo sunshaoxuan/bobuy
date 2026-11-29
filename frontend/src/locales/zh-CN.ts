@@ -1403,6 +1403,8 @@ const messages: Dictionary = {
   "translation.json": "多语 JSON（按 itemId 与 sourceHash 匹配）",
   "translation.invalid": "请检查条目 ID、原文指纹、语言和必填译名。",
   "translation.save": "保存多语文本",
+  "translation.confirm": "我确认把预览中的名称、规格、介绍和适用条件写入",
+  "translation.confirm_required": "请先勾选确认，再保存本次导入",
   "gallery.title": "官方商品图集",
   "gallery.hint": "只上传已核同编号、型号、规格的官网或厂家纯商品图。促销海报仅保留为内部来源证据。可批量追加或安全替换，顺序第一张为主图；原文件哈希或相同 assetKey 去重。",
   "gallery.export": "导出图集匹配模板",

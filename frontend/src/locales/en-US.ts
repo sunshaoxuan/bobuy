@@ -1403,6 +1403,8 @@ const messages: Dictionary = {
   "translation.json": "Translation JSON (itemId and sourceHash matching)",
   "translation.invalid": "Check item IDs, source hashes, supported languages and required translated names.",
   "translation.save": "Save language text",
+  "translation.confirm": "I confirm saving the names, specifications, introductions and offer notes shown in this preview",
+  "translation.confirm_required": "Check the confirmation before saving this import",
   "gallery.title": "Official product gallery",
   "gallery.hint": "Upload verified official retailer/manufacturer product images matching the exact item, model and specification. Promotion artwork remains internal evidence. Append, replace and order images; the first is the cover. Hash or assetKey duplicates are reused.",
   "gallery.export": "Export gallery matching template",

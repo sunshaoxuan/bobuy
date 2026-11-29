@@ -1403,6 +1403,8 @@ const messages: Dictionary = {
   "translation.json": "翻訳JSON（itemId・sourceHashで照合）",
   "translation.invalid": "商品ID・原文ハッシュ・言語・必須の商品名を確認してください。",
   "translation.save": "多言語テキストを保存",
+  "translation.confirm": "プレビューの名称・仕様・紹介・提供条件を保存してよいことを確認しました",
+  "translation.confirm_required": "保存する前に確認にチェックしてください",
   "gallery.title": "公式商品画像ギャラリー",
   "gallery.hint": "商品番号・型番・仕様が一致する公式サイト／メーカーの商品画像のみ登録してください。販促画像は管理画面の根拠資料として保持します。追加・置換・並べ替えに対応し、先頭がメイン画像です。同一ハッシュまたはassetKeyは重複登録しません。",
   "gallery.export": "画像照合テンプレートを表示",
