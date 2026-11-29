@@ -1,0 +1,1 @@
+ALTER TABLE bb_product ADD COLUMN IF NOT EXISTS management_note VARCHAR(2000);

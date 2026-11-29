@@ -225,10 +225,15 @@ it('a source URL with a query blocks uploading and still clears the captured pic
  const picker=input();Object.defineProperty(picker,'value',{value:'C:\\fakepath\\query.png',writable:true,configurable:true});fireEvent.change(picker,{target:{files:[file('query.png').file]}});
  await waitFor(()=>expect(picker.value).toBe(''));expect(mock.upload).not.toHaveBeenCalled();expect(screen.getByRole('button',{name:'Upload selected images'})).toBeDisabled();expect(mock.save).not.toHaveBeenCalled();
 });
-it('a late preview cannot start a save under a different principal',async()=>{
- let resolve!:(v:any[])=>void;mock.preview.mockImplementation(()=>new Promise(r=>{resolve=r;}));
- render(<I18nProvider><ProductCatalogPanel id="p1" entries={[]} onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);await openMedia();
- fireEvent.click(screen.getByRole('checkbox',{name:/I reviewed the data/}));fireEvent.click(screen.getByRole('button',{name:'Confirm and save masters'}));await waitFor(()=>expect(mock.preview).toHaveBeenCalledOnce());
- await act(async()=>{storeAuthSession({accessToken:'synthetic-other-session',user:{id:23,username:'other',name:'other',roles:['AGENT']}});resolve([]);});
- await waitFor(()=>expect(mock.get).toHaveBeenCalledTimes(2));expect(mock.save).not.toHaveBeenCalled();
+it('a late reviewed PUT cannot update or continue under a different principal',async()=>{
+ tree.list.mockResolvedValue([{id:'private-category',parentId:null,name:{'en-US':'Private category'},fullPath:['private-category'],sortOrder:0,productCount:1}]);
+ tree.product.mockResolvedValue({productId:'p1',categoryNodeId:'private-category',categoryNodeIds:['private-category'],revision:0});
+ let resolve!:(v:any[])=>void;mock.save.mockImplementation(()=>new Promise(r=>{resolve=r;}));
+ const onSaved=vi.fn();render(<I18nProvider><ProductCatalogPanel id="p1" entries={[]} onChoose={vi.fn()} onSaved={onSaved}/></I18nProvider>);await openMedia();
+ fireEvent.click(screen.getByRole('tab',{name:'Product details'}));fireEvent.change(screen.getByRole('textbox',{name:/Management note/}),{target:{value:'old principal draft'}});fireEvent.click(screen.getByRole('button',{name:'Clear to Uncategorized'}));
+ fireEvent.click(screen.getByRole('checkbox',{name:/I reviewed the data/}));fireEvent.click(screen.getByRole('button',{name:'Confirm and save masters'}));await waitFor(()=>expect(mock.save).toHaveBeenCalledOnce());
+ await act(async()=>{storeAuthSession({accessToken:'synthetic-other-session',user:{id:23,username:'other',name:'other',roles:['AGENT']}});});
+ await waitFor(()=>expect(mock.get).toHaveBeenCalledTimes(2));expect(screen.getByRole('textbox',{name:/Management note/})).toHaveValue('');
+ await act(async()=>{resolve([{value:{...value,version:8,managementNote:'late saved note'},canonical:true}]);});
+ expect(screen.getByRole('textbox',{name:/Management note/})).toHaveValue('');expect(onSaved).not.toHaveBeenCalled();expect(tree.assign).not.toHaveBeenCalled();
 });

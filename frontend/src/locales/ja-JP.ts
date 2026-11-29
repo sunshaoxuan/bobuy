@@ -1452,6 +1452,7 @@ const messages: Dictionary = {
   "master.audit": "原データと関連する掲載期を読み取る（参照専用）",
   "master.active": "おすすめはこのマスターから商品情報を表示します。",
   "master.not_adopted": "旧形式の商品です。確認保存後、関連するおすすめはマスターを参照します。",
+  "master.management_note": "管理メモ",
   "master.model": "型番",
   "master.packaging": "包装・入数",
   "master.names": "名称（訳名のみ・日本語原名の括弧は不要）",

@@ -1591,6 +1591,7 @@ const messages: Dictionary = {
   "master.audit": "讀取主檔原值及關聯期次（唯讀）",
   "master.active": "推薦已透過關聯讀取此主檔。",
   "master.not_adopted": "此為舊檔案；確認儲存後，關聯推薦將讀取主檔資料。",
+  "master.management_note": "管理備註",
   "master.model": "型號",
   "master.packaging": "包裝明細",
   "master.names": "名稱（純譯名，不附日文括號）",

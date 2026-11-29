@@ -20,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.persistence.EntityManager;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -41,6 +43,8 @@ class ProductCatalogIntegrationTest {
  @Autowired ProductRepository products; @Autowired UserRepository users; @Autowired JwtTokenService tokens;
  @Autowired RecommendationItemRepository items; @Autowired RecommendationPostRepository posts;
  @Autowired RecommendationImageRepository images;
+ @Autowired ProductCatalogRecoveryRepository recoveries; @Autowired JdbcTemplate jdbc;
+ @Autowired EntityManager entityManager;
  String admin,other,id; List<Long> sourceIds=new ArrayList<>(); List<Long> postIds=new ArrayList<>();
  List<String> uploadedImageIds=new ArrayList<>();
  @BeforeEach void setup(){
@@ -153,9 +157,29 @@ class ProductCatalogIntegrationTest {
   assertThat(products.findById(id).orElseThrow().getCatalogData()).isNull();
  }
  @Test void rejectsUnownedGalleryAndKeepsLegacyContentVisible()throws Exception{
-  var row=proposal();var image=json.createObjectNode().put("url","/api/storefront/recommendation-images/foreign").put("type","IMAGE").put("visible",true).put("sourceUrl","https://www.costco.co.jp/product/000123");
-  row.putArray("gallery").add(image);request("POST",Map.of("rows",List.of(row)),admin).andExpect(status().isBadRequest());
+  var foreign=new RecommendationImage();foreign.id="foreign-"+UUID.randomUUID();foreign.merchantId=9099L;foreign.imageHash="0".repeat(64);foreign.contentType="image/png";foreign.content=new byte[]{1};images.saveAndFlush(foreign);uploadedImageIds.add(foreign.id);
+  var row=proposal();var image=json.createObjectNode().put("url","/api/storefront/recommendation-images/"+foreign.id).put("type","IMAGE").put("visible",true).put("sourceUrl","https://www.costco.co.jp/product/000123");
+  row.putArray("gallery").add(image);request("PUT",Map.of("rows",List.of(row),"reviewed",true),admin).andExpect(status().isBadRequest());
   assertThat(feed(0).get("imageUrl").asText()).isEqualTo("/synthetic-official.png");assertThat(feed(0).at("/translations/zh-TW/name").asText()).isEqualTo("中文商品繁體");
+ }
+ @Test void privateManagementNotePreservesRawTextOmissionAndOldCheckpointSemantics()throws Exception{
+  var row=proposal();String raw="  private line one\nline two  ";row.put("managementNote",raw);
+  var saved=data(request("PUT",Map.of("rows",List.of(row),"reviewed",true),admin)).get(0);
+  assertThat(saved.at("/value/managementNote").asText()).isEqualTo(raw);
+  var omitted=(ObjectNode)saved.get("value");omitted.remove("managementNote");
+  var omittedSaved=data(request("PUT",Map.of("rows",List.of(omitted),"reviewed",true),admin)).get(0);
+  assertThat(omittedSaved.at("/value/managementNote").asText()).isEqualTo(raw);
+  var blank=(ObjectNode)omittedSaved.get("value");blank.put("managementNote"," \n ");
+  var cleared=data(request("PUT",Map.of("rows",List.of(blank),"reviewed",true),admin)).get(0);
+  assertThat(cleared.at("/value/managementNote").isNull()).isTrue();
+  var restored=data(mvc.perform(post("/api/merchant/product-catalog/"+id+"/restore").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("checkpointId",cleared.path("recoveryId").asText(),"version",cleared.at("/value/version").asLong(),"reviewed",true)))));
+  assertThat(restored.at("/value/managementNote").asText()).isEqualTo(raw);
+  jdbc.update("update bb_product_catalog_recovery set management_note_captured=false, management_note=null where id=?",restored.path("recoveryId").asText());
+  jdbc.update("update bb_product set management_note=? where id=?","present note",id);entityManager.clear();
+  var oldRestored=data(mvc.perform(post("/api/merchant/product-catalog/"+id+"/restore").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("checkpointId",restored.path("recoveryId").asText(),"version",restored.at("/value/version").asLong(),"reviewed",true)))));
+  assertThat(oldRestored.at("/value/managementNote").asText()).isEqualTo("present note");
+  String publicBody=mvc.perform(get("/api/storefront/recommendations/"+postIds.get(0))).andReturn().getResponse().getContentAsString();
+  assertThat(publicBody).doesNotContain("managementNote","present note","private line one");
  }
  @Test void validatesWholeBatchBeforeWritesAndInvalidatesUnreviewedTranslations()throws Exception{
   var original=proposal();
