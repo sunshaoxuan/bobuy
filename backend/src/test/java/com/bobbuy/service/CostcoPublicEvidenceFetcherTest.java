@@ -134,6 +134,19 @@ class CostcoPublicEvidenceFetcherTest {
             var store=new Store();assertThrows(IllegalStateException.class,()->fetcher(store,List.of(document()),(u,a,m,t)->resp).fetch(query));assertTrue(store.receipts.isEmpty());
         }
     }
+    @Test void acceptsMeasuredCostcoJapanPageButStillDeniesBeyondTwoMiB(){
+        int measuredBytes=1_063_191;
+        var store=new Store();
+        var accepted=fetcher(store,List.of(document()),(u,a,max,t)->{
+            assertEquals(CostcoPublicEvidenceFetcher.MAX_DOCUMENT_BYTES,max);
+            return response("text/html",new byte[measuredBytes]);
+        }).fetch(query);
+        assertEquals(1,accepted.size());assertEquals(measuredBytes,store.readVerified(7,accepted.get(0).sha256()).length);
+        var denied=new Store();
+        assertThrows(IllegalStateException.class,()->fetcher(denied,List.of(document()),
+                (u,a,max,t)->response("text/html",new byte[max+1])).fetch(query));
+        assertTrue(denied.receipts.isEmpty());
+    }
     @Test void actualImageDecoderRejectsCorruptOrMismatchedImageMime()throws Exception {
         for(var resp:List.of(response("image/png",new byte[]{1,2}),response("image/jpeg",png()),response("image/webp",new byte[]{1,2}))) {
             var store=new Store();assertThrows(RuntimeException.class,()->fetcher(store,List.of(document(),picture()),(u,a,m,t)->u.equals(doc)?response("text/html",new byte[]{65}):resp).fetch(query));assertEquals(1,store.receipts.size());

@@ -138,9 +138,48 @@ class PhotoQuickPublishIntegrationTest {
     assertThat(service.create(request,supplier,"JP").id()).isEqualTo(batch);
   }
 
+  @Test void retriesOnlyTheOwnedVersionedFailedOriginalWithoutCreatingBatchJobOrPhoto() throws Exception {
+    String batch=service.create("retry-batch-"+UUID.randomUUID(),supplier,"JP").id();
+    var failed=failedPhotoJob();String item=insertItem(batch,"original",failed);
+    jdbc.update("update bb_costco_onboarding_job set attempts=1 where id=?",failed.id());
+    service.seal(batch);
+    jdbc.update("update bb_photo_publish_item set state='FAILED',issue_code='onboarding.evidence_too_large',revision=4 where id=cast(? as uuid)",item);
+    long batches=jdbc.queryForObject("select count(*) from bb_photo_publish_batch",Long.class);
+    long jobsBefore=jdbc.queryForObject("select count(*) from bb_costco_onboarding_job",Long.class);
+    String photoBefore=jdbc.queryForObject("select payload->>'privatePhotoSha256' from bb_costco_onboarding_job where id=?",String.class,failed.id());
+
+    var pool=Executors.newFixedThreadPool(2);var outcomes=new ArrayList<String>();
+    try {
+      var calls=List.of((Callable<String>)()->ownedRetry(batch,item,4),(Callable<String>)()->ownedRetry(batch,item,4));
+      for(var result:pool.invokeAll(calls))try{outcomes.add(result.get());}catch(ExecutionException conflict){outcomes.add(conflict.getCause().getMessage());}
+    } finally {pool.shutdownNow();}
+    assertThat(outcomes).containsExactlyInAnyOrder("PROCESSING","quick_publish.conflict");
+    authenticate(owner);
+    var retried=service.get(batch).items().get(0);
+    assertThat(retried.id()).isEqualTo(item);assertThat(retried.jobId()).isEqualTo(failed.id());assertThat(retried.revision()).isEqualTo(5);
+    assertThat(jdbc.queryForObject("select state from bb_costco_onboarding_job where id=?",String.class,failed.id())).isEqualTo("QUEUED");
+    assertThat(jdbc.queryForObject("select payload->>'privatePhotoSha256' from bb_costco_onboarding_job where id=?",String.class,failed.id())).isEqualTo(photoBefore);
+    assertThat(jdbc.queryForObject("select jsonb_array_length(attempt_history) from bb_costco_onboarding_job where id=?",Integer.class,failed.id())).isEqualTo(1);
+    assertThat(jdbc.queryForObject("select count(*) from bb_photo_publish_batch",Long.class)).isEqualTo(batches);
+    assertThat(jdbc.queryForObject("select count(*) from bb_costco_onboarding_job",Long.class)).isEqualTo(jobsBefore);
+
+    authenticate(9191L);
+    assertThatThrownBy(()->service.retry(batch,item,5)).hasMessageContaining("quick_publish.conflict");
+    authenticate(owner);
+    jdbc.update("update bb_photo_publish_item set state='PUBLISHED',product_id='already-published',revision=6 where id=cast(? as uuid)",item);
+    assertThatThrownBy(()->service.retry(batch,item,6)).hasMessageContaining("quick_publish.conflict");
+    jdbc.update("update bb_photo_publish_item set state='EXCLUDED',product_id=null,excluded=true,revision=7 where id=cast(? as uuid)",item);
+    assertThatThrownBy(()->service.retry(batch,item,7)).hasMessageContaining("quick_publish.conflict");
+  }
+
   private String ownedCreate(String request) {
     authenticate(owner);
     try{return service.create(request,supplier,"JP").id();}
+    finally{SecurityContextHolder.clearContext();}
+  }
+  private String ownedRetry(String batch,String item,long revision) {
+    authenticate(owner);
+    try{return service.retry(batch,item,revision).items().stream().filter(i->i.id().equals(item)).findFirst().orElseThrow().state();}
     finally{SecurityContextHolder.clearContext();}
   }
   private void authenticate(long id) {
@@ -163,6 +202,12 @@ class PhotoQuickPublishIntegrationTest {
     var trace=new CostcoOnboardingDecision.EngineTrace("b".repeat(64),"c".repeat(64),1L,1L,1L,Map.of());
     var decision=new CostcoOnboardingDecision(CostcoOnboardingDecision.Stage.ADMISSION,CostcoOnboardingDecision.Verdict.ACCEPT,"synthetic-integration","fixture",URI.create("https://ai.invalid.test/v1"),hash,List.of(),"fixture","fixture","Synthetic test decision",number,candidate,trace);
     return new CostcoOnboardingJob(id,CostcoEvidencePersistence.hash(id.getBytes()),owner,supplier,"JP",hash,number,"d".repeat(64),1,CostcoOnboardingJob.State.NEEDS_INPUT,List.of(),List.of(decision),null,null,complete?"photo.confirm_required":"photo.incomplete",Instant.now());
+  }
+  private CostcoOnboardingJob failedPhotoJob() {
+    var base=acceptedJob("57808-2",true);
+    return new CostcoOnboardingJob(base.id(),base.idempotencyKey(),base.merchantId(),base.supplierId(),base.market(),base.inputHash(),
+        "57808-2",base.privatePhotoSha256(),base.revision(),CostcoOnboardingJob.State.FAILED,base.evidence(),base.decisions(),null,null,
+        "onboarding.evidence_too_large",Instant.now(),base.packagingPhotoSha256());
   }
   private void replaceJob(String id,String number,boolean complete) throws Exception {
     var replacement=acceptedJob(number,complete);
