@@ -171,7 +171,7 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
       <label>{t('master.names')}<Input ref={nameInput} maxLength={400} aria-label={t('master.names')+' '+language} aria-invalid={error==='master.japanese_required'&&language==='ja-JP'} value={draft.name[language]??''} onChange={e=>text('name',language,e.target.value)}/></label>
       <label>{t('master.specifications')}<Input.TextArea rows={2} maxLength={1000} value={draft.specification[language]??''} onChange={e=>text('specification',language,e.target.value)}/></label>
       <label>{t('master.descriptions')}<Input.TextArea rows={3} maxLength={8000} value={draft.description[language]??''} onChange={e=>text('description',language,e.target.value)}/></label>
-     </div><Checkbox checked={draft.translationsReviewed} onChange={e=>patch({translationsReviewed:e.target.checked})}>{t('master.translations_reviewed')}</Checkbox></div>},
+     </div></div>},
      {key:'media',label:t('products.media_tab'),children:<div className="catalog-tab-content">{error&&editorTab==='media'&&<Alert type="error" message={warning(error)}/>}<p className="catalog-image-guidance">{t('products.original_images')}</p>
       {cover&&<label>{t('gallery.sources')}<Input value={cover.sourceUrl??''} onChange={e=>patch({gallery:draft.gallery.map((p,i)=>i===activeImage?{...p,sourceUrl:e.target.value}:p)})}/></label>}
       <div className="catalog-upload-group">

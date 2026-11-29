@@ -16,6 +16,7 @@ import {PlusOutlined,ReloadOutlined} from '@ant-design/icons';
 import {Link,useLocation,useSearchParams} from 'react-router-dom';
 import {storefrontApi,productMarkerApi,type BrowseFacet,type ProductMarkerDefinition,type PublicCatalogEntry,type ProductBrowseCard,type StoreProduct} from '../api';
 import {localizedContent,useI18n,type Locale} from '../i18n';
+import {productLocaleText} from '../productLocaleText';
 import {ProductBrand} from '../components/ProductMetadata';
 import {RecommendationImageViewer} from '../components/RecommendationImageViewer';
 import {ConsumerDetail,ProductDetailCode,ProductDetailSpecs} from '../components/ConsumerDetail';
@@ -43,9 +44,8 @@ import '../public-catalog.css';
 type CatalogIdentity=Pick<PublicCatalogEntry,"productId"|"merchantId"|"name"|"itemNumber">;
 type Props={onNavigation?:(categories:BrowseFacet[])=>void;query?:string;products:StoreProduct[];quantities:Record<string,number>;onAdd:(product:StoreProduct)=>void;canBuy:(product:StoreProduct)=>boolean;autoPaused?:boolean;purchasePending?:boolean;onSales?:(values:StoreProduct[])=>void;merchantId?:number};
 export function catalogText(values:Record<string,string>,locale:Locale) {
-  const value=localizedContent(values,locale);
-  const language=values[locale]?locale:Object.keys(values).find(key=>values[key]===value);
-  return {value,language,fallback:!!value&&language!==locale};
+  const picked=productLocaleText(values,locale);
+  return {value:picked.value,language:picked.language,fallback:!!picked.value&&picked.language!==locale};
 }
 
 export default function PublicProductCatalog(props:Props) {
@@ -170,7 +170,8 @@ export function CatalogSection({query='',quantities,onAdd,canBuy,kind='all',refr
   function renderCard(entry:ProductBrowseCard,index:number,eager=index<2){
         const name=catalogText(entry.name,locale);
         const product=sales.quotes[entry.productId],pending=pricePending(entry.productId),buyable=!pending&&!!product&&canBuy(product);
-        return <CompactProductCard key={entry.productId} productId={entry.productId} name={name.value} originalName={entry.name['ja-JP']} language={name.language} brand={entry.brand} itemNumber={entry.itemNumber} image={entry.image?.url} imagePending={entry.rapidListingImagePending} rating={entry.rating} quote={product} reference={entry.reference} pending={pending} eager={eager} onOpen={()=>openDetail(entry.productId)} overlay={<><ProductMarkerBadges markers={state.markers[entry.productId]??entry.markers} promotionPrices={selectedOfferSource(product,pending,entry.reference?.priceChange)} overlay/><ReservationAdd allowed={buyable} quote={product} name={name.value} count={quantities[entry.productId]} onAdd={()=>{if(product&&buyable)onAdd(product);}}/></>} actions={management(entry)}/>;
+        const japanese=entry.name['ja-JP']?.trim();
+        return <CompactProductCard key={entry.productId} productId={entry.productId} name={name.value} originalName={japanese&&japanese!==name.value.trim()?entry.name['ja-JP']:undefined} language={name.language} brand={entry.brand} itemNumber={entry.itemNumber} image={entry.image?.url} imagePending={entry.rapidListingImagePending} rating={entry.rating} quote={product} reference={entry.reference} pending={pending} eager={eager} onOpen={()=>openDetail(entry.productId)} overlay={<><ProductMarkerBadges markers={state.markers[entry.productId]??entry.markers} promotionPrices={selectedOfferSource(product,pending,entry.reference?.priceChange)} overlay/><ReservationAdd allowed={buyable} quote={product} name={name.value} count={quantities[entry.productId]} onAdd={()=>{if(product&&buyable)onAdd(product);}}/></>} actions={management(entry)}/>;
 
   }
   const sortControls=<div className="catalog-sort-controls"><ProductSort value={sort} onChange={changeSort}/><button type="button" className="marked-first-toggle" aria-pressed={markedFirst} onClick={()=>changeMarkedFirst(!markedFirst)}>{t('marker.priority')}</button></div>;

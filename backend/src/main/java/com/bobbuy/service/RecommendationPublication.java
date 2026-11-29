@@ -76,8 +76,6 @@ public final class RecommendationPublication {
         var failures=new ArrayList<PublicationValidationException.Failure>();
         if(product==null)add(failures,"PRODUCT_MISSING","recommendation.publication.product_missing","PRODUCT_MASTER");
         if(data==null)add(failures,"CATALOG_DATA_MISSING","recommendation.publication.catalog_missing","PRODUCT_MASTER");
-        if(data!=null&&(data.reviewedAt()==null||data.reviewedBy()==null))add(failures,"CATALOG_REVIEW_REQUIRED","recommendation.publication.catalog_review","PRODUCT_MASTER");
-        if(product!=null&&data!=null&&!ProductCatalogService.translationsCurrent(product))add(failures,"CATALOG_TRANSLATIONS_STALE","recommendation.publication.translations_stale","PRODUCT_MASTER");
         if(!filled(shown.name))add(failures,"PRODUCT_NAME_MISSING","recommendation.publication.name_missing","PRODUCT_MASTER");
         if(!filled(shown.itemNumber))add(failures,"ITEM_NUMBER_MISSING","recommendation.publication.item_number_missing","PRODUCT_MASTER");
         if(product!=null&&!Objects.equals(original.productId,product.getId()))add(failures,"PRODUCT_LINK_MISMATCH","recommendation.publication.product_link","PRODUCT_MASTER");

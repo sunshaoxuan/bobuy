@@ -50,8 +50,11 @@ public class PublicRecommendationBrowseService {
  private static String body(RecommendationService.Detail d,String locale){var t=d.articleTranslations().get(locale);return !locale.equals("ja-JP")&&"ja-JP".equals(d.articleSourceLocale())&&t!=null&&Objects.equals(t.sourceHash(),d.articleSourceHash())&&!text(t.body()).isBlank()?t.body():d.body();}
  private static boolean search(Row r,String needle,String locale){
   if(r.item()==null)return (text(title(r.detail(),locale))+" "+text(body(r.detail(),locale))+" "+r.detail().serviceOffer().provider()).toLowerCase(Locale.ROOT).contains(needle);
-  var i=r.item();var t="REVIEWED".equals(i.getTranslationStatus())?i.translations.get(locale):null;
-  String name=!locale.equals("ja-JP")&&t!=null&&!text(t.name()).isBlank()?t.name()+"\uff08"+text(i.name)+"\uff09":text(i.name);
+  var i=r.item();var t=i.translations==null?null:i.translations.get(locale);
+  String localized=t==null?"":text(t.name()).strip(),japanese=text(i.name).strip(),name;
+  if(!locale.equals("ja-JP")&&!localized.isBlank())name=t.name()+"\uff08"+text(i.name)+"\uff09";
+  else if(!japanese.isBlank())name=japanese;
+  else {name="";if(i.translations!=null)for(var entry:i.translations.values())if(entry!=null&&!text(entry.name()).isBlank()){name=entry.name();break;}}
   return (name+" "+text(i.itemNumber)).toLowerCase(Locale.ROOT).contains(needle);
  }
  private static List<String> ids(RecommendationItem i){return i.categoryIds==null?i.categories.stream().map(RecommendationItem.Label::id).distinct().toList():i.categoryIds.stream().distinct().toList();}
@@ -73,7 +76,7 @@ public class PublicRecommendationBrowseService {
   return new Issue(d.post(),title(d,locale),expired(d,day),d.serviceOffer()!=null?1:d.items().stream().filter(i->search(new Row(d,i,expired(d,day)),query,locale)).count(),
     d.serviceOffer()!=null,d.items().size(),publicSuppliers(d),d.post().issueDate(),d.post().issueDateSource());
  }
- private static ItemCard card(RecommendationItem i,java.math.BigDecimal rating){var translations=new TreeMap<String,RecommendationItem.Text>();if("REVIEWED".equals(i.getTranslationStatus()))i.translations.forEach((k,t)->translations.put(k,new RecommendationItem.Text(t.name(),t.specification(),null,t.offerNotes())));
+ private static ItemCard card(RecommendationItem i,java.math.BigDecimal rating){var translations=new TreeMap<String,RecommendationItem.Text>();if(i.translations!=null)i.translations.forEach((k,t)->{if(t!=null)translations.put(k,new RecommendationItem.Text(t.name(),t.specification(),null,t.offerNotes()));});
   return new ItemCard(i.id,i.productId,i.name,i.brand,i.itemNumber,i.specification,i.model,i.packaging,translations,i.getTranslationStatus(),i.categories,i.gallery.isEmpty()?null:i.gallery.get(0),i.referencePrice,i.originalPrice,i.discountAmount,i.priceUnit,"JPY",i.priceChange,i.couponStart,i.couponEnd,i.offerNotes,i.referenceContext,i.referenceQuote,rating);
  }
  @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)

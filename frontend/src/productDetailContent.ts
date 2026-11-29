@@ -1,5 +1,6 @@
 import type {PublicCatalogEntry,RecommendationItem} from './api';
-import {localizedContent,type Locale} from './i18n';
+import type {Locale} from './i18n';
+import {productLocaleText} from './productLocaleText';
 import {recommendationText} from './recommendationText';
 
 /** Current introductions are independent of the exact-match historical offer facts. */
@@ -13,11 +14,12 @@ export function productDetailContent(entry:PublicCatalogEntry,locale:Locale){
   if(!rows.every(row=>row.sameIdentity))return '';
   const value=read(rows[0])??'';return value&&rows.every(row=>(read(row)??'')===value)?value:'';
  };
- const specification=common(row=>row.text.specification,localizedContent(entry.specification,locale));
- const description=localizedContent(entry.introduction??{},locale)||common(row=>row.text.description,localizedContent(entry.description,locale));
+ const text=(values:Record<string,string>|undefined)=>productLocaleText(values,locale).value;
+ const specification=common(row=>row.text.specification,text(entry.specification));
+ const description=text(entry.introduction)||common(row=>row.text.description,text(entry.description));
  const model=common(row=>row.facts.model,entry.model??''),packaging=common(row=>row.facts.packaging,entry.packaging??'');
  const historicalName=common(row=>row.text.primaryName,'');
- const name=localizedContent(entry.name,locale);
+ const name=text(entry.name);
  return {specification,description,model,packaging,historicalName:historicalName&&historicalName!==name?rows[0].text.name:'',rows:rows.map(row=>({
   ...row,
   name:row.sameIdentity&&(row.text.primaryName===name||row.text.primaryName===historicalName)?'':row.text.name,
