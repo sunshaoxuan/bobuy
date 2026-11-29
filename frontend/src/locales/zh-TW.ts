@@ -1542,8 +1542,6 @@ const messages: Dictionary = {
   "translation.json": "多語 JSON（依 itemId 與 sourceHash 匹配）",
   "translation.invalid": "請檢查項目 ID、原文指紋、語言及必填譯名。",
   "translation.save": "儲存多語文字",
-  "translation.confirm": "我確認把預覽中的名稱、規格、介紹和適用條件寫入",
-  "translation.confirm_required": "請先勾選確認，再儲存本次匯入",
   "gallery.title": "官方商品圖集",
   "gallery.hint": "僅上傳已核對同編號、型號、規格的官網或廠商純商品圖。促銷海報僅保留為內部來源證據。可批次追加或安全取代，第一張為主圖；依原檔雜湊或相同 assetKey 去重。",
   "gallery.export": "匯出圖集比對範本",
