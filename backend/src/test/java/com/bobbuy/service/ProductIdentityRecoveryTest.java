@@ -22,7 +22,10 @@ class ProductIdentityRecoveryTest {
    case "flush" -> null;
    default -> throw new AssertionError(m.getName());
   });
-  var items=stub(RecommendationItemRepository.class,(p,m,a)->{if(m.getName().equals("findByProductIdInOrderById"))return List.of();throw new AssertionError(m.getName());});
+  var items=stub(RecommendationItemRepository.class,(p,m,a)->switch(m.getName()){
+   case "findByProductIdInOrderById","ownedSourceIds" -> List.of();
+   default -> throw new AssertionError(m.getName());
+  });
   var users=stub(UserRepository.class,(p,m,a)->{if(m.getName().equals("lockById"))return Optional.of(new User(1000L,"fixture",Role.AGENT,0));throw new AssertionError(m.getName());});
   var categories=stub(CategoryRepository.class,(p,m,a)->{if(m.getName().equals("findAllById"))return List.of();throw new AssertionError(m.getName());});
   var taxonomy=new RecommendationTaxonomyService(categories,null,users,products,null);

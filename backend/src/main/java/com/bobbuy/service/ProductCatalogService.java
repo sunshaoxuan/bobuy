@@ -40,8 +40,7 @@ public class ProductCatalogService {
  private Product owned(String id,boolean lock){return (lock?products.lockById(id):products.findById(id)).filter(p->owner().equals(p.getMerchantId())).orElseThrow(()->new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"error.product.not_found"));}
  private List<RecommendationItem> sources(String id){Long owner=owner();return items.findByProductIdInOrderById(List.of(id)).stream().filter(i->posts.findById(i.postId).map(p->owner.equals(p.merchantId)).orElse(false)).toList();}
  private Map<String,List<Long>> sourceIds(Collection<String> ids){
-  var rows=items.findByProductIdInOrderById(ids);var ownedPosts=posts.findAllById(rows.stream().map(i->i.postId).distinct().toList()).stream().filter(p->owner().equals(p.merchantId)).map(p->p.id).collect(java.util.stream.Collectors.toSet());
-  return rows.stream().filter(i->ownedPosts.contains(i.postId)).collect(java.util.stream.Collectors.groupingBy(i->i.productId,LinkedHashMap::new,java.util.stream.Collectors.mapping(i->i.id,java.util.stream.Collectors.toList())));
+  return items.ownedSourceIds(ids,owner()).stream().collect(java.util.stream.Collectors.groupingBy(RecommendationItemRepository.ProductSourceId::getProductId,LinkedHashMap::new,java.util.stream.Collectors.mapping(RecommendationItemRepository.ProductSourceId::getSourceId,java.util.stream.Collectors.toList())));
  }
  public static String text(Map<String,String> values,String locale){return values==null?"":Objects.toString(values.get(locale),"");}
  public static String sourceHash(Product product){var data=product.getCatalogData();return hash(List.of(text(product.getName(),"ja-JP"),text(product.getDescription(),"ja-JP"),data==null?"":text(data.specification(),"ja-JP"),data==null?"":Objects.toString(data.model(),""),data==null?"":Objects.toString(data.packaging(),"")));}
@@ -51,14 +50,14 @@ public class ProductCatalogService {
  private Profile profile(Product p){var latest=recoveries.findTopByProductIdAndMerchantIdOrderByVersionAfterDesc(p.getId(),owner()).filter(r->Objects.equals(p.getRecordVersion(),r.versionAfter));return new Profile(input(p),p.getCatalogData()!=null,sources(p.getId()).stream().map(i->i.id).toList(),latest.map(r->r.id).orElse(null));}
  private Profile profile(Product p,List<Long> sourceIds,String recoveryId){return new Profile(input(p),p.getCatalogData()!=null,sourceIds,recoveryId);}
  @Transactional(readOnly=true) public Profile get(String id){return profile(owned(id,false));}
- private ProductCatalogRecovery checkpoint(Product p,String restoredFrom){var r=new ProductCatalogRecovery();r.id=UUID.randomUUID().toString();r.merchantId=owner();r.productId=p.getId();r.createdAt=Instant.now();r.restoredFromId=restoredFrom;r.defaultImageSourceUrl=Objects.toString(p.getDefaultImageSourceUrl(),"");r.original=ProductCatalogRecovery.capture(p,sources(p.getId()).stream().map(i->i.id).toList());return r;}
- private ProductCatalogRecovery checkpoint(Product p,String restoredFrom,List<Long> sourceIds){var r=new ProductCatalogRecovery();r.id=UUID.randomUUID().toString();r.merchantId=owner();r.productId=p.getId();r.createdAt=Instant.now();r.restoredFromId=restoredFrom;r.defaultImageSourceUrl=Objects.toString(p.getDefaultImageSourceUrl(),"");r.original=ProductCatalogRecovery.capture(p,sourceIds);return r;}
+ private ProductCatalogRecovery checkpoint(Product p,String restoredFrom){return checkpoint(p,restoredFrom,sourceIds(List.of(p.getId())).getOrDefault(p.getId(),List.of()));}
+ private ProductCatalogRecovery checkpoint(Product p,String restoredFrom,List<Long> sourceIds){var r=new ProductCatalogRecovery();r.id=UUID.randomUUID().toString();r.merchantId=owner();r.productId=p.getId();r.createdAt=Instant.now();r.restoredFromId=restoredFrom;r.defaultImageSourceUrl=Objects.toString(p.getDefaultImageSourceUrl(),"");r.original=ProductCatalogRecovery.capture(p,sourceIds);r.capturePrivate(p);return r;}
  private void retainCheckpoint(ProductCatalogRecovery r,Product p){r.versionAfter=p.getRecordVersion();recoveries.saveAndFlush(r);}
  @Transactional public Profile restore(String id,String checkpointId,long version,boolean reviewed){
   if(!reviewed)throw invalid("master.review_required");if(checkpointId==null||checkpointId.isBlank()||checkpointId.length()>36)throw invalid("master.conflict");users.lockById(owner()).orElseThrow();var p=owned(id,true);
   var prior=recoveries.findById(checkpointId).filter(r->owner().equals(r.merchantId)&&id.equals(r.productId)).orElseThrow(()->invalid("master.conflict"));
-  if(!Objects.equals(p.getRecordVersion(),version)||prior.versionAfter!=version||!sources(id).stream().map(i->i.id).toList().equals(prior.original.sourceItemIds()))throw invalid("master.conflict");
-  for(var image:prior.original.gallery()){String prefix="/api/storefront/recommendation-images/";if(image.getUrl()!=null&&image.getUrl().startsWith(prefix)&&images.findById(image.getUrl().substring(prefix.length())).filter(value->owner().equals(value.merchantId)).isEmpty())throw invalid("master.image_source");}
+  if(!Objects.equals(p.getRecordVersion(),version)||prior.versionAfter!=version||!sourceIds(List.of(id)).getOrDefault(id,List.of()).equals(prior.original.sourceItemIds()))throw invalid("master.conflict");
+  validateRestoredImages(prior.original.gallery());
   var redo=checkpoint(p,prior.id);prior.apply(p);taxonomy.removeRetiredAssignments(p);products.saveAndFlush(p);retainCheckpoint(redo,p);return profile(p);
  }
  /** Actual current values, not proposed corrections. Canonical=false requires separate rollback handling. */
@@ -118,6 +117,20 @@ public class ProductCatalogService {
   if(source==null||source.length()>2048||!source.equals(source.strip()))return false;
   try{var uri=java.net.URI.create(source);return "https".equals(uri.getScheme())&&uri.getHost()!=null&&uri.getRawUserInfo()==null&&uri.getRawQuery()==null&&uri.getRawFragment()==null;}catch(IllegalArgumentException e){return false;}
  }
+ private Set<String> newImageIds(List<MediaGalleryItem> gallery,Product product,boolean rejectMalformed){
+  if(gallery.isEmpty())return Set.of();
+  var urls=product.getMediaGallery().stream().map(MediaGalleryItem::getUrl).collect(java.util.stream.Collectors.toSet());
+  var ids=new LinkedHashSet<String>();
+  String prefix="/api/storefront/recommendation-images/";
+  for(var picture:gallery){
+   if(picture!=null&&urls.contains(picture.getUrl()))continue;
+   if(picture!=null&&picture.getUrl()!=null&&picture.getUrl().startsWith(prefix))ids.add(picture.getUrl().substring(prefix.length()));
+   else if(rejectMalformed)throw invalid("gallery.invalid");
+  }
+  return ids;
+ }
+ private void validateOwnedImages(List<MediaGalleryItem> gallery,Product product,boolean rejectMalformed){var ids=newImageIds(gallery,product,rejectMalformed);if(!ids.isEmpty()&&!new HashSet<>(images.ownedIds(owner(),ids)).equals(ids))throw invalid(rejectMalformed?"gallery.invalid":"master.image_source");}
+ private void validateRestoredImages(List<MediaGalleryItem> gallery){String prefix="/api/storefront/recommendation-images/";var ids=gallery.stream().filter(Objects::nonNull).map(MediaGalleryItem::getUrl).filter(Objects::nonNull).filter(url->url.startsWith(prefix)).map(url->url.substring(prefix.length())).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));if(!ids.isEmpty()&&!new HashSet<>(images.ownedIds(owner(),ids)).equals(ids))throw invalid("master.image_source");}
  private void validate(Input value,Product product){
   if(value==null||value.categoryIds()==null||value.categoryIds().size()>32||new HashSet<>(value.categoryIds()).size()!=value.categoryIds().size()||value.gallery()==null||value.gallery().size()>100)throw invalid("master.invalid");
   if(value.defaultImageSourceUrl()!=null&&!value.defaultImageSourceUrl().isEmpty()&&!validImageSource(value.defaultImageSourceUrl()))throw invalid("master.image_source");
@@ -134,11 +147,9 @@ public class ProductCatalogService {
    if(picture==null||picture.getType()!=MediaType.IMAGE&&!retainedManualVideo||!urls.add(picture.getUrl()))throw invalid("gallery.invalid");
    boolean userProvided="USER_PROVIDED".equals(picture.getSourceType())&&picture.getSha256()!=null&&Objects.equals(picture.getSourceUrl(),"urn:bobuy:user-upload:"+picture.getSha256());
    if(!userProvided)try{var uri=java.net.URI.create(picture.getSourceUrl());if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null||uri.getRawQuery()!=null||uri.getRawFragment()!=null||picture.getSourceUrl().length()>2048)throw new IllegalArgumentException();}catch(Exception e){throw invalid("master.image_source");}
-   boolean existing=product.getMediaGallery().stream().anyMatch(p->Objects.equals(p.getUrl(),picture.getUrl()));
-   if(!existing){String prefix="/api/storefront/recommendation-images/";if(picture.getUrl()==null||!picture.getUrl().startsWith(prefix)||!images.findById(picture.getUrl().substring(prefix.length())).filter(i->owner().equals(i.merchantId)).isPresent())throw invalid("gallery.invalid");}
   }
  }
- @Transactional(readOnly=true) public List<Proposal> preview(List<Input> values){if(values==null||values.isEmpty()||values.size()>500)throw invalid("master.invalid");var ids=new HashSet<String>();return values.stream().map(value->{if(value==null||value.productId()==null||value.productId().isBlank()||!ids.add(value.productId()))throw invalid("master.invalid");var p=owned(value.productId(),false);if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");validate(value,p);return new Proposal(value,List.of("master.canonical_save"),List.of());}).toList();}
+ @Transactional(readOnly=true) public List<Proposal> preview(List<Input> values){if(values==null||values.isEmpty()||values.size()>500)throw invalid("master.invalid");var ids=new HashSet<String>();return values.stream().map(value->{if(value==null||value.productId()==null||value.productId().isBlank()||!ids.add(value.productId()))throw invalid("master.invalid");var p=owned(value.productId(),false);if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");validate(value,p);validateOwnedImages(value.gallery(),p,true);return new Proposal(value,List.of("master.canonical_save"),List.of());}).toList();}
  @Transactional public List<Profile> save(List<Input> values,boolean reviewed){
   if(!reviewed)throw invalid("master.review_required");return saveValidated(values,null,null);
  }
@@ -157,12 +168,22 @@ public class ProductCatalogService {
   boolean automated=automaticJob!=null;users.lockById(owner()).orElseThrow();
   if(values==null||values.isEmpty()||values.size()>500||values.stream().anyMatch(v->v==null||v.productId()==null||v.productId().isBlank())||values.stream().map(Input::productId).distinct().count()!=values.size())throw invalid("master.invalid");
   var locked=new LinkedHashMap<String,Product>();
-  for(var value:values.stream().sorted(Comparator.comparing(Input::productId)).toList()){
+  var ordered=values.stream().sorted(Comparator.comparing(Input::productId)).toList();
+  var requiredImages=new LinkedHashSet<String>();
+  for(var value:ordered){
    var p=owned(value.productId(),true);
    if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");
-   validate(value,p);locked.put(value.productId(),p);
+   validate(value,p);requiredImages.addAll(newImageIds(value.gallery(),p,true));locked.put(value.productId(),p);
   }
-  var sources=sourceIds(locked.keySet());var pending=new ArrayList<ProductCatalogRecovery>();for(var value:values.stream().sorted(Comparator.comparing(Input::productId)).toList()){
+  if(!requiredImages.isEmpty()){
+   var imageIds=new ArrayList<>(requiredImages);
+   long merchant=owner();
+   for(int start=0;start<imageIds.size();start+=1000){
+    var group=imageIds.subList(start,Math.min(start+1000,imageIds.size()));
+    if(images.ownedIds(merchant,group).size()!=group.size())throw invalid("gallery.invalid");
+   }
+  }
+  var sources=sourceIds(locked.keySet());var pending=new ArrayList<ProductCatalogRecovery>();for(var value:ordered){
    var p=locked.get(value.productId());
    if(automated){
     if(!sourceHash(p).equals(automaticCandidate.target().sourceHash())||p.getCatalogData()==null||!automaticJob.supplierId().equals(p.getCatalogData().supplierId())||!automaticJob.market().equals(p.getAttributes().get("sourceMarket")))throw invalid("master.conflict");
@@ -174,14 +195,14 @@ public class ProductCatalogService {
    p.setName(clean(value.name(),400));p.setDescription(clean(value.description(),8000));p.setItemNumber(value.itemNumber());p.setBrand(value.brand());p.setCategoryId(value.categoryIds().isEmpty()?null:value.categoryIds().get(0));p.setMediaGallery(new ArrayList<>(value.gallery()));
    if(!automated&&value.defaultImageSourceUrl()!=null)
     p.setDefaultImageSourceUrl(value.defaultImageSourceUrl().isEmpty()?null:value.defaultImageSourceUrl());
-   if(!automated&&value.managementNote()!=null)p.setManagementNote(value.managementNote().isBlank()?null:value.managementNote().trim());
+   if(!automated&&value.managementNote()!=null)p.setManagementNote(value.managementNote().isBlank()?null:value.managementNote());
    p.setCatalogData(new ProductCatalogData(clean(value.specification(),1000),value.model(),value.packaging(),List.copyOf(value.categoryIds()),value.supplierId(),null,automated?null:owner(),automated?null:Instant.now()));
    if(!automated&&value.translationsReviewed()){var d=p.getCatalogData();p.setCatalogData(new ProductCatalogData(d.specification(),d.model(),d.packaging(),d.categoryIds(),d.supplierId(),sourceHash(p),d.reviewedBy(),d.reviewedAt()));}
    products.save(p);pending.add(recovery);
   }
   products.flush();for(var recovery:pending)recovery.versionAfter=locked.get(recovery.productId).getRecordVersion();recoveries.saveAllAndFlush(pending);
   var recoveryByProduct=pending.stream().collect(java.util.stream.Collectors.toMap(r->r.productId,r->r.id));
-  return values.stream().map(v->{var p=locked.get(v.productId());return profile(p,sources.getOrDefault(p.getId(),List.of()),recoveryByProduct.get(p.getId()));}).toList();
+  return ordered.stream().map(v->{var p=locked.get(v.productId());return profile(p,sources.getOrDefault(p.getId(),List.of()),recoveryByProduct.get(p.getId()));}).toList();
  }
  @Transactional public MediaGalleryItem upload(String id,RecommendationImageValidator.Image image,String sourceUrl,String label,Boolean verified){
   owned(id,false);if(!Boolean.TRUE.equals(verified))throw invalid("gallery.verification_required");

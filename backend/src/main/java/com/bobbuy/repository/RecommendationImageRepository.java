@@ -13,6 +13,8 @@ public interface RecommendationImageRepository extends JpaRepository<Recommendat
     /** Preload hints must not fetch image binary content. */
     @org.springframework.data.jpa.repository.Query("select i.id from RecommendationImage i where i.id in :ids and i.accessScope='PUBLIC'")
     List<String> publicIds(@org.springframework.data.repository.query.Param("ids") java.util.Collection<String> ids);
+    @org.springframework.data.jpa.repository.Query("select i.id from RecommendationImage i where i.merchantId=:merchantId and i.id in :ids")
+    List<String> ownedIds(@org.springframework.data.repository.query.Param("merchantId") Long merchantId,@org.springframework.data.repository.query.Param("ids") java.util.Collection<String> ids);
     List<RecommendationImage> findByIdGreaterThanOrderByIdAsc(String after,Pageable page);
     Optional<RecommendationImage> findByMerchantIdAndImageHash(Long merchantId, String imageHash);
 }
