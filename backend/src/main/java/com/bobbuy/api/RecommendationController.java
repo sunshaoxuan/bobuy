@@ -87,7 +87,6 @@ public class RecommendationController {
     public record Localizations(@NotEmpty @Size(max=200) @Valid List<RecommendationService.Localization> rows,@Min(0) long version,boolean reviewed) {}
     @PutMapping("/api/merchant/recommendations/{id}/localizations")
     public ApiResponse<?> localizations(@PathVariable Long id,@Valid @RequestBody Localizations input){
-        if(!input.reviewed())throw new ApiException(ErrorCode.INVALID_REQUEST,"translation.review_required");
         return ApiResponse.success(service.localize(id,input.rows(),input.version()));
     }
     public record Sales(@NotEmpty @Size(max=500) @Valid List<ProductSaleService.Review> reviews,@Min(0) long version,boolean confirmedPreorder) {}

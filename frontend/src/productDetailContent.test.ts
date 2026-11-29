@@ -22,6 +22,13 @@ it('does not make unknown historical specification/introduction look like known 
  const result=productDetailContent(entry(fact(1,{specification:null,description:null}),fact(2,{specification:null,description:null})),'en-US');expect(result.specification).toBe('');expect(result.description).toBe('');expect(result.rows.map(r=>r.specification)).toEqual(['','']);
 });
 it('retains ordinary master detail content when there are no historical references',()=>{const value=entry(fact(1),fact(2));value.referenceOffers=[];const result=productDetailContent(value,'en-US');expect(result.description).toBe('Current master is not historical evidence');expect(result.specification).toBe('Changed current specification');});
+it('falls back detail specification and introduction from a blank locale to Japanese, then any language',()=>{
+ const value=entry(fact(1),fact(2));value.referenceOffers=[];
+ value.specification={'zh-CN':'','ja-JP':'日文规格'};value.introduction={'zh-CN':' ','ja-JP':'日文介绍'};
+ expect(productDetailContent(value,'zh-CN')).toMatchObject({specification:'日文规格',description:'日文介绍'});
+ value.introduction={'zh-CN':' '};value.description={'en-US':'English introduction'};
+ expect(productDetailContent(value,'zh-CN').description).toBe('English introduction');
+});
 it.each(['ja-JP','zh-CN','zh-TW','en-US'] as const)('shows current introduction independently while retaining historical facts for %s',locale=>{
  const value=entry(fact(1,{description:null}),fact(2,{description:'Older description',specification:'120 tablets'}));value.introduction={[locale]:'Current introduction '+locale};const before=JSON.stringify(value);
  const result=productDetailContent(value,locale);expect(result.description).toBe('Current introduction '+locale);expect(result.specification).toBe('');expect(result.rows[1].facts.description).toBe('Older description');expect(result.rows[1].facts.specification).toBe('120 tablets');expect(JSON.stringify(value)).toBe(before);

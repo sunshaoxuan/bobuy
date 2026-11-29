@@ -78,9 +78,8 @@ public class PublicProductCatalogService {
    var labels=label!=null?List.of(label):categories.findAllById(ids).stream().map(c->new RecommendationItem.Label(c.getId(),c.getName())).toList();
    List<RecommendationItem.Picture> gallery=source==null||source.gallery==null||source.gallery.isEmpty()?p.getMediaGallery().stream().filter(m->m.isVisible()&&m.getType()==MediaType.IMAGE&&m.getUrl()!=null).map(m->new RecommendationItem.Picture(UUID.nameUUIDFromBytes(m.getUrl().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString(),m.getUrl(),null,m.getSourceUrl(),m.getUrl(),null,null)).toList():source.gallery;
    // Reviewed masters own metadata. Legacy public sources remain unchanged, never guessed/split.
-   Map<String,String> names=p.getName(),descriptions=p.getDescription(),spec=data==null?Map.of():data.specification();String brand=p.getBrand(),model=data==null?null:data.model(),pack=data==null?null:data.packaging();
+   Map<String,String> names=storedText(p.getName()),descriptions=storedText(p.getDescription()),spec=data==null?Map.of():storedText(data.specification());String brand=p.getBrand(),model=data==null?null:data.model(),pack=data==null?null:data.packaging();
    if(data==null&&source!=null){names=legacyText(source,"name");descriptions=legacyText(source,"description");spec=legacyText(source,"specification");if(brand==null||brand.isBlank())brand=source.brand;model=source.model;pack=source.packaging;}
-   else if(data!=null&&!ProductCatalogService.translationsCurrent(p)){names=sourceOnly(names);descriptions=sourceOnly(descriptions);spec=sourceOnly(spec);}
    boolean imagePending=p.getAttributes().get("quickPublishBatch")!=null&&!p.getAttributes().get("quickPublishBatch").isBlank()
      &&p.getMediaGallery().stream().noneMatch(m->m.isVisible()&&m.getType()==MediaType.IMAGE&&m.getUrl()!=null&&!m.getUrl().isBlank());
    return new Entry(p.getId(),p.getMerchantId(),Map.copyOf(names),Map.copyOf(descriptions),brand,p.getItemNumber(),Map.copyOf(spec),model,pack,List.copyOf(gallery),labels,offers,data!=null,publicRatings.get(p.getId()),introduction(p,offers),referencePrices.getOrDefault(p.getId(),List.of()),p.publiclyCartEnabled(),imagePending);
@@ -88,11 +87,16 @@ public class PublicProductCatalogService {
  }
  /** Current editorial copy is separate from immutable historical offer facts. */
  private static Map<String,String> introduction(Product product,List<Offer> offers){
-  var data=product.getCatalogData();
-  if(data==null||data.reviewedBy()==null||data.reviewedAt()==null||!ProductCatalogService.translationsCurrent(product))return Map.of();
+  if(product.getCatalogData()==null)return Map.of();
   if(product.getVisibilityStatus()!=ProductVisibility.PUBLIC&&(product.getItemNumber()==null||product.getItemNumber().isBlank()||offers.isEmpty()||offers.stream().anyMatch(o->!product.getItemNumber().equals(o.facts().itemNumber))))return Map.of();
-  return Map.copyOf(product.getDescription());
+  return storedText(product.getDescription());
  }
- private static Map<String,String> sourceOnly(Map<String,String> input){return input.get("ja-JP")==null?Map.of():Map.of("ja-JP",input.get("ja-JP"));}
- private static Map<String,String> legacyText(RecommendationItem i,String field){var result=new HashMap<String,String>();String original=field.equals("name")?i.name:field.equals("description")?i.description:i.specification;if(original!=null&&!original.isBlank())result.put("ja-JP",original);if("REVIEWED".equals(i.getTranslationStatus()))for(var e:i.translations.entrySet()){String value=field.equals("name")?e.getValue().name():field.equals("description")?e.getValue().description():e.getValue().specification();if(value!=null&&!value.isBlank())result.put(e.getKey(),value);}return result;}
+ /** Blank strings are not a stored language. Review metadata is not consulted. */
+ private static Map<String,String> storedText(Map<String,String> input){
+  if(input==null||input.isEmpty())return Map.of();
+  var result=new LinkedHashMap<String,String>();
+  input.forEach((key,value)->{if(key!=null&&value!=null&&!value.isBlank())result.put(key,value);});
+  return Map.copyOf(result);
+ }
+ private static Map<String,String> legacyText(RecommendationItem i,String field){var result=new HashMap<String,String>();String original=field.equals("name")?i.name:field.equals("description")?i.description:i.specification;if(original!=null&&!original.isBlank())result.put("ja-JP",original);if(i.translations!=null)for(var e:i.translations.entrySet()){if(e.getValue()==null)continue;String value=field.equals("name")?e.getValue().name():field.equals("description")?e.getValue().description():e.getValue().specification();if(value!=null&&!value.isBlank())result.put(e.getKey(),value);}return result;}
 }

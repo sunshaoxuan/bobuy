@@ -42,9 +42,10 @@ class PublicProductCatalogProjectionTest {
   assertThat(original.publicationSnapshot).isSameAs(snapshot);assertThat(entry.referenceOffers().get(0).facts().description).isEqualTo("Master description");
   assertThat(p.getVisibilityStatus()).isEqualTo(ProductVisibility.DRAFTER_ONLY);verify(products,never()).save(any());
  }
- @Test void unreviewedOrStaleIntroductionIsNeverDisclosed(){
-  setup(true);assertThat(catalog.page(0,null).items().get(0).introduction()).isEmpty();reviewIntroduction();p.setDescription(Map.of("ja-JP","Unreviewed replacement"));
-  assertThat(catalog.page(0,null).items().get(0).introduction()).isEmpty();
+ @Test void storedIntroductionIsShownWithoutReviewMetadata(){
+  setup(true);assertThat(catalog.page(0,null).items().get(0).introduction()).containsEntry("ja-JP","Master description");
+  reviewIntroduction();p.setDescription(Map.of("ja-JP","Replacement introduction","zh-CN","替换介绍"));
+  assertThat(catalog.page(0,null).items().get(0).introduction()).containsEntry("zh-CN","替换介绍").containsEntry("ja-JP","Replacement introduction");
  }
  @Test void publicReviewedMasterNeedsNoHistoricalOfferToDisplayIntroduction(){
   setup(true);p.setVisibilityStatus(ProductVisibility.PUBLIC);reviewIntroduction();when(posts.findByPublishedTrue()).thenReturn(List.of());
@@ -89,6 +90,35 @@ class PublicProductCatalogProjectionTest {
   assertThat(browse.detail("legacy",null).item().rapidListingImagePending()).isFalse();
   assertThat(browse.detail("rapid-imaged",null).item().rapidListingImagePending()).isFalse();
   assertThat(new ObjectMapper().writeValueAsString(cards)).doesNotContain("private-batch-id","quickPublishBatch");
+ }
+ @Test void manualPublicProductKeepsStoredLocalesWhenReviewMetadataIsAbsent(){
+  var manual=publicProduct("manual-67620");
+  manual.setItemNumber("67620");
+  manual.setName(Map.of("ja-JP","アメリカ産ザクロ 4玉","zh-CN","美国石榴4个","zh-TW","美國石榴4個","en-US","US pomegranate 4"));
+  manual.setDescription(Map.of("ja-JP","日文介绍","zh-CN","中文介绍"));
+  manual.setCatalogData(new ProductCatalogData(Map.of("ja-JP","4玉","zh-CN","4个","","  "),null,null,List.of(),null,null,null,null));
+  var older=publicProduct("legacy-589778");
+  older.setItemNumber("589778");
+  older.setName(Map.of("ja-JP","キウイ","zh-CN","佳沛绿奇异果","zh-TW","佳沛綠奇異果","en-US","Green kiwi"));
+  older.setDescription(Map.of("ja-JP","古い紹介","zh-CN","老介绍"));
+  older.setCatalogData(new ProductCatalogData(Map.of("ja-JP","1.6kg","zh-CN","1.6千克"),null,null,List.of(),null,null,1L,java.time.Instant.parse("2026-11-01T00:00:00Z")));
+  var data=older.getCatalogData();
+  older.setCatalogData(new ProductCatalogData(data.specification(),data.model(),data.packaging(),data.categoryIds(),data.supplierId(),ProductCatalogService.sourceHash(older),data.reviewedBy(),data.reviewedAt()));
+  var rows=List.of(manual,older);
+  when(products.findAll()).thenReturn(rows);when(products.findAllById(any())).thenAnswer(call->{Set<String> ids=new HashSet<>(call.getArgument(0));return rows.stream().filter(product->ids.contains(product.getId())).toList();});
+  when(posts.findByPublishedTrue()).thenReturn(List.of());when(items.findByPostIdInOrderById(any())).thenReturn(List.of());
+  var markerService=mock(ProductMarkerService.class);when(markerService.browseAssignments(any())).thenReturn(List.of());
+  var browse=new PublicProductBrowseService(catalog,markerService);
+  var created=browse.browse(0,null,"67620","","zh-CN",false,null).items();
+  assertThat(created).extracting(PublicProductBrowseService.Card::productId).containsExactly("manual-67620");
+  assertThat(created.get(0).name()).containsEntry("zh-CN","美国石榴4个").containsEntry("ja-JP","アメリカ産ザクロ 4玉").doesNotContainKey("");
+  assertThat(created.get(0).specification()).containsEntry("zh-CN","4个").doesNotContainKey("");
+  assertThat(browse.detail("manual-67620",null).item().introduction()).containsEntry("zh-CN","中文介绍").containsEntry("ja-JP","日文介绍");
+  var kept=browse.browse(0,null,"589778","","zh-CN",false,null).items().get(0);
+  assertThat(kept.name()).containsEntry("zh-CN","佳沛绿奇异果").containsEntry("en-US","Green kiwi");
+  assertThat(kept.specification()).containsEntry("zh-CN","1.6千克");
+  assertThat(ProductCatalogService.translationsCurrent(older)).isTrue();
+  assertThat(ProductCatalogService.translationsCurrent(manual)).isFalse();
  }
  private static Product publicProduct(String id){var product=new Product();product.setId(id);product.setMerchantId(1001L);product.setVisibilityStatus(ProductVisibility.PUBLIC);product.setName(Map.of("ja-JP",id));product.setDescription(Map.of());product.setItemNumber(id);return product;}
 }

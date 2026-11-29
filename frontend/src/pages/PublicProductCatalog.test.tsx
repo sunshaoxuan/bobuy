@@ -1,6 +1,7 @@
 import {act,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import {useEffect} from 'react';
 import {MemoryRouter,useNavigate} from 'react-router-dom';
-import {I18nProvider} from '../i18n';
+import {I18nProvider,useI18n} from '../i18n';
 import {CatalogSection,catalogText} from './PublicProductCatalog';
 import {browsePage,productCard,productDetail,saleFixture} from '../test/browseFixtures';
 const mocks=vi.hoisted(()=>({productOverview:vi.fn(),productShelf:vi.fn(),productBrowse:vi.fn(),productDetail:vi.fn(),productSales:vi.fn(),publicAssignments:vi.fn()}));
@@ -34,6 +35,23 @@ it('gives the Japanese original a separate semantic line in catalog detail',asyn
 it('enables buying only after the actual bounded quote and existing eligibility agree',async()=>{const quote=saleFixture();mocks.productSales.mockResolvedValue([quote]);const onAdd=vi.fn();mount('/products?sort=rating-desc',{canBuy:()=>true,onAdd});await screen.findByRole('heading',{name:'Product'});await waitFor(()=>expect(screen.getByRole('button',{name:'Add to cart: Product'})).toBeEnabled());fireEvent.click(screen.getByRole('button',{name:'Add to cart: Product'}));expect(onAdd).toHaveBeenCalledWith(quote);});
 it('does not reinsert old-merchant rows after a quick scope change',async()=>{let finish!:(value:unknown)=>void;mocks.productBrowse.mockImplementation(q=>q.merchantId===1?new Promise(done=>{finish=done;}):Promise.resolve(browsePage([productCard('new',2)])));function Harness(){const navigate=useNavigate();return <><button onClick={()=>navigate('/products?sort=rating-desc&node=2')}>Switch</button><CatalogSection {...props}/></>;}localStorage.setItem('bobbuy_locale','en-US');render(<I18nProvider><MemoryRouter initialEntries={['/products?sort=rating-desc&node=1']}><Harness/></MemoryRouter></I18nProvider>);fireEvent.click(screen.getByRole('button',{name:'Switch'}));await screen.findByRole('heading',{name:'new'});await act(async()=>finish(browsePage([productCard('old')])));expect(screen.queryByRole('heading',{name:'old'})).not.toBeInTheDocument();});
 it('keeps language attribution on fallback text',()=>{expect(catalogText({'ja-JP':'原文'},'en-US')).toMatchObject({value:'原文',language:'ja-JP',fallback:true});});
+it('shows the stored simplified Chinese title on the card and in the detail',async()=>{
+ const names={'ja-JP':'アメリカ産ザクロ','zh-CN':'美国石榴'};
+ mocks.productBrowse.mockResolvedValue(browsePage([{...productCard(),name:names}]));
+ mocks.productDetail.mockResolvedValue({item:{...productDetail(),name:names,description:{},gallery:[],referenceOffers:[]},markers:[],revision:'zh'});
+ function ChineseCatalog(){const {setLocale}=useI18n();useEffect(()=>{setLocale('zh-CN');},[setLocale]);return <CatalogSection {...props}/>;}
+ render(<I18nProvider><MemoryRouter initialEntries={['/products?sort=rating-desc&product=p']}><ChineseCatalog/></MemoryRouter></I18nProvider>);
+ expect(await screen.findAllByText('美国石榴')).not.toHaveLength(0);
+ const dialog=within(await screen.findByRole('dialog'));
+ expect(dialog.getByRole('heading',{name:/美国石榴/})).toBeInTheDocument();
+ expect(dialog.getByText('（アメリカ産ザクロ）')).toBeInTheDocument();
+});
+it('uses the stored locale, then Japanese, then any stored language',()=>{
+ expect(catalogText({'ja-JP':'日文','zh-CN':'中文'},'zh-CN')).toMatchObject({value:'中文',language:'zh-CN',fallback:false});
+ expect(catalogText({'ja-JP':'日文','zh-CN':'  '},'zh-CN')).toMatchObject({value:'日文',language:'ja-JP',fallback:true});
+ expect(catalogText({'en-US':'English'},'zh-CN')).toMatchObject({value:'English',language:'en-US',fallback:true});
+ expect(catalogText({},'zh-CN')).toMatchObject({value:'',fallback:false});
+});
 
 it.each(['pending','rejected'])('keeps the open detail action pending and disabled when the quote is %s',async state=>{
   if(state==='pending')mocks.productSales.mockImplementation(()=>new Promise(()=>{}));
