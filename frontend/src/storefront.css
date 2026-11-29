@@ -46,3 +46,18 @@ html:has(.storefront),body:has(.storefront) { height:auto; min-height:100%; over
 @media (max-width:767px) { .storefront .account-unavailable-card { padding:24px 20px; } }
 .checkout-verification-cooldown { margin:10px 0 0; color:#626262; font-size:14px; }
 @media(max-width:767px) { .checkout-verification { padding:18px 16px; }.checkout-verification-actions { display:grid; grid-template-columns:1fr; }.checkout-verification-actions .ant-btn,.checkout-verification-change { width:100%; justify-content:center; } }
+.text-purchase-request,.merchant-text-request { margin:0 0 16px; }
+.text-request-toggle,.request-cart-picker button,.text-purchase-request .ant-btn,.merchant-text-request .ant-btn,.purchase-product-picker .ant-btn { min-height:44px; }
+.text-request-toggle { width:100%; display:flex; justify-content:space-between; align-items:center; border:1px solid #d9d9d9; border-radius:8px; background:#fff; padding:0 14px; color:#232323; font:inherit; }
+.text-request-toggle:hover { border-color:#ce3028; }
+.text-request-toggle:focus-visible,.request-cart-picker button:focus-visible,.request-line .ant-btn:focus-visible { outline:2px solid #795908; outline-offset:2px; }
+.request-line { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 0; border-bottom:1px solid #ededed; }
+.request-line p,.request-line small { margin:4px 0 0; color:#626262; }
+.request-actions,.request-cart-picker { display:flex; flex-wrap:wrap; gap:8px; }
+.request-cart-picker button,.request-state { border-radius:8px; }
+.request-cart-picker button { border:1px solid #d9d9d9; background:#f5f5f5; padding:0 16px; }
+.request-cart-picker button[aria-pressed=true] { background:#242424; color:#fff; }
+.request-order { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; }
+.request-order .ant-input { min-height:44px; max-width:220px; border-radius:8px; }
+@media(max-width:767px) { .request-line,.request-order { align-items:stretch; } .request-line .ant-btn,.request-order .ant-input { width:100%; max-width:none; } }
+@media(prefers-reduced-motion:reduce) { .text-purchase-request *,.merchant-text-request * { transition:none; } }
