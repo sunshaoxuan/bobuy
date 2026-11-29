@@ -7,7 +7,7 @@ import { isLocalAuthOverrideEnabled } from '../authStorage';
 import { useUserRole } from '../context/UserRoleContext';
 import { Link } from 'react-router-dom';
 import LanguageSwitcher from '../components/LanguageSwitcher';
-import {passwordResetEnabled} from '../passwordReset';
+import {useAccountCapabilities} from '../accountCapabilities';
 
 const { Paragraph, Text } = Typography;
 
@@ -15,6 +15,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const { t } = useI18n();
   const { login } = useUserRole();
+  const capabilities = useAccountCapabilities();
+  const passwordResetAvailable = capabilities.status === 'ready' && capabilities.capabilities.passwordResetAvailable;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,7 +72,7 @@ export default function LoginPage() {
             </Form.Item>
             <Button type="primary" htmlType="submit" block loading={submitting}>
               {t('auth.login_action')}
-            </Button>{passwordResetEnabled()&&<Link className="recovery-secondary" to="/admin/forgot-password">{t('password_reset.forgot')}</Link>}
+            </Button>{passwordResetAvailable&&<Link className="recovery-secondary" to="/admin/forgot-password">{t('password_reset.forgot')}</Link>}
           </Form>
         </Space>
       </main>

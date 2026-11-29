@@ -34,8 +34,7 @@ import {storefrontFeatures} from '../storefrontFeatures';
 import {navigationDevice,readNavigationExpanded,rememberNavigationExpanded} from '../storeNavigationPreference';
 import {hiddenTripDestination} from '../storefrontRoute';
 import {ForgotPassword,ResetPassword} from './PasswordRecovery';
-import {passwordResetEnabled} from '../passwordReset';
-import {checkoutVerificationEnabled} from '../checkoutVerification';
+import {useAccountCapabilities} from '../accountCapabilities';
 import CheckoutEmailVerification from '../components/CheckoutEmailVerification';
 
 const ClientOrders = lazy(() => import('./ClientOrders'));
@@ -45,43 +44,78 @@ const ClientBilling = lazy(() => import('./ClientBilling'));
 const ClientChat = lazy(() => import('./ClientChat'));
 const ClientTrips = lazy(() => import('./ClientTrips'));
 
+function registrationSubmitText(message: string, t: (key: string) => string) {
+  const closed = t('account.registration_closed');
+  const retry = t('account.connect_retry');
+  if (message === closed || message === retry) return message;
+  if (/failed to fetch|network error|networkerror|\b502\b|\b504\b/i.test(message)) return retry;
+  if (isMaintenanceError(message) || /RELEASE_MAINTENANCE|ACCOUNT_UNAVAILABLE/i.test(message)) return closed;
+  return message;
+}
+
+function AccountStatusCard({kind, onRetry}: {kind: 'closed' | 'offline'; onRetry?: () => void}) {
+  const {t} = useI18n();
+  return <section className="account-unavailable-card" role="status">
+    <p>{t(kind === 'closed' ? 'account.registration_closed' : 'account.connect_retry')}</p>
+    {kind === 'offline' && <Button type="primary" onClick={onRetry}>{t('account.retry')}</Button>}
+  </section>;
+}
+
 export function AccountForm({ afterLogin, checkout = false }: { afterLogin: () => void; checkout?: boolean }) {
   const { t } = useI18n();
   const { login } = useUserRole();
+  const capabilities = useAccountCapabilities();
+  const [edgeClosed, setEdgeClosed] = useState(false);
+  const registrationReportedOpen = capabilities.status === 'ready' && capabilities.capabilities.registrationOpen;
+  const registrationOpen = !edgeClosed && registrationReportedOpen;
+  useEffect(() => { if (registrationReportedOpen) setEdgeClosed(false); }, [capabilities.revision, registrationReportedOpen]);
+  const passwordResetAvailable = capabilities.status === 'ready' && capabilities.capabilities.passwordResetAvailable;
   const [mode, setMode] = useState('register');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const effectiveMode = registrationOpen ? mode : 'login';
   async function submit(values: { username: string; password: string; email: string }) {
     setBusy(true); setError('');
     try {
-      if (mode === 'register') {
+      if (effectiveMode === 'register') {
         const account = { username: values.username, password: values.password, email: values.email };
         storeAuthSession(await (checkout ? api.auth.register(account) : api.registerAccount(account)));
       }
       else await login(values.username, values.password);
       afterLogin();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) {
+      const message = (e as Error).message;
+      if (effectiveMode === 'register') {
+        const text = registrationSubmitText(message, t);
+        if (text === t('account.registration_closed')) setEdgeClosed(true);
+        setError(text);
+      } else setError(message);
+    } finally { setBusy(false); }
   }
-  return <section className="account-form"><h2>{mode === 'register' ? t('store.create_account') : t('store.signin')}</h2>
-    <Segmented block value={mode} options={[{value:'register',label:t('store.register')},{value:'login',label:t('store.login')}]} onChange={v => { setMode(String(v)); setError(''); }} />
-    {error && <Alert type="error" message={error} />}
-    <Form key={mode} layout="vertical" onFinish={submit} requiredMark={false}>
+  return <section className="account-form"><h2>{effectiveMode === 'register' ? t('store.create_account') : t('store.signin')}</h2>
+    {capabilities.status === 'unavailable' && <AccountStatusCard kind="offline" onRetry={capabilities.retry} />}
+    {!registrationOpen && capabilities.status !== 'unavailable' && capabilities.status !== 'loading' && <AccountStatusCard kind="closed" />}
+    {registrationOpen && <Segmented block value={mode} options={[{value:'register',label:t('store.register')},{value:'login',label:t('store.login')}]} onChange={v => { setMode(String(v)); setError(''); }} />}
+    {error && !edgeClosed && <Alert type="error" message={error} />}
+    {registrationOpen || capabilities.status === 'loading' || effectiveMode === 'login' ? <Form key={effectiveMode} layout="vertical" onFinish={submit} requiredMark={false}>
       <Form.Item label={t('store.username')} name="username" rules={[{ required: true, message: t('store.username_required') },
-        ...(mode === 'register' ? [{ pattern: /^[a-zA-Z0-9_]{3,40}$/, message: t('store.username_rule') }] : [])]}>
+        ...(effectiveMode === 'register' ? [{ pattern: /^[a-zA-Z0-9_]{3,40}$/, message: t('store.username_rule') }] : [])]}>
         <Input autoComplete="username" size="large" /></Form.Item>
-      {mode === 'register' && <Form.Item label={t('store.email')} name="email" rules={[{ required: true, type: 'email', message: t('store.email_required') }]}>
+      {effectiveMode === 'register' && <Form.Item label={t('store.email')} name="email" rules={[{ required: true, type: 'email', message: t('store.email_required') }]}>
         <Input type="email" autoComplete="email" size="large" /></Form.Item>}
       <Form.Item label={t('store.password')} name="password" rules={[{ required: true, message: t('store.password_required') },
-        ...(mode === 'register' ? [{ min: 8, max: 72, message: t('store.password_rule') }] : [])]}>
-        <Input.Password autoComplete={mode === 'register' ? 'new-password' : 'current-password'} size="large" /></Form.Item>
-      <Button type="primary" htmlType="submit" block size="large" loading={busy}>{mode === 'register' ? t('store.register_continue') : t('store.login_continue')}</Button>{mode==='login'&&passwordResetEnabled()&&<Link className="recovery-secondary" to="/forgot-password">{t('password_reset.forgot')}</Link>}
-    </Form>
+        ...(effectiveMode === 'register' ? [{ min: 8, max: 72, message: t('store.password_rule') }] : [])]}>
+        <Input.Password autoComplete={effectiveMode === 'register' ? 'new-password' : 'current-password'} size="large" /></Form.Item>
+      <Button type="primary" htmlType="submit" block size="large" loading={busy}>{effectiveMode === 'register' ? t('store.register_continue') : t('store.login_continue')}</Button>{effectiveMode==='login'&&passwordResetAvailable&&<Link className="recovery-secondary" to="/forgot-password">{t('password_reset.forgot')}</Link>}
+    </Form> : null}
   </section>;
 }
 
 export function EmailVerification({refresh}: {refresh:()=>Promise<void>}) {
   const { t } = useI18n();
   const { user } = useUserRole();
+  const capabilities = useAccountCapabilities();
+  const emailVerificationRequired = capabilities.status === 'ready' && capabilities.capabilities.emailVerificationRequired;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -93,7 +127,7 @@ export function EmailVerification({refresh}: {refresh:()=>Promise<void>}) {
   }
   if (user?.emailVerified) return <Alert type="success" message={t('store.verified')} showIcon />;
   return <section className="verification"><h2><MailOutlined />  {t('store.verification')}</h2><p>{user?.email}</p>
-    <p className="muted">{t(checkoutVerificationEnabled()?'checkout_verification.reason':'store.verification_hint')}</p>
+    <p className="muted">{t(emailVerificationRequired?'checkout_verification.reason':'store.verification_hint')}</p>
     {notice && <Alert type="success" message={notice} />}{error && <Alert type="error" message={error} />}
     <Form layout="vertical" onFinish={({ code }) => void run(async () => {
       await storefrontApi.verify(code);
@@ -112,6 +146,8 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   const text = (value: Record<string,string>) => localizedContent(value,locale);
   const money = (value: number,currency='JPY') => formatMoney(value,currency,locale);
   const { user, isAuthenticated, isCustomer, logout, loading:authLoading } = useUserRole();
+  const accountCapabilities = useAccountCapabilities();
+  const emailVerificationRequired = accountCapabilities.status === 'ready' && accountCapabilities.capabilities.emailVerificationRequired;
   const navigate = useNavigate();
   const location = useLocation();
   const showBrowseContext = !matchPath('/account', location.pathname) && !matchPath('/login', location.pathname);
@@ -294,7 +330,7 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
       {!needsCart&&cartNotices}
       {!maintenance&&<Suspense fallback={<Spin />}><Routes>
         <Route index element={<Navigate to={{pathname:'/products',search:location.search}} replace/>} /><Route path="products" element={<PublicProductCatalog onNavigation={setShoppingCategories} query={search} products={products} quantities={cart.items} onAdd={addRecommendation} canBuy={canBuyRecommendation} onSales={receiveSales} purchasePending={!tripsReady||authLoading} autoPaused={(navigationDeviceType==='mobile'&&navigationOpen)||tripPickerOpen||!!detail||!!quantityProduct||cartConfirmationOpen}/>}/><Route path="trips" element={storefrontFeatures.trips?(tripsReady||quietTripFailure?bookable:tripsLoading?<Spin/>:null):<Navigate to={hiddenTripDestination(location.search)} replace/>}/><Route path="client/trips" element={storefrontFeatures.trips?<ClientTrips node={node}/>:<Navigate to={hiddenTripDestination(location.search)} replace/>}/><Route path="cart" element={basket} />
-        <Route path="checkout" element={<div className="checkout-layout">{visibleReceipt&&quantity===0 ? <section className="order-success"><CheckCircleOutlined /><h1>{t('store.submitted')}</h1><p>{t('store.order_number',{id:visibleReceipt.orderId})} · {money(visibleReceipt.total,visibleReceipt.currency)}</p><Tag color="gold">{t('store.pending')}</Tag><div className="action-row"><Link to="/client/orders"><Button type="primary">{t('store.view_order')}</Button></Link><Link to="/"><Button>{t('store.continue')}</Button></Link></div></section> : <>{basket}{quantity > 0 && <section className="checkout-account">{!isAuthenticated ? <AccountForm checkout afterLogin={() => {}} /> : !user?.roles.includes('CUSTOMER') ? <Alert type="warning" message={t('store.customer_only')} action={<Button onClick={() => void logout()}>{t('store.switch_account')}</Button>} /> : <><h2>{t('store.confirm')}</h2><p>{user.name} · {user.email}</p>{!user.emailVerified && (checkoutVerificationEnabled()?<CheckoutEmailVerification key={user.email+'-'+verificationRefresh} email={user.email} onVerified={()=>setVerificationRefresh(value=>value+1)}/>:<><Alert type="info" message={t('store.unverified_hint')} /><Link to="/account">{t('store.verify')}</Link></>)}<CheckoutAddress key={sessionIdentity} userId={user.id} identity={sessionIdentity} onReady={(identity,ready)=>{if(currentIdentity.current===identity)setAddressReady(ready?identity:undefined);}}/><Button type="primary" size="large" block loading={busy} disabled={invalidCart||addressReady!==sessionIdentity||(checkoutVerificationEnabled()&&!user.emailVerified)} onClick={() => void checkout()}>{t('store.submit')} · {totalText}</Button></>}</section>}</>}</div>} />
+        <Route path="checkout" element={<div className="checkout-layout">{visibleReceipt&&quantity===0 ? <section className="order-success"><CheckCircleOutlined /><h1>{t('store.submitted')}</h1><p>{t('store.order_number',{id:visibleReceipt.orderId})} · {money(visibleReceipt.total,visibleReceipt.currency)}</p><Tag color="gold">{t('store.pending')}</Tag><div className="action-row"><Link to="/client/orders"><Button type="primary">{t('store.view_order')}</Button></Link><Link to="/"><Button>{t('store.continue')}</Button></Link></div></section> : <>{basket}{quantity > 0 && <section className="checkout-account">{!isAuthenticated ? <AccountForm checkout afterLogin={() => {}} /> : !user?.roles.includes('CUSTOMER') ? <Alert type="warning" message={t('store.customer_only')} action={<Button onClick={() => void logout()}>{t('store.switch_account')}</Button>} /> : <><h2>{t('store.confirm')}</h2><p>{user.name} · {user.email}</p>{!user.emailVerified && (emailVerificationRequired?<CheckoutEmailVerification key={user.email+'-'+verificationRefresh} email={user.email} onVerified={()=>setVerificationRefresh(value=>value+1)}/>:<><Alert type="info" message={t('store.unverified_hint')} /><Link to="/account">{t('store.verify')}</Link></>)}<CheckoutAddress key={sessionIdentity} userId={user.id} identity={sessionIdentity} onReady={(identity,ready)=>{if(currentIdentity.current===identity)setAddressReady(ready?identity:undefined);}}/><Button type="primary" size="large" block loading={busy} disabled={invalidCart||addressReady!==sessionIdentity||(emailVerificationRequired&&!user.emailVerified)} onClick={() => void checkout()}>{t('store.submit')} · {totalText}</Button></>}</section>}</>}</div>} />
         <Route path="forgot-password" element={<ForgotPassword/>}/><Route path="reset-password" element={<ResetPassword token={passwordResetToken}/>}/><Route path="login" element={isAuthenticated ? <Navigate to="/account" replace /> : <AccountForm afterLogin={() => navigate('/account')} />} />
         <Route path="account" element={isAuthenticated ? <section className="account-page">
           <header className="account-heading"><div><h1>{t('store.account')}</h1><p>{user?.name}</p></div>

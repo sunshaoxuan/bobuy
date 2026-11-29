@@ -15,6 +15,16 @@ spring:
           uri: lb://core-service
           predicates:
             - Path=/api/auth/register,/api/auth/register-account,/api/auth/email/resend,/api/auth/email/verify
+        # Capabilities and password recovery use Core's encrypted Mail Settings.
+        # Existing CD does not publish this file; operators publish this data item separately.
+        - id: account-capabilities-route
+          uri: lb://core-service
+          predicates:
+            - Path=/api/auth/capabilities
+        - id: password-reset-route
+          uri: lb://core-service
+          predicates:
+            - Path=/api/auth/forgot-password,/api/auth/reset-password
         - id: auth-route
           uri: lb://auth-service
           predicates:
