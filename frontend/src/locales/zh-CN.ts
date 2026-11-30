@@ -2,6 +2,8 @@ import type { Dictionary } from './types';
 import experience from './experience.zh-CN.json';
 
 const messages: Dictionary = {
+  "store.cart_saved_device": "此设备还保存有商品。可以导入在线购物车，或保留当前在线购物车。",
+  "store.cart_import_device": "导入已保存商品",
 "products.archive_failed":"商品档案加载失败，请重试。",
 "products.archive_loading":"正在加载商品",
 "products.archive_navigation":"商品分页",

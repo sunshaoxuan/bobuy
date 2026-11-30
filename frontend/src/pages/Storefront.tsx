@@ -4,16 +4,17 @@ import {productFactText} from '../productFactText';
 import {ConsumerDetail} from '../components/ConsumerDetail';
 import SellingPrice from '../components/SellingPrice';
 import {liveReservationQuote} from '../components/ReservationAdd';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Badge, Button, Drawer, Empty, Form, Input, InputNumber, Modal, Segmented, Spin, Tag } from 'antd';
 import { ArrowLeftOutlined, ArrowRightOutlined, CalendarOutlined, CheckCircleOutlined, CloseOutlined, DeleteOutlined,
   LogoutOutlined, MailOutlined, MenuOutlined, MinusOutlined, PlusOutlined, SearchOutlined, ShoppingCartOutlined, ShopOutlined, UserOutlined } from '@ant-design/icons';
 import { Link, matchPath, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { api, recommendationApi, storefrontApi, type StoreProduct, type StoreTrip } from '../api';
+import { api, liveCartApi, recommendationApi, storefrontApi, type LiveCartLine, type StoreProduct, type StoreTrip } from '../api';
 import { getStoredAccessToken, storeAuthSession } from '../authStorage';
 import { useUserRole } from '../context/UserRoleContext';
-import {cartScope,changeQuantity,emptyCart,readDraft,withCartLock,type Cart} from '../cart';
+import {cartScope,changeQuantity,type Cart,type CartQuote} from '../cart';
 import {useCartDraft} from '../useCartDraft';
+import {useStoreLiveCart} from '../useStoreLiveCart';
 import {useReadRecovery} from '../hooks/useReadRecovery';
 import {isRecoverableReadError} from '../readRecovery';
 import CheckoutAddress from './CheckoutAddress';
@@ -172,9 +173,12 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   const needsNodeNames=showBrowseContext&&(node!==undefined||navigationOpen);
   const [privateNodes,setPrivateNodes]=useState<{userId?:number;ids:number[]}>({ids:[]});
   const scope=authLoading?null:cartScope(isAuthenticated?user?.id:undefined);
-  const draft=useCartDraft(scope),cart=draft.cart;
+  const draft=useCartDraft(scope);
+  const deviceCart=draft.cart;
   const setCart=(change:(prior:Cart)=>Cart)=>{void draft.update(change);};
   const sessionIdentity=JSON.stringify([scope,getStoredAccessToken(),isAuthenticated]);
+  const signedInCart=Boolean(scope&&isAuthenticated&&isCustomer);
+  const live=useStoreLiveCart(signedInCart?sessionIdentity:undefined,location.pathname);
   const currentIdentity=useRef(sessionIdentity);currentIdentity.current=sessionIdentity;
   const submitTicket=useRef<{identity:string;revision:string;requestId:string}|null>(null);
   if(submitTicket.current?.identity!==sessionIdentity)submitTicket.current=null;
@@ -182,6 +186,25 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   const [trips, setTrips] = useState<StoreTrip[]>([]);
   const [activeTrips, setActiveTrips] = useState<StoreTrip[]>([]);
   const [products, setProducts] = useState<StoreProduct[]>([]);
+  const trip=trips.find(value=>value.id===deviceCart.tripId);
+  const liveCart=live.carts.find(value=>value.merchantId===(trip?.merchantId??node));
+  const ordinaryLines=liveCart?.openLines.filter(line=>line.productId&&!line.originalRequest)??[];
+  const requestId=useMemo(()=>crypto.randomUUID(),[sessionIdentity,liveCart?.id,liveCart?.version,trip?.id]);
+  const quoteScope=JSON.stringify([sessionIdentity,liveCart?.id,liveCart?.version]);
+  const [reviewedQuotes,setReviewedQuotes]=useState<{scope:string;quotes:Record<string,CartQuote>}>();
+  const visibleReview=reviewedQuotes?.scope===quoteScope?reviewedQuotes.quotes:{};
+  const liveItems:Record<string,number>={};
+  const liveQuotes:Record<string,CartQuote>={};
+  for(const line of ordinaryLines){
+    const id=line.productId!;
+    liveItems[id]=(liveItems[id]??0)+line.quantity;
+    const sale=products.find(product=>product.id===id);
+    if(visibleReview[id])liveQuotes[id]=visibleReview[id];
+    else if(line.unitPrice!==null)liveQuotes[id]={price:line.unitPrice,currency:line.currency,revision:sale?.price===line.unitPrice?sale.priceRevision??0:0,
+      token:sale?.price===line.unitPrice&&sale.currency===line.currency?sale.priceToken:undefined};
+  }
+  const cart:Cart=signedInCart?{tripId:deviceCart.tripId,requestId,items:liveItems,quotes:liveQuotes,currency:ordinaryLines[0]?.currency??'JPY'}:deviceCart;
+  const savedDeviceItems=signedInCart&&Object.keys(deviceCart.items).length>0;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const search=new URLSearchParams(location.search).get('query')??'';
@@ -231,7 +254,6 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   },[user?.id,isCustomer,isAuthenticated,authLoading,navigationOpen,location.pathname]);
   useEffect(() => {setDetail(undefined);setQuantityProduct(undefined);setTripPicker(false);},[location.pathname,node]);
   useEffect(()=>{if(draft.ready&&tripsReady&&cart.tripId===null&&!draft.conflict&&!draft.guestPending){const preferred=trips.find(value=>node===undefined||value.merchantId===node);if(preferred)setCart(prior=>({...prior,tripId:preferred.id,requestId:crypto.randomUUID()}));}},[draft.ready,tripsReady,cart.tripId,scope,draft.conflict,draft.guestPending]);
-  const trip = trips.find(t => t.id === cart.tripId);
   const scopedTrips = trips.filter(value=>node===undefined||value.merchantId===node);
   const tripPickerAvailable = scopedTrips.length > 0;
   const tripPickerOpen = tripPickerAvailable && tripPicker;
@@ -240,18 +262,29 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   const cartEntries = Object.entries(cart.items);
   const quantity = cartEntries.reduce((sum, [, value]) => sum + value, 0);
   const displayedQuantity=quantity+requestQuantity;
-  const canBookProduct=(product:StoreProduct)=>draft.ready&&!draft.conflict&&!draft.guestPending&&!authLoading&&tripsReady&&liveReservationQuote(product)&&trips.some(journey=>journey.merchantId===product.merchantId);
+  const canBookProduct=(product:StoreProduct)=>draft.ready&&!draft.conflict&&!draft.guestPending&&!authLoading&&(!signedInCart||live.ready&&!live.busy)&&tripsReady&&liveReservationQuote(product)&&trips.some(journey=>journey.merchantId===product.merchantId);
   const canBuyRecommendation=(product:StoreProduct)=>canBookProduct(product)&&product.recommendationReady===true;
-  const total = cartEntries.reduce((sum,[id,qty])=>sum+(cart.quotes?.[id]?.price??products.find(p=>p.id===id)?.price??0)*qty,0);
-  const totalKnown=cartEntries.every(([id])=>Number.isFinite(cart.quotes?.[id]?.price)||products.some(value=>value.id===id));
+  const displayedLines:{id:string;count:number;line?:LiveCartLine}[]=signedInCart
+    ?ordinaryLines.map(line=>({id:line.productId!,count:line.quantity,line}))
+    :cartEntries.map(([id,count])=>({id,count}));
+  const displayedPrice=(id:string,line?:LiveCartLine)=>visibleReview[id]?.price??line?.unitPrice??cart.quotes?.[id]?.price??products.find(p=>p.id===id)?.price;
+  const total = displayedLines.reduce((sum,{id,count,line})=>sum+(displayedPrice(id,line)??0)*count,0);
+  const totalKnown=displayedLines.every(({id,line})=>Number.isFinite(displayedPrice(id,line)));
   const totalText=totalKnown?money(total,cart.currency):t(cartPricesReady?'rec.not_stated':'browse.sales_pending');
-  const invalidCart = !draft.ready || draft.conflict || draft.guestPending || !tripsReady || needsCart&&!cartPricesReady || !trip || cartEntries.some(([id]) => !products.some(p => p.id === id && p.merchantId === trip.merchantId && (p.currency??'JPY')===(cart.currency??'JPY') && (!p.priceToken||cart.quotes?.[id]?.token===p.priceToken) && (!(p.priceRevision??0)||(cart.quotes?.[id]?.revision===p.priceRevision&&cart.quotes?.[id]?.price===p.price&&cart.quotes?.[id]?.currency===p.currency))));
-  function change(id:string,value:number){const product=products.find(p=>p.id===id);if(!product&&value>0)return;
+  const invalidCart = !draft.ready || draft.conflict || draft.guestPending || (signedInCart&&(!live.ready||live.busy||!liveCart)) || !tripsReady || needsCart&&!cartPricesReady || !trip || displayedLines.some(({id,line})=>!products.some(p=>p.id===id&&displayedPrice(id,line)===p.price)) || cartEntries.some(([id,count]) => count>99 || !products.some(p => p.id === id && p.merchantId === trip.merchantId && (p.currency??'JPY')===(cart.currency??'JPY') && (!p.priceToken||cart.quotes?.[id]?.token===p.priceToken) && (!(p.priceRevision??0)||(cart.quotes?.[id]?.revision===p.priceRevision&&cart.quotes?.[id]?.price===p.price&&cart.quotes?.[id]?.currency===p.currency))));
+  function change(id:string,value:number,line?:LiveCartLine){const product=products.find(p=>p.id===id);if(!product&&value>0)return;
+    if(signedInCart){
+      const target=line??ordinaryLines.find(row=>row.productId===id);
+      if(liveCart&&target)void live.mutate(()=>value<=0?liveCartApi.remove(liveCart.id,target.id,liveCart.version):liveCartApi.change(liveCart.id,target.id,value,liveCart.version));
+      else if(value>0)void live.mutate(()=>liveCartApi.add(id,liveCart?.version??0,value));
+      setReceipt(undefined);return;
+    }
     setCart(prior=>{const next=changeQuantity(prior,id,value);if(next===prior)return prior;if(value>0&&prior.items[id]&&prior.quotes?.[id]&&JSON.stringify(prior.quotes[id])!==JSON.stringify({price:product!.price,currency:product!.currency??'JPY',revision:product!.priceRevision??0,token:product!.priceToken}))throw Error('pricing.quote_changed');if(value>0&&Object.keys(prior.items).length&&(product!.currency??'JPY')!==(prior.currency??'JPY'))throw Error('sale.mixed_currency');const quotes={...prior.quotes};if(value<=0)delete quotes[id];else quotes[id]={price:product!.price,currency:product!.currency??'JPY',revision:product!.priceRevision??0,token:product!.priceToken};return {...next,currency:product?.currency??prior.currency??'JPY',quotes};});setReceipt(undefined);
   }
   function addRecommendation(product:StoreProduct){
     if(!canBuyRecommendation(product))return;
     if(product.merchantId!==trip?.merchantId){setTripPicker(tripPickerAvailable);return;}
+    if(signedInCart){void live.mutate(()=>liveCartApi.add(product.id,liveCart?.version??0));setReceipt(undefined);return;}
     setCart(prior=>{if(Object.keys(prior.items).length&&(prior.currency??'JPY')!==(product.currency??'JPY'))return prior;
       if(prior.items[product.id]&&prior.quotes?.[product.id]&&JSON.stringify(prior.quotes[product.id])!==JSON.stringify({price:product.price,currency:product.currency??'JPY',revision:product.priceRevision??0,token:product.priceToken}))throw Error('pricing.quote_changed');
       const next=changeQuantity(prior,product.id,(prior.items[product.id]??0)+1);
@@ -260,9 +293,13 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   function configureQuantity(product: StoreProduct) {
     if(!canBookProduct(product))return;
     if (product.merchantId !== trip?.merchantId) { setDetail(undefined); setTripPicker(tripPickerAvailable); return; }
-    setDraftQuantity(cart.items[product.id] || 1); setQuantityProduct(product); setDetail(undefined);
+    setDraftQuantity((signedInCart?ordinaryLines.find(line=>line.productId===product.id)?.quantity:cart.items[product.id]) || 1); setQuantityProduct(product); setDetail(undefined);
   }
   function choose(next: StoreTrip, after?:()=>void) {
+    if(signedInCart){
+      if(savedDeviceItems&&deviceCart.tripId&&deviceCart.tripId!==next.id){setError(t('store.cart_saved_device'));return;}
+      setCart(prior=>({...prior,tripId:next.id}));after?.();return;
+    }
     const apply = () => {setCart(prior => ({ ...prior, tripId: next.id, requestId: crypto.randomUUID(), items: trip?.merchantId === next.merchantId ? prior.items : {}, quotes:trip?.merchantId === next.merchantId?prior.quotes:{},currency:trip?.merchantId === next.merchantId?prior.currency:undefined }));after?.();};
     if (quantity && trip?.merchantId !== next.merchantId) {setCartConfirmationOpen(true);Modal.confirm({ title: t('store.change_merchant_confirm'), okText: t('store.change_merchant'), cancelText: t('store.keep_cart'), onOk: apply,afterClose:()=>setCartConfirmationOpen(false) });}
     else apply();
@@ -274,40 +311,54 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
     if(nextTrip&&nextTrip.id!==cart.tripId)choose(nextTrip,apply);else apply();
   }
   async function checkout() {
-    if(!scope||!trip||invalidCart||!quantity||!isAuthenticated||!isCustomer||addressReady!==sessionIdentity||submitTicket.current)return;
-    const ticket={identity:sessionIdentity,revision:draft.revision,requestId:cart.requestId},accessToken=getStoredAccessToken();submitTicket.current=ticket;setBusy(true);setError('');
-    const payload={requestId:cart.requestId,tripId:trip.id,currency:cart.currency??'JPY',items:cartEntries.map(([productId,qty])=>({productId,quantity:qty,priceRevision:cart.quotes?.[productId]?.revision,currency:cart.quotes?.[productId]?.currency,priceToken:cart.quotes?.[productId]?.token}))};
+    if(!scope||!trip||!liveCart||invalidCart||!quantity||!isAuthenticated||!isCustomer||addressReady!==sessionIdentity||submitTicket.current)return;
+    const ticket={identity:sessionIdentity,revision:String(liveCart.version),requestId:cart.requestId},accessToken=getStoredAccessToken();submitTicket.current=ticket;setBusy(true);setError('');
+    const payload={requestId:cart.requestId,tripId:trip.id,currency:cart.currency??'JPY',liveCart:{id:liveCart.id,version:liveCart.version},items:cartEntries.map(([productId,qty])=>({productId,quantity:qty,priceRevision:cart.quotes?.[productId]?.revision,currency:cart.quotes?.[productId]?.currency,priceToken:cart.quotes?.[productId]?.token}))};
     const current=()=>contextLife.current&&currentIdentity.current===ticket.identity&&submitTicket.current===ticket&&getStoredAccessToken()===accessToken;
     try{
-      const valid=await withCartLock(()=>current()&&readDraft(scope).revision===ticket.revision);if(!valid){await draft.update(prior=>prior);throw Error('store.cart_conflict');}
       if(!current())return;
       const result=await storefrontApi.checkout(payload);
       if(!current())return;
       setReceipt({...result,identity:ticket.identity});
-      await draft.update(prior=>prior.requestId===ticket.requestId?{...emptyCart(),tripId:payload.tripId}:prior);
-    }catch(e){if(current()){setError(t((e as Error).message));setCartPriceAttempt(value=>value+1);}}
+      await live.refresh();
+    }catch(e){if(current()){setError(t((e as Error).message));setCartPriceAttempt(value=>value+1);void live.refresh();}}
     finally{if(current()){submitTicket.current=null;setBusy(false);}}
   }
-  function stepper(product: StoreProduct, count: number) {
-    return <div className="quantity-control"><Button icon={count === 1 ? <DeleteOutlined /> : <MinusOutlined />} aria-label={t('store.decrease',{name:text(product.name)})} onClick={() => change(product.id, count - 1)} />
-      <output aria-label={t('store.product_quantity',{name:text(product.name)})}>{count}</output><Button icon={<PlusOutlined />} disabled={count >= 99} aria-label={t('store.increase',{name:text(product.name)})} onClick={() => change(product.id, count + 1)} /></div>;
+  function stepper(product: StoreProduct, count: number,line?:LiveCartLine) {
+    return <div className="quantity-control"><Button disabled={live.busy||busy} icon={count === 1 ? <DeleteOutlined /> : <MinusOutlined />} aria-label={t('store.decrease',{name:text(product.name)})} onClick={() => change(product.id, count - 1,line)} />
+      <output aria-label={t('store.product_quantity',{name:text(product.name)})}>{count}</output><Button icon={<PlusOutlined />} disabled={count >= 99||live.busy||busy} aria-label={t('store.increase',{name:text(product.name)})} onClick={() => change(product.id, count + 1,line)} /></div>;
   }
   function image(product: StoreProduct) {
     return product.images[0] ? <img src={product.images[0]} alt={text(product.name)} loading="lazy" onError={e => { e.currentTarget.style.display = 'none'; }} /> : <ShopOutlined aria-label={t('store.no_image')} />;
   }
+  async function importDeviceCart(){
+    if(!trip||!savedDeviceItems||!live.ready)return;
+    const items=deviceCart.items;
+    if(await live.mutate(()=>liveCartApi.importDraft({merchantId:trip.merchantId,expectedVersion:liveCart?.version??0,items}))){
+      await draft.update(prior=>prior.requestId===deviceCart.requestId?{...prior,items:{},quotes:{}}:prior);
+    }
+  }
+  function reviewPrices(){
+    const quotes=Object.fromEntries(products.filter(p=>cart.items[p.id]&&(p.currency??'JPY')===(cart.currency??'JPY')).map(p=>[p.id,{price:p.price,currency:p.currency??'JPY',revision:p.priceRevision??0,token:p.priceToken}]));
+    if(signedInCart)setReviewedQuotes({scope:quoteScope,quotes});
+    else setCart(prior=>({...prior,requestId:crypto.randomUUID(),quotes}));
+  }
   const cartNotices=<>
+    {live.error&&<Alert type="warning" message={live.error} action={<Button onClick={()=>void live.refresh()}>{t('store.cart_reload')}</Button>}/>}
+    {savedDeviceItems&&!draft.guestPending&&<Alert className="basket-device-draft" type="info" message={t('store.cart_saved_device')} action={<div className="action-row"><Button disabled={!trip||!live.ready||live.busy} onClick={()=>void importDeviceCart()}>{t('store.cart_import_device')}</Button><Button onClick={()=>setCart(prior=>({...prior,items:{},quotes:{}}))}>{t('store.cart_keep_account')}</Button></div>}/>}
     {draft.error&&<Alert type="warning" message={t(draft.error)} action={draft.conflict?<div className="action-row"><Button onClick={draft.reload}>{t('store.cart_reload')}</Button>{draft.error==='store.cart_storage_invalid'?<Button onClick={()=>void draft.reset()}>{t('store.cart_reset')}</Button>:<Button onClick={()=>void draft.update(prior=>({...prior}),{replaceConflict:true})}>{t('store.cart_keep_local')}</Button>}</div>:undefined}/>}
     {draft.guestPending&&<Alert type="info" message={t('store.cart_guest_choice')} description={<><p>{t('store.cart_guest_counts',{guest:Object.values(draft.guestCart?.items??{}).reduce((n,q)=>n+q,0),own:quantity})}</p><div className="action-row"><Button onClick={()=>void draft.resolveGuest('own')}>{t('store.cart_keep_account')}</Button><Button onClick={()=>void draft.resolveGuest('guest')}>{t('store.cart_use_guest')}</Button><Button onClick={()=>void draft.resolveGuest('merge')}>{t('store.cart_merge')}</Button></div></>}/>}
     {visibleReceipt&&quantity>0&&<Alert type="success" message={t('checkout.submitted_kept')} description={<Link to="/client/orders">{t('store.order_number',{id:visibleReceipt.orderId})}</Link>}/>}
   </>;
-  const basket = <section className="basket">{cartNotices}<div className="section-heading"><h1>{t('store.cart')} <small>{t('store.item_count',{count:displayedQuantity})}</small></h1><Link to="/">{t('store.continue')} <ArrowRightOutlined /></Link></div><TextPurchaseRequest key={sessionIdentity} merchantId={trip?.merchantId??node} enabled={isAuthenticated&&isCustomer} onQuantityChange={setRequestQuantity}/>
+  const basket = <section className="basket">{cartNotices}<div className="section-heading"><h1>{t('store.cart')} <small>{t('store.item_count',{count:displayedQuantity})}</small></h1><Link to="/">{t('store.continue')} <ArrowRightOutlined /></Link></div><TextPurchaseRequest key={sessionIdentity} merchantId={trip?.merchantId??node} enabled={isAuthenticated&&isCustomer} onQuantityChange={setRequestQuantity} sharedCart={liveCart} sharedReady={signedInCart?live.ready&&!live.busy:undefined} onCartChanged={signedInCart?live.accept:undefined} onCartRefresh={signedInCart?live.refresh:undefined}/>
     {displayedQuantity === 0 ? <Empty description={t('store.cart_empty')}><Link to="/"><Button type="primary">{t('store.browse')}</Button></Link></Empty> : quantity>0 ? <>
       {trip && <div className="basket-trip"><CalendarOutlined /><div><strong>{trip.deliveryArea}</strong><p>{trip.deliveryDate} · {merchantName(trip)}</p></div></div>}
-      {invalidCart && <Alert type="warning" message={t(!cartPricesReady||!tripsReady?'browse.sales_pending':'store.cart_invalid')} action={<Button disabled={!cartPricesReady||!tripsReady} onClick={()=>{setCart(prior=>({...prior,requestId:crypto.randomUUID(),quotes:Object.fromEntries(products.filter(p=>prior.items[p.id]&&(p.currency??'JPY')===(prior.currency??'JPY')).map(p=>[p.id,{price:p.price,currency:p.currency??'JPY',revision:p.priceRevision??0,token:p.priceToken}]))}));}}>{t('sale.refresh_cart')}</Button>}/>}
-      <div className="basket-lines">{cartEntries.map(([id, qty]) => {
+      {invalidCart && <Alert type="warning" message={t(!cartPricesReady||!tripsReady?'browse.sales_pending':'store.cart_invalid')} action={<Button disabled={!cartPricesReady||!tripsReady} onClick={reviewPrices}>{t('sale.refresh_cart')}</Button>}/>}
+      <div className="basket-lines">{displayedLines.map(({id,count:qty,line}) => {
         const product = products.find(p => p.id === id);
-        return product ? <article className="basket-line" key={id}><div className="basket-photo">{image(product)}</div><div><h2>{text(product.name)}</h2><p>{money(cart.quotes?.[id]?.price??product.price,product.currency)} / {productFactText(product.saleUnit,locale)}</p>{stepper(product, qty)}</div><strong>{money((cart.quotes?.[id]?.price??product.price)*qty,product.currency)}</strong></article> :
-          <article key={id} className="basket-line"><span>{t(cartPricesReady?'store.unavailable':'browse.sales_pending')}</span><Button icon={<DeleteOutlined />} onClick={() => change(id, 0)}>{t('store.remove')}</Button></article>;
+        const amount=displayedPrice(id,line);
+        return product&&amount!==undefined ? <article className="basket-line" key={line?.id??id}><div className="basket-photo">{image(product)}</div><div><h2>{text(product.name)}</h2><p>{money(amount,product.currency)} / {productFactText(product.saleUnit,locale)}</p>{stepper(product, qty,line)}</div><strong>{money(amount*qty,product.currency)}</strong></article> :
+          <article key={line?.id??id} className="basket-line"><span>{t(cartPricesReady?'store.unavailable':'browse.sales_pending')}</span><Button disabled={live.busy||busy} icon={<DeleteOutlined />} onClick={() => change(id, 0,line)}>{t('store.remove')}</Button></article>;
       })}</div>
       <div className="basket-total"><span>{t('store.total')} <small>{cart.currency??'JPY'}</small></span><strong>{totalText}</strong></div>
       <p className="muted">{t('store.payment_hint')}</p>

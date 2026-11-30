@@ -36,6 +36,11 @@ public class CustomerCartController {
         return service.addCustomer(input, authentication);
     }
 
+    @PostMapping("/import-draft")
+    public LiveCartModels.Cart importDraft(@RequestBody LiveCartModels.ImportDraft input, Authentication authentication) {
+        return service.importCustomerDraft(input, authentication);
+    }
+
     @PatchMapping("/{cartId}/lines/{lineId}")
     public LiveCartModels.Cart change(@PathVariable long cartId, @PathVariable long lineId,
                                       @RequestBody LiveCartModels.ChangeLine input, Authentication authentication) {

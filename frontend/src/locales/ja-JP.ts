@@ -2,6 +2,8 @@ import type { Dictionary } from './types';
 import experience from './experience.ja-JP.json';
 
 const messages: Dictionary = {
+  "store.cart_saved_device": "この端末に保存済みの商品があります。オンラインのカートに取り込むか、現在のカートをそのまま使えます。",
+  "store.cart_import_device": "保存済みの商品を取り込む",
 "products.archive_failed":"商品台帳を読み込めませんでした。",
 "products.archive_loading":"商品を読み込み中",
 "products.archive_navigation":"商品のページ",

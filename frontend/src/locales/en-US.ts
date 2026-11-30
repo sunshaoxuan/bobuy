@@ -1589,6 +1589,8 @@ const messages: Dictionary = {
   "store.cart_limit": "A cart can contain up to 50 different products.",
   "store.cart_merge_conflict": "These carts have different trips, currencies, prices or quantities above the limit. Choose one cart.",
   "store.cart_reload": "Use saved cart",
+  "store.cart_saved_device": "This device has saved items. Import them into your online cart or keep your online cart as it is.",
+  "store.cart_import_device": "Import saved items",
   "store.cart_keep_local": "Keep this selection",
   "store.cart_reset": "Reset saved cart",
   "store.cart_guest_choice": "Choose which cart to use for this account.",

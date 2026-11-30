@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -92,6 +91,7 @@ public class LiveCartService {
         Product product = cartProduct(input == null ? null : input.productId());
         long cartId = ensureCart(customerId, Objects.requireNonNull(product.getMerchantId()));
         lock(cartId);
+        if (input.expectedVersion() != null) version(cartId, input.expectedVersion());
         LiveCartModels.Line existing = visibleOpen(cartId, product.getId()).stream().findFirst().orElse(null);
         if (existing != null) {
             int next = existing.quantity + quantity;
@@ -107,6 +107,66 @@ public class LiveCartService {
         }
         bump(cartId);
         return view(cartId, true);
+    }
+
+    @Transactional
+    public LiveCartModels.Cart importCustomerDraft(LiveCartModels.ImportDraft input, Authentication authentication) {
+        long customerId = customer(authentication);
+        if (input == null || input.items() == null || input.items().isEmpty() || input.items().size() > 50) {
+            throw LiveCartException.invalid("CART_LINE_LIMIT");
+        }
+        long cartId = ensureCart(customerId, input.merchantId());
+        lock(cartId);
+        version(cartId, input.expectedVersion());
+        boolean changed = false;
+        for (var entry : new java.util.TreeMap<>(input.items()).entrySet()) {
+            var product = cartProduct(entry.getKey());
+            if (!Objects.equals(product.getMerchantId(), input.merchantId())) throw LiveCartException.forbidden();
+            int imported = quantity(entry.getValue(), false);
+            var lines = visibleOpen(cartId, product.getId());
+            int difference = imported - lines.stream().mapToInt(line -> line.quantity).sum();
+            if (difference <= 0) continue;
+            if (lines.isEmpty()) {
+                requireRoom(cartId, 1);
+                var quote = reference(product);
+                long lineId = insertLine(cartId, product.getId(), imported, quote.price(), quote.currency(), "REFERENCE", true, "CUSTOMER");
+                event(cartId, lineId, customerId, "CUSTOMER", "ADDED", null, imported, null, quote.price(), null);
+            } else {
+                var line = lines.get(0);
+                int next = line.quantity + difference;
+                db.sql("update bb_live_cart_line set quantity=?, version=version+1, updated_at=? where id=?")
+                    .params(next, timestamp(clock.now()), line.id).update();
+                event(cartId, line.id, customerId, "CUSTOMER", "QUANTITY_CHANGED", line.quantity, next, line.unitPrice, line.unitPrice, null);
+            }
+            changed = true;
+        }
+        if (changed) bump(cartId);
+        return view(cartId, true);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void consumeStorefrontOrder(long cartId, long expectedVersion, long customerId, long merchantId,
+                                       Map<String, Integer> requested) {
+        boolean owned = db.sql("select count(*) from bb_live_cart where id=? and customer_id=? and merchant_id=?")
+            .params(cartId, customerId, merchantId).query(Integer.class).single() > 0;
+        if (!owned) throw LiveCartException.forbidden();
+        lock(cartId);
+        version(cartId, expectedVersion);
+        var lines = db.sql("""
+            select * from bb_live_cart_line where cart_id=? and settlement_id is null
+                and visible_to_customer and added_by<>'TEXT_CUSTOMER'
+            """).param(cartId).query(this::map).list();
+        Map<String, Integer> stored = new LinkedHashMap<>();
+        for (var line : lines) stored.merge(line.productId, line.quantity, Integer::sum);
+        if (!stored.equals(requested)) throw LiveCartException.conflict("CART_VERSION_CONFLICT");
+        for (var line : lines) {
+            event(cartId, line.id, customerId, "CUSTOMER", "STOREFRONT_CHECKOUT", line.quantity, null, line.unitPrice, null, null);
+        }
+        db.sql("""
+            delete from bb_live_cart_line where cart_id=? and settlement_id is null
+                and visible_to_customer and added_by<>'TEXT_CUSTOMER'
+            """).param(cartId).update();
+        bump(cartId);
     }
 
     @Transactional
@@ -292,20 +352,15 @@ public class LiveCartService {
         return view(cartId, false);
     }
 
-    private long ensureCart(long customerId, long merchantId) {
+    long ensureCart(long customerId, long merchantId) {
         users.findById(merchantId).filter(user -> user.getRoles().stream().anyMatch(role -> role.name().equals("AGENT")))
             .orElseThrow(() -> LiveCartException.invalid("CART_MERCHANT_INVALID"));
         Long existing = db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?")
             .params(customerId, merchantId).query(Long.class).optional().orElse(null);
         if (existing != null) return existing;
         Instant now = clock.now();
-        try {
-            db.sql("insert into bb_live_cart(customer_id,merchant_id,created_at,updated_at,last_activity_at) values(?,?,?,?,?)")
-                .params(customerId, merchantId, timestamp(now), timestamp(now), timestamp(now)).update();
-        } catch (DataIntegrityViolationException conflict) {
-            return db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?")
-                .params(customerId, merchantId).query(Long.class).single();
-        }
+        db.sql("insert into bb_live_cart(customer_id,merchant_id,created_at,updated_at,last_activity_at) values(?,?,?,?,?) on conflict do nothing")
+            .params(customerId, merchantId, timestamp(now), timestamp(now), timestamp(now)).update();
         return db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?").params(customerId, merchantId).query(Long.class).single();
     }
 

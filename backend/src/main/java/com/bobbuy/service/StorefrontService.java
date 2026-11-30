@@ -1,6 +1,7 @@
 package com.bobbuy.service;
 
 import com.bobbuy.api.response.*;
+import com.bobbuy.livecart.LiveCartService;
 import com.bobbuy.model.*;
 import com.bobbuy.repository.*;
 import jakarta.validation.Valid;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StorefrontService {
     @org.springframework.beans.factory.annotation.Autowired private OrderWriteCoordinator orderWriters;
+    @org.springframework.beans.factory.annotation.Autowired private LiveCartService liveCart;
     private final UserRepository users;
     private final TripRepository trips;
     private final ProductRepository products;
@@ -199,6 +201,9 @@ public class StorefrontService {
         order.setId(nextId());
         BigDecimal total = BigDecimal.ZERO;
         var quantities=quantities(request.items());
+        if (request.liveCart() != null) {
+            liveCart.consumeStorefrontOrder(request.liveCart().id(), request.liveCart().version(), user.getId(), trip.getAgentId(), quantities);
+        }
         Map<String,Product> lockedProducts=new LinkedHashMap<>();
         for (String productId:quantities.keySet()) {
             Product product = products.lockById(productId)
@@ -303,7 +308,10 @@ public class StorefrontService {
     public record Item(@NotBlank @Size(max = 255) String productId, @Min(1) @Max(99) int quantity,@PositiveOrZero Long priceRevision,@Pattern(regexp="[A-Z]{3}") String currency,@Size(max=64) String priceToken) {
         public Item(String productId,int quantity){this(productId,quantity,null,null,null);}
     }
-    public record Checkout(@NotNull UUID requestId, @NotNull Long tripId, @NotEmpty @Size(max = 50) List<@NotNull @Valid Item> items,@Pattern(regexp="[A-Z]{3}") String currency) {
+    public record LiveCartRevision(@Positive long id, @PositiveOrZero long version) {}
+    public record Checkout(@NotNull UUID requestId, @NotNull Long tripId, @NotEmpty @Size(max = 50) List<@NotNull @Valid Item> items,
+                           @Pattern(regexp="[A-Z]{3}") String currency, @Valid LiveCartRevision liveCart) {
+        public Checkout(UUID requestId,Long tripId,List<Item> items,String currency){this(requestId,tripId,items,currency,null);}
         public Checkout(UUID requestId,Long tripId,List<Item> items){this(requestId,tripId,items,"JPY");}
     }
     public record CheckoutResult(Long orderId, double total, String status, boolean emailVerified, boolean merchantApproved,String currency) {}

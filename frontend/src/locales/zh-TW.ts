@@ -1,6 +1,8 @@
 import type { Dictionary } from './types';
 
 const messages: Dictionary = {
+  "store.cart_saved_device": "此裝置還儲存有商品。可匯入線上購物車，或保留目前的線上購物車。",
+  "store.cart_import_device": "匯入已儲存商品",
 "products.archive_failed":"商品檔案載入失敗，請重試。",
 "products.archive_loading":"正在載入商品",
 "products.archive_navigation":"商品分頁",
