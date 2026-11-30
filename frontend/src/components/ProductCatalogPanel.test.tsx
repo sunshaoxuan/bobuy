@@ -68,6 +68,18 @@ it('requires a successful preview again after bulk JSON correction',async()=>{
  fireEvent.change(input,{target:{value:'invalid'}});fireEvent.click(screen.getByRole('button',{name:/preview/i}));
  await waitFor(()=>expect(screen.getByRole('button',{name:/confirm and save/i})).toBeDisabled());expect(mock.save).not.toHaveBeenCalled();
 });
+it('previews translation-only changes in every language and saves with one confirmation',async()=>{
+ const translated={...value,description:{'en-US':'Verified English description','ja-JP':'商品説明'}};
+ mock.preview.mockResolvedValue([{value:translated,changes:[],warnings:[],translationOnly:true}]);
+ render(<I18nProvider><ProductCatalogPanel entries={[]} onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);
+ fireEvent.click(screen.getByRole('button',{name:/review and complete/i}));
+ fireEvent.change(await screen.findByRole('textbox',{name:/json/i}),{target:{value:JSON.stringify([translated])}});
+ fireEvent.click(screen.getByRole('button',{name:/preview/i}));
+ await screen.findByText(/Verified English description/);
+ expect(screen.queryByRole('checkbox',{name:/reviewed/i})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:/confirm and save/i}));
+ await waitFor(()=>expect(mock.save).toHaveBeenCalledWith([translated]));
+});
 it('keeps draft values across tabs and requires explicit discard on close',async()=>{
  const choose=vi.fn();render(<I18nProvider><ProductCatalogPanel entries={[]} id="p1" onChoose={choose} onSaved={vi.fn()}/></I18nProvider>);
  await screen.findByDisplayValue('000123');fireEvent.change(screen.getByLabelText('Brand'),{target:{value:'Draft brand'}});

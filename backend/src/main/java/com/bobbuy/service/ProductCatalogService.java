@@ -28,7 +28,9 @@ public class ProductCatalogService {
   }
  }
  public record Profile(Input value,boolean canonical,List<Long> sourceItemIds,String recoveryId) {public Profile(Input value,boolean canonical,List<Long> sourceItemIds){this(value,canonical,sourceItemIds,null);}}
- public record Proposal(Input value,List<String> changes,List<String> warnings) {}
+ public record Proposal(Input value,List<String> changes,List<String> warnings,boolean translationOnly) {
+  public Proposal(Input value,List<String> changes,List<String> warnings){this(value,changes,warnings,false);}
+ }
  public record AuditSource(Long itemId,Long postId,long postVersion,boolean published,String title,String name,String itemNumber,String specification,
   java.math.BigDecimal referencePrice,java.math.BigDecimal originalPrice,java.math.BigDecimal discountAmount,
   java.time.LocalDate offerStart,java.time.LocalDate offerEnd,ReferenceOfferContext context,
@@ -149,7 +151,27 @@ public class ProductCatalogService {
    if(!userProvided)try{var uri=java.net.URI.create(picture.getSourceUrl());if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null||uri.getRawQuery()!=null||uri.getRawFragment()!=null||picture.getSourceUrl().length()>2048)throw new IllegalArgumentException();}catch(Exception e){throw invalid("master.image_source");}
   }
  }
- @Transactional(readOnly=true) public List<Proposal> preview(List<Input> values){if(values==null||values.isEmpty()||values.size()>500)throw invalid("master.invalid");var ids=new HashSet<String>();return values.stream().map(value->{if(value==null||value.productId()==null||value.productId().isBlank()||!ids.add(value.productId()))throw invalid("master.invalid");var p=owned(value.productId(),false);if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");validate(value,p);validateOwnedImages(value.gallery(),p,true);return new Proposal(value,List.of("master.canonical_save"),List.of());}).toList();}
+ private boolean translationOnly(Input current,Input value){
+  var translated=new Input(current.productId(),current.version(),value.name(),value.description(),current.itemNumber(),
+   current.brand(),value.specification(),current.model(),current.packaging(),current.categoryIds(),current.supplierId(),
+   current.gallery(),current.translationsReviewed(),current.defaultImageSourceUrl(),current.managementNote());
+  return current.translationsReviewed()&&translated.equals(value)&&!current.equals(value)
+   &&text(current.name(),"ja-JP").equals(text(value.name(),"ja-JP"))
+   &&text(current.description(),"ja-JP").equals(text(value.description(),"ja-JP"))
+   &&text(current.specification(),"ja-JP").equals(text(value.specification(),"ja-JP"));
+ }
+ @Transactional(readOnly=true) public List<Proposal> preview(List<Input> values){
+  if(values==null||values.isEmpty()||values.size()>500)throw invalid("master.invalid");
+  var ids=new HashSet<String>();
+  return values.stream().map(value->{
+   if(value==null||value.productId()==null||value.productId().isBlank()||!ids.add(value.productId()))throw invalid("master.invalid");
+   var p=owned(value.productId(),false);
+   if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");
+   validate(value,p);
+   validateOwnedImages(value.gallery(),p,true);
+   return new Proposal(value,List.of("master.canonical_save"),List.of(),translationOnly(input(p),value));
+  }).toList();
+ }
  @Transactional public List<Profile> save(List<Input> values,boolean reviewed){
   if(!reviewed)throw invalid("master.review_required");return saveValidated(values,null,null);
  }
