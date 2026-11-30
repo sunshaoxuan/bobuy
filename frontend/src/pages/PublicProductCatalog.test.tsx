@@ -3,7 +3,7 @@ import {useEffect} from 'react';
 import {MemoryRouter,useNavigate} from 'react-router-dom';
 import {I18nProvider,useI18n} from '../i18n';
 import {CatalogSection,catalogText} from './PublicProductCatalog';
-import {browsePage,productCard,productDetail,saleFixture} from '../test/browseFixtures';
+import {browsePage,occurrence,productCard,productDetail,saleFixture} from '../test/browseFixtures';
 const mocks=vi.hoisted(()=>({productOverview:vi.fn(),productShelf:vi.fn(),productBrowse:vi.fn(),productDetail:vi.fn(),productSales:vi.fn(),publicAssignments:vi.fn()}));
 vi.mock('../api',async()=>{const {viewportReply}=await import('../test/browseFixtures');return {storefrontApi:new Proxy(mocks,{get(target,key){if(['productBrowse','productOverview','productShelf'].includes(String(key)))return async(q:any)=>viewportReply(await (target as any)[key](q),q);return Reflect.get(target,key);}}),productMarkerApi:mocks};});
 const props={products:[],quantities:{},onAdd:vi.fn(),canBuy:()=>false};
@@ -13,6 +13,16 @@ it('renders the reviewed current introduction without replacing historical offer
  const item={...productDetail(),introduction:{'en-US':'Current source-backed product introduction'}};
  mocks.productDetail.mockResolvedValue({item,markers:[],revision:'current-introduction'});mount('/products?sort=rating-desc&product=p');
  const dialog=within(await screen.findByRole('dialog'));expect(await dialog.findByText('Current source-backed product introduction')).toBeInTheDocument();expect(dialog.queryByText('Full description')).not.toBeInTheDocument();
+});
+it('shows the current master specification alongside a shorter offer unit',async()=>{
+ const masterSpec='400g × 2 / Made with Hokkaido-grown adzuki beans';
+ const facts={...occurrence(1,1,'p').item,itemNumber:'ITEM',referencePrice:300,priceUnit:'400g × 2'};
+ const item={...productDetail(),specification:{'en-US':masterSpec},referenceOffers:[{postId:1,facts}]};
+ mocks.productDetail.mockResolvedValue({item,markers:[],revision:'master-spec'});
+ mount('/products?product=p');
+ const dialog=within(await screen.findByRole('dialog'));
+ expect(await dialog.findByText(masterSpec)).toHaveAttribute('lang','en-US');
+ expect(await dialog.findByText(/400g × 2$/, {selector:'.consumer-reference-unit'})).toBeInTheDocument();
 });
 it('opens catalog card metadata through the same scoped detail without enabling management or purchase actions',async()=>{
  const onEdit=vi.fn(),view=mount('/products?node=1&category=keep',{canEdit:()=>true,onEdit});await screen.findByRole('heading',{name:'Product'});

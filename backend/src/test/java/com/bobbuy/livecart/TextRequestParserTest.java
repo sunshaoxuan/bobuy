@@ -31,6 +31,25 @@ class TextRequestParserTest {
     }
 
     @Test
+    void englishListConnectorsAreAllowedOnlyBetweenVerbatimItems() {
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
+            [{"fragment":"two bags of apples","name":"apples","quantity":2},
+             {"fragment":"yellow kiwis","name":"kiwis","quantity":1},
+             {"fragment":"one case of milk","name":"milk","quantity":1},
+             {"fragment":"some snacks","name":"snacks","quantity":1}]
+            """));
+        String list = "two bags of apples, yellow kiwis, one case of milk";
+        assertThat(TextRequestParser.parse(list + ", AND some snacks", true, llm, json))
+            .extracting(TextRequestParser.Item::fragment)
+            .containsExactly("two bags of apples", "yellow kiwis", "one case of milk", "some snacks");
+        for (String invalid : new String[]{list + " and not some snacks", list + " or some snacks",
+                list + "and some snacks", list + ", some snacks and", "and " + list + ", some snacks"}) {
+            assertThatThrownBy(() -> TextRequestParser.parse(invalid, true, llm, json))
+                .isInstanceOf(LiveCartException.class).hasMessage("CART_REQUEST_RECOGNITION_FAILED");
+        }
+    }
+
+    @Test
     void exactFragmentsAndSemanticHintsAreKept() {
         when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
             [{"fragment":"黄心猕猴桃两箱","name":"黄心猕猴桃","quantity":2,"unit":"箱","quantityConfirmed":true,"hints":["猕猴桃","kiwi"]},
