@@ -14,6 +14,10 @@ public class ProductCatalogController {
  @GetMapping("/audit") public ApiResponse<?> audit(){return ApiResponse.success(service.audit());}
  @PostMapping("/preview") public ApiResponse<?> preview(@RequestBody Batch input){return ApiResponse.success(service.preview(input.rows()));}
  @PutMapping public ApiResponse<?> save(@RequestBody Batch input){return ApiResponse.success(service.save(input.rows(),input.reviewed()));}
+ public record ManagementNoteInput(String previousNote,String note){}
+ @PutMapping("/{id}/management-note") public ApiResponse<?> saveManagementNote(@PathVariable String id,@RequestBody ManagementNoteInput input){
+  return ApiResponse.success(service.saveManagementNote(id,input.previousNote(),input.note()));
+ }
  public record Restore(String checkpointId,long version,boolean reviewed){}
  @PostMapping("/{id}/restore") public ApiResponse<?> restore(@PathVariable String id,@RequestBody Restore input){return ApiResponse.success(service.restore(id,input.checkpointId(),input.version(),input.reviewed()));}
  @PostMapping(value="/{id}/images",consumes=org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)

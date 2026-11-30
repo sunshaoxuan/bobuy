@@ -1206,6 +1206,7 @@ export const productCatalogApi={
  audit:()=>storeGet<unknown[]>('/api/merchant/product-catalog/audit'),
  restore:(id:string,checkpointId:string,version:number)=>postJson<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string},object>('/api/merchant/product-catalog/'+encodeURIComponent(id)+'/restore',{checkpointId,version,reviewed:true}),
  get:(id:string)=>storeGet<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string}>('/api/merchant/product-catalog/'+encodeURIComponent(id)),
+ saveManagementNote:(id:string,previousNote:string|null,note:string)=>putJson<{managementNote:string|null},object>('/api/merchant/product-catalog/'+encodeURIComponent(id)+'/management-note',{previousNote,note}),
  proposals:()=>storeGet<CatalogProposal[]>('/api/merchant/product-catalog'),
  preview:(rows:CatalogInput[])=>postJson<CatalogProposal[],object>('/api/merchant/product-catalog/preview',{rows,reviewed:false}),
  save:(rows:CatalogInput[])=>putJson<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string}[],object>('/api/merchant/product-catalog',{rows,reviewed:true}),
