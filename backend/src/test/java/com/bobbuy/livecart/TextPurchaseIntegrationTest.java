@@ -124,7 +124,7 @@ class TextPurchaseIntegrationTest {
     void failedRecognitionWritesNothingAndTheBuyerCanTargetACartOrOrder() throws Exception {
         UUID failed = UUID.randomUUID();
         mvc.perform(post("/api/cart/text-requests").header("Authorization", "Bearer " + customerToken)
-                .contentType(MediaType.APPLICATION_JSON).content(body(failed, "草莓", true, 0, AGENT, null)))
+                .contentType(MediaType.APPLICATION_JSON).content(body(failed, "草莓", true, 0L, AGENT, null)))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CART_REQUEST_RECOGNITION_FAILED"));
         assertThat(jdbc.queryForObject("select count(*) from bb_live_cart", Integer.class)).isZero();
 
@@ -145,9 +145,13 @@ class TextPurchaseIntegrationTest {
         order.setStatus(OrderStatus.NEW);
         orders.saveAndFlush(order);
         when(llm.generate(any(), isNull(), isNull())).thenReturn(Optional.of("[{\"fragment\":\"草莓\",\"name\":\"草莓\",\"quantity\":1,\"hints\":[]}]"));
+        mvc.perform(post("/api/merchant/live-carts/text-requests")
+                .header("Authorization", "Bearer " + agentToken).contentType(MediaType.APPLICATION_JSON)
+                .content(body(UUID.randomUUID(), "草莓", true, 0L, null, 91021110L)))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CART_VERSION_CONFLICT"));
         JsonNode byOrder = json.readTree(mvc.perform(post("/api/merchant/live-carts/text-requests")
                 .header("Authorization", "Bearer " + agentToken).contentType(MediaType.APPLICATION_JSON)
-                .content(body(UUID.randomUUID(), "草莓", true, byCart.get("cart").get("version").asLong(), null, 91021110L)))
+                .content(body(UUID.randomUUID(), "草莓", true, null, null, 91021110L)))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
         JsonNode placeholder = lineNamed(byOrder.get("cart").get("openLines"), "草莓");
         assertThat(placeholder.get("productId").isNull()).isTrue();
@@ -170,8 +174,9 @@ class TextPurchaseIntegrationTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
-    private static String body(UUID operationId, String text, boolean recognize, long version, Long merchantId, Long orderId) {
-        return "{\"operationId\":\"" + operationId + "\",\"text\":\"" + text + "\",\"recognize\":" + recognize + ",\"expectedVersion\":" + version
+    private static String body(UUID operationId, String text, boolean recognize, Long version, Long merchantId, Long orderId) {
+        return "{\"operationId\":\"" + operationId + "\",\"text\":\"" + text + "\",\"recognize\":" + recognize
+            + (version == null ? "" : ",\"expectedVersion\":" + version)
             + (merchantId == null ? "" : ",\"merchantId\":" + merchantId) + (orderId == null ? "" : ",\"orderId\":" + orderId) + "}";
     }
 

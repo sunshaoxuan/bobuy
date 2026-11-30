@@ -65,7 +65,7 @@ public class TextPurchaseService {
     public TextResult addCustomer(TextRequest request, Authentication authentication) {
         if (request == null || request.merchantId() == null) throw LiveCartException.invalid("CART_MERCHANT_INVALID");
         long customerId = customer(authentication);
-        return add(customerId, request.merchantId(), request, customerId, "CUSTOMER", true, authentication);
+        return add(customerId, request.merchantId(), request, customerId, "CUSTOMER", true, authentication, false);
     }
 
     @Transactional
@@ -73,7 +73,7 @@ public class TextPurchaseService {
         long merchantId = merchant();
         long customerId = db.sql("select customer_id from bb_live_cart where id=? and merchant_id=?").params(cartId, merchantId)
             .query(Long.class).optional().orElseThrow(LiveCartException::forbidden);
-        return add(customerId, merchantId, request, merchantId, "AGENT", false, null);
+        return add(customerId, merchantId, request, merchantId, "AGENT", false, null, false);
     }
 
     @Transactional
@@ -84,7 +84,7 @@ public class TextPurchaseService {
         }
         long customerId = request.customerId() != null ? request.customerId() : customerFromOrder(request.orderId(), merchantId);
         users.findById(customerId).orElseThrow(() -> LiveCartException.invalid("CART_CUSTOMER_NOT_FOUND"));
-        return add(customerId, merchantId, request, merchantId, "AGENT", false, null);
+        return add(customerId, merchantId, request, merchantId, "AGENT", false, null, request.orderId() != null);
     }
 
     @Transactional
@@ -131,7 +131,8 @@ public class TextPurchaseService {
         return carts.customerCart(cartId, authentication);
     }
 
-    private TextResult add(long customerId, long merchantId, TextRequest request, long actor, String role, boolean customerView, Authentication authentication) {
+    private TextResult add(long customerId, long merchantId, TextRequest request, long actor, String role,
+                           boolean customerView, Authentication authentication, boolean orderAppend) {
         if (request == null || request.operationId() == null) throw LiveCartException.invalid("CART_OPERATION_ID_REQUIRED");
         String hash = hash(customerId, merchantId, request.recognize(), request.text());
         var replay = replay(customerId, merchantId, request.operationId());
@@ -147,7 +148,10 @@ public class TextPurchaseService {
             if (!hash.equals(replay[1])) throw LiveCartException.conflict("CART_IDEMPOTENCY_MISMATCH");
             return new TextResult(UUID.fromString(replay[0]), view(cartId, customerView, authentication), true, List.of());
         }
-        version(cartId, request.expectedVersion() == null ? 0 : request.expectedVersion());
+        // The order form does not display a cart revision. An append takes the current state under this lock.
+        if (!orderAppend || request.expectedVersion() != null) {
+            version(cartId, request.expectedVersion() == null ? 0 : request.expectedVersion());
+        }
         List<CatalogMatcher.ProductView> catalog = catalog(merchantId);
         Map<String, Existing> existing = existing(cartId, catalog);
         int openCount = db.sql("select count(*) from bb_live_cart_line where cart_id=? and settlement_id is null").param(cartId).query(Integer.class).single();
