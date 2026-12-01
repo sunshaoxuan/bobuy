@@ -35,9 +35,11 @@ create table bb_memory_outbox (
     through_message_id bigint not null,
     message_count integer not null check (message_count > 0),
     due_at timestamptz not null,
-    state varchar(16) not null default 'PENDING' check (state in ('PENDING','LEASED','RETRY','DONE','CANCELLED')),
+    generation bigint not null,
+    state varchar(16) not null default 'PENDING' check (state in ('PENDING','LEASED','RETRY','DONE','FAILED','CANCELLED')),
     stable_batch_key varchar(128) not null unique,
     lease_until timestamptz,
+    claim_token uuid,
     attempt_count integer not null default 0,
     next_attempt_at timestamptz not null default now(),
     last_error_code varchar(64),
@@ -50,10 +52,11 @@ create table bb_memory_user_control (
     buyer_id bigint primary key references bb_user(id),
     generation bigint not null default 0,
     writes_blocked boolean not null default false,
-    delete_state varchar(24) not null default 'ACTIVE' check (delete_state in ('ACTIVE','DELETE_PENDING','DELETED','DELETE_RETRY')),
+    delete_state varchar(24) not null default 'ACTIVE' check (delete_state in ('ACTIVE','DELETE_PENDING','VERIFY_PENDING','DELETED','DELETE_RETRY','UNAVAILABLE')),
     delete_attempt_count integer not null default 0,
     delete_next_attempt_at timestamptz,
     account_delete_requested boolean not null default false,
+    delete_confirmation_count integer not null default 0,
     updated_at timestamptz not null default now()
 );
 

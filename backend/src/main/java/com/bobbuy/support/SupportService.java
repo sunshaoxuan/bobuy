@@ -4,6 +4,7 @@ import com.bobbuy.api.response.ApiException;
 import com.bobbuy.api.response.ErrorCode;
 import com.bobbuy.memory.MemoryService;
 import com.bobbuy.repository.OrderHeaderRepository;
+import com.bobbuy.service.ChatRealtimePublisher;
 import com.bobbuy.security.CustomerIdentityResolver;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -12,10 +13,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Transactional support-inbox boundary. Message bodies are never put on STOMP. */
 @Service
@@ -23,13 +25,18 @@ public class SupportService {
     private final JdbcTemplate db;
     private final CustomerIdentityResolver identities;
     private final OrderHeaderRepository orders;
-    private final SimpMessagingTemplate realtime;
+    private final ChatRealtimePublisher realtime;
     private final MemoryService memories;
 
     public SupportService(JdbcTemplate db, CustomerIdentityResolver identities, OrderHeaderRepository orders,
-                          SimpMessagingTemplate realtime, MemoryService memories) {
+                          ChatRealtimePublisher realtime, MemoryService memories,
+                          @org.springframework.beans.factory.annotation.Value("${bobbuy.mem0.write-batch-size:10}") int batchSize,
+                          @org.springframework.beans.factory.annotation.Value("${bobbuy.mem0.write-batch-window-min:30}") long batchWindowMinutes) {
         this.db = db; this.identities = identities; this.orders = orders; this.realtime = realtime; this.memories = memories;
+        this.batchSize=Math.max(1,batchSize); this.batchWindowMinutes=Math.max(1,batchWindowMinutes);
     }
+    private final int batchSize;
+    private final long batchWindowMinutes;
 
     @Transactional
     public Conversation mine(Authentication auth) {
@@ -84,7 +91,7 @@ public class SupportService {
         db.update("update bb_support_conversation set last_message_at=now(),buyer_unread=buyer_unread+?,support_unread=support_unread+? where id=?",
             buyer ? 0 : 1, buyer ? 1 : 0, conversationId);
         appendOutbox(c, id);
-        realtime.convertAndSend("/topic/support/" + conversationId,
+        afterCommit("/topic/support/" + conversationId,
             Map.of("type", "MESSAGE_CREATED", "conversationId", conversationId, "messageId", id));
         return read(auth, conversationId, id - 1).messages().get(0);
     }
@@ -94,10 +101,10 @@ public class SupportService {
         Conversation c = authorizeAndLock(auth, conversationId);
         Long max = db.queryForObject("select max(id) from bb_support_message where conversation_id=? and id<=?", Long.class, conversationId, throughId);
         if (max == null) return c;
-        if (isBuyer(auth)) db.update("update bb_support_conversation set buyer_read_message_id=greatest(coalesce(buyer_read_message_id,0),?),buyer_unread=(select count(*) from bb_support_message where conversation_id=? and sender_type='SUPPORT' and id>?) where id=?", max, conversationId, max, conversationId);
-        else db.update("update bb_support_conversation set support_read_message_id=greatest(coalesce(support_read_message_id,0),?),support_unread=(select count(*) from bb_support_message where conversation_id=? and sender_type='BUYER' and id>?) where id=?", max, conversationId, max, conversationId);
+        if (isBuyer(auth)) db.update("update bb_support_conversation set buyer_read_message_id=greatest(coalesce(buyer_read_message_id,0),?),buyer_unread=(select count(*) from bb_support_message where conversation_id=? and sender_type='SUPPORT' and id>greatest(coalesce(buyer_read_message_id,0),?)) where id=?", max, conversationId, max, conversationId);
+        else db.update("update bb_support_conversation set support_read_message_id=greatest(coalesce(support_read_message_id,0),?),support_unread=(select count(*) from bb_support_message where conversation_id=? and sender_type='BUYER' and id>greatest(coalesce(support_read_message_id,0),?)) where id=?", max, conversationId, max, conversationId);
         db.update("update bb_support_message set read_by_peer_at=coalesce(read_by_peer_at,now()) where conversation_id=? and id<=? and sender_type=?", conversationId, max, isBuyer(auth) ? "SUPPORT" : "BUYER");
-        realtime.convertAndSend("/topic/support/" + conversationId, Map.of("type","READ_UPDATED","conversationId",conversationId,"throughId",max));
+        afterCommit("/topic/support/" + conversationId, Map.of("type","READ_UPDATED","conversationId",conversationId,"throughId",max));
         return find(conversationId);
     }
 
@@ -118,16 +125,22 @@ public class SupportService {
              where o.conversation_id=? and o.state='PENDING' and o.generation=u.generation and not u.writes_blocked
              order by o.id desc limit 1 for update
             """, (r,n) -> new long[]{r.getLong(1),r.getLong(2)}, c.id()).stream().findFirst();
-        if (pending.isPresent() && pending.get()[1] < 10) {
+        if (pending.isPresent() && pending.get()[1] < batchSize) {
             int count = (int)pending.get()[1] + 1;
-            db.update("update bb_memory_outbox set through_message_id=?,message_count=?,due_at=case when ?=10 then now() else due_at end where id=?", messageId,count,count,pending.get()[0]);
+            db.update("update bb_memory_outbox set through_message_id=?,message_count=?,due_at=case when ?>=? then now() else now()+make_interval(mins => ?) end where id=?", messageId,count,count,batchSize,batchWindowMinutes,pending.get()[0]);
             return;
         }
         db.update("""
             insert into bb_memory_outbox(conversation_id,buyer_id,generation,from_message_id,through_message_id,message_count,due_at,stable_batch_key)
-            select ?,?,generation,?,?,1,now()+interval '30 minutes',concat('support-',?,'-',?,'-g',generation)
+            select ?,?,generation,?,?,1,now()+make_interval(mins => ?),concat('support-',?,'-',?,'-g',generation)
               from bb_memory_user_control where buyer_id=? and not writes_blocked
-            """, c.id(),c.buyerId(),messageId,messageId,c.id(),messageId,c.buyerId());
+            """, c.id(),c.buyerId(),messageId,messageId,batchWindowMinutes,c.id(),messageId,c.buyerId());
+    }
+
+    private void afterCommit(String destination,Object event) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit(){ realtime.publish(destination,event); }
+        });
     }
 
     private Conversation authorize(Authentication auth, long id) {
