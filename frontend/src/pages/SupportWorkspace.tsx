@@ -25,7 +25,7 @@ export default function SupportWorkspace(){
   supportApi.memories(selectedId).then(value=>{if(request===memoryRequest.current&&selectedId===selected?.id)setFacts(value);}).catch(()=>{if(request===memoryRequest.current&&selectedId===selected?.id)setMemoryError(true);});
   return()=>{memoryRequest.current++;};
  },[selectedId]);
- const thread=useMemo(()=>selected?<SupportThread conversation={selected} onChanged={updateConversation}/>:<Empty description={t('support.choose')}/>,[selected?.id,updateConversation,t]);
+ const thread=useMemo(()=>selected?<SupportThread conversation={selected} viewer="SUPPORT" onChanged={updateConversation}/>:<Empty description={t('support.choose')}/>,[selected?.id,updateConversation,t]);
  return <div className="support-workspace">
   <header>
    <h1>{t('support.workspace')}</h1>

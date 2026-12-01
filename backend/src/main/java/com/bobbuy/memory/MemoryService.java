@@ -11,6 +11,8 @@ public interface MemoryService {
     void write(long buyerId, long conversationId, String stableBatchKey, List<String> buyerPreferences, List<String> necessarySupportContext);
     void deleteUser(long buyerId);
     boolean healthy();
+    /** Whether a real business request may currently be attempted without consuming queued work. */
+    default boolean permitsRequest() { return true; }
     static String externalUserId(long buyerId) { return "bobuy_" + buyerId; }
     static Map<String,Object> userFilter(long buyerId) { return Map.of("user_id", externalUserId(buyerId)); }
 }

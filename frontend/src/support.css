@@ -20,6 +20,12 @@
   line-height: 18px;
 }
 
+.support-receipt {
+  display: block;
+  color: #595959;
+  font-size: 12px;
+}
+
 .support-composer .ant-btn-primary:disabled {
   color: #595959;
   background: #f2f1ef;

@@ -14,6 +14,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** Transactional support-inbox boundary. Message bodies are never put on STOMP. */
 @Service
 public class SupportService {
+    private static final Logger log = LoggerFactory.getLogger(SupportService.class);
     private final JdbcTemplate db;
     private final CustomerIdentityResolver identities;
     private final OrderHeaderRepository orders;
@@ -106,10 +109,12 @@ public class SupportService {
     public Conversation markRead(Authentication auth, long conversationId, long throughId) {
         Conversation c = authorizeAndLock(auth, conversationId);
         Long max = db.queryForObject("select max(id) from bb_support_message where conversation_id=? and id<=?", Long.class, conversationId, throughId);
-        if (max == null) return c;
-        if (isBuyer(auth)) db.update("update bb_support_conversation set buyer_read_message_id=greatest(coalesce(buyer_read_message_id,0),?),buyer_unread=(select count(*) from bb_support_message where conversation_id=? and sender_type='SUPPORT' and id>greatest(coalesce(buyer_read_message_id,0),?)) where id=?", max, conversationId, max, conversationId);
+        boolean buyer = isBuyer(auth);
+        Long lastRead = buyer ? c.buyerReadMessageId() : c.supportReadMessageId();
+        if (max == null || (lastRead != null && max <= lastRead)) return c;
+        if (buyer) db.update("update bb_support_conversation set buyer_read_message_id=greatest(coalesce(buyer_read_message_id,0),?),buyer_unread=(select count(*) from bb_support_message where conversation_id=? and sender_type='SUPPORT' and id>greatest(coalesce(buyer_read_message_id,0),?)) where id=?", max, conversationId, max, conversationId);
         else db.update("update bb_support_conversation set support_read_message_id=greatest(coalesce(support_read_message_id,0),?),support_unread=(select count(*) from bb_support_message where conversation_id=? and sender_type='BUYER' and id>greatest(coalesce(support_read_message_id,0),?)) where id=?", max, conversationId, max, conversationId);
-        db.update("update bb_support_message set read_by_peer_at=coalesce(read_by_peer_at,now()) where conversation_id=? and id<=? and sender_type=?", conversationId, max, isBuyer(auth) ? "SUPPORT" : "BUYER");
+        db.update("update bb_support_message set read_by_peer_at=coalesce(read_by_peer_at,now()) where conversation_id=? and id<=? and sender_type=?", conversationId, max, buyer ? "SUPPORT" : "BUYER");
         afterCommit("/topic/support/" + conversationId, Map.of("type","READ_UPDATED","conversationId",conversationId,"throughId",max));
         return find(conversationId);
     }
@@ -151,7 +156,14 @@ public class SupportService {
 
     private void afterCommit(String destination,Object event) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCommit(){ realtime.publish(destination,event); }
+            @Override
+            public void afterCommit() {
+                try {
+                    realtime.publish(destination, event);
+                } catch (RuntimeException failure) {
+                    log.warn("Support notification could not be delivered after commit", failure);
+                }
+            }
         });
     }
 

@@ -48,6 +48,21 @@ describe('SupportThread',()=>{
   await waitFor(()=>expect(supportApi.thread).toHaveBeenNthCalledWith(3,7,2));
   expect(await screen.findByText('message 3')).toBeInTheDocument();
  });
+ it('shows the other party’s read receipt without re-posting the same cursor',async()=>{
+  localStorage.setItem('bobbuy_locale','en-US');
+  const alreadyRead={...conversation,buyerReadMessageId:2};
+  vi.mocked(supportApi.thread)
+   .mockResolvedValueOnce({conversation:alreadyRead,messages:[message(2)],hasMore:false,cursor:2})
+   .mockResolvedValueOnce({conversation:{...alreadyRead,supportReadMessageId:2},messages:[],hasMore:false,cursor:2});
+  render(<I18nProvider><SupportThread conversation={conversation}/></I18nProvider>);
+
+  expect(await screen.findByText('message 2')).toBeInTheDocument();
+  expect(screen.queryByText('Read',{exact:true})).not.toBeInTheDocument();
+  socketOptions?.onMessage();
+
+  expect(await screen.findByText('Read',{exact:true})).toBeInTheDocument();
+  expect(supportApi.read).not.toHaveBeenCalled();
+ });
  it('does not let an old read complete update a newly selected conversation',async()=>{
   const oldRead=deferred<typeof conversation>();
   vi.mocked(supportApi.read).mockReturnValueOnce(oldRead.promise).mockResolvedValue({...conversation,id:8});

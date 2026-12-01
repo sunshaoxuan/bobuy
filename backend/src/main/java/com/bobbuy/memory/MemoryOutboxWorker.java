@@ -24,7 +24,6 @@ public class MemoryOutboxWorker implements SmartLifecycle {
     private final boolean enabled;
     private final AtomicBoolean running = new AtomicBoolean();
     private ScheduledExecutorService scheduler;
-    private volatile long circuitUntil;
 
     public MemoryOutboxWorker(JdbcTemplate db, TransactionTemplate tx, MemoryService memory,
                               PreferenceSanitizer sanitizer, MemoryCoordinator coordinator,
@@ -38,15 +37,14 @@ public class MemoryOutboxWorker implements SmartLifecycle {
     }
 
     public void runOnce() {
-        if (!enabled || System.currentTimeMillis() < circuitUntil) return;
+        if (!enabled || !memory.permitsRequest()) return;
         try {
             MemoryCoordinator.DeleteClaim deletion = tx.execute(ignored -> coordinator.claimDeletion());
             if (deletion != null) processDelete(deletion);
+            if (!memory.permitsRequest()) return;
             Job job = tx.execute(ignored -> claim());
             if (job != null) process(job);
-        } catch (Exception tickFailure) {
-            circuitUntil = System.currentTimeMillis() + 300_000;
-        }
+        } catch (Exception tickFailure) { /* A later scheduled tick may retry local database work. */ }
     }
 
     private void process(Job job) {
@@ -74,8 +72,18 @@ public class MemoryOutboxWorker implements SmartLifecycle {
                 update bb_memory_outbox set state='DONE',completed_at=now(),lease_until=null,claim_token=null
                  where id=? and state='LEASED' and claim_token=?
                 """, job.id(), job.token()));
+        } catch (MemoryCircuitOpenException open) {
+            // Permission was lost between the pre-claim check and dispatch. No HTTP request was sent:
+            // restore the queue exactly and remove the provisional UNKNOWN evidence.
+            tx.executeWithoutResult(ignored -> {
+                db.update("delete from bb_memory_write_attempt where claim_token=? and outcome='UNKNOWN'", job.token());
+                db.update("""
+                    update bb_memory_outbox set state='RETRY',attempt_count=attempt_count-1,
+                           next_attempt_at=now(),lease_until=null,claim_token=null,last_error_code='MEM0_CIRCUIT_OPEN'
+                     where id=? and claim_token=?
+                    """, job.id(), job.token());
+            });
         } catch (Exception failure) {
-            circuitUntil = System.currentTimeMillis() + 300_000;
             tx.executeWithoutResult(ignored -> db.update("""
                 update bb_memory_outbox
                    set state=case when attempt_count>=4 then 'FAILED' else 'RETRY' end,
@@ -148,9 +156,13 @@ public class MemoryOutboxWorker implements SmartLifecycle {
             // Mem0MemoryService performs synchronous DELETE followed by a strict GET.
             memory.deleteUser(claim.buyer());
             coordinator.confirmDelete(claim);
+        } catch (MemoryCircuitOpenException open) {
+            db.update("""
+                update bb_memory_user_control set delete_claim_token=null,delete_lease_until=null
+                 where buyer_id=? and delete_claim_token=? and delete_generation=?
+                """, claim.buyer(), claim.token(), claim.generation());
         } catch (Exception failure) {
             coordinator.failDelete(claim);
-            circuitUntil = System.currentTimeMillis() + 300_000;
         }
     }
 

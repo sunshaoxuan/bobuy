@@ -11,29 +11,34 @@ function formatMoney(locale:string,amount:string,currency:string){
  catch{return `${amount} ${currency}`.trim();}
 }
 
-export default function SupportThread({conversation,orderId,onChanged}:{conversation:SupportConversation;orderId?:number;onChanged?:(value:SupportConversation)=>void}){
+export default function SupportThread({conversation,orderId,onChanged,viewer='BUYER'}:{conversation:SupportConversation;orderId?:number;onChanged?:(value:SupportConversation)=>void;viewer?:'BUYER'|'SUPPORT'}){
  const {t,locale}=useI18n();
  const [messages,setMessages]=useState<SupportMessage[]>([]);
  const [text,setText]=useState('');
  const [error,setError]=useState('');
  const [loading,setLoading]=useState(true);
  const [sending,setSending]=useState(false);
+ const [peerReadId,setPeerReadId]=useState(0);
  const cursor=useRef(0),generation=useRef(0),sendingRef=useRef(false),changedRef=useRef(onChanged);
  changedRef.current=onChanged;
  const merge=useCallback((incoming:SupportMessage[])=>setMessages(old=>[...new Map([...old,...incoming].map(item=>[item.id,item])).values()].sort((a,b)=>a.id-b.id)),[]);
  const sync=useCallback(async(reset=false)=>{
   const run=generation.current;
   let after=reset?0:cursor.current;
+  let viewerReadId=0;
   try{
    while(true){
     const view=await supportApi.thread(conversation.id,after);
     if(run!==generation.current)return;
     merge(view.messages);
+    const peerReceipt=viewer==='BUYER'?view.conversation.supportReadMessageId:view.conversation.buyerReadMessageId;
+    viewerReadId=viewer==='BUYER'?view.conversation.buyerReadMessageId??0:view.conversation.supportReadMessageId??0;
+    if(peerReceipt)setPeerReadId(previous=>Math.max(previous,peerReceipt));
     after=Math.max(after,view.cursor);
     cursor.current=Math.max(cursor.current,after);
     if(!view.hasMore)break;
    }
-   if(after){
+   if(after>viewerReadId){
     const updated=await supportApi.read(conversation.id,after);
     if(run!==generation.current)return;
     changedRef.current?.(updated);
@@ -41,12 +46,13 @@ export default function SupportThread({conversation,orderId,onChanged}:{conversa
    setError('');
   }catch(e){if(run===generation.current)setError((e as Error).message);}
   finally{if(run===generation.current)setLoading(false);}
- },[conversation.id,merge]);
+ },[conversation.id,merge,viewer]);
  useEffect(()=>{
   generation.current++;
   cursor.current=0;
   sendingRef.current=false;
   setMessages([]);
+  setPeerReadId(0);
   setLoading(true);
   setSending(false);
   setError('');
@@ -72,7 +78,7 @@ export default function SupportThread({conversation,orderId,onChanged}:{conversa
  }
  return <section className="support-thread" aria-label={t('support.thread')}>
   {error&&<Alert type="error" message={error} action={<Button onClick={()=>void sync()}>{t('support.retry')}</Button>}/>}
-  {loading?<Spin/>:messages.length===0?<Empty description={t('support.empty')}/>:<div className="support-messages" aria-live="polite">{messages.map(message=><article key={message.id} className={'support-message '+(message.senderType==='BUYER'?'buyer':'agent')}><div>{message.text}</div>{message.order&&<aside className="support-order"><strong>{t('support.order')} {message.order.businessId||'#'+message.order.id}</strong><Tag>{message.order.status}</Tag><span>{formatMoney(locale,message.order.totalAmount,message.order.currency)}</span></aside>}<time dateTime={message.createdAt}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(new Date(message.createdAt))}</time></article>)}</div>}
+  {loading?<Spin/>:messages.length===0?<Empty description={t('support.empty')}/>:<div className="support-messages" aria-live="polite">{messages.map(message=><article key={message.id} className={'support-message '+(message.senderType==='BUYER'?'buyer':'agent')}><div>{message.text}</div>{message.order&&<aside className="support-order"><strong>{t('support.order')} {message.order.businessId||'#'+message.order.id}</strong><Tag>{message.order.status}</Tag><span>{formatMoney(locale,message.order.totalAmount,message.order.currency)}</span></aside>}<time dateTime={message.createdAt}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(new Date(message.createdAt))}</time>{message.senderType===viewer&&message.id<=peerReadId&&<span className="support-receipt">{t('support.message_read')}</span>}</article>)}</div>}
   <div className="support-composer">
    <div className="support-composer-field">
     <Input.TextArea value={text} maxLength={4000} autoSize={{minRows:2,maxRows:6}}
