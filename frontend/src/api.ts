@@ -85,6 +85,33 @@ export type Order = {
     lines: OrderLine[];
 };
 
+export type SupportConversation={id:number;buyerId:number;status:string;lastMessageAt:string;buyerUnread:number;supportUnread:number;buyerReadMessageId:number|null;supportReadMessageId:number|null};
+export type SupportOrderCard={id:number;businessId:string;status:string;totalAmount:string;currency:string};
+export type SupportMessage={id:number;conversationId:number;senderType:'BUYER'|'SUPPORT';senderId:number|null;text:string;order:SupportOrderCard|null;createdAt:string};
+export type SupportThread={conversation:SupportConversation;messages:SupportMessage[];hasMore:boolean;cursor:number};
+export type MemoryFact={id:string;memory:string;createdAt?:string;updatedAt?:string};
+async function apiRequest<T>(url:string,method='GET',body?:unknown):Promise<T>{
+    const response=await authorizedFetch(url,{method,body:body===undefined?undefined:JSON.stringify(body)},{withJsonContentType:body!==undefined,includeCsrfToken:method!=='GET'});
+    if(!response.ok)throw new Error(await parseErrorMessage(response));
+    return parseSuccessPayload<T>(response);
+}
+export const supportApi={
+    mine:()=>apiRequest<SupportConversation>('/api/support/me'),
+    inbox:(search='')=>apiRequest<SupportConversation[]>('/api/support/conversations?'+new URLSearchParams({search})),
+    thread:(id:number,afterId=0)=>apiRequest<SupportThread>(`/api/support/conversations/${id}?afterId=${afterId}`),
+    send:(id:number,text:string,orderId?:number)=>apiRequest<SupportMessage>(`/api/support/conversations/${id}/messages`,'POST',{text,orderId}),
+    read:(id:number,throughId:number)=>apiRequest<SupportConversation>(`/api/support/conversations/${id}/read`,'POST',{throughId}),
+    memories:(id:number,query='')=>apiRequest<MemoryFact[]>(`/api/support/conversations/${id}/memories?`+new URLSearchParams({query}))
+};
+export const memoryApi={
+    mine:()=>apiRequest<MemoryFact[]>('/api/memories/me'),
+    clear:(confirmation:string)=>apiRequest<{state:string}>('/api/memories/me','DELETE',{confirmation}),
+    deleteAccount:(confirmation:string)=>apiRequest<{state:string}>('/api/memories/me/account','DELETE',{confirmation}),
+    deletionStatus:()=>apiRequest<{state:string;accountDeleteRequested?:boolean}>('/api/memories/me/deletion-status'),
+    adminList:(buyerId:number)=>apiRequest<MemoryFact[]>(`/api/memories/admin/buyers/${buyerId}`),
+    adminClear:(buyerId:number,confirmation:string)=>apiRequest<{state:string}>(`/api/memories/admin/buyers/${buyerId}`,'DELETE',{confirmation})
+};
+
 export type CustomerAmendmentLine = {productId:string;quantity:number;priceToken?:string|null;priceRevision?:number|null;currency?:string|null};
 export type CustomerAmendmentDelivery = {contactName:string;phone?:string|null;countryRegion:string;city:string;addressLine:string;postalCode?:string|null};
 export type CustomerAmendmentProduct = {id:string;name:Record<string,string>;amount:number;currency:string;unit:string;priceRevision:number;priceToken:string;brand?:string|null;itemNumber?:string|null;model?:string|null;packaging?:string|null;specifications?:Record<string,string>};

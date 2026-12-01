@@ -6,6 +6,7 @@ import {getStoredAccessToken, getStoredAccessTokenExpiresAt, getStoredRefreshTok
 import {useI18n} from '../i18n';
 import {EnvironmentOutlined, TeamOutlined, UserOutlined} from '@ant-design/icons';
 import '../account.css';
+import MemoryControls from '../components/MemoryControls';
 
 export function AccountProfile({userId, verification}: {userId:number; verification:(refresh:()=>Promise<void>, profile:SelfProfile)=>React.ReactNode}) {
   const {t} = useI18n();
@@ -102,7 +103,7 @@ export function AccountProfile({userId, verification}: {userId:number; verificat
         </section>
         <div className="profile-save"><Button type="primary" htmlType="submit" loading={busy}>{t('profile.save')}</Button></div>
       </Form>
-      <div className="profile-verification">{verification(refresh,profile)}</div>
+      <div className="profile-verification">{verification(refresh,profile)}<MemoryControls/></div>
       </div>
     </>}
   </section>;

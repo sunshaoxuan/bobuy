@@ -33,11 +33,13 @@ const GeographicAreas = lazy(() => import('./pages/GeographicAreas'));
 const CategoryPathImport = lazy(() => import('./pages/CategoryPathImport'));
 const CategoryTreeManagement = lazy(() => import('./pages/CategoryTreeManagement'));
 const LiveCarts = lazy(() => import('./pages/LiveCarts'));
+const SupportWorkspace = lazy(() => import('./pages/SupportWorkspace'));
 
 const adminPages = [
   ['dashboard', 'nav.dashboard', Dashboard, AppstoreOutlined], ['trips', 'nav.trips', Trips, CalendarOutlined], ['orders', 'nav.orders', Orders, ShoppingOutlined],
   ['order-desk', 'nav.order_desk', OrderDesk, ScanOutlined], ['procurement', 'nav.procurement', ProcurementHUD, InboxOutlined],
   ['live-carts', 'nav.live_carts', LiveCarts, ShoppingOutlined],
+  ['support', 'support.workspace', SupportWorkspace, InboxOutlined],
   ['picking', 'nav.picking', PickingMaster, CheckSquareOutlined], ['products', 'products.title', ProductArchive, TagsOutlined],
   ['product-markers', 'marker.title', ProductMarkers, TagsOutlined],
   ['category-path-import', 'categoryImport.title', CategoryPathImport, TagsOutlined],
