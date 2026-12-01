@@ -85,9 +85,12 @@ services:
     healthcheck: *java-health
     networks:
       bobbuy-net:
+        interface_name: eth0
       bobuy-mem0-private:
+        interface_name: eth1
     environment:
       <<: [*java, *media]
+      SPRING_CLOUD_NACOS_DISCOVERY_NETWORKINTERFACE: eth0
       BOBBUY_CHAT_REDIS_PUBSUB_ENABLED: ${BOBBUY_CHAT_REDIS_PUBSUB_ENABLED:-true}
       MEM0_ENABLED: ${MEM0_ENABLED:-false}
       MEM0_BASE_URL: ${MEM0_BASE_URL:-}
