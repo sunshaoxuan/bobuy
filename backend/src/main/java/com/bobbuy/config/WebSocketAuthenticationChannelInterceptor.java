@@ -14,18 +14,23 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
+import java.util.regex.Pattern;
 
 @Component
 public class WebSocketAuthenticationChannelInterceptor implements ChannelInterceptor {
+    private static final Pattern SUPPORT_TOPIC = Pattern.compile("^/topic/support/(\\d+)$");
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final BearerTokenAuthenticationService bearerTokenAuthenticationService;
     private final ChatAuthorizationService chatAuthorizationService;
+    private final com.bobbuy.support.SupportService supportService;
 
     public WebSocketAuthenticationChannelInterceptor(BearerTokenAuthenticationService bearerTokenAuthenticationService,
-                                                     ChatAuthorizationService chatAuthorizationService) {
+                                                     ChatAuthorizationService chatAuthorizationService,
+                                                     com.bobbuy.support.SupportService supportService) {
         this.bearerTokenAuthenticationService = bearerTokenAuthenticationService;
         this.chatAuthorizationService = chatAuthorizationService;
+        this.supportService = supportService;
     }
 
     @Override
@@ -39,7 +44,15 @@ public class WebSocketAuthenticationChannelInterceptor implements ChannelInterce
             return message;
         }
         if (StompCommand.SUBSCRIBE.equals(accessor.getCommand()) || StompCommand.SEND.equals(accessor.getCommand())) {
-            chatAuthorizationService.authorizeWebSocketDestination(resolveAuthentication(accessor), accessor.getDestination());
+            Authentication authentication = resolveAuthentication(accessor);
+            String destination = accessor.getDestination();
+            var support = destination == null ? null : SUPPORT_TOPIC.matcher(destination);
+            if (support != null && support.matches()) {
+                if (!supportService.canSubscribe(authentication, Long.parseLong(support.group(1))))
+                    throw new org.springframework.security.access.AccessDeniedException("Support destination is forbidden");
+                if (StompCommand.SEND.equals(accessor.getCommand()))
+                    throw new org.springframework.security.access.AccessDeniedException("Support writes use REST");
+            } else chatAuthorizationService.authorizeWebSocketDestination(authentication, destination);
         }
         return message;
     }
