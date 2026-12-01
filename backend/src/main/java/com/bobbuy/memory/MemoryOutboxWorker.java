@@ -64,15 +64,11 @@ public class MemoryOutboxWorker implements SmartLifecycle {
             if (!safeBuyer.isEmpty() || !safeSupport.isEmpty()) {
                 // Persist evidence before dispatch. A timeout, process death, cancellation,
                 // or expired lease cannot prove that the remote synchronous POST stopped.
-                tx.executeWithoutResult(ignored -> db.update("""
-                    insert into bb_memory_write_attempt(outbox_id,claim_token,outcome)
-                    values (?,?,'UNKNOWN') on conflict (claim_token) do nothing
-                    """, job.id(), job.token()));
+                Boolean dispatch = tx.execute(ignored -> beginDispatch(job));
+                if (!Boolean.TRUE.equals(dispatch)) return;
                 memory.write(job.buyer(), job.conversation(), job.key(), safeBuyer, safeSupport);
-                tx.executeWithoutResult(ignored -> db.update("""
-                    update bb_memory_write_attempt set outcome='CONFIRMED',confirmed_at=now()
-                     where claim_token=? and outcome='UNKNOWN'
-                    """, job.token()));
+                tx.executeWithoutResult(ignored -> finishDispatch(job));
+                return;
             }
             tx.executeWithoutResult(ignored -> db.update("""
                 update bb_memory_outbox set state='DONE',completed_at=now(),lease_until=null,claim_token=null
@@ -87,6 +83,36 @@ public class MemoryOutboxWorker implements SmartLifecycle {
                        lease_until=null,claim_token=null,last_error_code='MEM0_RESULT_UNKNOWN'
                  where id=? and claim_token=?
                 """, job.id(), job.token()));
+        }
+    }
+
+    /** The user row serializes dispatch with isolation; validation and UNKNOWN evidence commit together. */
+    private boolean beginDispatch(Job job) {
+        db.queryForObject("select buyer_id from bb_memory_user_control where buyer_id=? for update", Long.class, job.buyer());
+        Boolean valid = db.queryForObject("""
+            select exists(select 1 from bb_memory_outbox o join bb_memory_user_control u on u.buyer_id=o.buyer_id
+             where o.id=? and o.buyer_id=? and o.generation=u.generation and not u.writes_blocked
+               and o.state='LEASED' and o.claim_token=?)
+            """, Boolean.class, job.id(), job.buyer(), job.token());
+        if (!Boolean.TRUE.equals(valid)) return false;
+        return db.update("""
+            insert into bb_memory_write_attempt(outbox_id,claim_token,outcome)
+            values (?,?,'UNKNOWN') on conflict (claim_token) do nothing
+            """, job.id(), job.token()) == 1;
+    }
+
+    private void finishDispatch(Job job) {
+        db.queryForObject("select buyer_id from bb_memory_user_control where buyer_id=? for update", Long.class, job.buyer());
+        Boolean currentGeneration = db.queryForObject("""
+            select exists(select 1 from bb_memory_user_control u join bb_memory_outbox o on o.buyer_id=u.buyer_id
+             where u.buyer_id=? and u.generation=o.generation and not u.writes_blocked
+               and o.id=? and o.state='LEASED' and o.claim_token=?)
+            """, Boolean.class, job.buyer(), job.id(), job.token());
+        if (Boolean.TRUE.equals(currentGeneration)) {
+            db.update("update bb_memory_write_attempt set outcome='CONFIRMED',confirmed_at=now() where claim_token=? and outcome='UNKNOWN'", job.token());
+            db.update("update bb_memory_outbox set state='DONE',completed_at=now(),lease_until=null,claim_token=null where id=? and state='LEASED' and claim_token=?", job.id(), job.token());
+        } else {
+            db.update("update bb_memory_outbox set state='FAILED',lease_until=null,claim_token=null,last_error_code='ISOLATED_RESULT_UNKNOWN' where id=? and claim_token=?", job.id(), job.token());
         }
     }
 

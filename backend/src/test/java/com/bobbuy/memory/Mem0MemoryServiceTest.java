@@ -39,8 +39,8 @@ class Mem0MemoryServiceTest {
         service.deleteUser(42);
 
         assertThat(calls).containsExactly(
-            new Call("DELETE", "/entities/user/bobuy_42", "placeholder"),
-            new Call("GET", "/memories?user_id=bobuy_42", "placeholder"));
+            new Call("DELETE", "/entities/user/bobuy_42", "placeholder", ""),
+            new Call("GET", "/memories?user_id=bobuy_42", "placeholder", ""));
     }
 
     @Test
@@ -51,22 +51,34 @@ class Mem0MemoryServiceTest {
             .hasMessage("Invalid Mem0 response");
 
         assertThat(calls).containsExactly(
-            new Call("DELETE", "/entities/user/bobuy_7", "placeholder"),
-            new Call("GET", "/memories?user_id=bobuy_7", "placeholder"),
-            new Call("DELETE", "/entities/user/bobuy_8", "placeholder"),
-            new Call("GET", "/memories?user_id=bobuy_8", "placeholder"));
+            new Call("DELETE", "/entities/user/bobuy_7", "placeholder", ""),
+            new Call("GET", "/memories?user_id=bobuy_7", "placeholder", ""),
+            new Call("DELETE", "/entities/user/bobuy_8", "placeholder", ""),
+            new Call("GET", "/memories?user_id=bobuy_8", "placeholder", ""));
+    }
+
+    @Test
+    void searchScopesOnlyByUserAndDoesNotConstrainAgent() {
+        service.search(42, "我喜欢无糖饮料");
+        assertThat(calls).singleElement().satisfies(call -> {
+            assertThat(call.uri()).isEqualTo("/search");
+            assertThat(call.body()).contains("\"user_id\":\"bobuy_42\"").doesNotContain("agent_id")
+                .contains("\"query\":\"偏好无糖饮料\"");
+        });
     }
 
     private void handleRequest(HttpExchange exchange) throws IOException {
         try (exchange) {
+            String requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             calls.add(new Call(exchange.getRequestMethod(), exchange.getRequestURI().toString(),
-                exchange.getRequestHeaders().getFirst("X-API-Key")));
+                exchange.getRequestHeaders().getFirst("X-API-Key"), requestBody));
             if ("DELETE".equals(exchange.getRequestMethod())) {
                 exchange.sendResponseHeaders(204, -1);
                 return;
             }
 
-            String response = switch (exchange.getRequestURI().getQuery()) {
+            String query = exchange.getRequestURI().getQuery();
+            String response = switch (query == null ? "" : query) {
                 case "user_id=bobuy_7" -> """
                     {"results":[{"id":"late","memory":"I prefer tea"}]}
                     """;
@@ -80,5 +92,5 @@ class Mem0MemoryServiceTest {
         }
     }
 
-    private record Call(String method, String uri, String apiKey) {}
+    private record Call(String method, String uri, String apiKey, String body) {}
 }

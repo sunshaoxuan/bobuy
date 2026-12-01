@@ -18,8 +18,9 @@ class MemoryUnknownResultContractTest {
     @Test
     void timedOutWriteEvidencePrecedesDispatchAndCannotBeCancelled() throws Exception {
         String worker = read("backend/src/main/java/com/bobbuy/memory/MemoryOutboxWorker.java");
-        assertThat(worker.indexOf("insert into bb_memory_write_attempt"))
+        assertThat(worker.indexOf("beginDispatch(job)"))
             .isPositive().isLessThan(worker.indexOf("memory.write("));
+        assertThat(worker).contains("for update", "finishDispatch(job)", "ISOLATED_RESULT_UNKNOWN");
         String coordinator = read("backend/src/main/java/com/bobbuy/memory/MemoryCoordinator.java");
         assertThat(coordinator).contains("a.outcome='UNKNOWN'", "VERIFY_PENDING");
         assertThat(coordinator).doesNotContain("delete from bb_memory_write_attempt");
@@ -29,13 +30,14 @@ class MemoryUnknownResultContractTest {
     void ordinaryClearCannotOverwriteAccountDeletionAndClaimsArePerUser() throws Exception {
         String coordinator = read("backend/src/main/java/com/bobbuy/memory/MemoryCoordinator.java");
         assertThat(coordinator).contains("account_delete_requested=(account_delete_requested or ?)");
-        assertThat(coordinator).contains("for update skip locked limit 1", "delete_claim_token=?");
+        assertThat(coordinator).contains("for update skip locked limit 1", "delete_claim_token=?", "delete_generation=?");
     }
 
     @Test
     void migrationPersistsUnknownAttemptsAndUniqueDeleteLease() throws Exception {
         String sql = read("backend/src/main/resources/db/migration/V61__support_conversations_and_memory_outbox.sql");
         assertThat(sql).contains("create table bb_memory_write_attempt", "claim_token uuid not null unique",
-            "outcome in ('UNKNOWN','CONFIRMED')", "delete_claim_token uuid", "delete_lease_until timestamptz");
+            "outcome in ('UNKNOWN','CONFIRMED')", "delete_claim_token uuid", "delete_lease_until timestamptz",
+            "delete_generation bigint");
     }
 }

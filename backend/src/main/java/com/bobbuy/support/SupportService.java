@@ -3,6 +3,8 @@ package com.bobbuy.support;
 import com.bobbuy.api.response.ApiException;
 import com.bobbuy.api.response.ErrorCode;
 import com.bobbuy.memory.MemoryService;
+import com.bobbuy.memory.MemoryCoordinator;
+import com.bobbuy.memory.PreferenceSanitizer;
 import com.bobbuy.repository.OrderHeaderRepository;
 import com.bobbuy.service.ChatRealtimePublisher;
 import com.bobbuy.security.CustomerIdentityResolver;
@@ -27,12 +29,16 @@ public class SupportService {
     private final OrderHeaderRepository orders;
     private final ChatRealtimePublisher realtime;
     private final MemoryService memories;
+    private final MemoryCoordinator memoryCoordinator;
+    private final PreferenceSanitizer sanitizer;
 
     public SupportService(JdbcTemplate db, CustomerIdentityResolver identities, OrderHeaderRepository orders,
-                          ChatRealtimePublisher realtime, MemoryService memories,
+                          ChatRealtimePublisher realtime, MemoryService memories, MemoryCoordinator memoryCoordinator,
+                          PreferenceSanitizer sanitizer,
                           @org.springframework.beans.factory.annotation.Value("${bobbuy.mem0.write-batch-size:10}") int batchSize,
                           @org.springframework.beans.factory.annotation.Value("${bobbuy.mem0.write-batch-window-min:30}") long batchWindowMinutes) {
         this.db = db; this.identities = identities; this.orders = orders; this.realtime = realtime; this.memories = memories;
+        this.memoryCoordinator=memoryCoordinator; this.sanitizer=sanitizer;
         this.batchSize=Math.max(1,batchSize); this.batchWindowMinutes=Math.max(1,batchWindowMinutes);
     }
     private final int batchSize;
@@ -111,7 +117,13 @@ public class SupportService {
     public List<MemoryService.Fact> recall(Authentication auth, long conversationId, String query) {
         Conversation c = authorize(auth, conversationId);
         if (isBuyer(auth)) throw new ApiException(ErrorCode.FORBIDDEN, "error.chat.forbidden");
-        return memories.search(c.buyerId(), query);
+        if (memoryCoordinator.isDeleting(c.buyerId())) return List.of();
+        String recentBuyerText = db.query("""
+            select content from bb_support_message
+             where conversation_id=? and sender_type='BUYER' order by id desc limit 1
+            """, (row, number) -> row.getString(1), conversationId).stream().findFirst().orElse("");
+        List<String> safeQuery = sanitizer.sanitize(List.of(recentBuyerText));
+        return safeQuery.isEmpty() ? memories.list(c.buyerId()) : memories.search(c.buyerId(), safeQuery.get(0));
     }
 
     public boolean canSubscribe(Authentication auth, long conversationId) {

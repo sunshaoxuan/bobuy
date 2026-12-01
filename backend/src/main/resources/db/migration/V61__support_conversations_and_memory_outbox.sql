@@ -63,6 +63,7 @@ create index ix_memory_write_attempt_unknown on bb_memory_write_attempt(outbox_i
 create table bb_memory_user_control (
     buyer_id bigint primary key references bb_user(id),
     generation bigint not null default 0,
+    delete_generation bigint,
     writes_blocked boolean not null default false,
     delete_state varchar(24) not null default 'ACTIVE' check (delete_state in ('ACTIVE','DELETE_PENDING','VERIFY_PENDING','DELETED','DELETE_RETRY','UNAVAILABLE')),
     delete_attempt_count integer not null default 0,

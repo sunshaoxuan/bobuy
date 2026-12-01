@@ -45,7 +45,7 @@ public class Mem0MemoryService implements MemoryService {
     public List<Fact> search(long buyerId,String query) {
         List<String> safe=sanitizer.sanitize(List.of(query==null?"":query));
         if(safe.isEmpty()) return list(buyerId);
-        JsonNode n=readClient.post().uri("/search").body(Map.of("query",safe.get(0),"filters",MemoryService.userFilter(buyerId),"agent_id","bobuy_support","top_k",10,"threshold",0.3)).retrieve().body(JsonNode.class);
+        JsonNode n=readClient.post().uri("/search").body(Map.of("query",safe.get(0),"filters",MemoryService.userFilter(buyerId),"top_k",10,"threshold",0.3)).retrieve().body(JsonNode.class);
         return facts(n);
     }
     public List<Fact> list(long buyerId) { return facts(readClient.get().uri(u->u.path("/memories").queryParam("user_id",MemoryService.externalUserId(buyerId)).build()).retrieve().body(JsonNode.class)); }
