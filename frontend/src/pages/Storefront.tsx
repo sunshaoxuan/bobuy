@@ -1,5 +1,6 @@
 import type {BrowseFacet} from '../api';
 import BrandLogo from '../components/BrandLogo';
+import SupportUnreadBadge from '../components/SupportUnreadBadge';
 import {productFactText} from '../productFactText';
 import {ConsumerDetail} from '../components/ConsumerDetail';
 import SellingPrice from '../components/SellingPrice';
@@ -329,7 +330,7 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
     <div className="browse-workspace"><header className="store-header"><div className="store-brand-header"><Link className="browse-header-brand" to={scopedPath('/',location.search)}><BrandLogo compact/></Link></div>
     {showBrowseContext&&<div className="browse-context"><Button className="browse-menu-toggle" icon={<MenuOutlined/>} aria-label={t(navigationOpen?'app.close_menu':'app.open_menu')} aria-expanded={navigationOpen} onClick={()=>setNavigationOpen(value=>!value)}/><span className="browse-context-node">{node===undefined?t('browse.all_nodes'):visibleNodes.find(value=>value.id===node)?.name??t(needsNodeNames&&publicNodes===undefined&&!nodeNameError?'browse.node_loading':'browse.unavailable_node')}</span></div>}
     {searchable&&<Input className="browse-search" prefix={<SearchOutlined/>} aria-label={t('store.search')} placeholder={t('store.search')} allowClear value={search} onChange={event=>setSearch(event.target.value)}/>}
-    <div className="store-header-actions"><LanguageSwitcher />{isCustomer&&<Link to="/support" aria-label={t('support.title')}><MailOutlined /></Link>}<Link to={scopedPath('/account',location.search)} aria-label={t('store.account')}><UserOutlined /></Link><Badge count={displayedQuantity} size="small"><Link to={scopedPath('/cart',location.search)} aria-label={t('store.cart_label',{count:displayedQuantity})}><ShoppingCartOutlined /></Link></Badge></div></header>
+    <div className="store-header-actions"><LanguageSwitcher />{isCustomer&&<SupportUnreadBadge label={t('support.title')}/>}<Link to={scopedPath('/account',location.search)} aria-label={t('store.account')}><UserOutlined /></Link><Badge count={displayedQuantity} size="small"><Link to={scopedPath('/cart',location.search)} aria-label={t('store.cart_label',{count:displayedQuantity})}><ShoppingCartOutlined /></Link></Badge></div></header>
     <main className="store-main">{maintenance?<MaintenanceNotice retry={retryBrowse}/>:error&&!quietTripFailure && <Alert type="error" message={error} action={<Button onClick={retryBrowse}>{t('store.retry')}</Button>} closable onClose={() => setError('')} />}
       {!needsCart&&cartNotices}
       {!maintenance&&<Suspense fallback={<Spin />}><Routes>

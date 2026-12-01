@@ -89,7 +89,9 @@ export type SupportConversation={id:number;buyerId:number;status:string;lastMess
 export type SupportOrderCard={id:number;businessId:string;status:string;totalAmount:string;currency:string};
 export type SupportMessage={id:number;conversationId:number;senderType:'BUYER'|'SUPPORT';senderId:number|null;text:string;order:SupportOrderCard|null;createdAt:string};
 export type SupportThread={conversation:SupportConversation;messages:SupportMessage[];hasMore:boolean;cursor:number};
-export type MemoryFact={id:string;memory:string;createdAt?:string;updatedAt?:string};
+export type MemoryFact={id:string;fact:string;createdAt?:string;updatedAt?:string};
+type MemoryFactWire=Omit<MemoryFact,'fact'>&{fact?:string;memory?:string};
+const memoryFacts=async(request:Promise<MemoryFactWire[]>):Promise<MemoryFact[]> => (await request).map(value=>({id:value.id,fact:value.fact??value.memory??'',createdAt:value.createdAt,updatedAt:value.updatedAt}));
 async function apiRequest<T>(url:string,method='GET',body?:unknown):Promise<T>{
     const response=await authorizedFetch(url,{method,body:body===undefined?undefined:JSON.stringify(body)},{withJsonContentType:body!==undefined,includeCsrfToken:method!=='GET'});
     if(!response.ok)throw new Error(await parseErrorMessage(response));
@@ -101,14 +103,14 @@ export const supportApi={
     thread:(id:number,afterId=0)=>apiRequest<SupportThread>(`/api/support/conversations/${id}?afterId=${afterId}`),
     send:(id:number,text:string,orderId?:number)=>apiRequest<SupportMessage>(`/api/support/conversations/${id}/messages`,'POST',{text,orderId}),
     read:(id:number,throughId:number)=>apiRequest<SupportConversation>(`/api/support/conversations/${id}/read`,'POST',{throughId}),
-    memories:(id:number,query='')=>apiRequest<MemoryFact[]>(`/api/support/conversations/${id}/memories?`+new URLSearchParams({query}))
+    memories:(id:number,query='')=>memoryFacts(apiRequest<MemoryFactWire[]>(`/api/support/conversations/${id}/memories?`+new URLSearchParams({query})))
 };
 export const memoryApi={
-    mine:()=>apiRequest<MemoryFact[]>('/api/memories/me'),
+    mine:()=>memoryFacts(apiRequest<MemoryFactWire[]>('/api/memories/me')),
     clear:(confirmation:string)=>apiRequest<{state:string}>('/api/memories/me','DELETE',{confirmation}),
     deleteAccount:(confirmation:string)=>apiRequest<{state:string}>('/api/memories/me/account','DELETE',{confirmation}),
     deletionStatus:()=>apiRequest<{state:string;accountDeleteRequested?:boolean}>('/api/memories/me/deletion-status'),
-    adminList:(buyerId:number)=>apiRequest<MemoryFact[]>(`/api/memories/admin/buyers/${buyerId}`),
+    adminList:(buyerId:number)=>memoryFacts(apiRequest<MemoryFactWire[]>(`/api/memories/admin/buyers/${buyerId}`)),
     adminClear:(buyerId:number,confirmation:string)=>apiRequest<{state:string}>(`/api/memories/admin/buyers/${buyerId}`,'DELETE',{confirmation})
 };
 
