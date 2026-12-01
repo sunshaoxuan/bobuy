@@ -73,6 +73,15 @@ export default function SupportThread({conversation,orderId,onChanged}:{conversa
  return <section className="support-thread" aria-label={t('support.thread')}>
   {error&&<Alert type="error" message={error} action={<Button onClick={()=>void sync()}>{t('support.retry')}</Button>}/>}
   {loading?<Spin/>:messages.length===0?<Empty description={t('support.empty')}/>:<div className="support-messages" aria-live="polite">{messages.map(message=><article key={message.id} className={'support-message '+(message.senderType==='BUYER'?'buyer':'agent')}><div>{message.text}</div>{message.order&&<aside className="support-order"><strong>{t('support.order')} {message.order.businessId||'#'+message.order.id}</strong><Tag>{message.order.status}</Tag><span>{formatMoney(locale,message.order.totalAmount,message.order.currency)}</span></aside>}<time dateTime={message.createdAt}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(new Date(message.createdAt))}</time></article>)}</div>}
-  <div className="support-composer"><Input.TextArea value={text} maxLength={4000} showCount autoSize={{minRows:2,maxRows:6}} placeholder={t('support.placeholder')} onChange={e=>setText(e.target.value)} onPressEnter={e=>{if(!e.shiftKey){e.preventDefault();void send();}}}/><Button type="primary" loading={sending} disabled={sending||!text.trim()} onClick={()=>void send()}>{t('support.send')}</Button></div>
+  <div className="support-composer">
+   <div className="support-composer-field">
+    <Input.TextArea value={text} maxLength={4000} autoSize={{minRows:2,maxRows:6}}
+     aria-label={t('support.placeholder')} placeholder={t('support.placeholder')}
+     onChange={event=>setText(event.target.value)}
+     onPressEnter={event=>{if(!event.shiftKey){event.preventDefault();void send();}}}/>
+    <span className="support-composer-count" aria-hidden="true">{text.length} / 4000</span>
+   </div>
+   <Button type="primary" loading={sending} disabled={sending||!text.trim()} onClick={()=>void send()}>{t('support.send')}</Button>
+  </div>
  </section>;
 }

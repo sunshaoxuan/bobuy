@@ -1,4 +1,5 @@
 import {Alert,Badge,Empty,Input,Spin} from 'antd';
+import {SearchOutlined} from '@ant-design/icons';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {supportApi,type MemoryFact,type SupportConversation} from '../api';
 import SupportThread from '../components/SupportThread';
@@ -25,5 +26,11 @@ export default function SupportWorkspace(){
   return()=>{memoryRequest.current++;};
  },[selectedId]);
  const thread=useMemo(()=>selected?<SupportThread conversation={selected} onChanged={updateConversation}/>:<Empty description={t('support.choose')}/>,[selected?.id,updateConversation,t]);
- return <div className="support-workspace"><header><h1>{t('support.workspace')}</h1><Input.Search allowClear value={search} onChange={e=>setSearch(e.target.value)} placeholder={t('support.search')}/></header>{error&&<Alert type="error" message={error}/>}<div className="support-workspace-grid"><nav aria-label={t('support.conversations')}>{loading?<Spin/>:rows.length?rows.map(row=><button type="button" className={selectedId===row.id?'active':''} key={row.id} onClick={()=>setSelected(row)}><span>{t('support.buyer')} #{row.buyerId}</span><Badge count={row.supportUnread}/><time>{new Date(row.lastMessageAt).toLocaleString(locale)}</time></button>):<Empty description={t('support.no_conversations')}/>}</nav><main>{thread}</main><aside><h2>{t('support.memory')}</h2>{memoryError?<Alert type="warning" message={t('support.memory_unavailable')}/>:facts===undefined&&selected?<Spin/>:facts?.length?<ul>{facts.map(f=><li key={f.id}><span>{f.fact}</span>{(f.updatedAt||f.createdAt)&&<time dateTime={f.updatedAt||f.createdAt}>{t('memory.updated',{date:new Date(f.updatedAt||f.createdAt||'').toLocaleString(locale)})}</time>}</li>)}</ul>:selected?<p>{t('support.memory_empty')}</p>:null}</aside></div></div>;
+ return <div className="support-workspace">
+  <header>
+   <h1>{t('support.workspace')}</h1>
+   <Input className="support-search" allowClear prefix={<SearchOutlined/>} value={search}
+    onChange={event=>setSearch(event.target.value)} aria-label={t('support.search')} placeholder={t('support.search')}/>
+  </header>
+  {error&&<Alert type="error" message={error}/>}<div className="support-workspace-grid"><nav aria-label={t('support.conversations')}>{loading?<Spin/>:rows.length?rows.map(row=><button type="button" className={selectedId===row.id?'active':''} key={row.id} onClick={()=>setSelected(row)}><span>{t('support.buyer')} #{row.buyerId}</span><Badge count={row.supportUnread}/><time>{new Date(row.lastMessageAt).toLocaleString(locale)}</time></button>):<Empty description={t('support.no_conversations')}/>}</nav><main>{thread}</main><aside><h2>{t('support.memory')}</h2>{memoryError?<Alert type="warning" message={t('support.memory_unavailable')}/>:facts===undefined&&selected?<Spin/>:facts?.length?<ul>{facts.map(f=><li key={f.id}><span>{f.fact}</span>{(f.updatedAt||f.createdAt)&&<time dateTime={f.updatedAt||f.createdAt}>{t('memory.updated',{date:new Date(f.updatedAt||f.createdAt||'').toLocaleString(locale)})}</time>}</li>)}</ul>:selected?<p>{t('support.memory_empty')}</p>:null}</aside></div></div>;
 }

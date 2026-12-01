@@ -36,13 +36,13 @@ public class SupportService {
                           ChatRealtimePublisher realtime, MemoryService memories, MemoryCoordinator memoryCoordinator,
                           PreferenceSanitizer sanitizer,
                           @org.springframework.beans.factory.annotation.Value("${bobbuy.mem0.write-batch-size:10}") int batchSize,
-                          @org.springframework.beans.factory.annotation.Value("${bobbuy.mem0.write-batch-window-min:30}") long batchWindowMinutes) {
+                          @org.springframework.beans.factory.annotation.Value("${bobbuy.mem0.write-batch-window-min:30}") int batchWindowMinutes) {
         this.db = db; this.identities = identities; this.orders = orders; this.realtime = realtime; this.memories = memories;
         this.memoryCoordinator=memoryCoordinator; this.sanitizer=sanitizer;
         this.batchSize=Math.max(1,batchSize); this.batchWindowMinutes=Math.max(1,batchWindowMinutes);
     }
     private final int batchSize;
-    private final long batchWindowMinutes;
+    private final int batchWindowMinutes;
 
     @Transactional
     public Conversation mine(Authentication auth) {

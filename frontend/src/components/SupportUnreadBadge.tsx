@@ -16,5 +16,5 @@ export default function SupportUnreadBadge({label}:{label:string}){
   document.addEventListener('visibilitychange',visible);
   return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',visible);document.removeEventListener('visibilitychange',visible);};
  },[]);
- return <Badge count={count} size="small"><Link className="support-header-link" to="/support" aria-label={label}><MailOutlined/></Link></Badge>;
+ return <Badge count={count} size="small" className="support-unread-badge"><Link className="support-header-link" to="/support" aria-label={label}><MailOutlined/></Link></Badge>;
 }
