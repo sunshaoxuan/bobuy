@@ -1,5 +1,6 @@
 import type {BrowseFacet} from '../api';
 import BrandLogo from '../components/BrandLogo';
+import SupportUnreadBadge from '../components/SupportUnreadBadge';
 import {productFactText} from '../productFactText';
 import {ConsumerDetail} from '../components/ConsumerDetail';
 import SellingPrice from '../components/SellingPrice';
@@ -44,6 +45,7 @@ const PublicProductCatalog = lazy(() => import('./PublicProductCatalog'));
 const ClientBilling = lazy(() => import('./ClientBilling'));
 const ClientChat = lazy(() => import('./ClientChat'));
 const ClientTrips = lazy(() => import('./ClientTrips'));
+const BuyerSupport = lazy(() => import('./BuyerSupport'));
 
 function registrationSubmitText(message: string, t: (key: string) => string) {
   const closed = t('account.registration_closed');
@@ -328,7 +330,7 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
     <div className="browse-workspace"><header className="store-header"><div className="store-brand-header"><Link className="browse-header-brand" to={scopedPath('/',location.search)}><BrandLogo compact/></Link></div>
     {showBrowseContext&&<div className="browse-context"><Button className="browse-menu-toggle" icon={<MenuOutlined/>} aria-label={t(navigationOpen?'app.close_menu':'app.open_menu')} aria-expanded={navigationOpen} onClick={()=>setNavigationOpen(value=>!value)}/><span className="browse-context-node">{node===undefined?t('browse.all_nodes'):visibleNodes.find(value=>value.id===node)?.name??t(needsNodeNames&&publicNodes===undefined&&!nodeNameError?'browse.node_loading':'browse.unavailable_node')}</span></div>}
     {searchable&&<Input className="browse-search" prefix={<SearchOutlined/>} aria-label={t('store.search')} placeholder={t('store.search')} allowClear value={search} onChange={event=>setSearch(event.target.value)}/>}
-    <div className="store-header-actions"><LanguageSwitcher /><Link to={scopedPath('/account',location.search)} aria-label={t('store.account')}><UserOutlined /></Link><Badge count={displayedQuantity} size="small"><Link to={scopedPath('/cart',location.search)} aria-label={t('store.cart_label',{count:displayedQuantity})}><ShoppingCartOutlined /></Link></Badge></div></header>
+    <div className="store-header-actions"><LanguageSwitcher />{isCustomer&&<SupportUnreadBadge label={t('support.title')}/>}<Link to={scopedPath('/account',location.search)} aria-label={t('store.account')}><UserOutlined /></Link><Badge count={displayedQuantity} size="small"><Link to={scopedPath('/cart',location.search)} aria-label={t('store.cart_label',{count:displayedQuantity})}><ShoppingCartOutlined /></Link></Badge></div></header>
     <main className="store-main">{maintenance?<MaintenanceNotice retry={retryBrowse}/>:error&&!quietTripFailure && <Alert type="error" message={error} action={<Button onClick={retryBrowse}>{t('store.retry')}</Button>} closable onClose={() => setError('')} />}
       {!needsCart&&cartNotices}
       {!maintenance&&<Suspense fallback={<Spin />}><Routes>
@@ -340,18 +342,19 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
             <div className="account-utilities">{isCustomer&&<Link to="/client/billing">{t('store.billing')}</Link>}<Button type="text" icon={<LogoutOutlined />} onClick={() => void logout()}>{t('store.logout')}</Button></div>
           </header>
           <AccountShortcuts canManage={!!(user?.roles.includes('AGENT')||user?.platformAdmin)} ordersPath={isCustomer?'/client/orders':user?.roles.includes('AGENT')?'/admin/orders':undefined}/>
-          {user&&<AccountProfile key={user.id} userId={user.id} verification={(refresh,profile)=><EmailVerification key={profile.email} refresh={refresh}/>}/>}</section> : <AccountForm afterLogin={() => {}} />} />
+          {user&&<AccountProfile key={user.id} userId={user.id} showBuyerMemory={isCustomer} verification={(refresh,profile)=><EmailVerification key={profile.email} refresh={refresh}/>}/>}</section> : <AccountForm afterLogin={() => {}} />} />
         <Route path="recommendations" element={<PublicRecommendations query={search} products={products} quantities={cart.items} onDetail={setDetail} onAdd={addRecommendation} canBuy={canBuyRecommendation} onSales={receiveSales} purchasePending={!tripsReady||authLoading} authKey={authKey} autoPaused={(navigationDeviceType==='mobile'&&navigationOpen)||tripPickerOpen||!!detail||!!quantityProduct||cartConfirmationOpen}/>} />
         <Route path="recommendations/:id" element={<PublicRecommendations query={search} products={products} quantities={cart.items} onDetail={setDetail} onAdd={addRecommendation} canBuy={canBuyRecommendation} onSales={receiveSales} purchasePending={!tripsReady||authLoading} authKey={authKey} autoPaused={(navigationDeviceType==='mobile'&&navigationOpen)||tripPickerOpen||!!detail||!!quantityProduct||cartConfirmationOpen}/>} />
         <Route path="client/orders" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><ClientOrders key={String(node)+':'+user?.id} node={node}/></ProtectedRoute>} />
         <Route path="client/billing" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><ClientBilling key={String(node)+':'+user?.id} node={node}/></ProtectedRoute>} />
         <Route path="client/chat" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><ClientChat /></ProtectedRoute>} />
+        <Route path="support" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><BuyerSupport/></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes></Suspense>}
     </main></div>
     <StoreMobileNavigation quantity={displayedQuantity} homePath={homeNavigationPath}/>
     <Drawer className="product-detail consumer-detail-drawer" title={t('store.details')} placement="right" width="min(1120px,100vw)" open={!!detail} onClose={() => setDetail(undefined)} closeIcon={<CloseOutlined />}>
-      {detail && <ConsumerDetail media={<div className="detail-photo">{image(detail)}</div>}><small>{detail.brand}</small><h1>{text(detail.name)}</h1>{locale!=='ja-JP'&&detail.name['ja-JP']&&detail.name['ja-JP']!==text(detail.name)&&<p lang="ja">（{detail.name['ja-JP']}）</p>}<SellingPrice product={detail}/><section><h2>{t('detail.description')}</h2><p>{text(detail.description)}</p></section><Button type="primary" size="large" block disabled={!trips.some(journey => journey.merchantId === detail.merchantId)} icon={detail.merchantId === trip?.merchantId ? <PlusOutlined /> : <CalendarOutlined />} onClick={() => configureQuantity(detail)}>{t(detail.merchantId === trip?.merchantId ? 'store.set_quantity' : 'store.choose_trip')}</Button></ConsumerDetail>}
+      {detail && <ConsumerDetail media={<div className="detail-photo">{image(detail)}</div>}><small>{detail.brand}</small><h1>{text(detail.name)}</h1>{locale!=='ja-JP'&&detail.name['ja-JP']&&detail.name['ja-JP']!==text(detail.name)&&<p lang="ja">（{detail.name['ja-JP']}）</p>}<SellingPrice product={detail}/><section><h2>{t('detail.description')}</h2><p>{text(detail.description)}</p></section>{isCustomer&&<Link to="/support"><Button block>{t('support.contact')}</Button></Link>}<Button type="primary" size="large" block disabled={!trips.some(journey => journey.merchantId === detail.merchantId)} icon={detail.merchantId === trip?.merchantId ? <PlusOutlined /> : <CalendarOutlined />} onClick={() => configureQuantity(detail)}>{t(detail.merchantId === trip?.merchantId ? 'store.set_quantity' : 'store.choose_trip')}</Button></ConsumerDetail>}
     </Drawer>
     {tripPickerAvailable&&<Drawer className="journey-picker" title={t('store.trip')} placement="bottom" height="auto" open={tripPickerOpen} onClose={() => setTripPicker(false)}>{tripChoices}</Drawer>}
     <Drawer className="quantity-sheet" title={t('store.quantity_title')} placement="bottom" height="auto" open={!!quantityProduct} onClose={() => setQuantityProduct(undefined)} destroyOnClose>

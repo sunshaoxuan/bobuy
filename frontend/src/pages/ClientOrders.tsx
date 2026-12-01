@@ -7,6 +7,7 @@ import {getStoredAccessToken} from '../authStorage';
 import {useUserRole} from '../context/UserRoleContext';
 import CustomerOrderAmendment from '../components/CustomerOrderAmendment';
 import {localizedContent} from '../i18n';
+import {Link} from 'react-router-dom';
 
 const { Title, Text } = Typography;
 
@@ -136,6 +137,7 @@ export default function ClientOrders({node}:{node?:number}) {
                   <Text strong>
                     {t('orders.table.total')}: {formatMoney(order.totalAmount,order.currency??'JPY',locale)}
                   </Text>
+                  <Link to={`/support?orderId=${order.id}`}><Button>{t('support.contact_order')}</Button></Link>
                   {order.status==='NEW'&&order.paymentStatus==='UNPAID'?<Button onClick={()=>void openAmendment(order.id)} loading={editBusy===order.id}>{t('amendment.edit')}</Button>:<Text type="secondary">{t('amendment.locked')}</Text>}
                   {editing?.orderId===order.id&&<>
                     <CustomerOrderAmendment subject={String(user?.id)} sessionKey={identity} order={{...editing,id:editing.orderId}}

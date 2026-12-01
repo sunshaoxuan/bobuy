@@ -6,8 +6,9 @@ import {getStoredAccessToken, getStoredAccessTokenExpiresAt, getStoredRefreshTok
 import {useI18n} from '../i18n';
 import {EnvironmentOutlined, TeamOutlined, UserOutlined} from '@ant-design/icons';
 import '../account.css';
+import MemoryControls from '../components/MemoryControls';
 
-export function AccountProfile({userId, verification}: {userId:number; verification:(refresh:()=>Promise<void>, profile:SelfProfile)=>React.ReactNode}) {
+export function AccountProfile({userId, verification, showBuyerMemory = false}: {userId:number; verification:(refresh:()=>Promise<void>, profile:SelfProfile)=>React.ReactNode; showBuyerMemory?:boolean}) {
   const {t} = useI18n();
   const [form] = Form.useForm<SelfProfilePatch>();
   const [profile,setProfile] = useState<SelfProfile>();
@@ -102,7 +103,7 @@ export function AccountProfile({userId, verification}: {userId:number; verificat
         </section>
         <div className="profile-save"><Button type="primary" htmlType="submit" loading={busy}>{t('profile.save')}</Button></div>
       </Form>
-      <div className="profile-verification">{verification(refresh,profile)}</div>
+      <div className="profile-verification">{verification(refresh,profile)}{showBuyerMemory && <MemoryControls/>}</div>
       </div>
     </>}
   </section>;
