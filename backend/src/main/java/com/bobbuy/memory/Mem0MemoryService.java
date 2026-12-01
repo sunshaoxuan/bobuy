@@ -38,19 +38,19 @@ public class Mem0MemoryService implements MemoryService {
         sanitizer.sanitize(buyer).forEach(v->messages.add(Map.of("role","user","content",v)));
         sanitizer.sanitize(support).forEach(v->messages.add(Map.of("role","assistant","content",v)));
         if(messages.isEmpty()) return;
-        JsonNode response=writeClient.post().uri("/memories").body(Map.of("messages",messages,"user_id",externalUserId(buyerId),
+        JsonNode response=writeClient.post().uri("/memories").body(Map.of("messages",messages,"user_id",MemoryService.externalUserId(buyerId),
             "agent_id","bobuy_support","run_id",String.valueOf(conversationId),"metadata",Map.of("batch_key",batch),"infer",true)).retrieve().body(JsonNode.class);
         if(response==null||(!response.isArray()&&!response.isObject()))throw new IllegalStateException("Invalid Mem0 write response");
     }
     public List<Fact> search(long buyerId,String query) {
         List<String> safe=sanitizer.sanitize(List.of(query==null?"":query));
         if(safe.isEmpty()) return list(buyerId);
-        JsonNode n=readClient.post().uri("/search").body(Map.of("query",safe.get(0),"filters",userFilter(buyerId),"agent_id","bobuy_support","top_k",10,"threshold",0.3)).retrieve().body(JsonNode.class);
+        JsonNode n=readClient.post().uri("/search").body(Map.of("query",safe.get(0),"filters",MemoryService.userFilter(buyerId),"agent_id","bobuy_support","top_k",10,"threshold",0.3)).retrieve().body(JsonNode.class);
         return facts(n);
     }
-    public List<Fact> list(long buyerId) { return facts(readClient.get().uri(u->u.path("/memories").queryParam("user_id",externalUserId(buyerId)).build()).retrieve().body(JsonNode.class)); }
+    public List<Fact> list(long buyerId) { return facts(readClient.get().uri(u->u.path("/memories").queryParam("user_id",MemoryService.externalUserId(buyerId)).build()).retrieve().body(JsonNode.class)); }
     public void deleteUser(long buyerId) {
-        writeClient.delete().uri("/entities/user/{id}",externalUserId(buyerId)).retrieve().toBodilessEntity();
+        writeClient.delete().uri("/entities/user/{id}",MemoryService.externalUserId(buyerId)).retrieve().toBodilessEntity();
         if (!list(buyerId).isEmpty()) throw new IllegalStateException("Mem0 deletion was not confirmed");
     }
     public boolean healthy(){ readClient.get().uri("/docs").retrieve().toBodilessEntity(); return true; }

@@ -50,15 +50,22 @@ public class ChatRealtimePublisher {
     public void publish(String destination, Object event) {
         if (redisPubSubEnabled && publishRawToRedis(destination, event)) return;
         SimpMessagingTemplate template = messagingTemplateProvider.getIfAvailable();
-        if (template != null) template.convertAndSend(destination, event);
+        if (template != null) {
+            template.convertAndSend(destination, event);
+            return;
+        }
+        throw new IllegalStateException("No realtime transport accepted the support notification");
     }
 
     private boolean publishRawToRedis(String destination, Object event) {
         StringRedisTemplate redis = redisTemplateProvider.getIfAvailable();
         if (redis == null) return false;
         try {
-            redis.convertAndSend(redisChannel, objectMapper.writeValueAsString(new ChatRealtimeEnvelope(destination,event)));
-            return true;
+            Long subscribers = redis.convertAndSend(
+                redisChannel,
+                objectMapper.writeValueAsString(new ChatRealtimeEnvelope(destination, event))
+            );
+            return subscribers != null && subscribers > 0;
         } catch (Exception exception) {
             log.warn("Redis Pub/Sub unavailable for support realtime delivery; using local websocket", exception);
             return false;
