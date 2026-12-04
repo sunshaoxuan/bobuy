@@ -183,7 +183,10 @@ public class ProductCatalogService {
   }).toList();
  }
  @Transactional public List<Profile> save(List<Input> values,boolean reviewed){
-  if(!reviewed)throw invalid("master.review_required");return saveValidated(values,null,null);
+  if(!reviewed)throw invalid("master.review_required");return saveValidated(values,null,null,false);
+ }
+ @Transactional public List<Profile> saveTranslations(List<Input> values){
+  return saveValidated(values,null,null,true);
  }
  /** Internal AI path: immutable server job proof, never an HTTP reviewed flag or human-review claim. */
  @Transactional public List<Profile> saveAutomated(CostcoOnboardingJob job,CostcoOnboardingDecision.Candidate candidate,String candidateHash,List<Input> values){
@@ -194,9 +197,9 @@ public class ProductCatalogService {
    ||!CostcoNumberOnboardingService.REQUIRED_NODE.equals(last.endpoint())||!job.inputHash().equals(last.inputHash())||last.candidate()==null||!candidateHash.equals(CostcoNumberOnboardingService.candidateHash(last.candidate())))throw invalid("master.review_required");
   var input=values.get(0);if(!candidate.target().productId().equals(input.productId())||candidate.target().version()!=input.version()||!job.supplierId().equals(input.supplierId())
    ||!Objects.equals(input.itemNumber(),candidate.itemNumber())||!Objects.equals(input.name(),candidate.translatedNames()))throw invalid("master.invalid");
-  return saveValidated(values,job,candidate);
+  return saveValidated(values,job,candidate,false);
  }
- private List<Profile> saveValidated(List<Input> values,CostcoOnboardingJob automaticJob,CostcoOnboardingDecision.Candidate automaticCandidate){
+ private List<Profile> saveValidated(List<Input> values,CostcoOnboardingJob automaticJob,CostcoOnboardingDecision.Candidate automaticCandidate,boolean translationsOnly){
   boolean automated=automaticJob!=null;users.lockById(owner()).orElseThrow();
   if(values==null||values.isEmpty()||values.size()>500||values.stream().anyMatch(v->v==null||v.productId()==null||v.productId().isBlank())||values.stream().map(Input::productId).distinct().count()!=values.size())throw invalid("master.invalid");
   var locked=new LinkedHashMap<String,Product>();
@@ -205,7 +208,9 @@ public class ProductCatalogService {
   for(var value:ordered){
    var p=owned(value.productId(),true);
    if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");
-   validate(value,p);requiredImages.addAll(newImageIds(value.gallery(),p,true));locked.put(value.productId(),p);
+   validate(value,p);
+   if(translationsOnly&&!translationOnly(input(p),value))throw invalid("master.review_required");
+   requiredImages.addAll(newImageIds(value.gallery(),p,true));locked.put(value.productId(),p);
   }
   if(!requiredImages.isEmpty()){
    var imageIds=new ArrayList<>(requiredImages);

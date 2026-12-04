@@ -90,7 +90,7 @@ it('previews translation-only changes in every language and saves with one confi
  await screen.findByText(/Verified English description/);
  expect(screen.queryByRole('checkbox',{name:/reviewed/i})).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:/confirm and save/i}));
- await waitFor(()=>expect(mock.save).toHaveBeenCalledWith([translated]));
+ await waitFor(()=>expect(mock.save).toHaveBeenCalledWith([translated],true));
 });
 it('keeps draft values across tabs and requires explicit discard on close',async()=>{
  const choose=vi.fn();render(<I18nProvider><ProductCatalogPanel entries={[]} id="p1" onChoose={choose} onSaved={vi.fn()}/></I18nProvider>);

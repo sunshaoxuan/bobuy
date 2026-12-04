@@ -150,6 +150,9 @@ class ProductCatalogIntegrationTest {
   }finally{products.deleteById(secondId);}
  }
  @Test void previewDistinguishesTranslationsFromChangesToTheSourceOrMaster()throws Exception{
+  var product=products.findById(id).orElseThrow();
+  product.setVisibilityStatus(ProductVisibility.PUBLIC);
+  products.saveAndFlush(product);
   var initial=proposal();
   initial.put("translationsReviewed",true);
   var saved=data(request("PUT",Map.of("rows",List.of(initial),"reviewed",true),admin)).get(0);
@@ -164,9 +167,25 @@ class ProductCatalogIntegrationTest {
   var packagingChanged=translated.deepCopy();
   packagingChanged.put("packaging","New pack");
   assertThat(data(request("POST",Map.of("rows",List.of(packagingChanged)),admin)).get(0).path("translationOnly").asBoolean()).isFalse();
-  var result=data(request("PUT",Map.of("rows",List.of(translated),"reviewed",true),admin));
+  request("PUT",Map.of("rows",List.of(packagingChanged),"translationsOnly",true),admin).andExpect(status().isBadRequest());
+  var noteChanged=translated.deepCopy();
+  noteChanged.put("managementNote","Unconfirmed note");
+  request("PUT",Map.of("rows",List.of(noteChanged),"translationsOnly",true),admin).andExpect(status().isBadRequest());
+  var direct=Map.of("rows",List.of(translated),"translationsOnly",true);
+  request("PUT",direct,other).andExpect(status().isNotFound());
+  data(writeNote(admin,null,"New private note"));
+  request("PUT",direct,admin).andExpect(status().isBadRequest());
+  translated.put("managementNote","New private note");
+  assertThat(data(request("POST",direct,admin)).get(0).path("translationOnly").asBoolean()).isTrue();
+  var result=data(request("PUT",direct,admin));
   assertThat(result.at("/0/value/name/en-US").asText()).isEqualTo("Revised English name");
-  request("PUT",Map.of("rows",List.of(translated),"reviewed",true),admin).andExpect(status().isBadRequest());
+  assertThat(products.findById(id).orElseThrow().getManagementNote()).isEqualTo("New private note");
+  var page=data(mvc.perform(get("/api/storefront/product-catalog").param("merchantId","1000")));
+  var publicRow=java.util.stream.StreamSupport.stream(page.path("items").spliterator(),false)
+   .filter(row->id.equals(row.path("productId").asText())).findFirst().orElseThrow();
+  assertThat(publicRow.at("/name/en-US").asText()).isEqualTo("Revised English name");
+  assertThat(publicRow.toString()).doesNotContain("managementNote","New private note");
+  request("PUT",direct,admin).andExpect(status().isBadRequest());
  }
  @Test void rejectsCrossTenantDuplicateAndCompositeNamesWithoutPartialSave()throws Exception{
   var row=proposal();request("PUT",Map.of("rows",List.of(row),"reviewed",true),other).andExpect(status().isNotFound());
