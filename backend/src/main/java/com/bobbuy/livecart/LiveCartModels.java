@@ -60,7 +60,7 @@ public final class LiveCartModels {
             this(productId, quantity, unitPrice, hiddenFromCustomer, null);
         }
     }
-    public record ImportDraft(long merchantId, long expectedVersion, Map<String, Integer> items) {}
+    public record ImportDraft(long merchantId, long expectedVersion, Map<String, Integer> items, Long sourceTripId, Long targetTripId) {}
 
     public record ChangeLine(Integer quantity, BigDecimal unitPrice, Boolean hiddenFromCustomer, long expectedVersion) {}
 

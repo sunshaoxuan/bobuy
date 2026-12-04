@@ -2,6 +2,9 @@ import type { Dictionary } from './types';
 import experience from './experience.ja-JP.json';
 
 const messages: Dictionary = {
+  "store.cart_choose_replacement": "保存済みの商品を取り込むには、同じ店舗の予約可能な行程を選んでください。",
+  "purchase.err.CART_DRAFT_TRIP_INVALID": "商品は端末に保存されています。元の店舗の予約可能な行程を選んでください。",
+  "purchase.err.CART_MIXED_CURRENCY": "カートでは一つの通貨のみ使えます。別の通貨の商品を削除してから追加してください。",
   "store.cart_saved_device": "この端末に保存済みの商品があります。オンラインのカートに取り込むか、現在のカートをそのまま使えます。",
   "store.cart_import_device": "保存済みの商品を取り込む",
 "products.archive_failed":"商品台帳を読み込めませんでした。",

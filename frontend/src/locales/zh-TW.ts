@@ -1,6 +1,9 @@
 import type { Dictionary } from './types';
 
 const messages: Dictionary = {
+  "store.cart_choose_replacement": "選擇同一商家可預訂的行程，匯入本裝置儲存的商品。",
+  "purchase.err.CART_DRAFT_TRIP_INVALID": "商品仍儲存在此裝置上。請選擇原商家可預訂的行程。",
+  "purchase.err.CART_MIXED_CURRENCY": "購物車只能使用一種幣別。請移除其他幣別的商品後再新增。",
   "store.cart_saved_device": "此裝置還儲存有商品。可匯入線上購物車，或保留目前的線上購物車。",
   "store.cart_import_device": "匯入已儲存商品",
 "products.archive_failed":"商品檔案載入失敗，請重試。",

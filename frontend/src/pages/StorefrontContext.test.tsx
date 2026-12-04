@@ -8,14 +8,14 @@ import {injectAccountCapabilitiesForTests} from '../accountCapabilities';
 import type {StoreProduct} from '../api';
 import {ReadRequestError} from '../readRecovery';
 import {storefrontFeatures} from '../storefrontFeatures';
-const mocks=vi.hoisted(()=>({trips:vi.fn(),activeTrips:vi.fn(),products:vi.fn(),productSales:vi.fn(),nodes:vi.fn(),privateTrips:vi.fn(),catalogProps:vi.fn(),liveCustomer:vi.fn(),liveAdd:vi.fn(),role:{user:{id:7,name:'Fixture',roles:['CUSTOMER']},isCustomer:true,isAuthenticated:true,loading:false,logout:vi.fn()}}));
+const mocks=vi.hoisted(()=>({trips:vi.fn(),activeTrips:vi.fn(),products:vi.fn(),productSales:vi.fn(),nodes:vi.fn(),privateTrips:vi.fn(),catalogProps:vi.fn(),recommendationProps:vi.fn(),liveCustomer:vi.fn(),liveAdd:vi.fn(),role:{user:{id:7,name:'Fixture',roles:['CUSTOMER']},isCustomer:true,isAuthenticated:true,loading:false,logout:vi.fn()}}));
 vi.mock('../api',()=>({
  api:{customerTrips:mocks.privateTrips},storefrontApi:mocks,recommendationApi:mocks,
  liveCartApi:{customer:mocks.liveCustomer,add:mocks.liveAdd},supportApi:{mine:vi.fn().mockResolvedValue({buyerUnread:0})},
  memoryApi:{mine:vi.fn().mockResolvedValue([])}
 }));
 vi.mock('../storefrontFeatures',()=>({storefrontFeatures:{trips:true,dealsBulletin:true}}));vi.mock('../context/UserRoleContext',()=>({useUserRole:()=>mocks.role}));
-vi.mock('./PublicRecommendations',()=>({default:({purchasePending}:{purchasePending:boolean})=><><h1>Recommendations fixture</h1><output data-testid="eligibility">{String(purchasePending)}</output></>}));
+vi.mock('./PublicRecommendations',()=>({default:(props:{purchasePending:boolean;onDetail:(product:StoreProduct)=>void;onSales:(products:StoreProduct[])=>void})=>{mocks.recommendationProps(props);return <><h1>Recommendations fixture</h1><output data-testid="eligibility">{String(props.purchasePending)}</output></>;}}));
 vi.mock('./PublicProductCatalog',()=>({default:(props:{merchantId?:number;purchasePending:boolean;onAdd:(product:StoreProduct)=>void;canBuy:(product:StoreProduct)=>boolean})=>{mocks.catalogProps(props);return <><h1>Catalog fixture</h1><output data-testid="scope">{props.merchantId??'all'}</output><output data-testid="eligibility">{String(props.purchasePending)}</output></>;}}));
 vi.mock('antd',async()=>{const actual=await vi.importActual<typeof import('antd')>('antd');return {...actual,Select:({id,value,onChange,options,'aria-label':label}:{id:string;value:number;onChange:(id:number)=>void;options:{value:number;label:string}[];'aria-label':string})=><select id={id} aria-label={label} value={value} onChange={event=>onChange(Number(event.target.value))}>{options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>};});
 beforeEach(()=>{installCartLocks();vi.clearAllMocks();localStorage.clear();localStorage.setItem('bobbuy_locale','en-US');injectAccountCapabilitiesForTests({status:'ready',capabilities:{registrationOpen:true,passwordResetAvailable:false,emailVerificationRequired:false}});mocks.trips.mockResolvedValue([{id:11,merchantId:1,merchantName:'Shop',deliveryArea:'Area',deliveryDate:'2026-11-10'}]);mocks.activeTrips.mockImplementation(()=>mocks.trips());mocks.nodes.mockResolvedValue([]);mocks.privateTrips.mockResolvedValue([{agentId:4}]);mocks.productSales.mockResolvedValue([]);mocks.liveCustomer.mockResolvedValue([]);});
@@ -138,4 +138,26 @@ it('allows eligible catalog purchases without an active trip on /products',async
   act(()=>latest().onAdd(quote));
   await waitFor(()=>expect(mocks.liveAdd).toHaveBeenCalledWith('p',0));expect(readDraft('user:7').cart.items).toEqual({});
  } finally {features.dealsBulletin=true;}
+});
+
+it.each(['quick add','quantity dialog'])('blocks a second currency through signed-in %s', async path=>{
+ const quote:StoreProduct={id:'usd',merchantId:1,name:{'en-US':'Dollar item'},description:{},brand:'',price:12,currency:'USD',categoryId:'',images:[],recommendationReady:true};
+ mocks.liveCustomer.mockResolvedValue([{id:7,merchantId:1,version:1,openLines:[{id:70,productId:'p',quantity:1,unitPrice:120,currency:'JPY'}]}]);
+ mount(path==='quick add'?'/products':'/recommendations');
+ await waitFor(()=>expect(readDraft('user:7').cart.tripId).toBe(11));
+ if(path==='quick add'){
+  const latest=()=>mocks.catalogProps.mock.calls.slice(-1)[0]?.[0];
+  await waitFor(()=>expect(latest()?.canBuy(quote)).toBe(true));
+  act(()=>latest().onAdd(quote));
+ }else{
+  await screen.findByRole('heading',{name:'Recommendations fixture'});
+  const latest=()=>mocks.recommendationProps.mock.calls.slice(-1)[0][0];
+  act(()=>latest().onSales([quote]));
+  act(()=>latest().onDetail(quote));
+  fireEvent.click(await screen.findByRole('button',{name:/Set quantity/}));
+  fireEvent.click(await screen.findByRole('button',{name:translate('en-US','store.add_cart')}));
+ }
+ await screen.findByText(translate('en-US','purchase.err.CART_MIXED_CURRENCY'));
+ expect(mocks.liveAdd).not.toHaveBeenCalled();
+ expect(readDraft('user:7').cart.items).toEqual({});
 });

@@ -220,16 +220,18 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   const [quantityProduct, setQuantityProduct] = useState<StoreProduct>();
   const [draftQuantity, setDraftQuantity] = useState(1);
   const [tripPicker, setTripPicker] = useState(false);
+  const [importPicker,setImportPicker]=useState(false);
+  const [currencyWarning,setCurrencyWarning]=useState(false);
   const [busy, setBusy] = useState(false);
   const [receipt,setReceipt]=useState<{identity:string;orderId:number;total:number;currency?:string}>();
   const [verificationRefresh,setVerificationRefresh]=useState(0);
   const [requestQuantity,setRequestQuantity]=useState(0);
   const visibleReceipt=receipt?.identity===sessionIdentity?receipt:undefined;
-  useEffect(()=>{setBusy(false);setReceipt(undefined);setError('');setDetail(undefined);setQuantityProduct(undefined);setAddressReady(undefined);},[sessionIdentity]);
+  useEffect(()=>{setBusy(false);setReceipt(undefined);setError('');setDetail(undefined);setQuantityProduct(undefined);setAddressReady(undefined);setImportPicker(false);setCurrencyWarning(false);},[sessionIdentity]);
   async function load() {
     if(readsInFlight.current.get('trips')===bookableGeneration.current)return;failedReads.current.delete('trips');
     const generation=++bookableGeneration.current;readsInFlight.current.set('trips',generation);setError('');setTripsReady(false);setTripsLoading(true);
-    try {const nextTrips=await storefrontApi.trips();if(!contextLife.current||generation!==bookableGeneration.current)return;setTrips(nextTrips);setTripsReady(true);const preferred=nextTrips.find(value=>currentNode.current===undefined||value.merchantId===currentNode.current);setCart(prior=>prior.tripId===null&&preferred?{...prior,tripId:preferred.id}:prior);}catch(error){if(contextLife.current&&generation===bookableGeneration.current)readFailed('trips',error);}finally{if(readsInFlight.current.get('trips')===generation)readsInFlight.current.delete('trips');if(contextLife.current&&generation===bookableGeneration.current)setTripsLoading(false);}
+    try {const nextTrips=await storefrontApi.trips();if(!contextLife.current||generation!==bookableGeneration.current)return;setTrips(nextTrips);setTripsReady(true);const preferred=nextTrips.find(value=>currentNode.current===undefined||value.merchantId===currentNode.current);setCart(prior=>prior.tripId===null&&preferred&&(!signedInCart||!Object.keys(prior.items).length)?{...prior,tripId:preferred.id}:prior);}catch(error){if(contextLife.current&&generation===bookableGeneration.current)readFailed('trips',error);}finally{if(readsInFlight.current.get('trips')===generation)readsInFlight.current.delete('trips');if(contextLife.current&&generation===bookableGeneration.current)setTripsLoading(false);}
   }
   async function loadActive(){if(readsInFlight.current.get('active')===activeGeneration.current)return;failedReads.current.delete('active');const generation=++activeGeneration.current;readsInFlight.current.set('active',generation);setLoading(true);try{const values=await storefrontApi.activeTrips();if(contextLife.current&&generation===activeGeneration.current)setActiveTrips(values);}catch(error){if(contextLife.current&&generation===activeGeneration.current)readFailed('active',error);}finally{if(readsInFlight.current.get('active')===generation)readsInFlight.current.delete('active');if(contextLife.current&&generation===activeGeneration.current)setLoading(false);}}
   useReadRecovery(async()=>{setError('');const failed=new Set(failedReads.current);if(failed.has('nodes'))setNodeAttempt(value=>value+1);if(failed.has('cart')&&needsCart)setCartPriceAttempt(value=>value+1);await Promise.all([failed.has('trips')?load():undefined,failed.has('active')?loadActive():undefined]);},shoppingContext&&!busy&&failedReads.current.size>0,JSON.stringify([sessionIdentity,location.pathname,node]));
@@ -254,8 +256,8 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
     if(!authLoading&&isAuthenticated&&isCustomer&&(navigationOpen||location.pathname.startsWith('/client/')))void api.customerTrips().then(values=>{if(active)setPrivateNodes({userId:user?.id,ids:[...new Set(values.map(value=>value.agentId))]});}).catch(()=>{ /* Public browsing stays available; private pages show their own errors. */ });
     return()=>{active=false;};
   },[user?.id,isCustomer,isAuthenticated,authLoading,navigationOpen,location.pathname]);
-  useEffect(() => {setDetail(undefined);setQuantityProduct(undefined);setTripPicker(false);},[location.pathname,node]);
-  useEffect(()=>{if(draft.ready&&tripsReady&&cart.tripId===null&&!draft.conflict&&!draft.guestPending){const preferred=trips.find(value=>node===undefined||value.merchantId===node);if(preferred)setCart(prior=>({...prior,tripId:preferred.id,requestId:crypto.randomUUID()}));}},[draft.ready,tripsReady,cart.tripId,scope,draft.conflict,draft.guestPending]);
+  useEffect(() => {setDetail(undefined);setQuantityProduct(undefined);setTripPicker(false);setImportPicker(false);setCurrencyWarning(false);},[location.pathname,node]);
+  useEffect(()=>{if(draft.ready&&tripsReady&&cart.tripId===null&&!savedDeviceItems&&!draft.conflict&&!draft.guestPending){const preferred=trips.find(value=>node===undefined||value.merchantId===node);if(preferred)setCart(prior=>({...prior,tripId:preferred.id,requestId:crypto.randomUUID()}));}},[draft.ready,tripsReady,cart.tripId,scope,draft.conflict,draft.guestPending,savedDeviceItems]);
   const scopedTrips = trips.filter(value=>node===undefined||value.merchantId===node);
   const tripPickerAvailable = scopedTrips.length > 0;
   const tripPickerOpen = tripPickerAvailable && tripPicker;
@@ -271,12 +273,21 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
     :cartEntries.map(([id,count])=>({id,count}));
   const displayedPrice=(id:string,line?:LiveCartLine)=>visibleReview[id]?.price??line?.unitPrice??cart.quotes?.[id]?.price??products.find(p=>p.id===id)?.price;
   const total = displayedLines.reduce((sum,{id,count,line})=>sum+(displayedPrice(id,line)??0)*count,0);
-  const totalKnown=displayedLines.every(({id,line})=>Number.isFinite(displayedPrice(id,line)));
+  const mixedLiveCart=ordinaryLines.some(line=>line.currency!==cart.currency);
+  const currencyMismatch=(product:StoreProduct)=>ordinaryLines.some(line=>line.currency!==(product.currency??'JPY'));
+  function allowCustomerAddition(product:StoreProduct){
+    const allowed=!currencyMismatch(product);
+    setCurrencyWarning(!allowed);
+    return allowed;
+  }
+  const totalKnown=!mixedLiveCart&&displayedLines.every(({id,line})=>Number.isFinite(displayedPrice(id,line)));
   const totalText=totalKnown?money(total,cart.currency):t(cartPricesReady?'rec.not_stated':'browse.sales_pending');
-  const invalidCart = !draft.ready || draft.conflict || draft.guestPending || (signedInCart&&(!live.ready||live.busy||!liveCart)) || !tripsReady || needsCart&&!cartPricesReady || !trip || displayedLines.some(({id,line})=>!products.some(p=>p.id===id&&displayedPrice(id,line)===p.price)) || cartEntries.some(([id,count]) => count>99 || !products.some(p => p.id === id && p.merchantId === trip.merchantId && (p.currency??'JPY')===(cart.currency??'JPY') && (!p.priceToken||cart.quotes?.[id]?.token===p.priceToken) && (!(p.priceRevision??0)||(cart.quotes?.[id]?.revision===p.priceRevision&&cart.quotes?.[id]?.price===p.price&&cart.quotes?.[id]?.currency===p.currency))));
+  const invalidCart = mixedLiveCart || !draft.ready || draft.conflict || draft.guestPending || (signedInCart&&(!live.ready||live.busy||!liveCart)) || !tripsReady || needsCart&&!cartPricesReady || !trip || displayedLines.some(({id,line})=>!products.some(p=>p.id===id&&displayedPrice(id,line)===p.price)) || cartEntries.some(([id,count]) => count>99 || !products.some(p => p.id === id && p.merchantId === trip.merchantId && (p.currency??'JPY')===(cart.currency??'JPY') && (!p.priceToken||cart.quotes?.[id]?.token===p.priceToken) && (!(p.priceRevision??0)||(cart.quotes?.[id]?.revision===p.priceRevision&&cart.quotes?.[id]?.price===p.price&&cart.quotes?.[id]?.currency===p.currency))));
   function change(id:string,value:number,line?:LiveCartLine){const product=products.find(p=>p.id===id);if(!product&&value>0)return;
     if(signedInCart){
       const target=line??ordinaryLines.find(row=>row.productId===id);
+      if(value>(target?.quantity??0)&&!allowCustomerAddition(product!))return;
+      setCurrencyWarning(false);
       if(liveCart&&target)void live.mutate(()=>value<=0?liveCartApi.remove(liveCart.id,target.id,liveCart.version):liveCartApi.change(liveCart.id,target.id,value,liveCart.version));
       else if(value>0)void live.mutate(()=>liveCartApi.add(id,liveCart?.version??0,value));
       setReceipt(undefined);return;
@@ -286,7 +297,7 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   function addRecommendation(product:StoreProduct){
     if(!canBuyRecommendation(product))return;
     if(product.merchantId!==trip?.merchantId){setTripPicker(tripPickerAvailable);return;}
-    if(signedInCart){void live.mutate(()=>liveCartApi.add(product.id,liveCart?.version??0));setReceipt(undefined);return;}
+    if(signedInCart){if(!allowCustomerAddition(product))return;void live.mutate(()=>liveCartApi.add(product.id,liveCart?.version??0));setReceipt(undefined);return;}
     setCart(prior=>{if(Object.keys(prior.items).length&&(prior.currency??'JPY')!==(product.currency??'JPY'))return prior;
       if(prior.items[product.id]&&prior.quotes?.[product.id]&&JSON.stringify(prior.quotes[product.id])!==JSON.stringify({price:product.price,currency:product.currency??'JPY',revision:product.priceRevision??0,token:product.priceToken}))throw Error('pricing.quote_changed');
       const next=changeQuantity(prior,product.id,(prior.items[product.id]??0)+1);
@@ -299,7 +310,7 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   }
   function choose(next: StoreTrip, after?:()=>void) {
     if(signedInCart){
-      if(savedDeviceItems&&deviceCart.tripId&&deviceCart.tripId!==next.id){setError(t('store.cart_saved_device'));return;}
+      if(savedDeviceItems&&deviceCart.tripId!==next.id){setError(t(trip?'store.cart_saved_device':'store.cart_choose_replacement'));return;}
       setCart(prior=>({...prior,tripId:next.id}));after?.();return;
     }
     const apply = () => {setCart(prior => ({ ...prior, tripId: next.id, requestId: crypto.randomUUID(), items: trip?.merchantId === next.merchantId ? prior.items : {}, quotes:trip?.merchantId === next.merchantId?prior.quotes:{},currency:trip?.merchantId === next.merchantId?prior.currency:undefined }));after?.();};
@@ -333,11 +344,17 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   function image(product: StoreProduct) {
     return product.images[0] ? <img src={product.images[0]} alt={text(product.name)} loading="lazy" onError={e => { e.currentTarget.style.display = 'none'; }} /> : <ShopOutlined aria-label={t('store.no_image')} />;
   }
-  async function importDeviceCart(){
-    if(!trip||!savedDeviceItems||!live.ready)return;
-    const items=deviceCart.items;
-    if(await live.mutate(()=>liveCartApi.importDraft({merchantId:trip.merchantId,expectedVersion:liveCart?.version??0,items}))){
-      await draft.update(prior=>prior.requestId===deviceCart.requestId?{...prior,items:{},quotes:{}}:prior);
+  const canImport=savedDeviceItems&&draft.ready&&!draft.conflict&&!draft.guestPending&&tripsReady&&live.ready&&!live.busy;
+  const importTrips=trip?[trip]:trips;
+  async function importDeviceCart(target:StoreTrip){
+    if(!canImport||deviceCart.tripId===null)return;
+    const destinationCart=live.carts.find(value=>value.merchantId===target.merchantId);
+    setImportPicker(false);
+    if(await live.mutate(()=>liveCartApi.importDraft({
+      merchantId:target.merchantId,expectedVersion:destinationCart?.version??0,items:deviceCart.items,
+      sourceTripId:deviceCart.tripId!,targetTripId:target.id,
+    }))){
+      await draft.update(prior=>prior===deviceCart?{...prior,tripId:target.id,items:{},quotes:{}}:prior);
     }
   }
   function reviewPrices(){
@@ -347,7 +364,13 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   }
   const cartNotices=<>
     {live.error&&<Alert type="warning" message={live.error} action={<Button onClick={()=>void live.refresh()}>{t('store.cart_reload')}</Button>}/>}
-    {savedDeviceItems&&!draft.guestPending&&<Alert className="basket-device-draft" type="info" message={t('store.cart_saved_device')} action={<div className="action-row"><Button disabled={!trip||!live.ready||live.busy} onClick={()=>void importDeviceCart()}>{t('store.cart_import_device')}</Button><Button onClick={()=>setCart(prior=>({...prior,items:{},quotes:{}}))}>{t('store.cart_keep_account')}</Button></div>}/>}
+    {(currencyWarning||mixedLiveCart)&&<Alert type="warning" message={t('purchase.err.CART_MIXED_CURRENCY')}/>}
+    {savedDeviceItems&&!draft.guestPending&&<Alert className="basket-device-draft" type="info"
+      message={t('store.cart_saved_device')}
+      description={!trip&&tripsReady?t(deviceCart.tripId!==null&&importTrips.length?'store.cart_choose_replacement':'purchase.err.CART_DRAFT_TRIP_INVALID'):undefined}
+      action={<div className="action-row"><Button disabled={!canImport||deviceCart.tripId===null||!importTrips.length}
+        onClick={()=>trip?void importDeviceCart(trip):setImportPicker(true)}>{t(trip?'store.cart_import_device':'store.choose_trip')}</Button>
+        <Button disabled={live.busy} onClick={()=>setCart(prior=>({...prior,items:{},quotes:{}}))}>{t('store.cart_keep_account')}</Button></div>}/>}
     {draft.error&&<Alert type="warning" message={t(draft.error)} action={draft.conflict?<div className="action-row"><Button onClick={draft.reload}>{t('store.cart_reload')}</Button>{draft.error==='store.cart_storage_invalid'?<Button onClick={()=>void draft.reset()}>{t('store.cart_reset')}</Button>:<Button onClick={()=>void draft.update(prior=>({...prior}),{replaceConflict:true})}>{t('store.cart_keep_local')}</Button>}</div>:undefined}/>}
     {draft.guestPending&&<Alert type="info" message={t('store.cart_guest_choice')} description={<><p>{t('store.cart_guest_counts',{guest:Object.values(draft.guestCart?.items??{}).reduce((n,q)=>n+q,0),own:quantity})}</p><div className="action-row"><Button onClick={()=>void draft.resolveGuest('own')}>{t('store.cart_keep_account')}</Button><Button onClick={()=>void draft.resolveGuest('guest')}>{t('store.cart_use_guest')}</Button><Button onClick={()=>void draft.resolveGuest('merge')}>{t('store.cart_merge')}</Button></div></>}/>}
     {visibleReceipt&&quantity>0&&<Alert type="success" message={t('checkout.submitted_kept')} description={<Link to="/client/orders">{t('store.order_number',{id:visibleReceipt.orderId})}</Link>}/>}
@@ -362,7 +385,7 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
         return product&&amount!==undefined ? <article className="basket-line" key={line?.id??id}><div className="basket-photo">{image(product)}</div><div><h2>{text(product.name)}</h2><p>{money(amount,product.currency)} / {productFactText(product.saleUnit,locale)}</p>{stepper(product, qty,line)}</div><strong>{money(amount*qty,product.currency)}</strong></article> :
           <article key={line?.id??id} className="basket-line"><span>{t(cartPricesReady?'store.unavailable':'browse.sales_pending')}</span><Button disabled={live.busy||busy} icon={<DeleteOutlined />} onClick={() => change(id, 0,line)}>{t('store.remove')}</Button></article>;
       })}</div>
-      <div className="basket-total"><span>{t('store.total')} <small>{cart.currency??'JPY'}</small></span><strong>{totalText}</strong></div>
+      <div className="basket-total"><span>{t('store.total')} {!mixedLiveCart&&<small>{cart.currency??'JPY'}</small>}</span><strong>{totalText}</strong></div>
       <p className="muted">{t('store.payment_hint')}</p>
       {location.pathname !== '/checkout' && <Button block size="large" type="primary" disabled={invalidCart} onClick={() => navigate('/checkout')}>{t('store.checkout')} <ArrowRightOutlined /></Button>}
     </>:null}
@@ -408,6 +431,14 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
       {detail && <ConsumerDetail media={<div className="detail-photo">{image(detail)}</div>}><small>{detail.brand}</small><h1>{text(detail.name)}</h1>{locale!=='ja-JP'&&detail.name['ja-JP']&&detail.name['ja-JP']!==text(detail.name)&&<p lang="ja">（{detail.name['ja-JP']}）</p>}<SellingPrice product={detail}/><section><h2>{t('detail.description')}</h2><p>{text(detail.description)}</p></section>{isCustomer&&<Link to="/support"><Button block>{t('support.contact')}</Button></Link>}<Button type="primary" size="large" block disabled={!trips.some(journey => journey.merchantId === detail.merchantId)} icon={detail.merchantId === trip?.merchantId ? <PlusOutlined /> : <CalendarOutlined />} onClick={() => configureQuantity(detail)}>{t(detail.merchantId === trip?.merchantId ? 'store.set_quantity' : 'store.choose_trip')}</Button></ConsumerDetail>}
     </Drawer>
     {tripPickerAvailable&&<Drawer className="journey-picker" title={t('store.trip')} placement="bottom" height="auto" open={tripPickerOpen} onClose={() => setTripPicker(false)}>{tripChoices}</Drawer>}
+    {savedDeviceItems&&<Drawer className="journey-picker cart-import-picker" title={t('store.cart_choose_replacement')}
+      placement="bottom" height="auto" open={importPicker} onClose={()=>setImportPicker(false)}>
+      <div className="trip-list">{importTrips.map(journey=><button type="button" key={journey.id} className="trip-choice"
+        disabled={!canImport} onClick={()=>void importDeviceCart(journey)}>
+        <span className="trip-date">{journey.deliveryDate.slice(5).replace('-', '/')}</span>
+        <span className="trip-route"><strong>{journey.deliveryArea}</strong><small>{merchantName(journey)}</small></span>
+      </button>)}</div>
+    </Drawer>}
     <Drawer className="quantity-sheet" title={t('store.quantity_title')} placement="bottom" height="auto" open={!!quantityProduct} onClose={() => setQuantityProduct(undefined)} destroyOnClose>
       {quantityProduct && <div className="quantity-sheet-content"><div className="quantity-product"><div>{image(quantityProduct)}</div><section><small>{quantityProduct.brand}</small><h2>{text(quantityProduct.name)}</h2><strong>{money(quantityProduct.price,quantityProduct.currency)} <small>{t('store.each')}</small></strong></section></div>
         <div className="quantity-selection"><span>{t('store.quantity')}</span><div className="quantity-control"><Button icon={<MinusOutlined />} aria-label={t('store.quantity_minus')} disabled={draftQuantity <= 1} onClick={() => setDraftQuantity(value => value - 1)} /><InputNumber aria-label={t('store.quantity_title')} min={1} max={99} precision={0} controls={false} value={draftQuantity} onChange={value => setDraftQuantity(value ?? 1)} /><Button icon={<PlusOutlined />} aria-label={t('store.quantity_plus')} disabled={draftQuantity >= 99} onClick={() => setDraftQuantity(value => value + 1)} /></div></div>

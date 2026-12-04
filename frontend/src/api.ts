@@ -1698,7 +1698,7 @@ export const liveCartApi = {
  customer:()=>cartJson<LiveCart[]>('/api/cart','GET'),
  add:(productId:string,expectedVersion:number,quantity=1)=>cartJson<LiveCart>('/api/cart/lines','POST',{productId,quantity,expectedVersion}),
  remove:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}?expectedVersion=${version}`,'DELETE'),
- importDraft:(input:{merchantId:number;expectedVersion:number;items:Record<string,number>})=>cartJson<LiveCart>('/api/cart/import-draft','POST',input),
+ importDraft:(input:{merchantId:number;expectedVersion:number;items:Record<string,number>;sourceTripId:number;targetTripId:number})=>cartJson<LiveCart>('/api/cart/import-draft','POST',input),
  addText:(input:{operationId:string;merchantId:number;expectedVersion:number;text:string;recognize:boolean})=>cartJson<TextPurchaseResult>('/api/cart/text-requests','POST',input),
  change:(cart:number,line:number,quantity:number,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}`,'PATCH',{quantity,expectedVersion:version}),
  link:(cart:number,line:number,productId:string,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}/link`,'POST',{productId,expectedVersion:version}),

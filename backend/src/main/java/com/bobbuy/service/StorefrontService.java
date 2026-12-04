@@ -294,7 +294,7 @@ public class StorefrontService {
         return user;
     }
     private boolean bookable(Trip trip) {
-        return trip.getStatus() == TripStatus.PUBLISHED && trip.getDeliveryDate() != null && !trip.getDeliveryDate().isBefore(LocalDate.now());
+        return trip.bookableOn(LocalDate.now());
     }
     private Long nextId() { return identities.saveAndFlush(new CheckoutIdentity()).id; }
     private ApiException invalid(String message) { return new ApiException(ErrorCode.INVALID_REQUEST, message); }

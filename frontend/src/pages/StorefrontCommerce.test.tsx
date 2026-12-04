@@ -1,15 +1,15 @@
 import{act,fireEvent,render,screen,waitFor}from'@testing-library/react';
 import{MemoryRouter}from'react-router-dom';
-import{I18nProvider}from'../i18n';
+import{I18nProvider,translate}from'../i18n';
 import{cartStorageKey,commitDraft,emptyCart,readDraft}from'../cart';
 import{installCartLocks}from'../test/cartLock';
 import Storefront from'./Storefront';
 import type {LiveCart} from '../api';
 import {injectAccountCapabilitiesForTests,resetAccountCapabilitiesForTests} from'../accountCapabilities';
-const mocks=vi.hoisted(()=>({checkout:vi.fn(),profile:vi.fn(),saveProfile:vi.fn(),productSales:vi.fn(),trips:vi.fn(),activeTrips:vi.fn(),liveCustomer:vi.fn(),role:{user:{id:7,name:'A',email:'a@example.com',emailVerified:false,roles:['CUSTOMER']},isCustomer:true,isAuthenticated:true,loading:false,logout:vi.fn()}}));
+const mocks=vi.hoisted(()=>({checkout:vi.fn(),profile:vi.fn(),saveProfile:vi.fn(),productSales:vi.fn(),trips:vi.fn(),activeTrips:vi.fn(),liveCustomer:vi.fn(),importDraft:vi.fn(),remove:vi.fn(),role:{user:{id:7,name:'A',email:'a@example.com',emailVerified:false,roles:['CUSTOMER']},isCustomer:true,isAuthenticated:true,loading:false,logout:vi.fn()}}));
 vi.mock('../api',()=>({
  api:{customerTrips:vi.fn()},recommendationApi:{nodes:vi.fn().mockResolvedValue([])},storefrontApi:mocks,
- liveCartApi:{customer:mocks.liveCustomer},supportApi:{mine:async()=>({buyerUnread:0})},
+ liveCartApi:{customer:mocks.liveCustomer,importDraft:mocks.importDraft,remove:mocks.remove},supportApi:{mine:async()=>({buyerUnread:0})},
  memoryApi:{mine:async()=>[]}
 }));
 vi.mock('../context/UserRoleContext',()=>({useUserRole:()=>mocks.role}));
@@ -72,5 +72,37 @@ it.each([['en-US','Keep account cart'],['zh-CN','保留账号购物车'],['zh-TW
 it('runtime capability replaces the legacy hint and blocks an unverified checkout without changing the cart',async()=>{
  injectAccountCapabilitiesForTests({status:'ready',capabilities:{registrationOpen:false,passwordResetAvailable:false,emailVerificationRequired:true}});
  render(tree());await screen.findByText('Verify your email to submit this order');expect(screen.queryByText('You can submit an order for approval before verifying your email.')).not.toBeInTheDocument();expect(submit()).toBeDisabled();fireEvent.click(submit());expect(mocks.checkout).not.toHaveBeenCalled();expect(quantity()).toBe(2);
+});
+it('keeps an unavailable-trip draft after refusal, then imports once when a same-shop trip is chosen',async()=>{
+ const saved=commitDraft('user:7','',{...emptyCart(),tripId:10,items:{p:3}});
+ const replacement={id:11,merchantId:1,merchantName:'Shop',deliveryArea:'Area',deliveryDate:'2026-11-10'};
+ mocks.trips.mockResolvedValue([replacement,{...replacement,id:12,merchantId:2,deliveryArea:'Foreign area'}]);
+ const rejection=translate('en-US','purchase.err.CART_DRAFT_TRIP_INVALID');
+ mocks.importDraft.mockRejectedValueOnce(Error(rejection)).mockImplementationOnce(async()=>seed(7,3,2));
+ render(<I18nProvider><MemoryRouter initialEntries={['/cart']}><Storefront/></MemoryRouter></I18nProvider>);
+ const choose=()=>screen.getByRole('button',{name:translate('en-US','store.choose_trip')});
+ await waitFor(()=>expect(choose()).toBeEnabled());
+ fireEvent.click(choose());fireEvent.click(await screen.findByRole('button',{name:/Foreign area/}));
+ await screen.findByText(rejection);
+ expect(readDraft('user:7')).toEqual(saved);
+ expect(mocks.importDraft).toHaveBeenNthCalledWith(1,{merchantId:2,sourceTripId:10,targetTripId:12,expectedVersion:0,items:{p:3}});
+ await waitFor(()=>expect(choose()).toBeEnabled());
+ fireEvent.click(choose());fireEvent.click((await screen.findByText('Area',{exact:true})).closest('button')!);
+ await waitFor(()=>expect(readDraft('user:7').cart).toMatchObject({tripId:11,items:{}}));
+ expect(mocks.importDraft).toHaveBeenNthCalledWith(2,{merchantId:1,sourceTripId:10,targetTripId:11,expectedVersion:1,items:{p:3}});
+ expect(mocks.importDraft).toHaveBeenCalledTimes(2);
+ expect(await screen.findByLabelText('Quantity for Product')).toHaveTextContent('3');
+});
+it('lets a customer remove the incompatible line from an existing mixed cart and then check out',async()=>{
+ const second={...product,id:'usd',currency:'USD',name:{'en-US':'Dollar item'}};
+ const cart=carts.get(7)!;cart.openLines.push({...cart.openLines[0],id:71,productId:'usd',productName:second.name,currency:'USD',quantity:1});
+ mocks.productSales.mockResolvedValue([product,second]);
+ mocks.remove.mockImplementation(async()=>seed(7,2,2));
+ render(tree());
+ await screen.findByText(translate('en-US','purchase.err.CART_MIXED_CURRENCY'));
+ expect(submit()).toBeDisabled();
+ fireEvent.click(await screen.findByRole('button',{name:'Decrease Dollar item'}));
+ await waitFor(()=>expect(submit()).toBeEnabled());
+ expect(mocks.remove).toHaveBeenCalledWith(7,71,1);
 });
 afterEach(()=>{resetAccountCapabilitiesForTests();});
