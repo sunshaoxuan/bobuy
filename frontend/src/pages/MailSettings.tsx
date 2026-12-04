@@ -76,7 +76,14 @@ export default function MailSettings() {
      <Form.Item name="host" label={t('mail.host')} rules={[{required:true,message:t('mail.required')}]}><Select options={saved.allowedHosts.map(value => ({value,label:value}))} /></Form.Item>
      <Form.Item name="tlsMode" label={t('mail.tls')} rules={[{required:true,message:t('mail.required')}]}><Select onChange={value => form.setFieldValue('port',value==='TLS'?465:587)} options={[{value:'STARTTLS',label:'STARTTLS · 587'},{value:'TLS',label:'TLS · 465'}]} /></Form.Item>
      <Form.Item name="port" hidden><Input /></Form.Item>
-     {(['username','fromAddress','replyTo'] as const).map(name => <Form.Item key={name} name={name} label={t(`mail.${name}`)} rules={[{required:true,message:t('mail.required')},{type:'email',message:t('mail.email_invalid')}]}><Input autoComplete="off" maxLength={254} /></Form.Item>)}
+     <Form.Item name="username" label={t('mail.username')} dependencies={['host','port','tlsMode']} rules={[
+      {required:true,message:t('mail.required')},
+      ({getFieldValue}) => getFieldValue('host') === 'smtp.mx.cloudflare.net'
+       ? {validator:(_, value) => getFieldValue('port') === 465 && getFieldValue('tlsMode') === 'TLS' && value === 'api_token'
+        ? Promise.resolve() : Promise.reject(new Error(t('mail.cloudflare_smtp')))}
+       : {type:'email',message:t('mail.email_invalid')},
+     ]}><Input autoComplete="off" maxLength={254} /></Form.Item>
+     {(['fromAddress','replyTo'] as const).map(name => <Form.Item key={name} name={name} label={t(`mail.${name}`)} rules={[{required:true,message:t('mail.required')},{type:'email',message:t('mail.email_invalid')}]}><Input autoComplete="off" maxLength={254} /></Form.Item>)}
      <Form.Item name="password" label={t('mail.password')} extra={t(needsPassword?'mail.password_changed':saved.passwordStored?'mail.keep_password':'mail.no_password')}
       dependencies={['host','port','tlsMode','username','fromAddress','replyTo','enabled']} rules={[{validator:(_,value) => (needsPassword || (values?.enabled && !saved.passwordStored)) && !value ? Promise.reject(new Error(t(needsPassword?'mail.password_changed':'mail.block_password'))) : Promise.resolve()}]}>
       <Input.Password autoComplete="new-password" maxLength={1024} visibilityToggle={false} disabled={!!busy || !saved.keyReady} placeholder={t(saved.passwordStored?'mail.password_keep':'mail.password_enter')} />

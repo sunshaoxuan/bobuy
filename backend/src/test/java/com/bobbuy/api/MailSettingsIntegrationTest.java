@@ -36,6 +36,7 @@ class MailSettingsIntegrationTest {
  @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
   registry.add("bobuy.mail.keyring-file",KEYRING::toString);
   registry.add("bobuy.mail.active-key-id",()->"test-v1");
+  registry.add("bobuy.mail.allowed-hosts",()->"mail.briconbric.com,smtp.mx.cloudflare.net,smtp.mx.cloudflare.net.example.test");
   registry.add("bobuy.mail.test-recipients",()->"self@example.test");
  }
  @Autowired MockMvc mvc; @Autowired ObjectMapper json;
@@ -79,6 +80,71 @@ class MailSettingsIntegrationTest {
   var request=edit();request.put("version",99);save(request,admin).andExpect(status().isBadRequest());
   verifyNoInteractions(smtp);
  }
+ @Test void cloudflareRequiresExactUsernameAndDestinationCombination() throws Exception {
+  var cloudflare = cloudflareEdit();
+  for(var change:List.of(Map.of("username","mailbox@example.test"), Map.of("username","API_TOKEN"),
+      Map.of("username","api_token "), Map.of("port",587,"tlsMode","STARTTLS"),
+      Map.of("port",465,"tlsMode","STARTTLS"), Map.of("host","mail.briconbric.com"),
+      Map.of("host","smtp.mx.cloudflare.net.example.test"), Map.of("host","smtp.mx.cloudflare.net."),
+      Map.of("fromAddress","api_token"), Map.of("replyTo","api_token"))) {
+   var request = new HashMap<>(cloudflare);
+   request.putAll(change);
+   save(request,admin).andExpect(status().isBadRequest());
+  }
+  assertThat(settings.count()).isZero();
+  assertThat(events.count()).isZero();
+  verifyNoInteractions(smtp);
+ }
+
+ @Test void cloudflareKeepsTokenProtectedAndCanRollBackWithPreviousPassword(CapturedOutput output) throws Exception {
+  var cloudflare = cloudflareEdit();
+  save(cloudflare,admin).andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.username").value("api_token"))
+      .andExpect(jsonPath("$.data.enabled").value(false))
+      .andExpect(jsonPath("$.data.passwordStored").value(true))
+      .andExpect(jsonPath("$.data.password").doesNotExist())
+      .andExpect(jsonPath("$.data.encryptedPassword").doesNotExist());
+  var stored = settings.findById(1).orElseThrow();
+  assertThat(stored.encryptedPassword).doesNotContain("synthetic-cloudflare-token");
+  mvc.perform(get("/api/admin/settings/mail").header("Authorization","Bearer "+admin))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value("api_token"))
+      .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("synthetic-cloudflare-token"))));
+  var outsideAllowlist = new MailSettingsService(settings, events, cipher, smtp, mock(AuthService.class),
+      "mail.briconbric.com", "postmaster@bobuy.cc");
+  assertThatThrownBy(() -> outsideAllowlist.save(
+      json.convertValue(cloudflare, MailSettingsService.Edit.class), null))
+      .hasMessage("Mail settings changed; reload before saving");
+  cloudflare.put("version",stored.version);
+  assertThatThrownBy(() -> outsideAllowlist.save(
+      json.convertValue(cloudflare, MailSettingsService.Edit.class), null))
+      .hasMessage("SMTP host is outside the approved allowlist");
+  assertThat(outsideAllowlist.testFromWorkflow()).isEqualTo(MailSettingsService.TestOutcome.SETTINGS);
+  verifyNoInteractions(smtp);
+
+  var probe = new MailSettingsService(settings, events, cipher, smtp, mock(AuthService.class),
+      "smtp.mx.cloudflare.net", "postmaster@bobuy.cc");
+  assertThat(probe.testFromWorkflow()).isEqualTo(MailSettingsService.TestOutcome.SUCCESS);
+  verify(smtp).send(argThat(row -> row.port == 465 && "TLS".equals(row.tlsMode) && "api_token".equals(row.username)),
+      eq("synthetic-cloudflare-token"), argThat(message -> Arrays.equals(message.getTo(), new String[]{"postmaster@bobuy.cc"})));
+
+  var rollback = edit();
+  rollback.put("version",stored.version);
+  rollback.put("password","");
+  save(rollback,admin).andExpect(status().isBadRequest());
+  rollback.put("password","synthetic-secret");
+  save(rollback,admin).andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.username").value("postmaster@bobuy.cc"));
+  assertThat(json.writeValueAsString(events.findAll())).doesNotContain("synthetic-cloudflare-token");
+  assertThat(output.getAll()).doesNotContain("synthetic-cloudflare-token");
+ }
+
+ private Map<String,Object> cloudflareEdit() {
+  var request = edit();
+  request.putAll(Map.of("host","smtp.mx.cloudflare.net","port",465,"tlsMode","TLS",
+      "username","api_token","password","synthetic-cloudflare-token"));
+  return request;
+ }
+
  @Test void parsingValidationAndTransportFailureDoNotLeakSubmittedPassword(CapturedOutput output) throws Exception {
   String marker="must-not-log-UNIQUE-987";
   mvc.perform(put("/api/admin/settings/mail").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content("{\"password\":\""+marker+"\",BROKEN}")).andExpect(status().isBadRequest()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(marker))));

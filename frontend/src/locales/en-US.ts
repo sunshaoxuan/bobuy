@@ -475,6 +475,7 @@ const messages: Dictionary = {
     "mail.key_help": "You can edit and save basic settings. Ask the server administrator to configure encryption before entering a password.",
     "mail.identity_blocked": "Changing the sender requires a new password. Restore encryption before saving these changes.",
     "mail.required": "Complete this field.",
+    "mail.cloudflare_smtp": "For Cloudflare, use TLS on port 465 and enter api_token.",
     "mail.email_invalid": "Enter a valid email address.",
     "mail.password_changed": "Re-enter the SMTP password after changing the server, connection or sender.",
     "mail.password_keep": "Leave blank to keep the saved password",

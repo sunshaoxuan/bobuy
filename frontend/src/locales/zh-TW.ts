@@ -481,6 +481,7 @@ const messages: Dictionary = {
     "mail.key_help": "基本設定可繼續編輯並儲存。輸入密碼前，請由伺服器管理員設定加密金鑰。",
     "mail.identity_blocked": "修改寄件身分需要重新輸入密碼。請恢復伺服器加密設定後儲存。",
     "mail.required": "請填寫此欄。",
+    "mail.cloudflare_smtp": "Cloudflare 須使用 465 連接埠的 TLS，並輸入 api_token。",
     "mail.email_invalid": "請輸入有效的電子郵件地址。",
     "mail.password_changed": "伺服器、連線方式或寄件資訊已修改，請重新輸入 SMTP 密碼。",
     "mail.password_keep": "留空以保留已儲存的密碼",
