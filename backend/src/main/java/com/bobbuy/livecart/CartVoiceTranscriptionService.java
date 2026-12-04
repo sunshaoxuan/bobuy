@@ -72,7 +72,8 @@ public class CartVoiceTranscriptionService {
     public Capability capability() {
         List<String> formats = approved && verified && provider != null
             ? provider.supportedMimeTypes().stream()
-                .filter(type -> type.equals("audio/mp4") || (type.equals("audio/webm") && WebmOpusDuration.available()))
+                .filter(type -> (type.equals("audio/mp4") && DecodedAudioDuration.supports(false))
+                    || (type.equals("audio/webm") && DecodedAudioDuration.supports(true)))
                 .sorted().toList()
             : List.of();
         return new Capability(!formats.isEmpty(), formats, maxDurationSeconds, maxBytes);

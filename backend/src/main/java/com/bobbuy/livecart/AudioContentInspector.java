@@ -10,25 +10,11 @@ final class AudioContentInspector {
 
     static Optional<Media> inspect(byte[] bytes, int maxDurationSeconds) {
         if (bytes == null || bytes.length < 12) return Optional.empty();
-        Optional<Double> mp4 = mp4Duration(bytes);
-        if (mp4.isPresent()) return Optional.of(new Media("audio/mp4", mp4.get()));
-        Optional<Double> webm = isWebm(bytes) ? WebmOpusDuration.read(bytes, maxDurationSeconds) : Optional.empty();
-        return webm.map(value -> new Media("audio/webm", value));
-    }
-
-    private static Optional<Double> mp4Duration(byte[] bytes) {
-        if (!ascii(bytes, 4, "ftyp")) return Optional.empty();
-        for (int i = 4; i + 24 < bytes.length; i++) {
-            if (!ascii(bytes, i, "mvhd")) continue;
-            int p = i + 4;
-            int version = bytes[p] & 0xff;
-            int scaleAt = p + (version == 1 ? 20 : 12);
-            int durationAt = scaleAt + 4;
-            if (durationAt + (version == 1 ? 8 : 4) > bytes.length) return Optional.empty();
-            long scale = uint32(bytes, scaleAt);
-            long duration = version == 1 ? ByteBuffer.wrap(bytes, durationAt, 8).getLong() : uint32(bytes, durationAt);
-            if (scale <= 0 || duration <= 0) return Optional.empty();
-            return finite((double) duration / scale);
+        if (ascii(bytes, 4, "ftyp")) {
+            return DecodedAudioDuration.read(bytes, maxDurationSeconds, false).map(value -> new Media("audio/mp4", value));
+        }
+        if (isWebm(bytes)) {
+            return DecodedAudioDuration.read(bytes, maxDurationSeconds, true).map(value -> new Media("audio/webm", value));
         }
         return Optional.empty();
     }
@@ -65,5 +51,4 @@ final class AudioContentInspector {
 
     private static long uint32(byte[] bytes, int offset) { return Integer.toUnsignedLong(ByteBuffer.wrap(bytes, offset, 4).getInt()); }
     private static boolean ascii(byte[] bytes, int offset, String text) { return offset >= 0 && offset + text.length() <= bytes.length && text.equals(new String(bytes, offset, text.length(), StandardCharsets.US_ASCII)); }
-    private static Optional<Double> finite(double value) { return Double.isFinite(value) && value > 0 ? Optional.of(value) : Optional.empty(); }
 }
