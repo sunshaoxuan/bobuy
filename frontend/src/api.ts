@@ -1703,7 +1703,7 @@ export const liveCartApi = {
  undo:(batch:string,version:number)=>cartJson<LiveCart>(`/api/cart/text-requests/${batch}?expectedVersion=${version}`,'DELETE'),
  merchantChanges:(since=0)=>cartJson<{changes:LiveCart[];version:number}>(`/api/merchant/live-carts?status=OPEN&since=${since}`,'GET'),
  merchantAdd:(cart:number,input:{operationId:string;expectedVersion:number;text:string;recognize:boolean})=>cartJson<TextPurchaseResult>(`/api/merchant/live-carts/${cart}/text-requests`,'POST',input),
- merchantAddForTarget:(input:{operationId:string;expectedVersion:number;text:string;recognize:boolean;customerId?:number;orderId?:number})=>cartJson<TextPurchaseResult>('/api/merchant/live-carts/text-requests','POST',input),
+ merchantAddForTarget:(input:{operationId:string;text:string;recognize:boolean}&({orderId:number;expectedVersion?:number;customerId?:never}|{customerId:number;expectedVersion:number;orderId?:never}))=>cartJson<TextPurchaseResult>('/api/merchant/live-carts/text-requests','POST',input),
  merchantLink:(cart:number,line:number,productId:string,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/link`,'POST',{productId,expectedVersion:version}),
  merchantTemporary:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/temporary`,'POST',{expectedVersion:version}),
  merchantDismiss:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/dismiss`,'POST',{expectedVersion:version})

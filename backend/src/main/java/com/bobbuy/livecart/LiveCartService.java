@@ -68,8 +68,8 @@ public class LiveCartService {
         List<Long> ids = db.sql("""
             select c.id from bb_live_cart c
             where c.merchant_id=? and c.version>?
-              and (? is null or c.last_activity_at>=?)
-              and (? is null or c.last_activity_at<?)
+                and (cast(? as timestamp with time zone) is null or c.last_activity_at>=?)
+                and (cast(? as timestamp with time zone) is null or c.last_activity_at<?)
               and (?='ALL'
                 or (?='OPEN' and exists(select 1 from bb_live_cart_line l where l.cart_id=c.id and l.settlement_id is null))
                 or (?='SETTLED' and not exists(select 1 from bb_live_cart_line l where l.cart_id=c.id and l.settlement_id is null)))
