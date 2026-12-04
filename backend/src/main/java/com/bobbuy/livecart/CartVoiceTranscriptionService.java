@@ -70,22 +70,28 @@ public class CartVoiceTranscriptionService {
     }
 
     public Capability capability() {
-        boolean enabled = approved && verified && provider != null && !provider.supportedMimeTypes().isEmpty();
-        return new Capability(enabled, enabled ? provider.supportedMimeTypes().stream().sorted().toList() : List.of(), maxDurationSeconds, maxBytes);
+        List<String> formats = approved && verified && provider != null
+            ? provider.supportedMimeTypes().stream()
+                .filter(type -> type.equals("audio/mp4") || (type.equals("audio/webm") && WebmOpusDuration.available()))
+                .sorted().toList()
+            : List.of();
+        return new Capability(!formats.isEmpty(), formats, maxDurationSeconds, maxBytes);
     }
 
     public Result transcribe(String owner, MultipartFile file, double durationSeconds, String locale) {
-        if (!capability().enabled()) throw error(ErrorCode.SERVICE_UNAVAILABLE, "audio.unavailable");
+        Capability capability = capability();
+        if (!capability.enabled()) throw error(ErrorCode.SERVICE_UNAVAILABLE, "audio.unavailable");
         if (file == null || file.isEmpty() || file.getSize() > maxBytes || !Double.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > maxDurationSeconds) {
             throw error(ErrorCode.INVALID_REQUEST, "audio.invalid");
         }
         String declaredMime = normalize(file.getContentType());
+        if (!capability.mimeTypes().contains(declaredMime)) throw error(ErrorCode.INVALID_REQUEST, "audio.format");
         enforceRate(owner);
         if (!concurrency.tryAcquire()) throw error(ErrorCode.RATE_LIMITED, "audio.busy");
         try {
             byte[] bytes = file.getBytes();
-            AudioContentInspector.Media media = AudioContentInspector.inspect(bytes).orElseThrow(() -> error(ErrorCode.INVALID_REQUEST, "audio.format"));
-            if (!media.mimeType().equals(declaredMime) || !provider.supportedMimeTypes().contains(media.mimeType())) {
+            AudioContentInspector.Media media = AudioContentInspector.inspect(bytes, maxDurationSeconds).orElseThrow(() -> error(ErrorCode.INVALID_REQUEST, "audio.format"));
+            if (!media.mimeType().equals(declaredMime)) {
                 throw error(ErrorCode.INVALID_REQUEST, "audio.format");
             }
             if (media.durationSeconds() > maxDurationSeconds || Math.abs(media.durationSeconds() - durationSeconds) > Math.max(2, media.durationSeconds() * .1)) {

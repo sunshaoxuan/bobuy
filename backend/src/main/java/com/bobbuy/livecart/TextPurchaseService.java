@@ -187,8 +187,7 @@ public class TextPurchaseService {
             values(?,?,?,?,?,?,true,'TEXT_CUSTOMER',0,?,?,?,?,?,?,?,?,?)
             """).params(cartId, decision.productId(), item.quantity(), quote.map(ProductSaleService.Quote::amount).orElse(null),
             quote.map(ProductSaleService.Quote::currency).orElse("JPY"), decision.productId() == null ? "UNMATCHED" : "REFERENCE",
-            batchId.toString(), bounded(item.fragment(), 4000), submission, bounded(item.name(), 500),
-            bounded(item.unit(), 100), bounded(item.constraints(), 1000), item.quantityConfirmed(), timestamp(now), timestamp(now)).update();
+            batchId.toString(), item.fragment(), submission, item.name(), item.unit(), item.constraints(), item.quantityConfirmed(), timestamp(now), timestamp(now)).update();
         long lineId = db.sql("select id from bb_live_cart_line where cart_id=? and request_batch_id=? order by id desc limit 1")
             .params(cartId, batchId.toString()).query(Long.class).single();
         if (decision.kind() == CatalogMatcher.Kind.CANDIDATES) {
@@ -199,12 +198,6 @@ public class TextPurchaseService {
             }
         }
         return lineId;
-    }
-
-    private static String bounded(String value, int limit) {
-        if (value == null || value.length() <= limit) return value;
-        int end = Character.isHighSurrogate(value.charAt(limit - 1)) ? limit - 1 : limit;
-        return value.substring(0, end);
     }
 
     private LiveCartModels.Cart resolve(long cartId, long lineId, String productId, long expectedVersion, long actor, String role,
@@ -272,7 +265,7 @@ public class TextPurchaseService {
 
     private Map<String, Existing> existing(long cartId, List<CatalogMatcher.ProductView> catalog) {
         Map<String, Existing> found = new LinkedHashMap<>();
-        db.sql("select id, product_id, requested_name, quantity, original_request, original_submission from bb_live_cart_line where cart_id=? and settlement_id is null and visible_to_customer")
+        db.sql("select id, product_id, requested_name, quantity from bb_live_cart_line where cart_id=? and settlement_id is null and visible_to_customer")
             .param(cartId).query((row, index) -> {
                 long lineId = row.getLong(1);
                 String productId = row.getString(2);
@@ -280,13 +273,7 @@ public class TextPurchaseService {
                 int quantity = row.getInt(4);
                 Map<String, String> name = names(productId, catalog, requested);
                 if (productId != null) found.put("product:" + productId, new Existing(lineId, name, requested, quantity));
-                String submission = row.getString(6);
-                if (requested != null && submission != null && submission.length() > 500
-                        && requested.equals(bounded(submission, 500)) && row.getString(5).equals(bounded(submission, 4000))) {
-                    found.put("name:" + CatalogMatcher.normalize(submission), new Existing(lineId, name, requested, quantity));
-                } else if (requested != null) {
-                    found.put("name:" + CatalogMatcher.normalize(requested), new Existing(lineId, name, requested, quantity));
-                }
+                if (requested != null) found.put("name:" + CatalogMatcher.normalize(requested), new Existing(lineId, name, requested, quantity));
                 name.values().forEach(value -> found.putIfAbsent("name:" + CatalogMatcher.normalize(value), new Existing(lineId, name, requested == null ? value : requested, quantity)));
                 return lineId;
             }).list();

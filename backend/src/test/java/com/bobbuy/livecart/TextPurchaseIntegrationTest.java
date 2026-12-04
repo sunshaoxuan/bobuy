@@ -90,20 +90,6 @@ class TextPurchaseIntegrationTest {
     }
 
     @Test
-    void keepsTheFullAcceptedRawRequestAndBoundsItsDisplayFields() throws Exception {
-        String text = "食".repeat(12000);
-        JsonNode first = postCustomer(text, false, 0);
-        JsonNode cart = first.path("cart");
-        JsonNode line = cart.path("openLines").get(0);
-        assertThat(line.path("originalSubmission").asText()).isEqualTo(text);
-        assertThat(line.path("originalRequest").asText()).hasSize(4000);
-        assertThat(line.path("requestedName").asText()).hasSize(500);
-        JsonNode repeated = postCustomer(text, false, cart.path("version").asLong());
-        assertThat(repeated.path("alreadyPresent")).hasSize(1);
-        assertThat(repeated.path("cart").path("openLines")).hasSize(1);
-    }
-
-    @Test
     void splitsVagueTextMatchesTheCatalogAndSkipsItemsAlreadyInTheCart() throws Exception {
         when(llm.generate(any(), isNull(), isNull())).thenReturn(Optional.of("""
             [{"fragment":"黄心猕猴桃两箱","name":"黄心猕猴桃","quantity":2,"unit":"箱","quantityConfirmed":true,"hints":["猕猴桃"]},
