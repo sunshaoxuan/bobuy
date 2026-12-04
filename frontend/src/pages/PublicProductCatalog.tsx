@@ -162,6 +162,7 @@ export function CatalogSection({query='',quantities,onAdd,canBuy,kind='all',refr
   }
   function management(entry:CatalogIdentity){return canEdit?.(entry)?<div className="marker-product-actions" data-card-action role="group" aria-label={t('marker.actions')+': '+catalogText(entry.name,locale).value}><span>{t('marker.actions')}</span><Button className="marker-product-trigger" onClick={()=>onEdit?.(entry)} aria-label={t('marker.set')+': '+catalogText(entry.name,locale).value}>{t('marker.set')}</Button></div>:null;}
   const detailName=opened?catalogText(opened.name,locale):undefined;
+  const specification=opened?catalogText(opened.specification,locale):undefined;
   const content=useMemo(()=>opened?productDetailContent(opened,locale):undefined,[opened,locale]);
   const originalDescription=opened?catalogText(opened.description,locale):undefined;
   const mainReference=opened?selectReferenceOffers(opened).main:undefined;
@@ -218,7 +219,7 @@ export function CatalogSection({query='',quantities,onAdd,canBuy,kind='all',refr
         <ProductMarkerBadges markers={detail.markers??[]} promotionPrices={selectedOfferSource(sale,pricePending(opened.productId),opened.referencePrices?.[0]??mainReference?.facts.priceChange)}/>
         {management(opened)}
         <ProductBrand brand={opened.brand}/><h1 lang={detailName.language}><span className="rec-name-local">{detailName.value||t('rec.not_stated')}</span>{locale!=='ja-JP'&&opened.name['ja-JP']&&opened.name['ja-JP']!==detailName.value&&<span className="rec-name-original" lang="ja">（{opened.name['ja-JP']}）</span>}</h1>{sourceNote(detailName)}
-        <ProductDetailSpecs model={content?.model} packaging={content?.packaging} specification={!mainReference?catalogText(opened.specification,locale).value:undefined} specificationLanguage={!mainReference?catalogText(opened.specification,locale).language:undefined}/>
+        <ProductDetailSpecs model={content?.model} packaging={content?.packaging} specification={specification?.value} specificationLanguage={specification?.language}/>
         {sale&&!pricePending(opened.productId)&&<SellingPrice product={sale}/>}
         {content&&<CatalogReferenceHistory entry={opened}/> }
         {description.value&&<section><h2>{t('detail.description')}</h2>{sourceNote(description)}<div lang={description.language}>{description.value.split('\n').map((line,index)=><p key={index}>{line}</p>)}</div></section>}

@@ -45,6 +45,13 @@ it('shows the closed card instead of the request form when recovery is unavailab
  expect(screen.queryByText('The site is being updated')).not.toBeInTheDocument();
  expect(document.body).not.toHaveTextContent('RELEASE_MAINTENANCE');
 });
+it('uses the storefront shell and retains a standalone header for admin',()=>{
+ const store=mount(<ForgotPassword/>);
+ expect(store.queryByRole('banner')).not.toBeInTheDocument();
+ store.unmount();
+ const admin=mount(<ForgotPassword surface="admin"/>);
+ expect(admin.getAllByRole('banner')).toHaveLength(1);
+});
 it('shows the same closed card when the edge refuses the request',async()=>{
  vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({errorCode:'RELEASE_MAINTENANCE',message:'Release maintenance in progress'}),{status:503}));
  mount(<ForgotPassword/>);
