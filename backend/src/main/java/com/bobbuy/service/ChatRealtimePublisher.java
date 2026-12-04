@@ -46,6 +46,32 @@ public class ChatRealtimePublisher {
         publishLocal(envelope);
     }
 
+    /** Publishes a body-free support notification over the same Redis/local transport. */
+    public void publish(String destination, Object event) {
+        if (redisPubSubEnabled && publishRawToRedis(destination, event)) return;
+        SimpMessagingTemplate template = messagingTemplateProvider.getIfAvailable();
+        if (template != null) {
+            template.convertAndSend(destination, event);
+            return;
+        }
+        throw new IllegalStateException("No realtime transport accepted the support notification");
+    }
+
+    private boolean publishRawToRedis(String destination, Object event) {
+        StringRedisTemplate redis = redisTemplateProvider.getIfAvailable();
+        if (redis == null) return false;
+        try {
+            Long subscribers = redis.convertAndSend(
+                redisChannel,
+                objectMapper.writeValueAsString(new ChatRealtimeEnvelope(destination, event))
+            );
+            return subscribers != null && subscribers > 0;
+        } catch (Exception exception) {
+            log.warn("Redis Pub/Sub unavailable for support realtime delivery; using local websocket", exception);
+            return false;
+        }
+    }
+
     public void publishLocal(ChatRealtimeEnvelope envelope) {
         SimpMessagingTemplate messagingTemplate = messagingTemplateProvider.getIfAvailable();
         if (messagingTemplate != null) {

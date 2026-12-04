@@ -1,4 +1,4 @@
-import {fireEvent,render,screen} from '@testing-library/react';
+import {fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {I18nProvider} from '../i18n';
 import LiveCarts from './LiveCarts';
 
@@ -16,4 +16,16 @@ it('lets the buyer match, leave, or handle a placeholder without showing interna
  expect(await screen.findByText('现场临时处理')).toBeInTheDocument();
  expect(screen.queryByText('TEMPORARY')).not.toBeInTheDocument();
  expect(mocks.merchantTemporary).toHaveBeenCalledWith(4,8,1);
+});
+
+it('appends by order without sending the revision of the selected cart',async()=>{
+ localStorage.setItem('bobbuy_locale','en-US');
+ mocks.merchantAddForTarget.mockResolvedValue({cart:{id:9,merchantId:1,version:7,customerName:'Order customer',openLines:[]},alreadyPresent:[]});
+ render(<I18nProvider><LiveCarts/></I18nProvider>);
+ expect(await screen.findByRole('button',{name:'林小姐'})).toHaveAttribute('aria-pressed','true');
+ fireEvent.change(screen.getByRole('textbox',{name:'Order number'}),{target:{value:'3000'}});
+ fireEvent.change(screen.getByRole('textbox',{name:'Original request'}),{target:{value:'Milk'}});
+ fireEvent.click(screen.getByRole('button',{name:"Add to that order's customer cart"}));
+ await waitFor(()=>expect(mocks.merchantAddForTarget).toHaveBeenCalledWith({operationId:expect.any(String),orderId:3000,text:'Milk',recognize:true}));
+ expect(await screen.findByRole('button',{name:'Order customer'})).toHaveAttribute('aria-pressed','true');
 });

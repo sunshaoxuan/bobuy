@@ -83,8 +83,20 @@ services:
     container_name: bobuy-core-service
     image: bobuy/core:${BOBUY_RELEASE:?Set BO BUY release tag}
     healthcheck: *java-health
+    networks:
+      bobbuy-net:
+        interface_name: eth0
+      bobuy-mem0-private:
+        interface_name: eth1
     environment:
       <<: [*java, *media]
+      SPRING_CLOUD_NACOS_DISCOVERY_NETWORKINTERFACE: eth0
+      BOBBUY_CHAT_REDIS_PUBSUB_ENABLED: ${BOBBUY_CHAT_REDIS_PUBSUB_ENABLED:-true}
+      MEM0_ENABLED: ${MEM0_ENABLED:-false}
+      MEM0_BASE_URL: ${MEM0_BASE_URL:-}
+      MEM0_API_KEY: ${MEM0_API_KEY:-}
+      MEM0_WRITE_BATCH_WINDOW_MIN: ${MEM0_WRITE_BATCH_WINDOW_MIN:-30}
+      MEM0_WRITE_BATCH_SIZE: ${MEM0_WRITE_BATCH_SIZE:-10}
       BOBBUY_AI_COSTCO_WORKER_ENABLED: ${BOBBUY_AI_COSTCO_WORKER_ENABLED:-true}
       BOBBUY_PHOTO_QUICK_PUBLISH_WORKER_ENABLED: ${BOBBUY_PHOTO_QUICK_PUBLISH_WORKER_ENABLED:-true}
       BOBBUY_OFFICIAL_IMAGE_LOOKUP_WORKER_ENABLED: ${BOBBUY_OFFICIAL_IMAGE_LOOKUP_WORKER_ENABLED:-true}
@@ -158,6 +170,8 @@ services:
     healthcheck: *java-health
     environment:
       <<: *java
+      BOBBUY_CHAT_REDIS_PUBSUB_ENABLED: ${BOBBUY_CHAT_REDIS_PUBSUB_ENABLED:-true}
+      MEM0_ENABLED: 'false'
     deploy:
       resources:
         limits:
@@ -248,3 +262,6 @@ services:
 networks:
   bobbuy-net:
     name: bobuy-net
+  bobuy-mem0-private:
+    name: bobuy-mem0-private
+    external: true

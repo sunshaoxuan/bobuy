@@ -33,6 +33,8 @@ class WebSocketAuthenticationChannelInterceptorTest {
 
     @Mock
     private ChatAuthorizationService chatAuthorizationService;
+    @Mock
+    private com.bobbuy.support.SupportService supportService;
 
     @Mock
     private MessageChannel messageChannel;
@@ -41,7 +43,7 @@ class WebSocketAuthenticationChannelInterceptorTest {
 
     @BeforeEach
     void setUp() {
-        interceptor = new WebSocketAuthenticationChannelInterceptor(bearerTokenAuthenticationService, chatAuthorizationService);
+        interceptor = new WebSocketAuthenticationChannelInterceptor(bearerTokenAuthenticationService, chatAuthorizationService, supportService);
     }
 
     @Test
@@ -90,6 +92,15 @@ class WebSocketAuthenticationChannelInterceptorTest {
         interceptor.preSend(message, messageChannel);
 
         verify(chatAuthorizationService).authorizeWebSocketDestination(authentication, "/topic/order/2000");
+    }
+
+    @Test
+    void supportSubscriptionRequiresConversationScope() {
+        Authentication authentication = new UsernamePasswordAuthenticationToken("1001", null,
+            List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+        when(supportService.canSubscribe(authentication, 42L)).thenReturn(true);
+        interceptor.preSend(message(StompCommand.SUBSCRIBE, null, "/topic/support/42", authentication), messageChannel);
+        verify(supportService).canSubscribe(authentication, 42L);
     }
 
     @Test

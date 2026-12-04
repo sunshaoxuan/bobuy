@@ -9,6 +9,14 @@ Do not change unrelated dirty files or start another Docker test stack for conte
 For Bobuy code development, integration and production delivery, read
 `.agents/skills/bobuy-rapid-production/SKILL.md`; it is a workflow, not new authority.
 
+## Bobuy 云端开发与本机 PM 分工
+
+1. Bobuy 的开发和修复任务使用已发布、已验证可复用的 Codex Cloud 环境 `bobuy`。该环境绑定 GitHub 仓库 `sunshaoxuan/bobuy`。从远端 `main` 检出，开始任务前核对仓库、分支和基线提交。该环境已验证可在新任务中检出 `main`、运行前后端定向单测，以及从云端推送并创建 PR。已关闭的 [PR #237](https://github.com/sunshaoxuan/bobuy/pull/237) 记录了云端创建 PR 的验证结果。环境不可用时，记录阻塞并交回本机 PM。
+2. 本机 PM 负责需求、设计、开发方案、范围、验收标准和交付协调。云端负责项目代码实现、修复和单测，从远端 `main` 建立任务分支，创建或更新以 `main` 为目标的 PR，并提供候选提交、变更差异、实际执行的测试及结果和已知限制。本机发现实现问题时，将证据和失败用例交回云端处理。已有发版文档、技能和下方「生产 PR 持续交付」均按本节划分职责，其中旧技能要求本机修复的事项由云端处理。现有检查、数据保护和发版门禁继续适用。
+3. 面向生产的代码 PR，在云端单测和 GitHub 既有必需门禁通过、已知阻塞解除后，由本机 PM 合入 `main` 并跟踪发版。在版本发布后，本机 PM 对本次变更范围做黑盒验收并记录结果。用户明确仅评审、暂缓上线或不发版时，按用户指定的范围执行。纯文档 PR 按静态检查和 GitHub 原生门禁验证，合并后不手动触发生产发布。
+4. 交付已合入 `main` 的会话，或测试验收已通过的会话，可依据实际交付和验收记录归档。有独立待办的会话和本机 PM 会话保留。
+5. 以上为 Bobuy 的固定分工，仅在用户明确要求调整时变更。
+
 ## 生产 PR 持续交付
 
 1. Bobuy 中面向生产的 PR，由负责实现或接手的会话跟到生产验收和交接。必需检查通过、冲突解决、审阅阻塞解除且生产安全条件满足后，直接把 PR 合并到 `main` 并跟踪该合并提交的生产 CD。明确仅评审、暂缓上线或特殊发布窗口的任务，按其约定执行。

@@ -85,6 +85,35 @@ export type Order = {
     lines: OrderLine[];
 };
 
+export type SupportConversation={id:number;buyerId:number;status:string;lastMessageAt:string;buyerUnread:number;supportUnread:number;buyerReadMessageId:number|null;supportReadMessageId:number|null};
+export type SupportOrderCard={id:number;businessId:string;status:string;totalAmount:string;currency:string};
+export type SupportMessage={id:number;conversationId:number;senderType:'BUYER'|'SUPPORT';senderId:number|null;text:string;order:SupportOrderCard|null;createdAt:string};
+export type SupportThread={conversation:SupportConversation;messages:SupportMessage[];hasMore:boolean;cursor:number};
+export type MemoryFact={id:string;fact:string;createdAt?:string;updatedAt?:string};
+type MemoryFactWire=Omit<MemoryFact,'fact'>&{fact?:string;memory?:string};
+const memoryFacts=async(request:Promise<MemoryFactWire[]>):Promise<MemoryFact[]> => (await request).map(value=>({id:value.id,fact:value.fact??value.memory??'',createdAt:value.createdAt,updatedAt:value.updatedAt}));
+async function apiRequest<T>(url:string,method='GET',body?:unknown):Promise<T>{
+    const response=await authorizedFetch(url,{method,body:body===undefined?undefined:JSON.stringify(body)},{withJsonContentType:body!==undefined,includeCsrfToken:method!=='GET'});
+    if(!response.ok)throw new Error(await parseErrorMessage(response));
+    return parseSuccessPayload<T>(response);
+}
+export const supportApi={
+    mine:()=>apiRequest<SupportConversation>('/api/support/me'),
+    inbox:(search='')=>apiRequest<SupportConversation[]>('/api/support/conversations?'+new URLSearchParams({search})),
+    thread:(id:number,afterId=0)=>apiRequest<SupportThread>(`/api/support/conversations/${id}?afterId=${afterId}`),
+    send:(id:number,text:string,orderId?:number)=>apiRequest<SupportMessage>(`/api/support/conversations/${id}/messages`,'POST',{text,orderId}),
+    read:(id:number,throughId:number)=>apiRequest<SupportConversation>(`/api/support/conversations/${id}/read`,'POST',{throughId}),
+    memories:(id:number,query='')=>memoryFacts(apiRequest<MemoryFactWire[]>(`/api/support/conversations/${id}/memories?`+new URLSearchParams({query})))
+};
+export const memoryApi={
+    mine:()=>memoryFacts(apiRequest<MemoryFactWire[]>('/api/memories/me')),
+    clear:(confirmation:string)=>apiRequest<{state:string}>('/api/memories/me','DELETE',{confirmation}),
+    deleteAccount:(confirmation:string)=>apiRequest<{state:string}>('/api/memories/me/account','DELETE',{confirmation}),
+    deletionStatus:()=>apiRequest<{state:string;accountDeleteRequested?:boolean}>('/api/memories/me/deletion-status'),
+    adminList:(buyerId:number)=>memoryFacts(apiRequest<MemoryFactWire[]>(`/api/memories/admin/buyers/${buyerId}`)),
+    adminClear:(buyerId:number,confirmation:string)=>apiRequest<{state:string}>(`/api/memories/admin/buyers/${buyerId}`,'DELETE',{confirmation})
+};
+
 export type CustomerAmendmentLine = {productId:string;quantity:number;priceToken?:string|null;priceRevision?:number|null;currency?:string|null};
 export type CustomerAmendmentDelivery = {contactName:string;phone?:string|null;countryRegion:string;city:string;addressLine:string;postalCode?:string|null};
 export type CustomerAmendmentProduct = {id:string;name:Record<string,string>;amount:number;currency:string;unit:string;priceRevision:number;priceToken:string;brand?:string|null;itemNumber?:string|null;model?:string|null;packaging?:string|null;specifications?:Record<string,string>};
@@ -1206,6 +1235,7 @@ export const productCatalogApi={
  audit:()=>storeGet<unknown[]>('/api/merchant/product-catalog/audit'),
  restore:(id:string,checkpointId:string,version:number)=>postJson<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string},object>('/api/merchant/product-catalog/'+encodeURIComponent(id)+'/restore',{checkpointId,version,reviewed:true}),
  get:(id:string)=>storeGet<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string}>('/api/merchant/product-catalog/'+encodeURIComponent(id)),
+ saveManagementNote:(id:string,previousNote:string|null,note:string)=>putJson<{managementNote:string|null},object>('/api/merchant/product-catalog/'+encodeURIComponent(id)+'/management-note',{previousNote,note}),
  proposals:()=>storeGet<CatalogProposal[]>('/api/merchant/product-catalog'),
  preview:(rows:CatalogInput[])=>postJson<CatalogProposal[],object>('/api/merchant/product-catalog/preview',{rows,reviewed:false}),
  save:(rows:CatalogInput[])=>putJson<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string}[],object>('/api/merchant/product-catalog',{rows,reviewed:true}),
@@ -1673,7 +1703,7 @@ export const liveCartApi = {
  undo:(batch:string,version:number)=>cartJson<LiveCart>(`/api/cart/text-requests/${batch}?expectedVersion=${version}`,'DELETE'),
  merchantChanges:(since=0)=>cartJson<{changes:LiveCart[];version:number}>(`/api/merchant/live-carts?status=OPEN&since=${since}`,'GET'),
  merchantAdd:(cart:number,input:{operationId:string;expectedVersion:number;text:string;recognize:boolean})=>cartJson<TextPurchaseResult>(`/api/merchant/live-carts/${cart}/text-requests`,'POST',input),
- merchantAddForTarget:(input:{operationId:string;expectedVersion:number;text:string;recognize:boolean;customerId?:number;orderId?:number})=>cartJson<TextPurchaseResult>('/api/merchant/live-carts/text-requests','POST',input),
+ merchantAddForTarget:(input:{operationId:string;text:string;recognize:boolean}&({orderId:number;expectedVersion?:number;customerId?:never}|{customerId:number;expectedVersion:number;orderId?:never}))=>cartJson<TextPurchaseResult>('/api/merchant/live-carts/text-requests','POST',input),
  merchantLink:(cart:number,line:number,productId:string,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/link`,'POST',{productId,expectedVersion:version}),
  merchantTemporary:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/temporary`,'POST',{expectedVersion:version}),
  merchantDismiss:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/dismiss`,'POST',{expectedVersion:version})

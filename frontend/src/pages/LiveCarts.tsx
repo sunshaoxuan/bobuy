@@ -20,7 +20,7 @@ export default function LiveCarts() {
   try {
    const operationId=crypto.randomUUID();
    const result=target==='order'
-    ? await liveCartApi.merchantAddForTarget({operationId,expectedVersion:cart?.version??0,text:text.trim(),recognize,orderId:Number(orderId)})
+    ? await liveCartApi.merchantAddForTarget({operationId,text:text.trim(),recognize,orderId:Number(orderId)})
     : cart? await liveCartApi.merchantAdd(cart.id,{operationId,expectedVersion:cart.version,text:text.trim(),recognize}):null;
    if (!result) return;
    setCarts(current=>current.some(item=>item.id===result.cart.id)?current.map(item=>item.id===result.cart.id?result.cart:item):[result.cart,...current]);

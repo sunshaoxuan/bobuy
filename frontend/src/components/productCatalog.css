@@ -55,4 +55,8 @@
 .photo-quick-publish .ant-modal-body>.ant-btn+.ant-btn{margin-inline-start:8px}
 @media(max-width:767px){.photo-quick-publish .ant-modal-body>.ant-btn+.ant-btn{margin-block-start:8px;margin-inline-start:0}}
 
-.catalog-identity-grid .catalog-management-note{grid-column:1 / -1;min-width:0}
+.catalog-identity-grid .catalog-management-note{grid-column:1 / -1;min-width:0;display:grid;justify-items:start;gap:10px}
+.catalog-management-note>label{width:100%}
+.catalog-management-note>.ant-btn{min-height:44px}
+.catalog-management-note:lang(en)>.ant-btn>span{transform:translateY(-2px)}
+.catalog-management-note>p{margin:0}

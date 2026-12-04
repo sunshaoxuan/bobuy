@@ -181,24 +181,37 @@ class ProductCatalogIntegrationTest {
   row.putArray("gallery").add(image);request("PUT",Map.of("rows",List.of(row),"reviewed",true),admin).andExpect(status().isBadRequest());
   assertThat(feed(0).get("imageUrl").asText()).isEqualTo("/synthetic-official.png");assertThat(feed(0).at("/translations/zh-TW/name").asText()).isEqualTo("中文商品繁體");
  }
- @Test void privateManagementNotePreservesRawTextOmissionAndOldCheckpointSemantics()throws Exception{
-  var row=proposal();String raw="  private line one\nline two  ";row.put("managementNote",raw);
+ ResultActions writeNote(String token,String previous,String note)throws Exception{
+  return mvc.perform(put("/api/merchant/product-catalog/"+id+"/management-note").header("Authorization","Bearer "+token)
+   .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(new ProductCatalogController.ManagementNoteInput(previous,note))));
+ }
+ @Test void savesOnlyThePrivateNoteEvenBeforeMasterConfirmation()throws Exception{
+  var before=products.findById(id).orElseThrow();
+  String raw="  private line one\n"+ "注意事项。🎞\n".repeat(1024)+"  ";
+  writeNote(other,null,raw).andExpect(status().isNotFound());
+  assertThat(data(writeNote(admin,null,raw)).get("managementNote").asText()).isEqualTo(raw);
+  assertThat(data(writeNote(admin,null,raw)).get("managementNote").asText()).isEqualTo(raw);
+  writeNote(admin,null,"stale replacement").andExpect(status().isBadRequest());
+  var after=products.findById(id).orElseThrow();
+  assertThat(after.getRecordVersion()).isEqualTo(before.getRecordVersion());
+  assertThat(after.getBasePrice()).isEqualTo(before.getBasePrice());
+  assertThat(after.getName()).isEqualTo(before.getName());
+  assertThat(after.getCatalogData()).isNull();
+  assertThat(after.getManagementNote()).isEqualTo(raw);
+  String publicBody=mvc.perform(get("/api/storefront/recommendations/"+postIds.get(0))).andReturn().getResponse().getContentAsString();
+  assertThat(publicBody).doesNotContain("managementNote","private line one");
+
+  var row=proposal();
+  row.put("managementNote","old master payload");
   var saved=data(request("PUT",Map.of("rows",List.of(row),"reviewed",true),admin)).get(0);
   assertThat(saved.at("/value/managementNote").asText()).isEqualTo(raw);
-  var omitted=(ObjectNode)saved.get("value");omitted.remove("managementNote");
-  var omittedSaved=data(request("PUT",Map.of("rows",List.of(omitted),"reviewed",true),admin)).get(0);
-  assertThat(omittedSaved.at("/value/managementNote").asText()).isEqualTo(raw);
-  var blank=(ObjectNode)omittedSaved.get("value");blank.put("managementNote"," \n ");
-  var cleared=data(request("PUT",Map.of("rows",List.of(blank),"reviewed",true),admin)).get(0);
-  assertThat(cleared.at("/value/managementNote").isNull()).isTrue();
-  var restored=data(mvc.perform(post("/api/merchant/product-catalog/"+id+"/restore").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("checkpointId",cleared.path("recoveryId").asText(),"version",cleared.at("/value/version").asLong(),"reviewed",true)))));
+  String checkpoint=saved.path("recoveryId").asText();
+  jdbc.update("update bb_product_catalog_recovery set management_note_captured=true, management_note=? where id=?","historic note",checkpoint);
+  var restored=data(mvc.perform(post("/api/merchant/product-catalog/"+id+"/restore").header("Authorization","Bearer "+admin)
+   .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("checkpointId",checkpoint,"version",saved.at("/value/version").asLong(),"reviewed",true)))));
   assertThat(restored.at("/value/managementNote").asText()).isEqualTo(raw);
-  jdbc.update("update bb_product_catalog_recovery set management_note_captured=false, management_note=null where id=?",restored.path("recoveryId").asText());
-  jdbc.update("update bb_product set management_note=? where id=?","present note",id);entityManager.clear();
-  var oldRestored=data(mvc.perform(post("/api/merchant/product-catalog/"+id+"/restore").header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("checkpointId",restored.path("recoveryId").asText(),"version",restored.at("/value/version").asLong(),"reviewed",true)))));
-  assertThat(oldRestored.at("/value/managementNote").asText()).isEqualTo("present note");
-  String publicBody=mvc.perform(get("/api/storefront/recommendations/"+postIds.get(0))).andReturn().getResponse().getContentAsString();
-  assertThat(publicBody).doesNotContain("managementNote","present note","private line one");
+  assertThat(data(writeNote(admin,raw,"")).get("managementNote").isNull()).isTrue();
+  assertThat(products.findById(id).orElseThrow().getManagementNote()).isNull();
  }
  @Test void validatesWholeBatchBeforeWritesAndInvalidatesUnreviewedTranslations()throws Exception{
   var original=proposal();

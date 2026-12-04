@@ -9,7 +9,11 @@ import type {StoreProduct} from '../api';
 import {ReadRequestError} from '../readRecovery';
 import {storefrontFeatures} from '../storefrontFeatures';
 const mocks=vi.hoisted(()=>({trips:vi.fn(),activeTrips:vi.fn(),products:vi.fn(),productSales:vi.fn(),nodes:vi.fn(),privateTrips:vi.fn(),catalogProps:vi.fn(),liveCustomer:vi.fn(),role:{user:{id:7,name:'Fixture',roles:['CUSTOMER']},isCustomer:true,isAuthenticated:true,loading:false,logout:vi.fn()}}));
-vi.mock('../api',()=>({api:{customerTrips:mocks.privateTrips},storefrontApi:mocks,recommendationApi:mocks,liveCartApi:{customer:mocks.liveCustomer}}));
+vi.mock('../api',()=>({
+ api:{customerTrips:mocks.privateTrips},storefrontApi:mocks,recommendationApi:mocks,
+ liveCartApi:{customer:mocks.liveCustomer},supportApi:{mine:vi.fn().mockResolvedValue({buyerUnread:0})},
+ memoryApi:{mine:vi.fn().mockResolvedValue([])}
+}));
 vi.mock('../storefrontFeatures',()=>({storefrontFeatures:{trips:true,dealsBulletin:true}}));vi.mock('../context/UserRoleContext',()=>({useUserRole:()=>mocks.role}));
 vi.mock('./PublicRecommendations',()=>({default:({purchasePending}:{purchasePending:boolean})=><><h1>Recommendations fixture</h1><output data-testid="eligibility">{String(purchasePending)}</output></>}));
 vi.mock('./PublicProductCatalog',()=>({default:(props:{merchantId?:number;purchasePending:boolean;onAdd:(product:StoreProduct)=>void;canBuy:(product:StoreProduct)=>boolean})=>{mocks.catalogProps(props);return <><h1>Catalog fixture</h1><output data-testid="scope">{props.merchantId??'all'}</output><output data-testid="eligibility">{String(props.purchasePending)}</output></>;}}));

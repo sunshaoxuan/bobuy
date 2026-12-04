@@ -6,7 +6,11 @@ import{installCartLocks}from'../test/cartLock';
 import Storefront from'./Storefront';
 import {injectAccountCapabilitiesForTests,resetAccountCapabilitiesForTests} from'../accountCapabilities';
 const mocks=vi.hoisted(()=>({checkout:vi.fn(),profile:vi.fn(),saveProfile:vi.fn(),productSales:vi.fn(),trips:vi.fn(),activeTrips:vi.fn(),liveCustomer:vi.fn(),role:{user:{id:7,name:'A',email:'a@example.com',emailVerified:false,roles:['CUSTOMER']},isCustomer:true,isAuthenticated:true,loading:false,logout:vi.fn()}}));
-vi.mock('../api',()=>({api:{customerTrips:vi.fn()},recommendationApi:{nodes:vi.fn().mockResolvedValue([])},storefrontApi:mocks,liveCartApi:{customer:mocks.liveCustomer}}));
+vi.mock('../api',()=>({
+ api:{customerTrips:vi.fn()},recommendationApi:{nodes:vi.fn().mockResolvedValue([])},storefrontApi:mocks,
+ liveCartApi:{customer:mocks.liveCustomer},supportApi:{mine:async()=>({buyerUnread:0})},
+ memoryApi:{mine:async()=>[]}
+}));
 vi.mock('../context/UserRoleContext',()=>({useUserRole:()=>mocks.role}));
 // Same narrow Select adapter as StorefrontContext: JSDOM cannot parse AntD's selector.
 // Address Form, buttons, Storefront/cart hooks and all checkout assertions remain real.

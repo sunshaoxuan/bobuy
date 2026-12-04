@@ -45,6 +45,8 @@ export default function ProductCatalogPanel(props:PanelProps){
 }
 function CatalogEditor({entries,id,onChoose,onSaved,searchEntries,getExportIds,quickPublishMerchantSubject,currentScope}:PanelProps&{currentScope:()=>boolean}){
  const {t,locale}=useI18n();const [draft,setDraft]=useState<CatalogInput>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[reviewed,setReviewed]=useState(false),[canonical,setCanonical]=useState(false);
+ const [note,setNote]=useState(''),[savedNote,setSavedNote]=useState<string|null>(null);
+ const [noteError,setNoteError]=useState(''),[noteSaved,setNoteSaved]=useState(false);
  const [lookup,setLookup]=useState(''),[matches,setMatches]=useState<{key:string;name:string}[]>(),[lookupFailed,setLookupFailed]=useState(false);
  useEffect(()=>{
   setMatches(undefined);setLookupFailed(false);
@@ -78,15 +80,25 @@ function CatalogEditor({entries,id,onChoose,onSaved,searchEntries,getExportIds,q
  const savedValue=useRef<string>(),sheetHistory=useRef<{key:string;armed:boolean}>(),closeRef=useRef<()=>void>(()=>{});
  const [ratingDirty,setRatingDirty]=useState(false),[ratingBusy,setRatingBusy]=useState(false);
  const categoriesDirty=categoryNodeId!==savedCategories.current.primary||JSON.stringify(categoryNodeIds)!==JSON.stringify(savedCategories.current.ids);
- const dirty=ratingDirty||categoriesDirty||!!draft&&JSON.stringify(draft)!==savedValue.current;
+ const noteDirty=note!==(savedNote??'');
+ const dirty=ratingDirty||categoriesDirty||noteDirty||!!draft&&JSON.stringify(draft)!==savedValue.current;
  function closeEditor(){if(busy||ratingBusy){keepEditing();return;}if(dirty)setDiscardOpen(true);else onChoose(undefined);}
  closeRef.current=closeEditor;
  useEffect(()=>{if(!narrow)return;const update=()=>setSheetHeight(window.visualViewport?Math.round(window.visualViewport.height*.8):'80dvh');update();window.visualViewport?.addEventListener('resize',update);window.addEventListener('resize',update);return()=>{window.visualViewport?.removeEventListener('resize',update);window.removeEventListener('resize',update);};},[narrow]);
  useEffect(()=>{if(!id||!narrow)return;const entry={key:'catalog-'+id+'-'+Date.now(),armed:true};sheetHistory.current=entry;window.history.pushState({...window.history.state,bobuyCatalogSheet:entry.key},'',window.location.href);const back=()=>{if(entry.armed&&window.history.state?.bobuyCatalogSheet!==entry.key){entry.armed=false;closeRef.current();}};window.addEventListener('popstate',back);return()=>{window.removeEventListener('popstate',back);if(entry.armed&&window.history.state?.bobuyCatalogSheet===entry.key)window.history.back();sheetHistory.current=undefined;};},[id,narrow]);
  useEffect(()=>{if(!dirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
  function keepEditing(){setDiscardOpen(false);const entry=sheetHistory.current;if(entry&&!entry.armed){window.history.pushState({...window.history.state,bobuyCatalogSheet:entry.key},'',window.location.href);entry.armed=true;}}
-useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setBusy(true);setActiveImage(0);setEditorTab('identity');setLanguage('ja-JP');setDraft(undefined);setRecoveryId(undefined);setRestoreOpen(false);setSourceItems([]);setError('');setReviewed(false);void Promise.all([productCatalogApi.get(id),recommendationTaxonomyApi.options(),categoryTreeApi.list(),categoryTreeApi.product(id)]).then(([profile,choices,tree,path])=>{if(active&&current()){savedValue.current=JSON.stringify(profile.value);savedGallery.current=profile.value.gallery;savedCategories.current={ids:path.categoryNodeIds??(path.categoryNodeId?[path.categoryNodeId]:[]),primary:path.categoryNodeId,revision:path.revision??0};setCategoryNodeId(path.categoryNodeId);setCategoryNodeIds(savedCategories.current.ids);setTreeNodes(tree);setDraft(profile.value);setCanonical(profile.canonical);setRecoveryId(profile.recoveryId);setSourceItems(profile.sourceItemIds??[]);setOptions(choices);}}).catch(e=>{if(active&&current())setError(e.message);}).finally(()=>{if(active&&current())setBusy(false);});return()=>{active=false;};},[id]);
+useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setBusy(true);setActiveImage(0);setEditorTab('identity');setLanguage('ja-JP');setDraft(undefined);setRecoveryId(undefined);setRestoreOpen(false);setSourceItems([]);setError('');setReviewed(false);setNoteError('');setNoteSaved(false);void Promise.all([productCatalogApi.get(id),recommendationTaxonomyApi.options(),categoryTreeApi.list(),categoryTreeApi.product(id)]).then(([profile,choices,tree,path])=>{if(active&&current()){savedValue.current=JSON.stringify(profile.value);savedGallery.current=profile.value.gallery;savedCategories.current={ids:path.categoryNodeIds??(path.categoryNodeId?[path.categoryNodeId]:[]),primary:path.categoryNodeId,revision:path.revision??0};setCategoryNodeId(path.categoryNodeId);setCategoryNodeIds(savedCategories.current.ids);setTreeNodes(tree);setDraft(profile.value);setNote(profile.value.managementNote??'');setSavedNote(profile.value.managementNote??null);setCanonical(profile.canonical);setRecoveryId(profile.recoveryId);setSourceItems(profile.sourceItemIds??[]);setOptions(choices);}}).catch(e=>{if(active&&current())setError(e.message);}).finally(()=>{if(active&&current())setBusy(false);});return()=>{active=false;};},[id]);
  function patch(value:Partial<CatalogInput>){setDraft(prior=>prior?{...prior,...value}:prior);setReviewed(false);setError('');}
+ async function saveNote(){
+  if(busy||!draft||!noteDirty)return;
+  const current=beginOperation();setBusy(true);setNoteError('');setNoteSaved(false);
+  try{
+   const result=await productCatalogApi.saveManagementNote(draft.productId,savedNote,note);
+   if(current()){setSavedNote(result.managementNote);setNote(result.managementNote??'');setNoteSaved(true);}
+  }catch(error){if(current())setNoteError((error as Error).message);}
+  finally{if(current())setBusy(false);}
+ }
  function text(field:'name'|'description'|'specification',language:string,value:string){if(draft)patch({[field]:{...draft[field],[language]:value}});}
  function validDraft(){if(!draft)return false;if(!draft.name['ja-JP']?.trim()){setEditorTab('copy');setLanguage('ja-JP');setError('master.japanese_required');return false;}for(const [key,value] of Object.entries(draft.name)){if(value.length>400||(key!=='ja-JP'&&value.endsWith('（'+draft.name['ja-JP']+'）'))){setEditorTab('copy');setLanguage(key);setError(value.length>400?'master.invalid':'master.pure_name');return false;}}if(draft.defaultImageSourceUrl&&!validCatalogImageSource(draft.defaultImageSourceUrl)){setEditorTab('media');setError('master.image_source');return false;}for(let index=0;index<draft.gallery.length;index++){try{const url=new URL(draft.gallery[index].sourceUrl??'');if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.href.length>2048)throw Error();}catch{setEditorTab('media');setActiveImage(index);setError('master.image_source');return false;}}return true;}
  useEffect(()=>{if(error&&editorTab==='copy')nameInput.current?.focus();},[error,editorTab,language]);
@@ -170,7 +182,12 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
       <label>{t('master.packaging')}<Input maxLength={1000} value={draft.packaging??''} onChange={e=>patch({packaging:e.target.value||null})}/></label>
       <label>{t('master.categories')}<CategoryTreeMultiPicker nodes={treeNodes} disabled={busy} values={categoryNodeIds} primary={categoryNodeId} onChange={(values,primary)=>{setCategoryNodeIds(values);setCategoryNodeId(primary);setReviewed(false);}}/></label>
       <label>{t('master.supplier')}<Select disabled={busy} aria-label={t('master.supplier')} allowClear value={draft.supplierId??undefined} onChange={supplierId=>patch({supplierId:supplierId??null})} options={options.suppliers.map(c=>({value:c.id,label:localizedContent(c.name,locale)}))}/></label>
-      <label className="catalog-management-note">{t('master.management_note')}<Input.TextArea rows={3} maxLength={2000} showCount value={draft.managementNote??''} onChange={e=>patch({managementNote:e.target.value})}/></label>
+      <div className="catalog-management-note">
+       <label>{t('master.management_note')}<Input.TextArea rows={3} value={note} onChange={e=>{setNote(e.target.value);setNoteError('');setNoteSaved(false);}}/></label>
+       <Button type="primary" disabled={!noteDirty||busy} onClick={()=>void saveNote()}>{t('master.note_save')}</Button>
+       {noteError&&<Alert type="error" message={warning(noteError)}/>}
+       {noteSaved&&<p role="status">{t('master.note_saved')}</p>}
+      </div>
      </div><small>{t('master.version')}: {draft.version}</small><details><summary>{t('master.references')} ({sourceItems.length})</summary><p>{sourceItems.join(', ')||t('rec.not_stated')}</p></details></div>},
      {key:'rating',label:t('review.title'),children:<ProductReviewEditor key={draft.productId} id={draft.productId} onDirtyChange={setRatingDirty} onBusyChange={setRatingBusy}/>},
      {key:'copy',label:t('products.language_copy'),children:<div className="catalog-tab-content">{error&&editorTab==='copy'&&<Alert type="error" message={warning(error)}/>}<Segmented className="catalog-language-switch" aria-label={t('products.language_copy')} value={language} onChange={value=>setLanguage(String(value))} options={languages.map(l=>({value:l.key,label:l.label}))}/><div className="product-catalog-language">

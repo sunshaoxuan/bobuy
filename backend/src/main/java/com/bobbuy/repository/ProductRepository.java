@@ -21,6 +21,9 @@ public interface ProductRepository extends JpaRepository<Product, String> {
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select p from Product p where p.id=:id")
     Optional<Product> lockById(@org.springframework.data.repository.query.Param("id") String id);
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query(value="update bb_product set management_note=:note where id=:id and merchant_id=:owner and deleted_at is null",nativeQuery=true)
+    int updateManagementNote(String id, Long owner, String note);
     String ARCHIVE_SCOPE = """
             from bb_product p
             where p.merchant_id = :owner and p.deleted_at is null
