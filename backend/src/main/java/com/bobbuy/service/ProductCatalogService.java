@@ -28,7 +28,9 @@ public class ProductCatalogService {
   }
  }
  public record Profile(Input value,boolean canonical,List<Long> sourceItemIds,String recoveryId) {public Profile(Input value,boolean canonical,List<Long> sourceItemIds){this(value,canonical,sourceItemIds,null);}}
- public record Proposal(Input value,List<String> changes,List<String> warnings) {}
+ public record Proposal(Input value,List<String> changes,List<String> warnings,boolean translationOnly) {
+  public Proposal(Input value,List<String> changes,List<String> warnings){this(value,changes,warnings,false);}
+ }
  public record AuditSource(Long itemId,Long postId,long postVersion,boolean published,String title,String name,String itemNumber,String specification,
   java.math.BigDecimal referencePrice,java.math.BigDecimal originalPrice,java.math.BigDecimal discountAmount,
   java.time.LocalDate offerStart,java.time.LocalDate offerEnd,ReferenceOfferContext context,
@@ -159,9 +161,32 @@ public class ProductCatalogService {
    if(!userProvided)try{var uri=java.net.URI.create(picture.getSourceUrl());if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null||uri.getRawQuery()!=null||uri.getRawFragment()!=null||picture.getSourceUrl().length()>2048)throw new IllegalArgumentException();}catch(Exception e){throw invalid("master.image_source");}
   }
  }
- @Transactional(readOnly=true) public List<Proposal> preview(List<Input> values){if(values==null||values.isEmpty()||values.size()>500)throw invalid("master.invalid");var ids=new HashSet<String>();return values.stream().map(value->{if(value==null||value.productId()==null||value.productId().isBlank()||!ids.add(value.productId()))throw invalid("master.invalid");var p=owned(value.productId(),false);if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");validate(value,p);validateOwnedImages(value.gallery(),p,true);return new Proposal(value,List.of("master.canonical_save"),List.of());}).toList();}
+ private boolean translationOnly(Input current,Input value){
+  var translated=new Input(current.productId(),current.version(),value.name(),value.description(),current.itemNumber(),
+   current.brand(),value.specification(),current.model(),current.packaging(),current.categoryIds(),current.supplierId(),
+   current.gallery(),current.translationsReviewed(),current.defaultImageSourceUrl(),current.managementNote());
+  return current.translationsReviewed()&&translated.equals(value)&&!current.equals(value)
+   &&text(current.name(),"ja-JP").equals(text(value.name(),"ja-JP"))
+   &&text(current.description(),"ja-JP").equals(text(value.description(),"ja-JP"))
+   &&text(current.specification(),"ja-JP").equals(text(value.specification(),"ja-JP"));
+ }
+ @Transactional(readOnly=true) public List<Proposal> preview(List<Input> values){
+  if(values==null||values.isEmpty()||values.size()>500)throw invalid("master.invalid");
+  var ids=new HashSet<String>();
+  return values.stream().map(value->{
+   if(value==null||value.productId()==null||value.productId().isBlank()||!ids.add(value.productId()))throw invalid("master.invalid");
+   var p=owned(value.productId(),false);
+   if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");
+   validate(value,p);
+   validateOwnedImages(value.gallery(),p,true);
+   return new Proposal(value,List.of("master.canonical_save"),List.of(),translationOnly(input(p),value));
+  }).toList();
+ }
  @Transactional public List<Profile> save(List<Input> values,boolean reviewed){
-  if(!reviewed)throw invalid("master.review_required");return saveValidated(values,null,null);
+  if(!reviewed)throw invalid("master.review_required");return saveValidated(values,null,null,false);
+ }
+ @Transactional public List<Profile> saveTranslations(List<Input> values){
+  return saveValidated(values,null,null,true);
  }
  /** Internal AI path: immutable server job proof, never an HTTP reviewed flag or human-review claim. */
  @Transactional public List<Profile> saveAutomated(CostcoOnboardingJob job,CostcoOnboardingDecision.Candidate candidate,String candidateHash,List<Input> values){
@@ -172,9 +197,9 @@ public class ProductCatalogService {
    ||!CostcoNumberOnboardingService.REQUIRED_NODE.equals(last.endpoint())||!job.inputHash().equals(last.inputHash())||last.candidate()==null||!candidateHash.equals(CostcoNumberOnboardingService.candidateHash(last.candidate())))throw invalid("master.review_required");
   var input=values.get(0);if(!candidate.target().productId().equals(input.productId())||candidate.target().version()!=input.version()||!job.supplierId().equals(input.supplierId())
    ||!Objects.equals(input.itemNumber(),candidate.itemNumber())||!Objects.equals(input.name(),candidate.translatedNames()))throw invalid("master.invalid");
-  return saveValidated(values,job,candidate);
+  return saveValidated(values,job,candidate,false);
  }
- private List<Profile> saveValidated(List<Input> values,CostcoOnboardingJob automaticJob,CostcoOnboardingDecision.Candidate automaticCandidate){
+ private List<Profile> saveValidated(List<Input> values,CostcoOnboardingJob automaticJob,CostcoOnboardingDecision.Candidate automaticCandidate,boolean translationsOnly){
   boolean automated=automaticJob!=null;users.lockById(owner()).orElseThrow();
   if(values==null||values.isEmpty()||values.size()>500||values.stream().anyMatch(v->v==null||v.productId()==null||v.productId().isBlank())||values.stream().map(Input::productId).distinct().count()!=values.size())throw invalid("master.invalid");
   var locked=new LinkedHashMap<String,Product>();
@@ -183,7 +208,9 @@ public class ProductCatalogService {
   for(var value:ordered){
    var p=owned(value.productId(),true);
    if(!Objects.equals(p.getRecordVersion(),value.version()))throw invalid("master.conflict");
-   validate(value,p);requiredImages.addAll(newImageIds(value.gallery(),p,true));locked.put(value.productId(),p);
+   validate(value,p);
+   if(translationsOnly&&!translationOnly(input(p),value))throw invalid("master.review_required");
+   requiredImages.addAll(newImageIds(value.gallery(),p,true));locked.put(value.productId(),p);
   }
   if(!requiredImages.isEmpty()){
    var imageIds=new ArrayList<>(requiredImages);

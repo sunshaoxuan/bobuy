@@ -1196,7 +1196,7 @@ export type RecommendationDetail = { post: RecommendationSummary; body: string; 
 const recommendationBase = '/api/merchant/recommendations';
 export type CatalogMedia={url:string;type:string;title:Record<string,string>;visible:boolean;sha256?:string|null;sourceUrl?:string|null;sourceDomain?:string|null;sourceType?:string|null};
 export type CatalogInput={productId:string;version:number;name:Record<string,string>;description:Record<string,string>;itemNumber?:string|null;brand?:string|null;managementNote?:string|null;specification:Record<string,string>;model?:string|null;packaging?:string|null;categoryIds:string[];supplierId?:string|null;defaultImageSourceUrl?:string|null;gallery:CatalogMedia[];translationsReviewed:boolean};
-export type CatalogProposal={value:CatalogInput;changes:string[];warnings:string[]};
+export type CatalogProposal={value:CatalogInput;changes:string[];warnings:string[];translationOnly?:boolean};
 export type PriceChangeView={documentId:number;documentNumber:string;type:'PROMOTION'|'TEMPORARY'|'PERMANENT';state:string;startsAt?:string|null;endsAt?:string|null;amount:number|null;beforeAmount:number|null;effectiveAmount:number|null;promotion:boolean};
 export type PriceAdjustmentLine={id?:number;productId:string|null;amount:number|null;beforeAmount:number|null;unit:string|null;referenceItemId?:number|null};
 export type PriceAdjustment={id:number;version:number;documentNumber:string;type:'PROMOTION'|'TEMPORARY'|'PERMANENT';channel:string;currency:string;lines:PriceAdjustmentLine[];startsAt:string|null;endsAt:string|null;status:'DRAFT'|'APPROVED'|'CANCELLED';sourceNote:string;createdBy:number;createdAt:string;updatedAt:string;approvedAt?:string;cancelledAt?:string;cancellationReason?:string;evidence:Record<string,unknown>};
@@ -1238,7 +1238,7 @@ export const productCatalogApi={
  saveManagementNote:(id:string,previousNote:string|null,note:string)=>putJson<{managementNote:string|null},object>('/api/merchant/product-catalog/'+encodeURIComponent(id)+'/management-note',{previousNote,note}),
  proposals:()=>storeGet<CatalogProposal[]>('/api/merchant/product-catalog'),
  preview:(rows:CatalogInput[])=>postJson<CatalogProposal[],object>('/api/merchant/product-catalog/preview',{rows,reviewed:false}),
- save:(rows:CatalogInput[])=>putJson<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string}[],object>('/api/merchant/product-catalog',{rows,reviewed:true}),
+ save:(rows:CatalogInput[],translationsOnly=false)=>putJson<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string}[],object>('/api/merchant/product-catalog',{rows,reviewed:!translationsOnly,translationsOnly}),
  upload:async(id:string,file:File,sourceUrl:string,label:string,alreadyPrepared=false)=>{const prepared=alreadyPrepared?file:await prepareCatalogImageUpload(file);const form=new FormData();form.set('file',prepared);form.set('sourceUrl',sourceUrl);form.set('label',label);form.set('verified','true');const response=await authorizedFetch('/api/merchant/product-catalog/'+encodeURIComponent(id)+'/images',{method:'POST',body:form});if(!response.ok)throw new Error(await parseErrorMessage(response));return parseSuccessPayload<CatalogMedia>(response);}
 };
 export type CategoryTreeNode={imageUrl?:string|null;id:string;parentId:string|null;name:Record<string,string>;fullPath:string[];sortOrder:number;productCount:number;deleteBlocked?:boolean};
