@@ -89,7 +89,12 @@ it('previews translation-only changes in every language and saves with one confi
  fireEvent.click(screen.getByRole('button',{name:/preview/i}));
  await screen.findByText(/Verified English description/);
  expect(screen.queryByRole('checkbox',{name:/reviewed/i})).not.toBeInTheDocument();
- fireEvent.click(screen.getByRole('button',{name:/confirm and save/i}));
+ const save=screen.getByRole('button',{name:/confirm and save/i});
+ await waitFor(()=>{
+  expect(save).toBeEnabled();
+  expect(save).not.toHaveClass('ant-btn-loading');
+ });
+ fireEvent.click(save);
  await waitFor(()=>expect(mock.save).toHaveBeenCalledWith([translated],true));
 });
 it('keeps draft values across tabs and requires explicit discard on close',async()=>{
