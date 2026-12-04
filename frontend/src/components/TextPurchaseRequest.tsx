@@ -56,7 +56,7 @@ export default function TextPurchaseRequest({merchantId,enabled,onQuantityChange
   {notice&&<Alert type="info" message={notice}/>}
   <div id="text-request-form" hidden={!expanded}>
    <p>{t('purchase.hint')}</p>
-   <PurchaseVoiceHost onTranscript={value=>{setText(value);retry.current=undefined;}}/>
+   {expanded&&!busy&&<PurchaseVoiceHost key={merchantId} onTranscript={value=>{setText(value);retry.current=undefined;}}/>}
    <Input.TextArea value={text} onChange={event=>{setText(event.target.value);retry.current=undefined;}} maxLength={12000} showCount autoSize={{minRows:3,maxRows:8}} placeholder={t('purchase.example')} aria-label={t('purchase.original')}/>
    <Space wrap>
     <Button type="primary" loading={busy} disabled={!(sharedReady??loaded)||!text.trim()} onClick={()=>void add(true)}>{t('purchase.recognize')}</Button>
