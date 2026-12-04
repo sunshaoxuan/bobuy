@@ -55,6 +55,10 @@ public class Trip {
     this.statusUpdatedAt = statusUpdatedAt;
   }
 
+  public boolean bookableOn(LocalDate date) {
+    return status == TripStatus.PUBLISHED && deliveryDate != null && !deliveryDate.isBefore(date);
+  }
+
   public Long getId() {
     return id;
   }

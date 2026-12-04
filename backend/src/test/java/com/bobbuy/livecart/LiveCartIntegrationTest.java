@@ -7,9 +7,12 @@ import com.bobbuy.model.Product;
 import com.bobbuy.model.ProductCatalogData;
 import com.bobbuy.model.ProductVisibility;
 import com.bobbuy.model.Role;
+import com.bobbuy.model.Trip;
+import com.bobbuy.model.TripStatus;
 import com.bobbuy.model.User;
 import com.bobbuy.repository.CurrencyRepository;
 import com.bobbuy.repository.ProductRepository;
+import com.bobbuy.repository.TripRepository;
 import com.bobbuy.repository.UserRepository;
 import com.bobbuy.security.JwtTokenService;
 import com.bobbuy.service.AccountMailProperties;
@@ -18,6 +21,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +70,7 @@ class LiveCartIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
     @Autowired ProductRepository products;
+    @Autowired TripRepository trips;
     @Autowired CurrencyRepository currencies;
     @Autowired JwtTokenService tokens;
     @Autowired LiveCartService service;
@@ -128,6 +134,70 @@ class LiveCartIntegrationTest {
         assertThat(products.findById(pricedId).orElseThrow().getBasePrice()).isEqualTo(250);
         assertThat(jdbc.queryForList("select action from bb_live_cart_event where cart_id=? order by id", String.class, first.get("id").asLong()))
             .containsExactly("ADDED", "QUANTITY_CHANGED");
+    }
+
+    @Test
+    void importsAnExpiredDraftOnlyIntoABookableTripFromItsOriginalMerchant() throws Exception {
+        long source = 91018601L, target = 91018602L, foreign = 91018603L;
+        saveTrip(source, AGENT, -1);
+        saveTrip(target, AGENT, 1);
+        saveTrip(foreign, OTHER_AGENT, 1);
+        importDraft(AGENT, source, source, 0, Map.of(pricedId, 3))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CART_DRAFT_TRIP_INVALID"));
+        importDraft(OTHER_AGENT, source, foreign, 0, Map.of(pricedId, 3))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CART_DRAFT_TRIP_INVALID"));
+        importDraft(AGENT, 999999L, target, 0, Map.of(pricedId, 3))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CART_DRAFT_TRIP_INVALID"));
+        assertThat(jdbc.queryForObject("select count(*) from bb_live_cart", Integer.class)).isZero();
+        var imported = json.readTree(importDraft(AGENT, source, target, 0, Map.of(pricedId, 3))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.openLines[0].quantity").value(3))
+            .andReturn().getResponse().getContentAsString());
+        long version = imported.get("version").asLong();
+        importDraft(AGENT, source, target, version, Map.of(pricedId, 3))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.openLines[0].quantity").value(3))
+            .andExpect(jsonPath("$.version").value(version));
+    }
+
+    @Test
+    void blocksMixedCurrencyAddsAndAtomicImportsButAllowsRemovingExistingMixedLines() throws Exception {
+        var usd = saveProduct(AGENT, "dollars", 10, "USD", true, ProductVisibility.PUBLIC, "SKU-USD");
+        long target = 91018604L;
+        saveTrip(target, AGENT, 1);
+        var cart = add(customerToken, pricedId, 1);
+        long version = cart.get("version").asLong(), cartId = cart.get("id").asLong();
+        mvc.perform(post("/api/cart/lines").header("Authorization", "Bearer " + customerToken)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(
+                    Map.of("productId", usd.getId(), "quantity", 2, "expectedVersion", version))))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CART_MIXED_CURRENCY"));
+        var mixed = new java.util.LinkedHashMap<String, Integer>();
+        mixed.put(pricedId, 3);
+        mixed.put(usd.getId(), 2);
+        importDraft(AGENT, target, target, version, mixed)
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CART_MIXED_CURRENCY"));
+        assertThat(version(cartId)).isEqualTo(version);
+        assertThat(jdbc.queryForList("select quantity from bb_live_cart_line", Integer.class)).containsExactly(1);
+        assertThat(jdbc.queryForObject("select count(*) from bb_live_cart_event", Integer.class)).isEqualTo(1);
+        var same = add(customerToken, plainId, 1);
+        assertThat(same.get("openLines").size()).isEqualTo(2);
+        jdbc.update("update bb_live_cart_line set currency='USD' where product_id=?", plainId);
+        long removeId = jdbc.queryForObject("select id from bb_live_cart_line where product_id=?", Long.class, plainId);
+        mvc.perform(delete("/api/cart/lines/" + removeId + "?expectedVersion=" + same.get("version").asLong())
+                .header("Authorization", "Bearer " + customerToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.openLines.length()").value(1));
+        assertThat(add(customerToken, pricedId, 1).get("openLines").get(0).get("quantity").asInt()).isEqualTo(2);
+    }
+
+    private void saveTrip(long id, long merchant, int days) {
+        trips.saveAndFlush(new Trip(id, merchant, "Fixture", LocalDate.now().plusDays(days),
+            TripStatus.PUBLISHED, LocalDateTime.now()));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions importDraft(long merchant, long source, long target,
+            long version, Map<String, Integer> items) throws Exception {
+        return mvc.perform(post("/api/cart/import-draft").header("Authorization", "Bearer " + customerToken)
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                "merchantId", merchant, "sourceTripId", source, "targetTripId", target,
+                "expectedVersion", version, "items", items))));
     }
 
     @Test

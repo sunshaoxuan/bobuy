@@ -1696,6 +1696,9 @@ export type TextPurchaseResult = {batchId:string;cart:LiveCart;replayed:boolean;
 async function cartJson<T>(path:string, method:string, body?:unknown):Promise<T>{const response=await authorizedFetch(path,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});if(!response.ok)throw new Error(await parseErrorMessage(response));return response.json() as Promise<T>;}
 export const liveCartApi = {
  customer:()=>cartJson<LiveCart[]>('/api/cart','GET'),
+ add:(productId:string,expectedVersion:number,quantity=1)=>cartJson<LiveCart>('/api/cart/lines','POST',{productId,quantity,expectedVersion}),
+ remove:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}?expectedVersion=${version}`,'DELETE'),
+ importDraft:(input:{merchantId:number;expectedVersion:number;items:Record<string,number>;sourceTripId:number;targetTripId:number})=>cartJson<LiveCart>('/api/cart/import-draft','POST',input),
  addText:(input:{operationId:string;merchantId:number;expectedVersion:number;text:string;recognize:boolean})=>cartJson<TextPurchaseResult>('/api/cart/text-requests','POST',input),
  change:(cart:number,line:number,quantity:number,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}`,'PATCH',{quantity,expectedVersion:version}),
  link:(cart:number,line:number,productId:string,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}/link`,'POST',{productId,expectedVersion:version}),
@@ -1764,7 +1767,7 @@ export const storefrontApi = {
     approve: (id: number) => postJson<boolean, object>(`/api/merchant/customers/${id}/approve`, {}),
     resend: () => postJson<boolean, object>('/api/auth/email/resend', {}),
     verify: (code: string) => postJson<boolean, object>('/api/auth/email/verify', { code }),
-    checkout: (payload: { requestId: string; tripId: number; currency?:string; items: { productId: string; quantity: number;priceRevision?:number;currency?:string;priceToken?:string }[] }) =>
+    checkout: (payload: { requestId: string; tripId: number; currency?:string; liveCart?:{id:number;version:number}; items: { productId: string; quantity: number;priceRevision?:number;currency?:string;priceToken?:string }[] }) =>
         postJson<{ orderId: number; total: number;currency:string; status: string; emailVerified: boolean; merchantApproved: boolean }, typeof payload>('/api/checkout', payload)
 };
 

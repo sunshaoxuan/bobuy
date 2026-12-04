@@ -55,7 +55,12 @@ public final class LiveCartModels {
 
     public record Preview(Total selected, Total remaining) {}
 
-    public record AddLine(String productId, Integer quantity, BigDecimal unitPrice, Boolean hiddenFromCustomer) {}
+    public record AddLine(String productId, Integer quantity, BigDecimal unitPrice, Boolean hiddenFromCustomer, Long expectedVersion) {
+        public AddLine(String productId, Integer quantity, BigDecimal unitPrice, Boolean hiddenFromCustomer) {
+            this(productId, quantity, unitPrice, hiddenFromCustomer, null);
+        }
+    }
+    public record ImportDraft(long merchantId, long expectedVersion, Map<String, Integer> items, Long sourceTripId, Long targetTripId) {}
 
     public record ChangeLine(Integer quantity, BigDecimal unitPrice, Boolean hiddenFromCustomer, long expectedVersion) {}
 

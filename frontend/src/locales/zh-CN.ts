@@ -2,6 +2,11 @@ import type { Dictionary } from './types';
 import experience from './experience.zh-CN.json';
 
 const messages: Dictionary = {
+  "store.cart_choose_replacement": "选择同一商家可预订的行程，导入本设备保存的商品。",
+  "purchase.err.CART_DRAFT_TRIP_INVALID": "商品仍保存在此设备上。请选择原商家可预订的行程。",
+  "purchase.err.CART_MIXED_CURRENCY": "购物车只能使用一种币种。请移除其他币种的商品后再添加。",
+  "store.cart_saved_device": "此设备还保存有商品。可以导入在线购物车，或保留当前在线购物车。",
+  "store.cart_import_device": "导入已保存商品",
 "products.archive_failed":"商品档案加载失败，请重试。",
 "products.archive_loading":"正在加载商品",
 "products.archive_navigation":"商品分页",

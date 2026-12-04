@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -141,7 +140,7 @@ public class TextPurchaseService {
             return new TextResult(UUID.fromString(replay[0]), view(Long.parseLong(replay[2]), customerView, authentication), true, List.of());
         }
         List<TextRequestParser.Item> items = TextRequestParser.parse(request.text(), request.recognize(), llm, json);
-        long cartId = ensureCart(customerId, merchantId);
+        long cartId = carts.ensureCart(customerId, merchantId);
         lock(cartId);
         replay = replay(customerId, merchantId, request.operationId());
         if (replay != null) {
@@ -293,21 +292,6 @@ public class TextPurchaseService {
             }
         }
         return requested == null ? Map.of() : Map.of("zh-CN", requested);
-    }
-
-    private long ensureCart(long customerId, long merchantId) {
-        users.findById(merchantId).filter(user -> user.getRoles().stream().anyMatch(role -> role.name().equals("AGENT")))
-            .orElseThrow(() -> LiveCartException.invalid("CART_MERCHANT_INVALID"));
-        Long existing = db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?").params(customerId, merchantId).query(Long.class).optional().orElse(null);
-        if (existing != null) return existing;
-        Instant now = clock.now();
-        try {
-            db.sql("insert into bb_live_cart(customer_id,merchant_id,created_at,updated_at,last_activity_at) values(?,?,?,?,?)")
-                .params(customerId, merchantId, timestamp(now), timestamp(now), timestamp(now)).update();
-        } catch (DataIntegrityViolationException conflict) {
-            return db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?").params(customerId, merchantId).query(Long.class).single();
-        }
-        return db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?").params(customerId, merchantId).query(Long.class).single();
     }
 
     private String[] replay(long customerId, long merchantId, UUID operationId) {
