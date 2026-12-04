@@ -18,7 +18,7 @@ it('shows only authorized executed statuses for the selected node and never fetc
 it('ignores an old trip response after a newer selection and never requests a different node',async()=>{
  let resolveFirst!:(value:unknown)=>void;const first=new Promise(resolve=>{resolveFirst=resolve;});
  mocks.orders.mockImplementation(id=>id===11?first:Promise.resolve([{id:1200,tripId:12,businessId:'New order',status:'CONFIRMED',totalAmount:20,lines:[]}]));
- render(<I18nProvider><ClientOrders node={1}/></I18nProvider>);
+ render(<I18nProvider><MemoryRouter><ClientOrders node={1}/></MemoryRouter></I18nProvider>);
  await screen.findByRole('option',{name:/Node A done/});fireEvent.change(screen.getByRole('combobox'),{target:{value:'12'}});
  await screen.findByText('#1200');await act(async()=>resolveFirst([{id:1100,tripId:11,businessId:'Stale order',status:'CONFIRMED',totalAmount:10,lines:[]}]));
  expect(screen.queryByText('#1100')).not.toBeInTheDocument();expect(screen.queryByRole('option',{name:/Node B/})).not.toBeInTheDocument();
