@@ -480,6 +480,7 @@ const messages: Dictionary = {
     "mail.key_help": "基础配置可继续编辑并保存。输入密码前，请由服务器管理员配置加密密钥。",
     "mail.identity_blocked": "修改发件身份需要重新输入密码。请恢复服务器加密配置后保存。",
     "mail.required": "请填写此项。",
+    "mail.cloudflare_smtp": "Cloudflare 需使用 465 端口的 TLS，并填写 api_token。",
     "mail.email_invalid": "请输入有效的邮箱地址。",
     "mail.password_changed": "服务器、连接方式或发件信息已修改，请重新输入 SMTP 密码。",
     "mail.password_keep": "留空以保留已保存的密码",

@@ -122,7 +122,8 @@ services:
       BOBUY_MAIL_SMTP_READ_TIMEOUT_MS: ${BOBUY_MAIL_SMTP_READ_TIMEOUT_MS:-15000}
       BOBUY_MAIL_KEYRING_FILE: /run/bobuy-mail/keyring.properties
       BOBUY_MAIL_ACTIVE_KEY_ID: mail_20261112
-      BOBUY_MAIL_TEST_RECIPIENTS: postmaster@bobuy.cc
+      BOBUY_MAIL_ALLOWED_HOSTS: ${BOBUY_MAIL_ALLOWED_HOSTS:-mail.briconbric.com}
+      BOBUY_MAIL_TEST_RECIPIENTS: ${BOBUY_MAIL_TEST_RECIPIENTS:-postmaster@bobuy.cc}
       BOBBUY_ACCOUNT_PASSWORD_RESET_ENABLED: ${BOBBUY_ACCOUNT_PASSWORD_RESET_ENABLED:-false}
       BOBBUY_ACCOUNT_REGISTRATION_MARKER: /var/www/acme/.customer-registration-open
       BOBBUY_ACCOUNT_PASSWORD_RESET_MARKER: /var/www/acme/.password-reset-open

@@ -480,6 +480,7 @@ const messages: Dictionary = {
     "mail.key_help": "基本設定の編集と保存は可能です。パスワードの入力前に、サーバー管理者による暗号鍵の設定が必要です。",
     "mail.identity_blocked": "送信元の変更にはパスワードの再入力が必要です。暗号化設定を復旧してから保存してください。",
     "mail.required": "入力してください。",
+    "mail.cloudflare_smtp": "Cloudflare ではポート 465 の TLS を選び、api_token を入力してください。",
     "mail.email_invalid": "有効なメールアドレスを入力してください。",
     "mail.password_changed": "サーバー、接続方法、送信元を変更したため、SMTPパスワードを再入力してください。",
     "mail.password_keep": "保存済みパスワードを維持する場合は空欄",

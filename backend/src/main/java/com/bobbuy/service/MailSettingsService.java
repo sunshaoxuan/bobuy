@@ -3,6 +3,7 @@ package com.bobbuy.service;
 import com.bobbuy.api.response.*;
 import com.bobbuy.model.*;
 import com.bobbuy.repository.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 import java.util.*;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class MailSettingsService {
+ private static final String CLOUDFLARE_SMTP_HOST = "smtp.mx.cloudflare.net";
  private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MailSettingsService.class);
  private final MailSettingsRepository settings;
  private final MailSettingsEventRepository events;
@@ -39,9 +41,14 @@ public class MailSettingsService {
    String fromAddress,String replyTo,boolean passwordStored,String keyId,boolean keyReady,
    Instant updatedAt,List<String> allowedHosts,List<String> testRecipients) {}
  public record Edit(@Min(-1) long version,boolean enabled,@NotBlank @Size(max=253) String host,
-   int port,@NotBlank String tlsMode,@NotBlank @Email @Size(max=254) String username,
+   int port,@NotBlank String tlsMode,@NotBlank @Size(max=254) String username,
    @NotBlank @Email @Size(max=254) String fromAddress,@NotBlank @Email @Size(max=254) String replyTo,
    @Size(max=1024) String password) {
+  @JsonIgnore
+  @Email
+  public String getMailboxUsername() {
+   return host != null && CLOUDFLARE_SMTP_HOST.equalsIgnoreCase(host.trim()) ? null : username;
+  }
   @Override public String toString() { return "MailSettingsEdit[REDACTED]"; }
  }
  public View view() { return view(settings.findById(1).orElseGet(MailSettings::new)); }
@@ -56,6 +63,9 @@ public class MailSettingsService {
   if(!allowedHosts.contains(host) || !host.matches("[a-z0-9][a-z0-9.-]*[a-z0-9]")) throw invalid("SMTP host is outside the approved allowlist");
   if(!(edit.port()==587 && "STARTTLS".equals(edit.tlsMode())) && !(edit.port()==465 && "TLS".equals(edit.tlsMode())))
    throw invalid("SMTP requires STARTTLS on 587 or TLS on 465");
+  if(CLOUDFLARE_SMTP_HOST.equals(host) && (edit.port()!=465 || !"TLS".equals(edit.tlsMode())
+      || !"api_token".equals(edit.username())))
+   throw invalid("Cloudflare SMTP requires TLS on 465 and username api_token");
   for(String value:List.of(edit.username(),edit.fromAddress(),edit.replyTo()))
    if(value.contains("\r") || value.contains("\n")) throw invalid("Invalid mailbox address");
   String password=edit.password();
