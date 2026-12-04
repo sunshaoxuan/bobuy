@@ -90,6 +90,20 @@ class TextPurchaseIntegrationTest {
     }
 
     @Test
+    void keepsTheFullAcceptedRawRequestAndBoundsItsDisplayFields() throws Exception {
+        String text = "食".repeat(12000);
+        JsonNode first = postCustomer(text, false, 0);
+        JsonNode cart = first.path("cart");
+        JsonNode line = cart.path("openLines").get(0);
+        assertThat(line.path("originalSubmission").asText()).isEqualTo(text);
+        assertThat(line.path("originalRequest").asText()).hasSize(4000);
+        assertThat(line.path("requestedName").asText()).hasSize(500);
+        JsonNode repeated = postCustomer(text, false, cart.path("version").asLong());
+        assertThat(repeated.path("alreadyPresent")).hasSize(1);
+        assertThat(repeated.path("cart").path("openLines")).hasSize(1);
+    }
+
+    @Test
     void splitsVagueTextMatchesTheCatalogAndSkipsItemsAlreadyInTheCart() throws Exception {
         when(llm.generate(any(), isNull(), isNull())).thenReturn(Optional.of("""
             [{"fragment":"黄心猕猴桃两箱","name":"黄心猕猴桃","quantity":2,"unit":"箱","quantityConfirmed":true,"hints":["猕猴桃"]},
@@ -124,7 +138,7 @@ class TextPurchaseIntegrationTest {
     void failedRecognitionWritesNothingAndTheBuyerCanTargetACartOrOrder() throws Exception {
         UUID failed = UUID.randomUUID();
         mvc.perform(post("/api/cart/text-requests").header("Authorization", "Bearer " + customerToken)
-                .contentType(MediaType.APPLICATION_JSON).content(body(failed, "草莓", true, 0, AGENT, null)))
+                .contentType(MediaType.APPLICATION_JSON).content(body(failed, "草莓", true, 0L, AGENT, null)))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CART_REQUEST_RECOGNITION_FAILED"));
         assertThat(jdbc.queryForObject("select count(*) from bb_live_cart", Integer.class)).isZero();
 
@@ -145,9 +159,13 @@ class TextPurchaseIntegrationTest {
         order.setStatus(OrderStatus.NEW);
         orders.saveAndFlush(order);
         when(llm.generate(any(), isNull(), isNull())).thenReturn(Optional.of("[{\"fragment\":\"草莓\",\"name\":\"草莓\",\"quantity\":1,\"hints\":[]}]"));
+        mvc.perform(post("/api/merchant/live-carts/text-requests")
+                .header("Authorization", "Bearer " + agentToken).contentType(MediaType.APPLICATION_JSON)
+                .content(body(UUID.randomUUID(), "草莓", true, 0L, null, 91021110L)))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CART_VERSION_CONFLICT"));
         JsonNode byOrder = json.readTree(mvc.perform(post("/api/merchant/live-carts/text-requests")
                 .header("Authorization", "Bearer " + agentToken).contentType(MediaType.APPLICATION_JSON)
-                .content(body(UUID.randomUUID(), "草莓", true, byCart.get("cart").get("version").asLong(), null, 91021110L)))
+                .content(body(UUID.randomUUID(), "草莓", true, null, null, 91021110L)))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
         JsonNode placeholder = lineNamed(byOrder.get("cart").get("openLines"), "草莓");
         assertThat(placeholder.get("productId").isNull()).isTrue();
@@ -170,8 +188,9 @@ class TextPurchaseIntegrationTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
-    private static String body(UUID operationId, String text, boolean recognize, long version, Long merchantId, Long orderId) {
-        return "{\"operationId\":\"" + operationId + "\",\"text\":\"" + text + "\",\"recognize\":" + recognize + ",\"expectedVersion\":" + version
+    private static String body(UUID operationId, String text, boolean recognize, Long version, Long merchantId, Long orderId) {
+        return "{\"operationId\":\"" + operationId + "\",\"text\":\"" + text + "\",\"recognize\":" + recognize
+            + (version == null ? "" : ",\"expectedVersion\":" + version)
             + (merchantId == null ? "" : ",\"merchantId\":" + merchantId) + (orderId == null ? "" : ",\"orderId\":" + orderId) + "}";
     }
 

@@ -3,7 +3,7 @@ import {authorizedFetch} from './api';
 export type AudioCapability = {enabled:boolean;mimeTypes:string[];maxDurationSeconds:number;maxBytes:number};
 
 async function read<T>(path:string, init?:RequestInit):Promise<T> {
-  const response = await authorizedFetch(path, init);
+  const response = await authorizedFetch(path, init, {retryOnUnauthorized:false});
   if (!response.ok) throw new Error('audio');
   return response.json() as Promise<T>;
 }

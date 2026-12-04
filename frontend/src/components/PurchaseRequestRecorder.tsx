@@ -4,7 +4,7 @@ import {cartAudioApi,type AudioCapability} from '../cartAudioApi';
 import {useI18n} from '../i18n';
 import {voiceText} from '../purchaseVoiceText';
 
-type Phase = 'idle'|'recording'|'ready'|'sending';
+type Phase = 'idle'|'requesting'|'recording'|'ready'|'sending';
 
 export default function PurchaseRequestRecorder({onTranscript}:{onTranscript:(text:string)=>void}) {
  const {locale}=useI18n();
@@ -20,12 +20,13 @@ export default function PurchaseRequestRecorder({onTranscript}:{onTranscript:(te
  const started=useRef(0);
  const timer=useRef<number>();
  const request=useRef<AbortController>();
- const release=()=>{if (timer.current) window.clearInterval(timer.current);timer.current=undefined;stream.current?.getTracks().forEach(track=>track.stop());stream.current=undefined;recorder.current=undefined;};
+ const capture=useRef(0);
+ const release=()=>{capture.current++;if(recorder.current){recorder.current.onstop=null;recorder.current.onerror=null;recorder.current.ondataavailable=null;if(recorder.current.state!=='inactive')recorder.current.stop();}if (timer.current) window.clearInterval(timer.current);timer.current=undefined;stream.current?.getTracks().forEach(track=>track.stop());stream.current=undefined;recorder.current=undefined;};
  const clear=()=>{request.current?.abort();request.current=undefined;release();chunks.current=[];clip.current=undefined;setElapsed(0);setPhase('idle');setError('');};
  useEffect(()=>{
   let current=true;
   void cartAudioApi.capability().then(value=>{if (current) setCapability(value);}).catch(()=>{if (current) setCapability({enabled:false,mimeTypes:[],maxDurationSeconds:60,maxBytes:0});});
-  const leave=()=>{request.current?.abort();if (recorder.current?.state==='recording') recorder.current.stop();release();};
+  const leave=clear;
   const onHide=()=>{if (document.visibilityState==='hidden') leave();};
   window.addEventListener('pagehide',leave);
   document.addEventListener('visibilitychange',onHide);
@@ -39,8 +40,11 @@ export default function PurchaseRequestRecorder({onTranscript}:{onTranscript:(te
   if (!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined') {setError(text.unsupported);return;}
   const mime=config.mimeTypes.find(type=>MediaRecorder.isTypeSupported(type));
   if (!mime) {setError(text.format);return;}
+  const attempt=++capture.current;
+  setPhase('requesting');
   try {
    const media=await navigator.mediaDevices.getUserMedia({audio:true});
+   if (attempt!==capture.current) {media.getTracks().forEach(track=>track.stop());return;}
    stream.current=media;
    const active=new MediaRecorder(media,{mimeType:mime});
    recorder.current=active;chunks.current=[];started.current=performance.now();
@@ -55,7 +59,7 @@ export default function PurchaseRequestRecorder({onTranscript}:{onTranscript:(te
    };
    active.start(250);setPhase('recording');
    timer.current=window.setInterval(()=>{const seconds=Math.ceil((performance.now()-started.current)/1000);setElapsed(seconds);if (seconds>=config.maxDurationSeconds) stop();},250);
-  } catch { release();setPhase('idle');setError(text.permission); }
+  } catch { if(attempt===capture.current){release();setPhase('idle');setError(text.permission);} }
  }
  async function send() {
   if (!clip.current) return;
@@ -72,7 +76,8 @@ export default function PurchaseRequestRecorder({onTranscript}:{onTranscript:(te
   <p>{text.disclosure}</p>
   <Space wrap>
    {phase==='idle'&&<Button onClick={()=>void start()}>{text.start}</Button>}
-   {phase==='recording'&&<Button danger onClick={stop}>{text.stop} ({elapsed}s)</Button>}
+   {phase==='requesting'&&<Button onClick={clear}>{text.cancel}</Button>}
+   {phase==='recording'&&<><Button danger onClick={stop}>{text.stop} ({elapsed}s)</Button><Button onClick={clear}>{text.cancel}</Button></>}
    {phase==='ready'&&<><Button type="primary" onClick={()=>void send()}>{text.send} ({elapsed}s)</Button><Button onClick={clear}>{text.cancel}</Button></>}
    {phase==='sending'&&<><Button loading disabled>{text.sending}</Button><Button onClick={clear}>{text.cancel}</Button></>}
   </Space>

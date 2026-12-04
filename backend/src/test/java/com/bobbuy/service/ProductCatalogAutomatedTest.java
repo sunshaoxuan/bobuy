@@ -25,7 +25,7 @@ class ProductCatalogAutomatedTest {
         final Product product=new Product();
         Fixture(){product.setId("master");product.setMerchantId(9L);product.setItemNumber("14110");product.setRecordVersion(7L);product.setBrand("Existing brand");product.setName(Map.of("ja-JP","Existing name"));product.setDescription(Map.of("ja-JP","Existing description"));product.setAttributes(Map.of("sourceMarket","JP"));product.setCatalogData(new ProductCatalogData(Map.of("ja-JP","Existing spec","en-US","Existing English spec"),"Existing model","Existing packaging",List.of(),"supplier-jp",null,22L,Instant.now()));
             when(products.findById("master")).thenReturn(Optional.of(product));when(products.lockById("master")).thenReturn(Optional.of(product));var user=new User();user.setId(9L);when(users.lockById(9L)).thenReturn(Optional.of(user));
-            when(products.saveAndFlush(any())).thenAnswer(i->{Product p=i.getArgument(0);p.setRecordVersion(p.getRecordVersion()+1);return p;});
+            when(items.findByProductIdInOrderById(any())).thenReturn(List.of());when(posts.findAllById(any())).thenReturn(List.of());when(products.save(any())).thenAnswer(i->i.getArgument(0));doAnswer(i->{product.setRecordVersion(product.getRecordVersion()+1);return null;}).when(products).flush();
         }
         Candidate candidate(){return new Candidate("14110",null,"New Japanese name",null,null,null,"a".repeat(64),Map.of("ja-JP","New Japanese name","zh-CN","Synthetic CN name","zh-TW","Synthetic TW name","en-US","Synthetic EN name"),List.of(),List.of(),new Target("master",7,ProductCatalogService.sourceHash(product)));}
         ProductCatalogService.Input input(Candidate c){var d=product.getCatalogData();return new ProductCatalogService.Input("master",7,c.translatedNames(),product.getDescription(),"14110",product.getBrand(),d.specification(),d.model(),d.packaging(),d.categoryIds(),d.supplierId(),List.of(),false);}
@@ -36,8 +36,8 @@ class ProductCatalogAutomatedTest {
         try {
             var rejected=new Fixture();assertThrows(ApiException.class,()->rejected.service.save(List.of(rejected.input(rejected.candidate())),false));verifyNoInteractions(rejected.products,rejected.users,rejected.recoveries);
             var ai=new Fixture();var c=ai.candidate();var result=ai.service.saveAutomated(ai.job(c),c,CostcoNumberOnboardingService.candidateHash(c),List.of(ai.input(c)));
-            assertEquals(1,result.size());assertNull(ai.product.getCatalogData().reviewedBy());assertNull(ai.product.getCatalogData().reviewedAt());assertNull(ai.product.getCatalogData().translatedSource());assertEquals("Existing English spec",ai.product.getCatalogData().specification().get("en-US"));verify(ai.recoveries).saveAndFlush(any(ProductCatalogRecovery.class));
-            var human=new Fixture();human.service.save(List.of(human.input(human.candidate())),true);assertEquals(9L,human.product.getCatalogData().reviewedBy());assertNotNull(human.product.getCatalogData().reviewedAt());verify(human.recoveries).saveAndFlush(any(ProductCatalogRecovery.class));
+            assertEquals(1,result.size());assertNull(ai.product.getCatalogData().reviewedBy());assertNull(ai.product.getCatalogData().reviewedAt());assertNull(ai.product.getCatalogData().translatedSource());assertEquals("Existing English spec",ai.product.getCatalogData().specification().get("en-US"));verify(ai.recoveries).saveAllAndFlush(anyList());
+            var human=new Fixture();human.service.save(List.of(human.input(human.candidate())),true);assertEquals(9L,human.product.getCatalogData().reviewedBy());assertNotNull(human.product.getCatalogData().reviewedAt());verify(human.recoveries).saveAllAndFlush(anyList());
         }finally{SecurityContextHolder.setContext(previous);}
     }
 }

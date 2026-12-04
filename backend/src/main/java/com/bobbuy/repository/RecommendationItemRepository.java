@@ -6,6 +6,9 @@ import org.springframework.data.jpa.repository.Query;
 import java.util.List;
 
 public interface RecommendationItemRepository extends JpaRepository<RecommendationItem, Long> {
+    interface ProductSourceId { String getProductId(); Long getSourceId(); }
+    @Query("select i.productId as productId, i.id as sourceId from RecommendationItem i join RecommendationPost p on p.id=i.postId where i.productId in :productIds and p.merchantId=:merchantId order by i.id")
+    List<ProductSourceId> ownedSourceIds(@org.springframework.data.repository.query.Param("productIds") java.util.Collection<String> productIds,@org.springframework.data.repository.query.Param("merchantId") Long merchantId);
     // Image authorization uses only associations and gallery URLs, never full snapshots/text.
     interface ImageReference {
         String getProductId();

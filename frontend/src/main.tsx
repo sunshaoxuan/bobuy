@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import App from './App';
 import './styles.css';
+import './support.css';
 import { I18nProvider } from './i18n';
 import { UserRoleProvider } from './context/UserRoleContext';
 import {capturePasswordResetToken} from './passwordResetBootstrap';

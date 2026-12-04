@@ -12,6 +12,9 @@ public final class TextRequestParser {
     public record Item(String fragment, String name, int quantity, String unit, String constraints, boolean quantityConfirmed, List<String> hints) {}
 
     private static final Pattern ITEM_NUMBER = Pattern.compile("\\d{4,}");
+    private static final String SEPARATOR = "[\\s,，、;；。.!！？?]";
+    private static final Pattern PUNCTUATION_GAP = Pattern.compile(SEPARATOR + "*");
+    private static final Pattern LIST_GAP = Pattern.compile(SEPARATOR + "*|" + SEPARATOR + "+and" + SEPARATOR + "+", Pattern.CASE_INSENSITIVE);
     private static final Pattern NEGATION = Pattern.compile("不要|不含|无糖|ではない|なし|not |without|except|或者|或是|代替|instead|either|もしくは");
 
     private TextRequestParser() {}
@@ -32,7 +35,6 @@ public final class TextRequestParser {
             if (!root.isArray() || root.isEmpty() || root.size() > 30) throw LiveCartException.invalid("CART_REQUEST_RECOGNITION_FAILED");
             List<Item> items = new ArrayList<>();
             int cursor = 0;
-            StringBuilder uncovered = new StringBuilder();
             for (JsonNode node : root) {
                 String fragment = node.path("fragment").asText("").trim();
                 String name = node.path("name").asText("").trim();
@@ -41,13 +43,13 @@ public final class TextRequestParser {
                 if (fragment.isBlank() || name.isBlank() || quantity < 1 || quantity > 99 || at < 0) {
                     throw LiveCartException.invalid("CART_REQUEST_RECOGNITION_FAILED");
                 }
-                uncovered.append(text, cursor, at);
+                var gap = items.isEmpty() ? PUNCTUATION_GAP : LIST_GAP;
+                if (!gap.matcher(text).region(cursor, at).matches()) throw LiveCartException.invalid("CART_REQUEST_RECOGNITION_FAILED");
                 cursor = at + fragment.length();
                 items.addAll(splitItemNumbers(new Item(fragment, name, quantity, blank(node, "unit"), blank(node, "constraints"),
                     node.path("quantityConfirmed").asBoolean(false), hints(node))));
             }
-            uncovered.append(text.substring(cursor));
-            if (!uncovered.toString().matches("[\\s,，、;；。.!！？?]*")) throw LiveCartException.invalid("CART_REQUEST_RECOGNITION_FAILED");
+            if (!PUNCTUATION_GAP.matcher(text).region(cursor, text.length()).matches()) throw LiveCartException.invalid("CART_REQUEST_RECOGNITION_FAILED");
             return items;
         } catch (LiveCartException ex) {
             throw ex;

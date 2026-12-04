@@ -1,5 +1,6 @@
 import {fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {beforeEach,describe,expect,it,vi} from 'vitest';
+import {MemoryRouter} from 'react-router-dom';
 import {I18nProvider,translate,type Locale} from '../i18n';
 import ClientOrders from './ClientOrders';
 import type {CustomerAmendmentView,Order} from '../api';
@@ -11,7 +12,7 @@ const productId='98e8de5e-2122-451b-89c8-693439d90b60';
 const view:CustomerAmendmentView={orderId:9,revision:'a'.repeat(64),reason:'EDITABLE',editable:true,lines:[{productId,quantity:2,priceToken:'quote',priceRevision:1,currency:'JPY'}],delivery:{contactName:'A',countryRegion:'JP',city:'Tokyo',addressLine:'Street'},merchantId:3,tripId:7,currency:'JPY',totalAmount:20,products:[{id:productId,name:{'en-US':'Tea','zh-CN':'茶','zh-TW':'茶','ja-JP':'お茶'},amount:10,currency:'JPY',unit:'pack',priceRevision:1,priceToken:'quote'}]};
 const row:Order={id:9,businessId:'SYNTHETIC',customerId:2,tripId:7,status:'NEW',paymentStatus:'UNPAID',totalAmount:20,currency:'JPY',lines:[]};
 beforeEach(()=>{localStorage.clear();localStorage.setItem('bobbuy_locale','en-US');vi.clearAllMocks();mocks.user={id:2};mocks.token='session-a';mocks.trips.mockResolvedValue([{id:7,agentId:3,deliveryArea:'Synthetic',deliveryDate:'2026-11-12'}]);mocks.orders.mockResolvedValue([row]);mocks.view.mockResolvedValue(view);mocks.save.mockResolvedValue(view);});
-function page(){return <I18nProvider><ClientOrders/></I18nProvider>;}
+function page(){return <I18nProvider><MemoryRouter><ClientOrders/></MemoryRouter></I18nProvider>;}
 describe('wired own-order journey',()=>{
   it.each<Locale>(['en-US','zh-CN','zh-TW','ja-JP'])('opens and saves through customer API, then reads fresh state before success (%s)',async locale=>{
     localStorage.setItem('bobbuy_locale',locale);render(page());fireEvent.click(await screen.findByText(translate(locale,'amendment.edit')));

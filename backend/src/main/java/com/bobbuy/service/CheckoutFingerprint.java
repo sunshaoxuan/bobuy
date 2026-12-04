@@ -28,7 +28,10 @@ final class CheckoutFingerprint {
         try {
             var bytes = new ByteArrayOutputStream();
             var out = new DataOutputStream(bytes);
-            out.writeInt(1); out.writeLong(request.tripId());
+            out.writeInt(request.liveCart() == null ? 1 : 2); out.writeLong(request.tripId());
+            if (request.liveCart() != null) {
+                out.writeLong(request.liveCart().id()); out.writeLong(request.liveCart().version());
+            }
             text(out, request.currency() == null ? "JPY" : request.currency());
             out.writeInt(quantities.size());
             for (var entry : quantities.entrySet()) {

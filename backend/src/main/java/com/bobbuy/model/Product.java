@@ -64,6 +64,11 @@ public class Product {
     private Map<String, String> description = new HashMap<>();
 
     private String brand;
+    @Column(name="management_note", columnDefinition="text", insertable=false, updatable=false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String managementNote;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public String getManagementNote(){return managementNote;}
     @JdbcTypeCode(SqlTypes.JSON) @Column(columnDefinition="jsonb")
     @com.fasterxml.jackson.annotation.JsonProperty(access=com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     private ProductCatalogData catalogData;

@@ -5,9 +5,11 @@ import {localizedContent,useI18n} from '../i18n';
 import PurchaseProductPicker from './PurchaseProductPicker';
 import PurchaseVoiceHost from './PurchaseVoiceHost';
 
-export default function TextPurchaseRequest({merchantId,enabled,onQuantityChange}:{merchantId?:number;enabled:boolean;onQuantityChange?:(quantity:number)=>void}) {
+export default function TextPurchaseRequest({merchantId,enabled,onQuantityChange,sharedCart,sharedReady,onCartChanged,onCartRefresh}:{merchantId?:number;enabled:boolean;onQuantityChange?:(quantity:number)=>void;sharedCart?:LiveCart;sharedReady?:boolean;onCartChanged?:(cart:LiveCart)=>void;onCartRefresh?:()=>Promise<void>}) {
  const {locale,t}=useI18n();
- const [cart,setCart]=useState<LiveCart>();
+ const [localCart,setLocalCart]=useState<LiveCart>();
+ const shared=sharedReady!==undefined;
+ const cart=shared?sharedCart:localCart;
  const [loaded,setLoaded]=useState(false);
  const [text,setText]=useState('');
  const [expanded,setExpanded]=useState(false);
@@ -19,11 +21,13 @@ export default function TextPurchaseRequest({merchantId,enabled,onQuantityChange
  const retry=useRef<{key:string;id:string}>();
  useEffect(()=>{
   const current=++generation.current;
-  setCart(undefined);setLoaded(false);setEditing(undefined);setError('');setNotice('');
-  if (!enabled||!merchantId) return;
-  void liveCartApi.customer().then(all=>{if (current===generation.current){setCart(all.find(item=>item.merchantId===merchantId));setLoaded(true);}}).catch(()=>{if (current===generation.current) setError(t('purchase.refresh'));});
+  setLocalCart(undefined);setLoaded(false);setEditing(undefined);setError('');setNotice('');
+  if (enabled&&merchantId&&!shared) {
+   void liveCartApi.customer().then(all=>{if (current===generation.current){setLocalCart(all.find(item=>item.merchantId===merchantId));setLoaded(true);}}).catch(()=>{if (current===generation.current) setError(t('purchase.refresh'));});
+  }
   return ()=>{generation.current++;};
- },[enabled,merchantId,t]);
+ },[enabled,merchantId,t,shared]);
+ const updateCart=(next:LiveCart)=>{if(onCartChanged)onCartChanged(next);else setLocalCart(next);};
  useEffect(()=>{onQuantityChange?.(cart?.openLines.filter(line=>line.originalRequest).reduce((sum,line)=>sum+line.quantity,0)??0);},[cart,onQuantityChange]);
  async function add(recognize:boolean) {
   if (!merchantId||!text.trim()) return;
@@ -34,14 +38,14 @@ export default function TextPurchaseRequest({merchantId,enabled,onQuantityChange
   try {
    const result=await liveCartApi.addText({operationId:retry.current.id,merchantId,expectedVersion:cart?.version??0,text:text.trim(),recognize});
    if (current!==generation.current) return;
-   setCart(result.cart);setText('');retry.current=undefined;setNotice(presentText(result,locale,t));setExpanded(true);
-  } catch (reason) { if (current===generation.current) setError(String((reason as Error).message)); }
+   updateCart(result.cart);setText('');retry.current=undefined;setNotice(presentText(result,locale,t));setExpanded(true);
+  } catch (reason) { if (current===generation.current){setError((reason as Error).message);void onCartRefresh?.();} }
   finally { if (current===generation.current) setBusy(false); }
  }
  async function run(work:()=>Promise<LiveCart>) {
   const current=generation.current;
-  try { const next=await work(); if (current===generation.current){setCart(next);setEditing(undefined);} }
-  catch (reason) { if (current===generation.current) setError((reason as Error).message); }
+  try { const next=await work(); if (current===generation.current){updateCart(next);setEditing(undefined);} }
+  catch (reason) { if (current===generation.current){setError((reason as Error).message);void onCartRefresh?.();} }
  }
  if (!enabled) return <Alert type="info" message={t('purchase.customer_only')}/>;
  if (!merchantId) return <Alert type="info" message={t('purchase.choose_merchant')}/>;
@@ -52,11 +56,11 @@ export default function TextPurchaseRequest({merchantId,enabled,onQuantityChange
   {notice&&<Alert type="info" message={notice}/>}
   <div id="text-request-form" hidden={!expanded}>
    <p>{t('purchase.hint')}</p>
-   <PurchaseVoiceHost onTranscript={value=>{setText(value);retry.current=undefined;}}/>
+   {expanded&&!busy&&<PurchaseVoiceHost key={merchantId} onTranscript={value=>{setText(value);retry.current=undefined;}}/>}
    <Input.TextArea value={text} onChange={event=>{setText(event.target.value);retry.current=undefined;}} maxLength={12000} showCount autoSize={{minRows:3,maxRows:8}} placeholder={t('purchase.example')} aria-label={t('purchase.original')}/>
    <Space wrap>
-    <Button type="primary" loading={busy} disabled={!loaded||!text.trim()} onClick={()=>void add(true)}>{t('purchase.recognize')}</Button>
-    <Button loading={busy} disabled={!loaded||!text.trim()} onClick={()=>void add(false)}>{t('purchase.as_written')}</Button>
+    <Button type="primary" loading={busy} disabled={!(sharedReady??loaded)||!text.trim()} onClick={()=>void add(true)}>{t('purchase.recognize')}</Button>
+    <Button loading={busy} disabled={!(sharedReady??loaded)||!text.trim()} onClick={()=>void add(false)}>{t('purchase.as_written')}</Button>
    </Space>
   </div>
   {lines.map(line=><article className="request-line" key={line.id}>

@@ -12,6 +12,7 @@ type Surface='store'|'admin';
 const loginPath=(surface:Surface)=>surface==='admin'?'/admin':'/login';
 
 function Shell({surface,children}:{surface:Surface;children:ReactNode}){
+ if(surface==='store')return <section className="password-recovery-card">{children}</section>;
  return <div className={'password-recovery '+surface}><header className="password-recovery-header"><Link to="/"><BrandLogo/></Link><LanguageSwitcher/></header><main className="password-recovery-card">{children}</main></div>;
 }
 function Failure({kind,retry}:{kind:'rate'|'network';retry:()=>void}){const {t}=useI18n();return <Alert type="error" showIcon message={t(`password_reset.${kind}`)} action={<Button onClick={retry}>{t('password_reset.retry')}</Button>}/>;}

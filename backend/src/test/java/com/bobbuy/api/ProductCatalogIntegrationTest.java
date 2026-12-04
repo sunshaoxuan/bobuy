@@ -20,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.persistence.EntityManager;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -41,6 +43,8 @@ class ProductCatalogIntegrationTest {
  @Autowired ProductRepository products; @Autowired UserRepository users; @Autowired JwtTokenService tokens;
  @Autowired RecommendationItemRepository items; @Autowired RecommendationPostRepository posts;
  @Autowired RecommendationImageRepository images;
+ @Autowired ProductCatalogRecoveryRepository recoveries; @Autowired JdbcTemplate jdbc;
+ @Autowired EntityManager entityManager;
  String admin,other,id; List<Long> sourceIds=new ArrayList<>(); List<Long> postIds=new ArrayList<>();
  List<String> uploadedImageIds=new ArrayList<>();
  @BeforeEach void setup(){
@@ -145,6 +149,44 @@ class ProductCatalogIntegrationTest {
    request("POST",Map.of("rows",List.of(current)),admin).andExpect(status().isOk());
   }finally{products.deleteById(secondId);}
  }
+ @Test void previewDistinguishesTranslationsFromChangesToTheSourceOrMaster()throws Exception{
+  var product=products.findById(id).orElseThrow();
+  product.setVisibilityStatus(ProductVisibility.PUBLIC);
+  products.saveAndFlush(product);
+  var initial=proposal();
+  initial.put("translationsReviewed",true);
+  var saved=data(request("PUT",Map.of("rows",List.of(initial),"reviewed",true),admin)).get(0);
+  var translated=(ObjectNode)saved.get("value").deepCopy();
+  ((ObjectNode)translated.get("name")).put("en-US","Revised English name");
+  var batch=Map.of("rows",List.of(translated),"reviewed",false);
+  assertThat(data(request("POST",batch,admin)).get(0).path("translationOnly").asBoolean()).isTrue();
+  request("POST",batch,other).andExpect(status().isNotFound());
+  var sourceChanged=translated.deepCopy();
+  ((ObjectNode)sourceChanged.get("name")).put("ja-JP","新しい原文");
+  assertThat(data(request("POST",Map.of("rows",List.of(sourceChanged)),admin)).get(0).path("translationOnly").asBoolean()).isFalse();
+  var packagingChanged=translated.deepCopy();
+  packagingChanged.put("packaging","New pack");
+  assertThat(data(request("POST",Map.of("rows",List.of(packagingChanged)),admin)).get(0).path("translationOnly").asBoolean()).isFalse();
+  request("PUT",Map.of("rows",List.of(packagingChanged),"translationsOnly",true),admin).andExpect(status().isBadRequest());
+  var noteChanged=translated.deepCopy();
+  noteChanged.put("managementNote","Unconfirmed note");
+  request("PUT",Map.of("rows",List.of(noteChanged),"translationsOnly",true),admin).andExpect(status().isBadRequest());
+  var direct=Map.of("rows",List.of(translated),"translationsOnly",true);
+  request("PUT",direct,other).andExpect(status().isNotFound());
+  data(writeNote(admin,null,"New private note"));
+  request("PUT",direct,admin).andExpect(status().isBadRequest());
+  translated.put("managementNote","New private note");
+  assertThat(data(request("POST",direct,admin)).get(0).path("translationOnly").asBoolean()).isTrue();
+  var result=data(request("PUT",direct,admin));
+  assertThat(result.at("/0/value/name/en-US").asText()).isEqualTo("Revised English name");
+  assertThat(products.findById(id).orElseThrow().getManagementNote()).isEqualTo("New private note");
+  var page=data(mvc.perform(get("/api/storefront/product-catalog").param("merchantId","1000")));
+  var publicRow=java.util.stream.StreamSupport.stream(page.path("items").spliterator(),false)
+   .filter(row->id.equals(row.path("productId").asText())).findFirst().orElseThrow();
+  assertThat(publicRow.at("/name/en-US").asText()).isEqualTo("Revised English name");
+  assertThat(publicRow.toString()).doesNotContain("managementNote","New private note");
+  request("PUT",direct,admin).andExpect(status().isBadRequest());
+ }
  @Test void rejectsCrossTenantDuplicateAndCompositeNamesWithoutPartialSave()throws Exception{
   var row=proposal();request("PUT",Map.of("rows",List.of(row),"reviewed",true),other).andExpect(status().isNotFound());
   request("PUT",Map.of("rows",List.of(row,row),"reviewed",true),admin).andExpect(status().isBadRequest());
@@ -153,9 +195,42 @@ class ProductCatalogIntegrationTest {
   assertThat(products.findById(id).orElseThrow().getCatalogData()).isNull();
  }
  @Test void rejectsUnownedGalleryAndKeepsLegacyContentVisible()throws Exception{
-  var row=proposal();var image=json.createObjectNode().put("url","/api/storefront/recommendation-images/foreign").put("type","IMAGE").put("visible",true).put("sourceUrl","https://www.costco.co.jp/product/000123");
-  row.putArray("gallery").add(image);request("POST",Map.of("rows",List.of(row)),admin).andExpect(status().isBadRequest());
+  var foreign=new RecommendationImage();foreign.id="foreign-"+UUID.randomUUID();foreign.merchantId=9099L;foreign.imageHash="0".repeat(64);foreign.contentType="image/png";foreign.content=new byte[]{1};images.saveAndFlush(foreign);uploadedImageIds.add(foreign.id);
+  var row=proposal();var image=json.createObjectNode().put("url","/api/storefront/recommendation-images/"+foreign.id).put("type","IMAGE").put("visible",true).put("sourceUrl","https://www.costco.co.jp/product/000123");
+  row.putArray("gallery").add(image);request("PUT",Map.of("rows",List.of(row),"reviewed",true),admin).andExpect(status().isBadRequest());
   assertThat(feed(0).get("imageUrl").asText()).isEqualTo("/synthetic-official.png");assertThat(feed(0).at("/translations/zh-TW/name").asText()).isEqualTo("中文商品繁體");
+ }
+ ResultActions writeNote(String token,String previous,String note)throws Exception{
+  return mvc.perform(put("/api/merchant/product-catalog/"+id+"/management-note").header("Authorization","Bearer "+token)
+   .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(new ProductCatalogController.ManagementNoteInput(previous,note))));
+ }
+ @Test void savesOnlyThePrivateNoteEvenBeforeMasterConfirmation()throws Exception{
+  var before=products.findById(id).orElseThrow();
+  String raw="  private line one\n"+ "注意事项。🎞\n".repeat(1024)+"  ";
+  writeNote(other,null,raw).andExpect(status().isNotFound());
+  assertThat(data(writeNote(admin,null,raw)).get("managementNote").asText()).isEqualTo(raw);
+  assertThat(data(writeNote(admin,null,raw)).get("managementNote").asText()).isEqualTo(raw);
+  writeNote(admin,null,"stale replacement").andExpect(status().isBadRequest());
+  var after=products.findById(id).orElseThrow();
+  assertThat(after.getRecordVersion()).isEqualTo(before.getRecordVersion());
+  assertThat(after.getBasePrice()).isEqualTo(before.getBasePrice());
+  assertThat(after.getName()).isEqualTo(before.getName());
+  assertThat(after.getCatalogData()).isNull();
+  assertThat(after.getManagementNote()).isEqualTo(raw);
+  String publicBody=mvc.perform(get("/api/storefront/recommendations/"+postIds.get(0))).andReturn().getResponse().getContentAsString();
+  assertThat(publicBody).doesNotContain("managementNote","private line one");
+
+  var row=proposal();
+  row.put("managementNote","old master payload");
+  var saved=data(request("PUT",Map.of("rows",List.of(row),"reviewed",true),admin)).get(0);
+  assertThat(saved.at("/value/managementNote").asText()).isEqualTo(raw);
+  String checkpoint=saved.path("recoveryId").asText();
+  jdbc.update("update bb_product_catalog_recovery set management_note_captured=true, management_note=? where id=?","historic note",checkpoint);
+  var restored=data(mvc.perform(post("/api/merchant/product-catalog/"+id+"/restore").header("Authorization","Bearer "+admin)
+   .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("checkpointId",checkpoint,"version",saved.at("/value/version").asLong(),"reviewed",true)))));
+  assertThat(restored.at("/value/managementNote").asText()).isEqualTo(raw);
+  assertThat(data(writeNote(admin,raw,"")).get("managementNote").isNull()).isTrue();
+  assertThat(products.findById(id).orElseThrow().getManagementNote()).isNull();
  }
  @Test void validatesWholeBatchBeforeWritesAndInvalidatesUnreviewedTranslations()throws Exception{
   var original=proposal();

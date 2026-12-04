@@ -3,6 +3,7 @@ package com.bobbuy.livecart;
 import com.bobbuy.model.MediaGalleryItem;
 import com.bobbuy.model.Product;
 import com.bobbuy.repository.ProductRepository;
+import com.bobbuy.repository.TripRepository;
 import com.bobbuy.repository.UserRepository;
 import com.bobbuy.security.BobbuyAuthenticatedUser;
 import com.bobbuy.security.MerchantScope;
@@ -13,6 +14,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Currency;
 import java.util.HashSet;
@@ -21,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -34,15 +35,17 @@ public class LiveCartService {
     private final ProductRepository products;
     private final ProductSaleService sales;
     private final LiveCartClock clock;
+    private final TripRepository trips;
     private final LiveCartLineDetails details;
 
     public LiveCartService(JdbcClient db, UserRepository users, ProductRepository products, ProductSaleService sales,
-                           LiveCartClock clock, List<LiveCartLineDetails> details) {
+                           LiveCartClock clock, TripRepository trips, List<LiveCartLineDetails> details) {
         this.db = db;
         this.users = users;
         this.products = products;
         this.sales = sales;
         this.clock = clock;
+        this.trips = trips;
         this.details = details.stream().filter(LiveCartLineDetails::extension).findFirst()
             .orElseGet(() -> details.stream().findFirst().orElseThrow());
     }
@@ -68,8 +71,8 @@ public class LiveCartService {
         List<Long> ids = db.sql("""
             select c.id from bb_live_cart c
             where c.merchant_id=? and c.version>?
-              and (? is null or c.last_activity_at>=?)
-              and (? is null or c.last_activity_at<?)
+                and (cast(? as timestamp with time zone) is null or c.last_activity_at>=?)
+                and (cast(? as timestamp with time zone) is null or c.last_activity_at<?)
               and (?='ALL'
                 or (?='OPEN' and exists(select 1 from bb_live_cart_line l where l.cart_id=c.id and l.settlement_id is null))
                 or (?='SETTLED' and not exists(select 1 from bb_live_cart_line l where l.cart_id=c.id and l.settlement_id is null)))
@@ -92,7 +95,10 @@ public class LiveCartService {
         Product product = cartProduct(input == null ? null : input.productId());
         long cartId = ensureCart(customerId, Objects.requireNonNull(product.getMerchantId()));
         lock(cartId);
+        if (input.expectedVersion() != null) version(cartId, input.expectedVersion());
         LiveCartModels.Line existing = visibleOpen(cartId, product.getId()).stream().findFirst().orElse(null);
+        Quoted quote = reference(product);
+        requireCustomerCurrency(cartId, quote.currency());
         if (existing != null) {
             int next = existing.quantity + quantity;
             if (next > 99) throw LiveCartException.invalid("CART_QUANTITY_INVALID");
@@ -101,12 +107,78 @@ public class LiveCartService {
             event(cartId, existing.id, customerId, "CUSTOMER", "QUANTITY_CHANGED", existing.quantity, next, existing.unitPrice, existing.unitPrice, null);
         } else {
             requireRoom(cartId, 1);
-            Quoted quote = reference(product);
             long lineId = insertLine(cartId, product.getId(), quantity, quote.price(), quote.currency(), "REFERENCE", true, "CUSTOMER");
             event(cartId, lineId, customerId, "CUSTOMER", "ADDED", null, quantity, null, quote.price(), null);
         }
         bump(cartId);
         return view(cartId, true);
+    }
+
+    @Transactional
+    public LiveCartModels.Cart importCustomerDraft(LiveCartModels.ImportDraft input, Authentication authentication) {
+        long customerId = customer(authentication);
+        if (input == null || input.items() == null || input.items().isEmpty() || input.items().size() > 50) {
+            throw LiveCartException.invalid("CART_LINE_LIMIT");
+        }
+        if (input.sourceTripId() == null || input.targetTripId() == null
+                || trips.findById(input.sourceTripId()).filter(trip -> Objects.equals(trip.getAgentId(), input.merchantId())).isEmpty()
+                || trips.findById(input.targetTripId()).filter(trip -> Objects.equals(trip.getAgentId(), input.merchantId())
+                    && trip.bookableOn(LocalDate.now())).isEmpty()) {
+            throw LiveCartException.invalid("CART_DRAFT_TRIP_INVALID");
+        }
+        long cartId = ensureCart(customerId, input.merchantId());
+        lock(cartId);
+        version(cartId, input.expectedVersion());
+        boolean changed = false;
+        for (var entry : new java.util.TreeMap<>(input.items()).entrySet()) {
+            var product = cartProduct(entry.getKey());
+            if (!Objects.equals(product.getMerchantId(), input.merchantId())) throw LiveCartException.forbidden();
+            int imported = quantity(entry.getValue(), false);
+            var quote = reference(product);
+            requireCustomerCurrency(cartId, quote.currency());
+            var lines = visibleOpen(cartId, product.getId());
+            int difference = imported - lines.stream().mapToInt(line -> line.quantity).sum();
+            if (difference <= 0) continue;
+            if (lines.isEmpty()) {
+                requireRoom(cartId, 1);
+                long lineId = insertLine(cartId, product.getId(), imported, quote.price(), quote.currency(), "REFERENCE", true, "CUSTOMER");
+                event(cartId, lineId, customerId, "CUSTOMER", "ADDED", null, imported, null, quote.price(), null);
+            } else {
+                var line = lines.get(0);
+                int next = line.quantity + difference;
+                db.sql("update bb_live_cart_line set quantity=?, version=version+1, updated_at=? where id=?")
+                    .params(next, timestamp(clock.now()), line.id).update();
+                event(cartId, line.id, customerId, "CUSTOMER", "QUANTITY_CHANGED", line.quantity, next, line.unitPrice, line.unitPrice, null);
+            }
+            changed = true;
+        }
+        if (changed) bump(cartId);
+        return view(cartId, true);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void consumeStorefrontOrder(long cartId, long expectedVersion, long customerId, long merchantId,
+                                       Map<String, Integer> requested) {
+        boolean owned = db.sql("select count(*) from bb_live_cart where id=? and customer_id=? and merchant_id=?")
+            .params(cartId, customerId, merchantId).query(Integer.class).single() > 0;
+        if (!owned) throw LiveCartException.forbidden();
+        lock(cartId);
+        version(cartId, expectedVersion);
+        var lines = db.sql("""
+            select * from bb_live_cart_line where cart_id=? and settlement_id is null
+                and visible_to_customer and added_by<>'TEXT_CUSTOMER'
+            """).param(cartId).query(this::map).list();
+        Map<String, Integer> stored = new LinkedHashMap<>();
+        for (var line : lines) stored.merge(line.productId, line.quantity, Integer::sum);
+        if (!stored.equals(requested)) throw LiveCartException.conflict("CART_VERSION_CONFLICT");
+        for (var line : lines) {
+            event(cartId, line.id, customerId, "CUSTOMER", "STOREFRONT_CHECKOUT", line.quantity, null, line.unitPrice, null, null);
+        }
+        db.sql("""
+            delete from bb_live_cart_line where cart_id=? and settlement_id is null
+                and visible_to_customer and added_by<>'TEXT_CUSTOMER'
+            """).param(cartId).update();
+        bump(cartId);
     }
 
     @Transactional
@@ -131,6 +203,9 @@ public class LiveCartService {
             db.sql("delete from bb_live_cart_line where id=?").param(lineId).update();
         } else {
             int quantity = quantity(input.quantity(), false);
+            if (quantity > old.quantity && old.productId != null && !"TEXT_CUSTOMER".equals(old.addedBy)) {
+                requireCustomerCurrency(cartId, old.currency);
+            }
             db.sql("update bb_live_cart_line set quantity=?, version=version+1, updated_at=? where id=?")
                 .params(quantity, timestamp(clock.now()), lineId).update();
             event(cartId, lineId, customerId, "CUSTOMER", "QUANTITY_CHANGED", old.quantity, quantity, old.unitPrice, old.unitPrice, null);
@@ -292,20 +367,15 @@ public class LiveCartService {
         return view(cartId, false);
     }
 
-    private long ensureCart(long customerId, long merchantId) {
+    long ensureCart(long customerId, long merchantId) {
         users.findById(merchantId).filter(user -> user.getRoles().stream().anyMatch(role -> role.name().equals("AGENT")))
             .orElseThrow(() -> LiveCartException.invalid("CART_MERCHANT_INVALID"));
         Long existing = db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?")
             .params(customerId, merchantId).query(Long.class).optional().orElse(null);
         if (existing != null) return existing;
         Instant now = clock.now();
-        try {
-            db.sql("insert into bb_live_cart(customer_id,merchant_id,created_at,updated_at,last_activity_at) values(?,?,?,?,?)")
-                .params(customerId, merchantId, timestamp(now), timestamp(now), timestamp(now)).update();
-        } catch (DataIntegrityViolationException conflict) {
-            return db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?")
-                .params(customerId, merchantId).query(Long.class).single();
-        }
+        db.sql("insert into bb_live_cart(customer_id,merchant_id,created_at,updated_at,last_activity_at) values(?,?,?,?,?) on conflict do nothing")
+            .params(customerId, merchantId, timestamp(now), timestamp(now), timestamp(now)).update();
         return db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?").params(customerId, merchantId).query(Long.class).single();
     }
 
@@ -322,6 +392,15 @@ public class LiveCartService {
             """).params(cartId, productId, quantity, price, currency, source, visible, addedBy, timestamp(now), timestamp(now)).update();
         return db.sql("select id from bb_live_cart_line where cart_id=? and added_by=? order by id desc limit 1")
             .params(cartId, addedBy).query(Long.class).single();
+    }
+
+    private void requireCustomerCurrency(long cartId, String currency) {
+        boolean mixed = db.sql("""
+            select count(*) from bb_live_cart_line
+            where cart_id=? and product_id is not null and settlement_id is null and visible_to_customer
+                and added_by<>'TEXT_CUSTOMER' and currency<>?
+            """).params(cartId, currency).query(Integer.class).single() > 0;
+        if (mixed) throw LiveCartException.invalid("CART_MIXED_CURRENCY");
     }
 
     private List<LiveCartModels.Line> visibleOpen(long cartId, String productId) {

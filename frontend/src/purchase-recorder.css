@@ -2,4 +2,7 @@
 .purchase-recorder .ant-btn { min-height:44px; }
 .purchase-recorder .ant-btn:focus-visible { outline:2px solid #795908; outline-offset:2px; }
 .purchase-recorder p { margin:0; color:#626262; overflow-wrap:anywhere; }
-@media(max-width:767px) { .purchase-recorder .ant-btn { width:100%; } }
+@media(max-width:767px) {
+  .purchase-recorder .ant-space { flex-direction:column; align-items:stretch; }
+  .purchase-recorder .ant-btn { width:100%; }
+}

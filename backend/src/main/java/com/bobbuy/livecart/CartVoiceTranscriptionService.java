@@ -56,11 +56,12 @@ public class CartVoiceTranscriptionService {
 
     CartVoiceTranscriptionService(List<AudioTranscriptionProvider> providers, String providerId, boolean approved, boolean verified,
             int maxDurationSeconds, long maxBytes, int maxConcurrency, int rateLimit, Duration rateWindow, Clock clock, Duration providerTimeout) {
-        this.provider = providers.stream().filter(item -> item.id().equals(providerId)).findFirst().orElse(null);
+        this.provider = providerId == null || providerId.isBlank() ? null
+            : providers.stream().filter(item -> providerId.equals(item.id())).findFirst().orElse(null);
         this.approved = approved;
         this.verified = verified;
         this.maxDurationSeconds = Math.min(60, Math.max(1, maxDurationSeconds));
-        this.maxBytes = Math.max(1, maxBytes);
+        this.maxBytes = Math.min(5L * 1024 * 1024, Math.max(1, maxBytes));
         this.rateLimit = Math.max(1, rateLimit);
         this.rateWindow = rateWindow;
         this.concurrency = new Semaphore(Math.max(1, maxConcurrency));
@@ -75,7 +76,7 @@ public class CartVoiceTranscriptionService {
 
     public Result transcribe(String owner, MultipartFile file, double durationSeconds, String locale) {
         if (!capability().enabled()) throw error(ErrorCode.SERVICE_UNAVAILABLE, "audio.unavailable");
-        if (file == null || file.isEmpty() || file.getSize() > maxBytes || durationSeconds <= 0 || durationSeconds > maxDurationSeconds) {
+        if (file == null || file.isEmpty() || file.getSize() > maxBytes || !Double.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > maxDurationSeconds) {
             throw error(ErrorCode.INVALID_REQUEST, "audio.invalid");
         }
         String declaredMime = normalize(file.getContentType());
@@ -91,7 +92,7 @@ public class CartVoiceTranscriptionService {
                 throw error(ErrorCode.INVALID_REQUEST, "audio.invalid");
             }
             String text = transcribeBounded(bytes, media.mimeType(), locale == null ? "" : locale);
-            if (text == null || text.isBlank()) throw error(ErrorCode.SERVICE_UNAVAILABLE, "audio.empty");
+            if (text == null || text.isBlank() || text.strip().length() > 12000) throw error(ErrorCode.SERVICE_UNAVAILABLE, "audio.empty");
             return new Result(text.strip());
         } catch (ApiException ex) {
             throw ex;

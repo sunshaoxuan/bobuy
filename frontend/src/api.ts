@@ -85,6 +85,35 @@ export type Order = {
     lines: OrderLine[];
 };
 
+export type SupportConversation={id:number;buyerId:number;status:string;lastMessageAt:string;buyerUnread:number;supportUnread:number;buyerReadMessageId:number|null;supportReadMessageId:number|null};
+export type SupportOrderCard={id:number;businessId:string;status:string;totalAmount:string;currency:string};
+export type SupportMessage={id:number;conversationId:number;senderType:'BUYER'|'SUPPORT';senderId:number|null;text:string;order:SupportOrderCard|null;createdAt:string};
+export type SupportThread={conversation:SupportConversation;messages:SupportMessage[];hasMore:boolean;cursor:number};
+export type MemoryFact={id:string;fact:string;createdAt?:string;updatedAt?:string};
+type MemoryFactWire=Omit<MemoryFact,'fact'>&{fact?:string;memory?:string};
+const memoryFacts=async(request:Promise<MemoryFactWire[]>):Promise<MemoryFact[]> => (await request).map(value=>({id:value.id,fact:value.fact??value.memory??'',createdAt:value.createdAt,updatedAt:value.updatedAt}));
+async function apiRequest<T>(url:string,method='GET',body?:unknown):Promise<T>{
+    const response=await authorizedFetch(url,{method,body:body===undefined?undefined:JSON.stringify(body)},{withJsonContentType:body!==undefined,includeCsrfToken:method!=='GET'});
+    if(!response.ok)throw new Error(await parseErrorMessage(response));
+    return parseSuccessPayload<T>(response);
+}
+export const supportApi={
+    mine:()=>apiRequest<SupportConversation>('/api/support/me'),
+    inbox:(search='')=>apiRequest<SupportConversation[]>('/api/support/conversations?'+new URLSearchParams({search})),
+    thread:(id:number,afterId=0)=>apiRequest<SupportThread>(`/api/support/conversations/${id}?afterId=${afterId}`),
+    send:(id:number,text:string,orderId?:number)=>apiRequest<SupportMessage>(`/api/support/conversations/${id}/messages`,'POST',{text,orderId}),
+    read:(id:number,throughId:number)=>apiRequest<SupportConversation>(`/api/support/conversations/${id}/read`,'POST',{throughId}),
+    memories:(id:number,query='')=>memoryFacts(apiRequest<MemoryFactWire[]>(`/api/support/conversations/${id}/memories?`+new URLSearchParams({query})))
+};
+export const memoryApi={
+    mine:()=>memoryFacts(apiRequest<MemoryFactWire[]>('/api/memories/me')),
+    clear:(confirmation:string)=>apiRequest<{state:string}>('/api/memories/me','DELETE',{confirmation}),
+    deleteAccount:(confirmation:string)=>apiRequest<{state:string}>('/api/memories/me/account','DELETE',{confirmation}),
+    deletionStatus:()=>apiRequest<{state:string;accountDeleteRequested?:boolean}>('/api/memories/me/deletion-status'),
+    adminList:(buyerId:number)=>memoryFacts(apiRequest<MemoryFactWire[]>(`/api/memories/admin/buyers/${buyerId}`)),
+    adminClear:(buyerId:number,confirmation:string)=>apiRequest<{state:string}>(`/api/memories/admin/buyers/${buyerId}`,'DELETE',{confirmation})
+};
+
 export type CustomerAmendmentLine = {productId:string;quantity:number;priceToken?:string|null;priceRevision?:number|null;currency?:string|null};
 export type CustomerAmendmentDelivery = {contactName:string;phone?:string|null;countryRegion:string;city:string;addressLine:string;postalCode?:string|null};
 export type CustomerAmendmentProduct = {id:string;name:Record<string,string>;amount:number;currency:string;unit:string;priceRevision:number;priceToken:string;brand?:string|null;itemNumber?:string|null;model?:string|null;packaging?:string|null;specifications?:Record<string,string>};
@@ -1166,8 +1195,8 @@ export type ServiceOffer = {sourceUrl:string|null;sourceText:string|null;provide
 export type RecommendationDetail = { post: RecommendationSummary; body: string; items: RecommendationItem[];articleSourceLocale?:string|null;articleSourceHash?:string;articleTranslations?:Record<string,ArticleText>;serviceOffer?:ServiceOffer|null };
 const recommendationBase = '/api/merchant/recommendations';
 export type CatalogMedia={url:string;type:string;title:Record<string,string>;visible:boolean;sha256?:string|null;sourceUrl?:string|null;sourceDomain?:string|null;sourceType?:string|null};
-export type CatalogInput={productId:string;version:number;name:Record<string,string>;description:Record<string,string>;itemNumber?:string|null;brand?:string|null;specification:Record<string,string>;model?:string|null;packaging?:string|null;categoryIds:string[];supplierId?:string|null;defaultImageSourceUrl?:string|null;gallery:CatalogMedia[];translationsReviewed:boolean};
-export type CatalogProposal={value:CatalogInput;changes:string[];warnings:string[]};
+export type CatalogInput={productId:string;version:number;name:Record<string,string>;description:Record<string,string>;itemNumber?:string|null;brand?:string|null;managementNote?:string|null;specification:Record<string,string>;model?:string|null;packaging?:string|null;categoryIds:string[];supplierId?:string|null;defaultImageSourceUrl?:string|null;gallery:CatalogMedia[];translationsReviewed:boolean};
+export type CatalogProposal={value:CatalogInput;changes:string[];warnings:string[];translationOnly?:boolean};
 export type PriceChangeView={documentId:number;documentNumber:string;type:'PROMOTION'|'TEMPORARY'|'PERMANENT';state:string;startsAt?:string|null;endsAt?:string|null;amount:number|null;beforeAmount:number|null;effectiveAmount:number|null;promotion:boolean};
 export type PriceAdjustmentLine={id?:number;productId:string|null;amount:number|null;beforeAmount:number|null;unit:string|null;referenceItemId?:number|null};
 export type PriceAdjustment={id:number;version:number;documentNumber:string;type:'PROMOTION'|'TEMPORARY'|'PERMANENT';channel:string;currency:string;lines:PriceAdjustmentLine[];startsAt:string|null;endsAt:string|null;status:'DRAFT'|'APPROVED'|'CANCELLED';sourceNote:string;createdBy:number;createdAt:string;updatedAt:string;approvedAt?:string;cancelledAt?:string;cancellationReason?:string;evidence:Record<string,unknown>};
@@ -1206,9 +1235,10 @@ export const productCatalogApi={
  audit:()=>storeGet<unknown[]>('/api/merchant/product-catalog/audit'),
  restore:(id:string,checkpointId:string,version:number)=>postJson<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string},object>('/api/merchant/product-catalog/'+encodeURIComponent(id)+'/restore',{checkpointId,version,reviewed:true}),
  get:(id:string)=>storeGet<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string}>('/api/merchant/product-catalog/'+encodeURIComponent(id)),
+ saveManagementNote:(id:string,previousNote:string|null,note:string)=>putJson<{managementNote:string|null},object>('/api/merchant/product-catalog/'+encodeURIComponent(id)+'/management-note',{previousNote,note}),
  proposals:()=>storeGet<CatalogProposal[]>('/api/merchant/product-catalog'),
  preview:(rows:CatalogInput[])=>postJson<CatalogProposal[],object>('/api/merchant/product-catalog/preview',{rows,reviewed:false}),
- save:(rows:CatalogInput[])=>putJson<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string}[],object>('/api/merchant/product-catalog',{rows,reviewed:true}),
+ save:(rows:CatalogInput[],translationsOnly=false)=>putJson<{value:CatalogInput;canonical:boolean;sourceItemIds:number[];recoveryId?:string}[],object>('/api/merchant/product-catalog',{rows,reviewed:!translationsOnly,translationsOnly}),
  upload:async(id:string,file:File,sourceUrl:string,label:string,alreadyPrepared=false)=>{const prepared=alreadyPrepared?file:await prepareCatalogImageUpload(file);const form=new FormData();form.set('file',prepared);form.set('sourceUrl',sourceUrl);form.set('label',label);form.set('verified','true');const response=await authorizedFetch('/api/merchant/product-catalog/'+encodeURIComponent(id)+'/images',{method:'POST',body:form});if(!response.ok)throw new Error(await parseErrorMessage(response));return parseSuccessPayload<CatalogMedia>(response);}
 };
 export type CategoryTreeNode={imageUrl?:string|null;id:string;parentId:string|null;name:Record<string,string>;fullPath:string[];sortOrder:number;productCount:number;deleteBlocked?:boolean};
@@ -1666,6 +1696,9 @@ export type TextPurchaseResult = {batchId:string;cart:LiveCart;replayed:boolean;
 async function cartJson<T>(path:string, method:string, body?:unknown):Promise<T>{const response=await authorizedFetch(path,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});if(!response.ok)throw new Error(await parseErrorMessage(response));return response.json() as Promise<T>;}
 export const liveCartApi = {
  customer:()=>cartJson<LiveCart[]>('/api/cart','GET'),
+ add:(productId:string,expectedVersion:number,quantity=1)=>cartJson<LiveCart>('/api/cart/lines','POST',{productId,quantity,expectedVersion}),
+ remove:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}?expectedVersion=${version}`,'DELETE'),
+ importDraft:(input:{merchantId:number;expectedVersion:number;items:Record<string,number>;sourceTripId:number;targetTripId:number})=>cartJson<LiveCart>('/api/cart/import-draft','POST',input),
  addText:(input:{operationId:string;merchantId:number;expectedVersion:number;text:string;recognize:boolean})=>cartJson<TextPurchaseResult>('/api/cart/text-requests','POST',input),
  change:(cart:number,line:number,quantity:number,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}`,'PATCH',{quantity,expectedVersion:version}),
  link:(cart:number,line:number,productId:string,version:number)=>cartJson<LiveCart>(`/api/cart/${cart}/lines/${line}/link`,'POST',{productId,expectedVersion:version}),
@@ -1673,7 +1706,7 @@ export const liveCartApi = {
  undo:(batch:string,version:number)=>cartJson<LiveCart>(`/api/cart/text-requests/${batch}?expectedVersion=${version}`,'DELETE'),
  merchantChanges:(since=0)=>cartJson<{changes:LiveCart[];version:number}>(`/api/merchant/live-carts?status=OPEN&since=${since}`,'GET'),
  merchantAdd:(cart:number,input:{operationId:string;expectedVersion:number;text:string;recognize:boolean})=>cartJson<TextPurchaseResult>(`/api/merchant/live-carts/${cart}/text-requests`,'POST',input),
- merchantAddForTarget:(input:{operationId:string;expectedVersion:number;text:string;recognize:boolean;customerId?:number;orderId?:number})=>cartJson<TextPurchaseResult>('/api/merchant/live-carts/text-requests','POST',input),
+ merchantAddForTarget:(input:{operationId:string;text:string;recognize:boolean}&({orderId:number;expectedVersion?:number;customerId?:never}|{customerId:number;expectedVersion:number;orderId?:never}))=>cartJson<TextPurchaseResult>('/api/merchant/live-carts/text-requests','POST',input),
  merchantLink:(cart:number,line:number,productId:string,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/link`,'POST',{productId,expectedVersion:version}),
  merchantTemporary:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/temporary`,'POST',{expectedVersion:version}),
  merchantDismiss:(cart:number,line:number,version:number)=>cartJson<LiveCart>(`/api/merchant/live-carts/${cart}/lines/${line}/dismiss`,'POST',{expectedVersion:version})
@@ -1734,7 +1767,7 @@ export const storefrontApi = {
     approve: (id: number) => postJson<boolean, object>(`/api/merchant/customers/${id}/approve`, {}),
     resend: () => postJson<boolean, object>('/api/auth/email/resend', {}),
     verify: (code: string) => postJson<boolean, object>('/api/auth/email/verify', { code }),
-    checkout: (payload: { requestId: string; tripId: number; currency?:string; items: { productId: string; quantity: number;priceRevision?:number;currency?:string;priceToken?:string }[] }) =>
+    checkout: (payload: { requestId: string; tripId: number; currency?:string; liveCart?:{id:number;version:number}; items: { productId: string; quantity: number;priceRevision?:number;currency?:string;priceToken?:string }[] }) =>
         postJson<{ orderId: number; total: number;currency:string; status: string; emailVerified: boolean; merchantApproved: boolean }, typeof payload>('/api/checkout', payload)
 };
 

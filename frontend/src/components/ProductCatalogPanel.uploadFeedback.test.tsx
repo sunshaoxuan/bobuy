@@ -8,7 +8,7 @@ import {clearAuthSession,storeAuthSession} from '../authStorage';
 const {createHash,webcrypto}=await vi.importActual<{webcrypto:Crypto;createHash:(algorithm:string)=>{update:(bytes:Uint8Array)=>{digest:(encoding:'hex')=>string}}}>('node:crypto');
 const {Buffer:RuntimeBuffer}=await vi.importActual<{Buffer:{from:(bytes:Uint8Array)=>{buffer:ArrayBuffer;byteOffset:number;byteLength:number}}}>('node:buffer');
 vi.mock('antd',async()=>{const actual=await vi.importActual<typeof import('antd')>('antd');return {...actual,TreeSelect:(await import('../test/CategoryTreeSelectMock')).CategoryTreeSelectMock,Select:({options=[],value,onChange,...props}:any)=><select aria-label={props['aria-label']} value={value??''} onChange={e=>onChange?.(e.target.value)}><option value=""/>{options.map((o:any)=><option key={o.value} value={o.value}>{o.label}</option>)}</select>};});
-const mock=vi.hoisted(()=>({get:vi.fn(),restore:vi.fn(),audit:vi.fn(),proposals:vi.fn(),preview:vi.fn(),save:vi.fn(),upload:vi.fn(),options:vi.fn()}));
+const mock=vi.hoisted(()=>({get:vi.fn(),restore:vi.fn(),audit:vi.fn(),proposals:vi.fn(),preview:vi.fn(),save:vi.fn(),saveManagementNote:vi.fn(),upload:vi.fn(),options:vi.fn()}));
 const tree=vi.hoisted(()=>({list:vi.fn(),product:vi.fn(),assign:vi.fn()}));
 vi.mock('../api',()=>({productCatalogApi:mock,recommendationTaxonomyApi:{options:mock.options},categoryTreeApi:tree}));
 const value={productId:'p1',version:7,name:{'ja-JP':'Fixture product','en-US':'Fixture product'},description:{},itemNumber:'SKU-P1',brand:null,specification:{},model:null,packaging:null,categoryIds:[],supplierId:null,gallery:[],translationsReviewed:true};
@@ -225,10 +225,29 @@ it('a source URL with a query blocks uploading and still clears the captured pic
  const picker=input();Object.defineProperty(picker,'value',{value:'C:\\fakepath\\query.png',writable:true,configurable:true});fireEvent.change(picker,{target:{files:[file('query.png').file]}});
  await waitFor(()=>expect(picker.value).toBe(''));expect(mock.upload).not.toHaveBeenCalled();expect(screen.getByRole('button',{name:'Upload selected images'})).toBeDisabled();expect(mock.save).not.toHaveBeenCalled();
 });
-it('a late preview cannot start a save under a different principal',async()=>{
- let resolve!:(v:any[])=>void;mock.preview.mockImplementation(()=>new Promise(r=>{resolve=r;}));
- render(<I18nProvider><ProductCatalogPanel id="p1" entries={[]} onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);await openMedia();
- fireEvent.click(screen.getByRole('checkbox',{name:/I reviewed the data/}));fireEvent.click(screen.getByRole('button',{name:'Confirm and save masters'}));await waitFor(()=>expect(mock.preview).toHaveBeenCalledOnce());
- await act(async()=>{storeAuthSession({accessToken:'synthetic-other-session',user:{id:23,username:'other',name:'other',roles:['AGENT']}});resolve([]);});
- await waitFor(()=>expect(mock.get).toHaveBeenCalledTimes(2));expect(mock.save).not.toHaveBeenCalled();
+it('a late reviewed PUT cannot update or continue under a different principal',async()=>{
+ tree.list.mockResolvedValue([{id:'private-category',parentId:null,name:{'en-US':'Private category'},fullPath:['private-category'],sortOrder:0,productCount:1}]);
+ tree.product.mockResolvedValue({productId:'p1',categoryNodeId:'private-category',categoryNodeIds:['private-category'],revision:0});
+ let resolve!:(v:any[])=>void;mock.save.mockImplementation(()=>new Promise(r=>{resolve=r;}));
+ const onSaved=vi.fn();render(<I18nProvider><ProductCatalogPanel id="p1" entries={[]} onChoose={vi.fn()} onSaved={onSaved}/></I18nProvider>);await openMedia();
+ fireEvent.click(screen.getByRole('tab',{name:'Product details'}));fireEvent.change(screen.getByRole('textbox',{name:'Brand'}),{target:{value:'old principal brand'}});fireEvent.click(screen.getByRole('button',{name:'Clear to Uncategorized'}));
+ fireEvent.click(screen.getByRole('checkbox',{name:/I reviewed the data/}));fireEvent.click(screen.getByRole('button',{name:'Confirm and save masters'}));await waitFor(()=>expect(mock.save).toHaveBeenCalledOnce());
+ await act(async()=>{storeAuthSession({accessToken:'synthetic-other-session',user:{id:23,username:'other',name:'other',roles:['AGENT']}});});
+ await waitFor(()=>expect(mock.get).toHaveBeenCalledTimes(2));expect(screen.getByRole('textbox',{name:/Management note/})).toHaveValue('');
+ await act(async()=>{resolve([{value:{...value,version:8,brand:'late saved brand'},canonical:true}]);});
+ expect(screen.getByRole('textbox',{name:'Brand'})).toHaveValue('');expect(onSaved).not.toHaveBeenCalled();expect(tree.assign).not.toHaveBeenCalled();
+});
+it('does not apply a late management note response to another product',async()=>{
+ let resolve!:(v:{managementNote:string})=>void;mock.saveManagementNote.mockImplementation(()=>new Promise(r=>{resolve=r;}));
+ const props={entries:[],onChoose:vi.fn(),onSaved:vi.fn()};
+ const view=render(<I18nProvider><ProductCatalogPanel {...props} id="p1"/></I18nProvider>);
+ const note=await screen.findByRole('textbox',{name:'Management note'});
+ fireEvent.change(note,{target:{value:'first product note'}});
+ fireEvent.click(screen.getByRole('button',{name:'Save management note'}));
+ await waitFor(()=>expect(mock.saveManagementNote).toHaveBeenCalledWith('p1',null,'first product note'));
+ view.rerender(<I18nProvider><ProductCatalogPanel {...props} id="p2"/></I18nProvider>);
+ await screen.findByDisplayValue('SKU-P2');
+ await act(async()=>{resolve({managementNote:'first product note'});});
+ expect(screen.getByRole('textbox',{name:'Management note'})).toHaveValue('');
+ expect(screen.queryByText('Management note saved.')).not.toBeInTheDocument();
 });

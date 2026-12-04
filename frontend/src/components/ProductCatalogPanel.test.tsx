@@ -6,7 +6,7 @@ import {I18nProvider} from '../i18n';
 // jsdom's selector engine cannot parse Ant Select's :has sibling selector.
 // Exercise the panel contract here; real Select behavior is covered in browser acceptance.
 vi.mock('antd',async()=>{const actual=await vi.importActual<typeof import('antd')>('antd');return {...actual,TreeSelect:(await import('../test/CategoryTreeSelectMock')).CategoryTreeSelectMock,Select:({options=[],value,onChange,...props}:any)=><select aria-label={props['aria-label']} value={value??''} onChange={event=>onChange?.(event.target.value)}><option value=""/>{options.map((option:any)=><option key={option.value} value={option.value}>{option.label}</option>)}</select>};});
-const mock=vi.hoisted(()=>({get:vi.fn(),restore:vi.fn(),audit:vi.fn(),proposals:vi.fn(),preview:vi.fn(),save:vi.fn(),upload:vi.fn(),options:vi.fn()}));
+const mock=vi.hoisted(()=>({get:vi.fn(),restore:vi.fn(),audit:vi.fn(),proposals:vi.fn(),preview:vi.fn(),save:vi.fn(),saveManagementNote:vi.fn(),upload:vi.fn(),options:vi.fn()}));
 const tree=vi.hoisted(()=>({list:vi.fn(),product:vi.fn(),assign:vi.fn()}));
 vi.mock('../api',()=>({productCatalogApi:mock,recommendationTaxonomyApi:{options:mock.options},categoryTreeApi:tree}));
 beforeEach(()=>{tree.list.mockResolvedValue([{id:'rec-cat-private',parentId:null,name:{'ja-JP':'食品'},fullPath:['rec-cat-private'],sortOrder:0,productCount:1}]);tree.product.mockResolvedValue({productId:'p1',categoryNodeId:'rec-cat-private',categoryNodeIds:['rec-cat-private'],revision:0});tree.assign.mockResolvedValue({productId:'p1',categoryNodeId:null,categoryNodeIds:[],revision:1});});
@@ -27,13 +27,32 @@ it('saves only categories for a legacy master missing ja-JP without catalog vali
  const checks=screen.getAllByRole('checkbox');fireEvent.click(checks[checks.length-1]);fireEvent.click(screen.getByRole('button',{name:/confirm and save/i}));
  await waitFor(()=>expect(tree.assign).toHaveBeenCalledWith('p1',[],null,0));expect(screen.queryByText('Japanese source name is required')).not.toBeInTheDocument();expect(mock.preview).not.toHaveBeenCalled();expect(mock.save).not.toHaveBeenCalled();
 });
-it('edits four languages and requires review before versioned preview/save',async()=>{
+it('edits four languages and saves once after review',async()=>{
  const onSaved=vi.fn();render(<I18nProvider><ProductCatalogPanel entries={[]} id="p1" onChoose={vi.fn()} onSaved={onSaved}/></I18nProvider>);
  await screen.findByDisplayValue('000123');fireEvent.click(screen.getByRole('tab',{name:'Languages & descriptions'}));await screen.findByDisplayValue('日本商品');expect(screen.getByRole('radio',{name:'繁體中文'})).toBeInTheDocument();
  const save=screen.getByRole('button',{name:/confirm and save/i});expect(save).toBeDisabled();
  const checks=screen.getAllByRole('checkbox');fireEvent.click(checks[checks.length-1]);fireEvent.click(save);
- await waitFor(()=>expect(onSaved).toHaveBeenCalled());expect(mock.preview).toHaveBeenCalledWith([value]);expect(mock.save).toHaveBeenCalledWith([value]);
+ await waitFor(()=>expect(onSaved).toHaveBeenCalled());expect(mock.preview).not.toHaveBeenCalled();expect(mock.save).toHaveBeenCalledWith([value]);
  expect(mock.save.mock.calls[0][0][0]).not.toHaveProperty('basePrice');expect(mock.save.mock.calls[0][0][0]).not.toHaveProperty('sale');
+});
+it('saves and clears a private note without reviewing or saving the other product changes',async()=>{
+ mock.get.mockResolvedValue({value:{...value,managementNote:'Follow up privately'},canonical:true,sourceItemIds:[1]});
+ render(<I18nProvider><ProductCatalogPanel entries={[]} id="p1" onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);
+ const note=await screen.findByRole('textbox',{name:'Management note'});expect(note).toHaveValue('Follow up privately');expect(note).not.toHaveAttribute('maxlength');
+ const expanded='Follow up privately\n'+ 'Additional notes.\n'.repeat(200);
+ mock.saveManagementNote.mockResolvedValueOnce({managementNote:expanded}).mockResolvedValueOnce({managementNote:null});
+ fireEvent.change(screen.getByLabelText('Brand'),{target:{value:'Separate unsaved draft'}});
+ fireEvent.change(note,{target:{value:expanded}});
+ expect(screen.getByRole('button',{name:/confirm and save/i})).toBeDisabled();
+ const saveNote=screen.getByRole('button',{name:'Save management note'});
+ fireEvent.click(saveNote);
+ await screen.findByText('Management note saved.');
+ expect(mock.saveManagementNote).toHaveBeenCalledWith('p1','Follow up privately',expanded);
+ expect(screen.getByDisplayValue('Separate unsaved draft')).toBeInTheDocument();
+ fireEvent.change(note,{target:{value:''}});fireEvent.click(saveNote);
+ await screen.findByText('Management note saved.');
+ expect(mock.saveManagementNote).toHaveBeenLastCalledWith('p1',expanded,'');
+ expect(mock.save).not.toHaveBeenCalled();expect(mock.preview).not.toHaveBeenCalled();expect(tree.assign).not.toHaveBeenCalled();
 });
 it('exports actual audit originals without previewing or canonicalizing legacy masters',async()=>{
  const original={current:{value,canonical:false,sourceItemIds:[248]},originalCatalogData:null,sources:[{itemId:248,postId:7,referencePrice:1234}]};mock.audit.mockResolvedValue([original]);
@@ -60,6 +79,23 @@ it('requires a successful preview again after bulk JSON correction',async()=>{
  expect((input as HTMLTextAreaElement).value).not.toContain('unrelated-no-source');
  fireEvent.change(input,{target:{value:'invalid'}});fireEvent.click(screen.getByRole('button',{name:/preview/i}));
  await waitFor(()=>expect(screen.getByRole('button',{name:/confirm and save/i})).toBeDisabled());expect(mock.save).not.toHaveBeenCalled();
+});
+it('previews translation-only changes in every language and saves with one confirmation',async()=>{
+ const translated={...value,description:{'en-US':'Verified English description','ja-JP':'商品説明'}};
+ mock.preview.mockResolvedValue([{value:translated,changes:[],warnings:[],translationOnly:true}]);
+ render(<I18nProvider><ProductCatalogPanel entries={[]} onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);
+ fireEvent.click(screen.getByRole('button',{name:/review and complete/i}));
+ fireEvent.change(await screen.findByRole('textbox',{name:/json/i}),{target:{value:JSON.stringify([translated])}});
+ fireEvent.click(screen.getByRole('button',{name:/preview/i}));
+ await screen.findByText(/Verified English description/);
+ expect(screen.queryByRole('checkbox',{name:/reviewed/i})).not.toBeInTheDocument();
+ const save=screen.getByRole('button',{name:/confirm and save/i});
+ await waitFor(()=>{
+  expect(save).toBeEnabled();
+  expect(save).not.toHaveClass('ant-btn-loading');
+ });
+ fireEvent.click(save);
+ await waitFor(()=>expect(mock.save).toHaveBeenCalledWith([translated],true));
 });
 it('keeps draft values across tabs and requires explicit discard on close',async()=>{
  const choose=vi.fn();render(<I18nProvider><ProductCatalogPanel entries={[]} id="p1" onChoose={choose} onSaved={vi.fn()}/></I18nProvider>);

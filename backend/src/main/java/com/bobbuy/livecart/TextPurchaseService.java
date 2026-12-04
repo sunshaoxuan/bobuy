@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -65,7 +64,7 @@ public class TextPurchaseService {
     public TextResult addCustomer(TextRequest request, Authentication authentication) {
         if (request == null || request.merchantId() == null) throw LiveCartException.invalid("CART_MERCHANT_INVALID");
         long customerId = customer(authentication);
-        return add(customerId, request.merchantId(), request, customerId, "CUSTOMER", true, authentication);
+        return add(customerId, request.merchantId(), request, customerId, "CUSTOMER", true, authentication, false);
     }
 
     @Transactional
@@ -73,7 +72,7 @@ public class TextPurchaseService {
         long merchantId = merchant();
         long customerId = db.sql("select customer_id from bb_live_cart where id=? and merchant_id=?").params(cartId, merchantId)
             .query(Long.class).optional().orElseThrow(LiveCartException::forbidden);
-        return add(customerId, merchantId, request, merchantId, "AGENT", false, null);
+        return add(customerId, merchantId, request, merchantId, "AGENT", false, null, false);
     }
 
     @Transactional
@@ -84,7 +83,7 @@ public class TextPurchaseService {
         }
         long customerId = request.customerId() != null ? request.customerId() : customerFromOrder(request.orderId(), merchantId);
         users.findById(customerId).orElseThrow(() -> LiveCartException.invalid("CART_CUSTOMER_NOT_FOUND"));
-        return add(customerId, merchantId, request, merchantId, "AGENT", false, null);
+        return add(customerId, merchantId, request, merchantId, "AGENT", false, null, request.orderId() != null);
     }
 
     @Transactional
@@ -131,7 +130,8 @@ public class TextPurchaseService {
         return carts.customerCart(cartId, authentication);
     }
 
-    private TextResult add(long customerId, long merchantId, TextRequest request, long actor, String role, boolean customerView, Authentication authentication) {
+    private TextResult add(long customerId, long merchantId, TextRequest request, long actor, String role,
+                           boolean customerView, Authentication authentication, boolean orderAppend) {
         if (request == null || request.operationId() == null) throw LiveCartException.invalid("CART_OPERATION_ID_REQUIRED");
         String hash = hash(customerId, merchantId, request.recognize(), request.text());
         var replay = replay(customerId, merchantId, request.operationId());
@@ -140,14 +140,17 @@ public class TextPurchaseService {
             return new TextResult(UUID.fromString(replay[0]), view(Long.parseLong(replay[2]), customerView, authentication), true, List.of());
         }
         List<TextRequestParser.Item> items = TextRequestParser.parse(request.text(), request.recognize(), llm, json);
-        long cartId = ensureCart(customerId, merchantId);
+        long cartId = carts.ensureCart(customerId, merchantId);
         lock(cartId);
         replay = replay(customerId, merchantId, request.operationId());
         if (replay != null) {
             if (!hash.equals(replay[1])) throw LiveCartException.conflict("CART_IDEMPOTENCY_MISMATCH");
             return new TextResult(UUID.fromString(replay[0]), view(cartId, customerView, authentication), true, List.of());
         }
-        version(cartId, request.expectedVersion() == null ? 0 : request.expectedVersion());
+        // The order form does not display a cart revision. An append takes the current state under this lock.
+        if (!orderAppend || request.expectedVersion() != null) {
+            version(cartId, request.expectedVersion() == null ? 0 : request.expectedVersion());
+        }
         List<CatalogMatcher.ProductView> catalog = catalog(merchantId);
         Map<String, Existing> existing = existing(cartId, catalog);
         int openCount = db.sql("select count(*) from bb_live_cart_line where cart_id=? and settlement_id is null").param(cartId).query(Integer.class).single();
@@ -184,7 +187,8 @@ public class TextPurchaseService {
             values(?,?,?,?,?,?,true,'TEXT_CUSTOMER',0,?,?,?,?,?,?,?,?,?)
             """).params(cartId, decision.productId(), item.quantity(), quote.map(ProductSaleService.Quote::amount).orElse(null),
             quote.map(ProductSaleService.Quote::currency).orElse("JPY"), decision.productId() == null ? "UNMATCHED" : "REFERENCE",
-            batchId.toString(), item.fragment(), submission, item.name(), item.unit(), item.constraints(), item.quantityConfirmed(), timestamp(now), timestamp(now)).update();
+            batchId.toString(), bounded(item.fragment(), 4000), submission, bounded(item.name(), 500),
+            bounded(item.unit(), 100), bounded(item.constraints(), 1000), item.quantityConfirmed(), timestamp(now), timestamp(now)).update();
         long lineId = db.sql("select id from bb_live_cart_line where cart_id=? and request_batch_id=? order by id desc limit 1")
             .params(cartId, batchId.toString()).query(Long.class).single();
         if (decision.kind() == CatalogMatcher.Kind.CANDIDATES) {
@@ -195,6 +199,12 @@ public class TextPurchaseService {
             }
         }
         return lineId;
+    }
+
+    private static String bounded(String value, int limit) {
+        if (value == null || value.length() <= limit) return value;
+        int end = Character.isHighSurrogate(value.charAt(limit - 1)) ? limit - 1 : limit;
+        return value.substring(0, end);
     }
 
     private LiveCartModels.Cart resolve(long cartId, long lineId, String productId, long expectedVersion, long actor, String role,
@@ -262,7 +272,7 @@ public class TextPurchaseService {
 
     private Map<String, Existing> existing(long cartId, List<CatalogMatcher.ProductView> catalog) {
         Map<String, Existing> found = new LinkedHashMap<>();
-        db.sql("select id, product_id, requested_name, quantity from bb_live_cart_line where cart_id=? and settlement_id is null and visible_to_customer")
+        db.sql("select id, product_id, requested_name, quantity, original_request, original_submission from bb_live_cart_line where cart_id=? and settlement_id is null and visible_to_customer")
             .param(cartId).query((row, index) -> {
                 long lineId = row.getLong(1);
                 String productId = row.getString(2);
@@ -270,7 +280,13 @@ public class TextPurchaseService {
                 int quantity = row.getInt(4);
                 Map<String, String> name = names(productId, catalog, requested);
                 if (productId != null) found.put("product:" + productId, new Existing(lineId, name, requested, quantity));
-                if (requested != null) found.put("name:" + CatalogMatcher.normalize(requested), new Existing(lineId, name, requested, quantity));
+                String submission = row.getString(6);
+                if (requested != null && submission != null && submission.length() > 500
+                        && requested.equals(bounded(submission, 500)) && row.getString(5).equals(bounded(submission, 4000))) {
+                    found.put("name:" + CatalogMatcher.normalize(submission), new Existing(lineId, name, requested, quantity));
+                } else if (requested != null) {
+                    found.put("name:" + CatalogMatcher.normalize(requested), new Existing(lineId, name, requested, quantity));
+                }
                 name.values().forEach(value -> found.putIfAbsent("name:" + CatalogMatcher.normalize(value), new Existing(lineId, name, requested == null ? value : requested, quantity)));
                 return lineId;
             }).list();
@@ -289,21 +305,6 @@ public class TextPurchaseService {
             }
         }
         return requested == null ? Map.of() : Map.of("zh-CN", requested);
-    }
-
-    private long ensureCart(long customerId, long merchantId) {
-        users.findById(merchantId).filter(user -> user.getRoles().stream().anyMatch(role -> role.name().equals("AGENT")))
-            .orElseThrow(() -> LiveCartException.invalid("CART_MERCHANT_INVALID"));
-        Long existing = db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?").params(customerId, merchantId).query(Long.class).optional().orElse(null);
-        if (existing != null) return existing;
-        Instant now = clock.now();
-        try {
-            db.sql("insert into bb_live_cart(customer_id,merchant_id,created_at,updated_at,last_activity_at) values(?,?,?,?,?)")
-                .params(customerId, merchantId, timestamp(now), timestamp(now), timestamp(now)).update();
-        } catch (DataIntegrityViolationException conflict) {
-            return db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?").params(customerId, merchantId).query(Long.class).single();
-        }
-        return db.sql("select id from bb_live_cart where customer_id=? and merchant_id=?").params(customerId, merchantId).query(Long.class).single();
     }
 
     private String[] replay(long customerId, long merchantId, UUID operationId) {
