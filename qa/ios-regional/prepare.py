@@ -91,7 +91,7 @@ def configure(root, host):
 
     project = root / "project.yml"
     text = project.read_text().split("  BobuyTests:", 1)[0]
-    text = replace_once(text, "PRODUCT_BUNDLE_IDENTIFIER: cc.bobuy.app", "PRODUCT_BUNDLE_IDENTIFIER: cc.bobuy.app.qa")
+    text = replace_once(text, "INFOPLIST_KEY_CFBundleDisplayName: BoBuy", "INFOPLIST_KEY_CFBundleDisplayName: BoBuy QA")
     text = replace_once(text, "    sources: [Bobuy]", '''    sources: [Bobuy]
     preBuildScripts:
       - name: Require isolated QA build
@@ -106,10 +106,14 @@ def configure(root, host):
           - $(SRCROOT)/Bobuy/BobuyApp.swift
         script: |
           set -eu
-          test "$CONFIGURATION" = Debug
-          test "$PRODUCT_BUNDLE_IDENTIFIER" = cc.bobuy.app.qa
+          if [ "$CONFIGURATION" != Debug ] || [ "$ACTION" != build ] ||
+             [ "${DEPLOYMENT_LOCATION:-NO}" != NO ] ||
+             [ "$PRODUCT_BUNDLE_IDENTIFIER" != cc.bobuy.app ]; then
+            echo "error: Bobuy QA supports local Debug builds only." >&2
+            exit 1
+          fi
           /usr/bin/python3 "$SRCROOT/verify_qa.py" "$SRCROOT"''')
-    project.write_text(text + "\nschemes:\n  Bobuy:\n    build:\n      targets:\n        Bobuy: all\n")
+    project.write_text(text + "\nschemes:\n  Bobuy:\n    build:\n      targets:\n        Bobuy: [run]\n    run:\n      config: Debug\n")
     for folder in ("BobuyTests", "BobuyUITests"):
         shutil.rmtree(root / folder)
     shutil.copyfile(Path(__file__).with_name("verify_qa.py"), root / "verify_qa.py")

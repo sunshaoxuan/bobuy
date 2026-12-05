@@ -27,7 +27,8 @@ def verify(root):
         if "bobuy.cc" in text or not all(value in text for value in strings):
             raise ValueError(f"Origin or transport check failed in {name}")
     project = (root / "project.yml").read_text()
-    if "PRODUCT_BUNDLE_IDENTIFIER: cc.bobuy.app.qa\n" not in project or "BobuyUITests:" in project:
+    if ("PRODUCT_BUNDLE_IDENTIFIER: cc.bobuy.app\n" not in project or "BobuyUITests:" in project
+            or not project.endswith("        Bobuy: [run]\n    run:\n      config: Debug\n")):
         raise ValueError("Unexpected QA build identity")
 
 

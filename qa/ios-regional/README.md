@@ -1,6 +1,6 @@
 # Bobuy isolated iPhone QA
 
-This handoff is for the single registered iPhone 13 Pro. It uses iOS c4eb8ba2dba7fda06641969da7e4a451e796fefb and regional web/backend fe295cc5c53dc40e142ba44e4fe0ab1dc096a6b5. It creates a disposable source project for PM signing, with a separate QA bundle identifier cc.bobuy.app.qa. The release source remains at bobuy.cc. The generated project accepts a Debug build and requires a local team that can provision the QA identifier and the registered device. Do not archive or upload it. Connection uses normal TLS validation. No account, private key, signing material or token belongs in this branch, in the preview or in evidence.
+This handoff is for the single registered iPhone 13 Pro. It uses iOS c4eb8ba2dba7fda06641969da7e4a451e796fefb and regional web/backend fe295cc5c53dc40e142ba44e4fe0ab1dc096a6b5. It creates a disposable source project for PM signing, using the existing development identity cc.bobuy.app. The generated app displays BoBuy QA and only supports local Debug builds. The scheme excludes archiving and the build script rejects installation actions used for archives. Never archive, export, upload or submit the temporary build. Connection uses normal TLS validation. No account, private key, signing material or token belongs in this branch, in the preview or in evidence.
 
 ## Isolated node
 
@@ -25,6 +25,10 @@ Check the status from a second operator terminal and confirm the DNS name and HT
 
 [Tailscale Serve CLI](https://tailscale.com/docs/reference/tailscale-cli/serve)
 
+## Signing follow-up scope
+
+The existing development profile covers the original app identifier and registered iPhone. This update changes only the generated project's identity, build restrictions and signing instructions. Rerun the generator's positive case and targeted rejection checks. Reuse the loopback API and Chromium results below.
+
 ## Mac signing handoff
 
 Use Python 3.12+, XcodeGen and the candidate's documented Xcode 26.3. Fetch the pinned iOS source commit into the local clone before running the generator. Set QA_HOST locally to the sole approved lowercase Serve DNS hostname. Supply a hostname only. The generator rejects production domains, arbitrary origins, credentials, port, path, wildcard, literal IP and absent or malformed configuration. A pre-build check revalidates host consistency and Debug QA identity. The output directory must be new.
@@ -36,7 +40,9 @@ Use Python 3.12+, XcodeGen and the candidate's documented Xcode 26.3. Fetch the 
     xcodebuild -project Bobuy.xcodeproj -scheme Bobuy -configuration Debug -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
     open Bobuy.xcodeproj
 
-In Xcode, PM selects the approved development team and the registered iPhone 13 Pro, then uses Run for local installation. Record the QA commit, Apple build number, OS and whether the installation was signed. The unsigned compile command checks the project before signing. Use neither an App Store distribution profile nor an upload operation.
+Before installation, retain build 1's passed evidence and the local signed candidate or other verified reinstall source. Its source is [iOS candidate c4eb8ba](https://github.com/sunshaoxuan/bobuy/tree/c4eb8ba2dba7fda06641969da7e4a451e796fefb/ios).
+
+Under Signing & Capabilities for the Bobuy target's Debug configuration, turn off automatic signing and select the existing team, existing explicit development provisioning profile for cc.bobuy.app, and existing Apple Development certificate. Select the original registered iPhone 13 Pro as the run destination and use Run. The QA app can replace build 1 during the test since they share the same bundle identifier. Record the QA commit, build number, OS and signing result. The unsigned compile command checks the project before signing.
 
 ## Device test order
 
@@ -46,7 +52,7 @@ Japan must show synthetic SKU 589778 in the catalog, search and the QA menu dire
 
 ## Revoke and clean up
 
-First stop foreground Serve with Ctrl+C and check that this listener is absent. Stop the preview with Ctrl+C or TERM, which stops its processes, deletes the tmpfs database container and clears scratch files. The runner also expires automatically. Confirm that the recorded container and loopback listeners are gone. PM revokes the temporary ACL and removes temporary tailnet devices or tags as coordinated. Remove the QA app and its generated worktree/project, and clear Xcode location simulation. Keep only redacted receipts and the synthetic result table. Use the scoped resources above for cleanup and preserve unrelated Serve mappings.
+First stop foreground Serve with Ctrl+C and check that this listener is absent. Stop the preview with Ctrl+C or TERM, which stops its processes, deletes the tmpfs database container and clears scratch files. The runner also expires automatically. Confirm that the recorded container and loopback listeners are gone. PM revokes the temporary ACL and removes temporary tailnet devices or tags as coordinated. Clear Xcode location simulation and delete the QA app from the registered iPhone. Reinstall build 1 from the retained candidate, confirm that the regular BoBuy build launches, then remove the generated QA project. Keep only redacted receipts and the synthetic result table. Use the scoped resources above for cleanup and preserve unrelated Serve mappings.
 
 ## Cloud validation receipt
 
