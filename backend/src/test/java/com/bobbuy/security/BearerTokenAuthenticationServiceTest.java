@@ -15,7 +15,7 @@ class BearerTokenAuthenticationServiceTest {
         JwtTokenService tokens = mock(JwtTokenService.class);
         UserRepository users = mock(UserRepository.class);
         User disabled = mock(User.class);
-        when(tokens.verify("old-access-token")).thenReturn(new JwtTokenService.VerifiedToken(42L, "buyer"));
+        when(tokens.verify("old-access-token")).thenReturn(new JwtTokenService.VerifiedToken(42L, "buyer", false));
         when(users.findById(42L)).thenReturn(Optional.of(disabled));
         when(disabled.isEnabled()).thenReturn(false);
 

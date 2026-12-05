@@ -184,6 +184,20 @@ services:
     healthcheck: *java-health
     environment:
       <<: *java
+      BOBBUY_CUSTOMER_SSO_GOOGLE_ENABLED: ${BOBBUY_CUSTOMER_SSO_GOOGLE_ENABLED:-false}
+      BOBBUY_CUSTOMER_SSO_APPLE_ENABLED: ${BOBBUY_CUSTOMER_SSO_APPLE_ENABLED:-false}
+      BOBBUY_CUSTOMER_SSO_PROJECT_ID: ${BOBBUY_CUSTOMER_SSO_PROJECT_ID:-}
+      BOBBUY_CUSTOMER_SSO_API_KEY: ${BOBBUY_CUSTOMER_SSO_API_KEY:-}
+      BOBBUY_CUSTOMER_SSO_AUTH_DOMAIN: ${BOBBUY_CUSTOMER_SSO_AUTH_DOMAIN:-}
+      BOBBUY_CUSTOMER_SSO_APP_ID: ${BOBBUY_CUSTOMER_SSO_APP_ID:-}
+      BOBBUY_CUSTOMER_SSO_CREDENTIALS_FILE: /run/secrets/bobuy-firebase-admin.json
+      BOBBUY_AUTH_ABUSE_TRUSTED_PROXIES: ${BOBBUY_AUTH_ABUSE_TRUSTED_PROXIES:-}
+    volumes:
+      - type: bind
+        source: ${BOBBUY_CUSTOMER_SSO_CREDENTIALS_HOST_FILE:-/dev/null}
+        target: /run/secrets/bobuy-firebase-admin.json
+        read_only: true
+        bind: {create_host_path: false}
     deploy:
       resources:
         limits:

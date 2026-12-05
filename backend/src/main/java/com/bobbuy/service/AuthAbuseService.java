@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Database-backed authentication quotas shared by every application replica. */
 @Service
 public class AuthAbuseService {
-    public enum Purpose { LOGIN, REGISTER, VERIFICATION_RESEND, VERIFICATION_VERIFY, FORGOT_PASSWORD }
+    public enum Purpose { LOGIN, REGISTER, VERIFICATION_RESEND, VERIFICATION_VERIFY, FORGOT_PASSWORD, CUSTOMER_SSO, CUSTOMER_SSO_LINK }
     private final JdbcTemplate db;
     private final boolean enabled;
     private final int limit;
@@ -37,7 +37,7 @@ public class AuthAbuseService {
     @Transactional(noRollbackFor = AuthAbuseException.class)
     public Attempt begin(Purpose purpose, String clientIp, String target) {
         Attempt attempt=new Attempt(purpose,key("ip",clientIp),key("target",normalize(target)));
-        if (!enabled) return attempt;
+        if (!applies(purpose)) return attempt;
         long ipRetry=consume(attempt.ipKey(),purpose); long targetRetry=consume(attempt.targetKey(),purpose);
         long retry=Math.max(ipRetry,targetRetry);
         if(retry>0){ audit(attempt,"THROTTLED"); throw new AuthAbuseException(retry); }
@@ -46,15 +46,19 @@ public class AuthAbuseService {
 
     @Transactional
     public void failed(Attempt attempt) {
-        if(!enabled)return;
+        if (!applies(attempt.purpose())) return;
         fail(attempt.ipKey(),attempt.purpose()); fail(attempt.targetKey(),attempt.purpose()); audit(attempt,"REJECTED");
     }
 
     @Transactional
     public void succeeded(Attempt attempt) {
-        if(!enabled)return;
+        if (!applies(attempt.purpose())) return;
         db.update("UPDATE auth_abuse_bucket SET failure_count=0, blocked_until=NULL, updated_at=current_timestamp WHERE purpose=? AND bucket_key IN (?,?)",attempt.purpose().name(),attempt.ipKey(),attempt.targetKey());
         audit(attempt,"ACCEPTED");
+    }
+
+    private boolean applies(Purpose purpose) {
+        return enabled || purpose == Purpose.CUSTOMER_SSO || purpose == Purpose.CUSTOMER_SSO_LINK;
     }
 
     private long consume(String key,Purpose purpose){

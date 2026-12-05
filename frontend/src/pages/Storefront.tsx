@@ -39,6 +39,7 @@ import {ForgotPassword,ResetPassword} from './PasswordRecovery';
 import {useAccountCapabilities} from '../accountCapabilities';
 import CheckoutEmailVerification from '../components/CheckoutEmailVerification';
 import TextPurchaseRequest from '../components/TextPurchaseRequest';
+import CustomerSso from '../components/CustomerSso';
 
 const ClientOrders = lazy(() => import('./ClientOrders'));
 const PublicRecommendations = lazy(() => import('./PublicRecommendations'));
@@ -57,10 +58,10 @@ function registrationSubmitText(message: string, t: (key: string) => string) {
   return message;
 }
 
-function AccountStatusCard({kind, onRetry}: {kind: 'closed' | 'offline'; onRetry?: () => void}) {
+function AccountStatusCard({kind, onRetry, emailOnly = false}: {kind: 'closed' | 'offline'; onRetry?: () => void; emailOnly?: boolean}) {
   const {t} = useI18n();
   return <section className="account-unavailable-card" role="status">
-    <p>{t(kind === 'closed' ? 'account.registration_closed' : 'account.connect_retry')}</p>
+    <p>{t(kind === 'closed' ? (emailOnly ? 'sso.email_registration_closed' : 'account.registration_closed') : 'account.connect_retry')}</p>
     {kind === 'offline' && <Button type="primary" onClick={onRetry}>{t('account.retry')}</Button>}
   </section>;
 }
@@ -76,9 +77,12 @@ export function AccountForm({ afterLogin, checkout = false }: { afterLogin: () =
   const passwordResetAvailable = capabilities.status === 'ready' && capabilities.capabilities.passwordResetAvailable;
   const [mode, setMode] = useState('register');
   const [busy, setBusy] = useState(false);
+  const [ssoBusy, setSsoBusy] = useState(false);
+  const [ssoAvailable, setSsoAvailable] = useState(false);
   const [error, setError] = useState('');
   const effectiveMode = registrationOpen ? mode : 'login';
   async function submit(values: { username: string; password: string; email: string }) {
+    if (ssoBusy) return;
     setBusy(true); setError('');
     try {
       if (effectiveMode === 'register') {
@@ -98,7 +102,7 @@ export function AccountForm({ afterLogin, checkout = false }: { afterLogin: () =
   }
   return <section className="account-form"><h2>{effectiveMode === 'register' ? t('store.create_account') : t('store.signin')}</h2>
     {capabilities.status === 'unavailable' && <AccountStatusCard kind="offline" onRetry={capabilities.retry} />}
-    {!registrationOpen && capabilities.status !== 'unavailable' && capabilities.status !== 'loading' && <AccountStatusCard kind="closed" />}
+    {!registrationOpen && capabilities.status !== 'unavailable' && capabilities.status !== 'loading' && <AccountStatusCard kind="closed" emailOnly={ssoAvailable} />}
     {registrationOpen && <Segmented block value={mode} options={[{value:'register',label:t('store.register')},{value:'login',label:t('store.login')}]} onChange={v => { setMode(String(v)); setError(''); }} />}
     {error && !edgeClosed && <Alert type="error" message={error} />}
     {registrationOpen || capabilities.status === 'loading' || effectiveMode === 'login' ? <Form key={effectiveMode} layout="vertical" onFinish={submit} requiredMark={false}>
@@ -110,8 +114,9 @@ export function AccountForm({ afterLogin, checkout = false }: { afterLogin: () =
       <Form.Item label={t('store.password')} name="password" rules={[{ required: true, message: t('store.password_required') },
         ...(effectiveMode === 'register' ? [{ min: 8, max: 72, message: t('store.password_rule') }] : [])]}>
         <Input.Password autoComplete={effectiveMode === 'register' ? 'new-password' : 'current-password'} size="large" /></Form.Item>
-      <Button type="primary" htmlType="submit" block size="large" loading={busy}>{effectiveMode === 'register' ? t('store.register_continue') : t('store.login_continue')}</Button>{effectiveMode==='login'&&passwordResetAvailable&&<Link className="recovery-secondary" to="/forgot-password">{t('password_reset.forgot')}</Link>}
+      <Button type="primary" htmlType="submit" block size="large" loading={busy} disabled={ssoBusy}>{effectiveMode === 'register' ? t('store.register_continue') : t('store.login_continue')}</Button>{effectiveMode==='login'&&passwordResetAvailable&&<Link className="recovery-secondary" to="/forgot-password">{t('password_reset.forgot')}</Link>}
     </Form> : null}
+    <CustomerSso afterLogin={afterLogin} disabled={busy} onBusy={setSsoBusy} onAvailability={setSsoAvailable} />
   </section>;
 }
 
@@ -417,7 +422,7 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
             <div className="account-utilities">{isCustomer&&<Link to="/client/billing">{t('store.billing')}</Link>}<Button type="text" icon={<LogoutOutlined />} onClick={() => void logout()}>{t('store.logout')}</Button></div>
           </header>
           <AccountShortcuts canManage={!!(user?.roles.includes('AGENT')||user?.platformAdmin)} ordersPath={isCustomer?'/client/orders':user?.roles.includes('AGENT')?'/admin/orders':undefined}/>
-          {user&&<AccountProfile key={user.id} userId={user.id} showBuyerMemory={isCustomer} verification={(refresh,profile)=><EmailVerification key={profile.email} refresh={refresh}/>}/>}</section> : <AccountForm afterLogin={() => {}} />} />
+          {user&&<AccountProfile key={user.id} userId={user.id} showBuyerMemory={isCustomer} allowSsoLink={!user.platformAdmin && user.roles.length===1 && user.roles[0]==='CUSTOMER'} verification={(refresh,profile)=><EmailVerification key={profile.email} refresh={refresh}/>}/>}</section> : <AccountForm afterLogin={() => {}} />} />
         <Route path="recommendations" element={<PublicRecommendations query={search} products={products} quantities={cart.items} onDetail={setDetail} onAdd={addRecommendation} canBuy={canBuyRecommendation} onSales={receiveSales} purchasePending={!tripsReady||authLoading} authKey={authKey} autoPaused={(navigationDeviceType==='mobile'&&navigationOpen)||tripPickerOpen||!!detail||!!quantityProduct||cartConfirmationOpen}/>} />
         <Route path="recommendations/:id" element={<PublicRecommendations query={search} products={products} quantities={cart.items} onDetail={setDetail} onAdd={addRecommendation} canBuy={canBuyRecommendation} onSales={receiveSales} purchasePending={!tripsReady||authLoading} authKey={authKey} autoPaused={(navigationDeviceType==='mobile'&&navigationOpen)||tripPickerOpen||!!detail||!!quantityProduct||cartConfirmationOpen}/>} />
         <Route path="client/orders" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><ClientOrders key={String(node)+':'+user?.id} node={node}/></ProtectedRoute>} />
