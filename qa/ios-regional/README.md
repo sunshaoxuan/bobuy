@@ -47,3 +47,14 @@ Japan must show synthetic SKU 589778 in the catalog, search and the QA menu dire
 ## Revoke and clean up
 
 First stop foreground Serve with Ctrl+C and check that this listener is absent. Stop the preview with Ctrl+C or TERM, which stops its processes, deletes the tmpfs database container and clears scratch files. The runner also expires automatically. Confirm that the recorded container and loopback listeners are gone. PM revokes the temporary ACL and removes temporary tailnet devices or tags as coordinated. Remove the QA app and its generated worktree/project, and clear Xcode location simulation. Keep only redacted receipts and the synthetic result table. Use the scoped resources above for cleanup and preserve unrelated Serve mappings.
+
+## Cloud validation receipt
+
+The published Linux environment had only an SSH portal. Tailscale, a TUN device, and Xcode were unavailable. No tailnet or public endpoint was provisioned.
+
+- Four targeted generator and gateway tests passed. The deployed frontend and backend were built from the pinned regional commit. The backend JAR used for this run had SHA256 35018d4641f0e11dc2871badbee1255f15566ccfb5a43f2143b4300234d7c297.
+- Loopback API probes checked Japan, Tokyo, Taiwan, US, unknown and expiry. All six matched expected catalog, SKU search and direct detail visibility. Login access returned 403 and a write to the gateway returned 405.
+- Chromium received synthetic region values through the web bridge function. Japan search and detail showed the fixture. Taiwan, US and unknown cleared the old content and could not restore it through Back, refresh or a direct URL. The detail shell can show a 404 state. The gateway blocked click telemetry. Chromium is web evidence only.
+- TERM removed the temporary database container and stopped the loopback ingress. TLS, Xcode compilation of the generated project, signing, WKWebView behavior and physical/injected location on iPhone remain for the Mac and device session.
+
+[Existing iOS simulator CI](https://github.com/sunshaoxuan/bobuy/actions/runs/47478710388) · [Existing regional CI](https://github.com/sunshaoxuan/bobuy/actions/runs/47477590962)
