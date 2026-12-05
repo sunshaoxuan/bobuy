@@ -32,7 +32,8 @@
 .mail-delivery-row>div:first-child{flex:1;min-width:0}.mail-delivery-row>.ant-form-item{flex:0 0 auto}
 .mail-delivery-row .ant-switch .ant-switch-handle{top:5px}.mail-delivery-row strong{font-size:14px}
 .mail-form-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #ededee;padding-top:20px;margin-top:20px}
-.ai-restore-content{display:inline-flex;align-items:center;gap:8px;transform:translateY(-1px)}
+.ai-settings-page .mail-form-actions .ant-btn:last-child>span,.ai-settings-page .ant-btn .ai-restore-content{display:inline-flex;align-items:center;gap:8px}
+.ai-settings-page:lang(en-US) .ant-btn .ai-restore-content{transform:translateY(-1px)}
 .mail-settings-page .ant-btn{height:auto;min-height:44px;padding:10px 16px;line-height:22px;border-radius:9px;white-space:normal;display:inline-flex;justify-content:center;align-items:center}
 .mail-side{display:grid;gap:24px;min-width:0}.mail-readiness{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:14px}
 .mail-readiness li{display:flex;align-items:center;gap:9px;font-size:13px;color:#686870}.mail-readiness li>.anticon{color:#b17a24;font-size:16px}.mail-readiness li[data-ready=true]>.anticon{color:#3c7d52}.mail-readiness small{margin-left:auto;font-size:12px;flex-shrink:0}
