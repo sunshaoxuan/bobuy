@@ -27,6 +27,8 @@ class MerchantWorkflowIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired BobbuyStore store;
     @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
+    @Autowired com.bobbuy.repository.UserRepository users;
+    @Autowired com.bobbuy.repository.MerchantCustomerRepository relations;
 
     @BeforeEach void seed() {
         db.sql("delete from bb_merchant_order_draft").update();
@@ -120,6 +122,56 @@ class MerchantWorkflowIntegrationTest {
         });
         mvc.perform(auth(get("/api/orders").param("tripId",Long.toString(trip.getId())),"CUSTOMER","1001"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    @Test void linkingRequiresVerifiedAccountWithCurrentMerchantApproval() throws Exception {
+        UUID id=UUID.randomUUID();
+        String endpoint="/api/merchant/customer-profiles";
+        mvc.perform(merchant(post(endpoint)).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"id\":\""+id+"\",\"alias\":\"Link fixture\"}")).andExpect(status().isOk());
+        var user=users.findById(1001L).orElseThrow();
+        user.setEmailVerifiedAt(java.time.Instant.now());
+        users.saveAndFlush(user);
+        String link=endpoint+"/"+id+"/link";
+        mvc.perform(merchant(post(link)).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"accountId\":1001}")).andExpect(status().isForbidden());
+        MerchantCustomer approved=new MerchantCustomer();
+        approved.id="1000:1001"; approved.merchantId=1000L; approved.customerId=1001L;
+        approved.approvedAt=java.time.Instant.now(); approved.approvedBy=1000L;
+        relations.saveAndFlush(approved);
+        mvc.perform(merchant(post(link)).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"accountId\":1001}")).andExpect(status().isOk()).andExpect(jsonPath("$.data.accountId").value(1001));
+        mvc.perform(auth(post(link),"AGENT","1002").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"accountId\":1001}")).andExpect(status().isForbidden());
+        assertThat(users.findById(1001L).orElseThrow().getName()).isEqualTo(user.getName());
+    }
+
+    @Test void competingDraftCreationAndTripCancellationShareTheTripLock() throws Exception {
+        Trip trip=trip("Concurrent");
+        String draft="/api/merchant/order-drafts";
+        String cancel="/api/merchant/trip-cancellations/"+trip.getId();
+        var gate=new java.util.concurrent.CountDownLatch(1);
+        var executor=Executors.newFixedThreadPool(2);
+        try {
+            var create=executor.submit(()->{
+                gate.await();
+                return mvc.perform(merchant(post(draft)).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"id\":\""+UUID.randomUUID()+"\",\"tripId\":"+trip.getId()+",\"newAlias\":\"Concurrent fixture\"}"))
+                    .andReturn().getResponse().getStatus();
+            });
+            var close=executor.submit(()->{
+                gate.await();
+                return mvc.perform(merchant(post(cancel)).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Concurrent\"}"))
+                    .andReturn().getResponse().getStatus();
+            });
+            gate.countDown();
+            int created=create.get(10,java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(created).isIn(200,400);
+            assertThat(close.get(10,java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(db.sql("select count(*) from bb_merchant_order_draft where trip_id=?").param(trip.getId())
+                .query(Integer.class).single()).isEqualTo(created==200?1:0);
+            assertThat(store.getTrip(trip.getId()).orElseThrow().bookableOn(LocalDate.now())).isFalse();
+        } finally {executor.shutdownNow();}
     }
 
     private Trip trip(String name) {
