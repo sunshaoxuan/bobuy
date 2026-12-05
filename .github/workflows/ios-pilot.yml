@@ -22,7 +22,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Generate the Xcode project
         working-directory: ios
         run: |
@@ -31,25 +31,66 @@ jobs:
           echo "Build number: $GITHUB_RUN_NUMBER"
           command -v xcodegen || brew install xcodegen
           xcodegen generate
+      - name: Start the pinned simulator
+        id: device
+        run: |
+          xcrun simctl list runtimes
+          sim_id=""
+          for attempt in {1..24}; do
+            sim_id=$(xcrun simctl list devices available -j | jq -r '
+              [.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-2"][]?
+                | select(.name == "iPhone SE (3rd generation)") | .udid][0] // empty')
+            [[ -z "$sim_id" ]] || break
+            sleep 5
+          done
+          if [[ -z "$sim_id" ]]; then
+            sim_id=$(xcrun simctl create 'iPhone SE (3rd generation)' \
+              com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation \
+              com.apple.CoreSimulator.SimRuntime.iOS-26-2)
+          fi
+          xcrun simctl bootstatus "$sim_id" -b
+          echo "id=$sim_id" >> "$GITHUB_OUTPUT"
       - name: Build and run XCTest
         working-directory: ios
         run: |
           xcodebuild test -project Bobuy.xcodeproj -scheme Bobuy \
-            -destination 'platform=iOS Simulator,name=iPhone SE (3rd generation),OS=26.2' \
+            -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.id }}' \
             -parallel-testing-enabled NO -derivedDataPath DerivedData \
             -skip-testing:BobuyUITests/LiveCatalogEvidenceTests \
             -resultBundlePath Bobuy.xcresult CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - name: Verify packaged AppIcon and localized names
+        if: ${{ !cancelled() && steps.device.outcome == 'success' }}
+        working-directory: ios
+        run: |
+          app=DerivedData/Build/Products/Debug-iphonesimulator/Bobuy.app
+          test -s "$app/Assets.car"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist" | grep -Fx AppIcon
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist" | grep -Fx cc.bobuy.app
+          for entry in 'en|BoBuy' 'zh-Hans|宝宝败' 'zh-Hant|寶寶敗' 'ja|ボボバイ'; do
+            language="${entry%%|*}"
+            expected="${entry#*|}"
+            /usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$app/$language.lproj/InfoPlist.strings" | grep -Fx "$expected"
+          done
       - name: Capture public product catalog and detail
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.device.outcome == 'success' }}
         id: live-catalog
         continue-on-error: true
         working-directory: ios
         run: |
           xcodebuild test-without-building -project Bobuy.xcodeproj -scheme Bobuy \
-            -destination 'platform=iOS Simulator,name=iPhone SE (3rd generation),OS=26.2' \
+            -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.id }}' \
             -parallel-testing-enabled NO -derivedDataPath DerivedData \
             -only-testing:BobuyUITests/LiveCatalogEvidenceTests \
             -resultBundlePath PublicCatalog.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Read public account capability
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          curl --fail --silent --show-error --max-time 15 https://bobuy.cc/api/auth/capabilities \
+            | jq -e 'if (.data.registrationOpen | type) == "boolean"
+                     then {registrationOpen: .data.registrationOpen}
+                     else error("Registration capability unavailable") end'
       - name: Export screenshots and geometry attachments
         if: always()
         working-directory: ios
@@ -62,7 +103,7 @@ jobs:
           done
       - name: Upload simulator evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bobuy-ios-simulator
           path: |
