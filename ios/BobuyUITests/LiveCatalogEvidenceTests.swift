@@ -21,7 +21,8 @@ final class LiveCatalogEvidenceTests: XCTestCase {
         ]
         for (code, option, languageLabel, navigationTitle, cardPrefix) in languages {
             languageButton.tap()
-            let menuOption = web.staticTexts[option].firstMatch
+            let menuOption = web.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@ OR value == %@", option, option)).firstMatch
             guard menuOption.waitForExistence(timeout: 8) else {
                 attach(app, "live-language-menu-\(code)")
                 XCTFail("Website language option missing: \(option)")
