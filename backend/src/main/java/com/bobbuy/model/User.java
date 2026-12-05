@@ -55,6 +55,26 @@ public class User {
   @Column(columnDefinition = "jsonb")
   private UserAddress defaultAddress;
 
+  private java.util.UUID primaryAddressId;
+
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(columnDefinition = "jsonb")
+  private List<SavedAddress> additionalAddresses;
+
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public java.util.UUID getPrimaryAddressId() { return primaryAddressId; }
+  public void setPrimaryAddressId(java.util.UUID id) { primaryAddressId = id; }
+
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public List<SavedAddress> getAdditionalAddresses() {
+    return additionalAddresses == null ? List.of() : List.copyOf(additionalAddresses);
+  }
+  public void setAdditionalAddresses(List<SavedAddress> addresses) {
+    additionalAddresses = new ArrayList<>(addresses);
+  }
+
+  public record SavedAddress(java.util.UUID id, UserAddress address) {}
+
   @JdbcTypeCode(SqlTypes.JSON)
   @Column(columnDefinition = "jsonb")
   private List<UserSocialAccount> socialAccounts = new ArrayList<>();
@@ -171,6 +191,10 @@ public class User {
     private String city;
     private String addressLine;
     private String postalCode;
+    private String areaCode;
+
+    public String getAreaCode() { return areaCode; }
+    public void setAreaCode(String areaCode) { this.areaCode = areaCode; }
     private Double latitude;
     private Double longitude;
 

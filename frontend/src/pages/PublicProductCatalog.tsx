@@ -42,7 +42,7 @@ import '../recommendations.css';
 import '../public-catalog.css';
 
 type CatalogIdentity=Pick<PublicCatalogEntry,"productId"|"merchantId"|"name"|"itemNumber">;
-type Props={onNavigation?:(categories:BrowseFacet[])=>void;query?:string;products:StoreProduct[];quantities:Record<string,number>;onAdd:(product:StoreProduct)=>void;canBuy:(product:StoreProduct)=>boolean;autoPaused?:boolean;purchasePending?:boolean;onSales?:(values:StoreProduct[])=>void;merchantId?:number};
+type Props={onNavigation?:(categories:BrowseFacet[])=>void;query?:string;products:StoreProduct[];quantities:Record<string,number>;onAdd:(product:StoreProduct)=>void;canBuy:(product:StoreProduct)=>boolean;autoPaused?:boolean;purchasePending?:boolean;showUnavailable?:boolean;onSales?:(values:StoreProduct[])=>void;merchantId?:number};
 export function catalogText(values:Record<string,string>,locale:Locale) {
   const picked=productLocaleText(values,locale);
   return {value:picked.value,language:picked.language,fallback:!!picked.value&&picked.language!==locale};
@@ -82,7 +82,7 @@ export default function PublicProductCatalog(props:Props) {
       {editable&&<><div className="marker-product-context"><strong lang={catalogText(editable.name,locale).language}>{localizedContent(editable.name,locale)||t('rec.not_stated')}</strong><span>{t('rec.code')}: {editable.itemNumber||t('rec.not_stated')}</span></div><ProductMarkerEditor key={String(user?.id)+':'+editable.productId} productId={editable.productId} onDirtyChange={setDirty} onBusyChange={value=>{busy.current=value;}} onSaved={refreshCatalog}/></>}
     </Drawer></>;
 }
-export function CatalogSection({query='',quantities,onAdd,canBuy,kind='all',refresh=0,onEdit,canEdit,autoPaused=false,onDetailChange,authKey='',acceptDataset,onRefresh,purchasePending=false,onSales,merchantId,enabled=true,onMarkedScope,onNavigation}:Props & {enabled?:boolean;onMarkedScope?:(count:number)=>void;kind?:'all'|'marked';refresh?:number;authKey?:string;acceptDataset?:(token:string)=>boolean;onRefresh?:()=>void;onEdit?:(entry:CatalogIdentity)=>void;canEdit?:(entry:CatalogIdentity)=>boolean;onDetailChange?:(kind:'all'|'marked',open:boolean)=>void}) {
+export function CatalogSection({query='',quantities,onAdd,canBuy,kind='all',refresh=0,onEdit,canEdit,autoPaused=false,onDetailChange,authKey='',acceptDataset,onRefresh,purchasePending=false,showUnavailable,onSales,merchantId,enabled=true,onMarkedScope,onNavigation}:Props & {enabled?:boolean;onMarkedScope?:(count:number)=>void;kind?:'all'|'marked';refresh?:number;authKey?:string;acceptDataset?:(token:string)=>boolean;onRefresh?:()=>void;onEdit?:(entry:CatalogIdentity)=>void;canEdit?:(entry:CatalogIdentity)=>boolean;onDetailChange?:(kind:'all'|'marked',open:boolean)=>void}) {
   const {t,locale}=useI18n(),location=useLocation();
   const [params,setParams]=useSearchParams();
   const node=merchantId??selectedNode(location.search),scope=kind+':'+String(node??'all');
@@ -141,7 +141,7 @@ export function CatalogSection({query='',quantities,onAdd,canBuy,kind='all',refr
   const selectedLeaf=location.pathname==='/products'&&!!currentCategory?.parentId;
   useEffect(()=>{
     const section=activation.element.current;if(!section||!ready)return;
-    const header=section.closest('.storefront')?.querySelector<HTMLElement>('.store-header');
+    const header=section.closest('.storefront')?.querySelector<HTMLElement>('.store-header, .mobile-shopping-header');
     const surface=section.querySelector<HTMLElement>('.catalog-dock-surface');
     const measure=()=>section.style.setProperty('--category-section-top',`${(header?.getBoundingClientRect().height??0)+(surface?.getBoundingClientRect().height??0)}px`);
     const observer=new ResizeObserver(measure);if(header)observer.observe(header);if(surface)observer.observe(surface);measure();
@@ -172,13 +172,15 @@ export function CatalogSection({query='',quantities,onAdd,canBuy,kind='all',refr
         const name=catalogText(entry.name,locale);
         const product=sales.quotes[entry.productId],pending=pricePending(entry.productId),buyable=!pending&&!!product&&canBuy(product);
         const japanese=entry.name['ja-JP']?.trim();
-        return <CompactProductCard key={entry.productId} productId={entry.productId} name={name.value} originalName={japanese&&japanese!==name.value.trim()?entry.name['ja-JP']:undefined} language={name.language} brand={entry.brand} itemNumber={entry.itemNumber} image={entry.image?.url} imagePending={entry.rapidListingImagePending} rating={entry.rating} quote={product} reference={entry.reference} pending={pending} eager={eager} onOpen={()=>openDetail(entry.productId)} overlay={<><ProductMarkerBadges markers={state.markers[entry.productId]??entry.markers} promotionPrices={selectedOfferSource(product,pending,entry.reference?.priceChange)} overlay/><ReservationAdd allowed={buyable} quote={product} name={name.value} count={quantities[entry.productId]} onAdd={()=>{if(product&&buyable)onAdd(product);}}/></>} actions={management(entry)}/>;
+        return <CompactProductCard key={entry.productId} productId={entry.productId} name={name.value} originalName={japanese&&japanese!==name.value.trim()?entry.name['ja-JP']:undefined} language={name.language} brand={entry.brand} itemNumber={entry.itemNumber} image={entry.image?.url} imagePending={entry.rapidListingImagePending} rating={entry.rating} quote={product} reference={entry.reference} pending={pending} eager={eager} onOpen={()=>openDetail(entry.productId)} overlay={<><ProductMarkerBadges markers={state.markers[entry.productId]??entry.markers} promotionPrices={selectedOfferSource(product,pending,entry.reference?.priceChange)} overlay/><ReservationAdd showUnavailable={showUnavailable} allowed={buyable} quote={product} name={name.value} count={quantities[entry.productId]} onAdd={()=>{if(product&&buyable)onAdd(product);}}/></>} actions={management(entry)}/>;
 
   }
   const sortControls=<div className="catalog-sort-controls"><ProductSort value={sort} onChange={changeSort}/><button type="button" className="marked-first-toggle" aria-pressed={markedFirst} onClick={()=>changeMarkedFirst(!markedFirst)}>{t('marker.priority')}</button></div>;
-  const heading=<header className="catalog-master-heading">{kind==='marked'?<h2>{t('marker.featured')}</h2>:<h1>{t('store.catalog')}</h1>}{ready&&<span role="status">{t('catalog.result_count',{shown:new Set(visibleCards.map(c=>c.productId)).size,total:browse.page!.matchedTotal})}</span>}{!dockMode&&sortControls}</header>;
+  const mobileHome=showUnavailable&&params.get('view')==='home';
+  const catalogTitle=mobileHome?'mobile.home':showUnavailable?'mobile.browse':'store.catalog';
+  const heading=<header className="catalog-master-heading">{kind==='marked'?<h2>{t('marker.featured')}</h2>:<h1>{t(catalogTitle)}</h1>}{ready&&<span role="status">{t('catalog.result_count',{shown:new Set(visibleCards.map(c=>c.productId)).size,total:browse.page!.matchedTotal})}</span>}{!dockMode&&sortControls}</header>;
   const hideMarked=kind==='marked'&&ready&&!browse.error&&browse.page?.markedScopeTotal===0;
-  return <>{!hideMarked&&<section ref={activation.element} className={`recommendations rec-public public-product-catalog ${shelfMode?"shopping-overview":"shopping-results"}${overview ? " catalog-home" : ""}`} aria-label={t(kind==='marked'?'marker.featured':'store.catalog')} aria-busy={browse.busy}>
+  return <>{!hideMarked&&<section ref={activation.element} className={`recommendations rec-public public-product-catalog ${shelfMode?"shopping-overview":"shopping-results"}${overview ? " catalog-home" : ""}`} aria-label={t(kind==='marked'?'marker.featured':catalogTitle)} aria-busy={browse.busy}>
     {viewportMode&&<div className="catalog-master-grid catalog-grid-probe" ref={grid.probe} aria-hidden="true"/>}
     {dockMode?<CatalogDock heading={heading} hasNavigation={!!shortcutRoots.length}>
       {!!shortcutRoots.length&&<CategoryShortcuts key={location.key} categories={shortcutRoots} selectedId={selectedRoot} overviewHref={'/products?'+categoryParams('').toString()}
@@ -187,7 +189,7 @@ export function CatalogSection({query='',quantities,onAdd,canBuy,kind='all',refr
     <BrowseError error={node===-1?'browse.invalid':browse.error} changed={browse.changed} retry={browse.retry} refresh={reload}/>
     {sales.error&&<BrowseError error={sales.error} retry={sales.retry} refresh={sales.retry}/>}
     {(category || query.trim()) && <ShoppingNavigation categories={navigationCategories} category={category} onChoose={choose} hideCurrent={selectedLeaf}/>}
-    {dockMode&&sortControls}
+    {dockMode&&!(mobileHome&&overview)&&sortControls}
     {!ready?(browse.error||node===-1?null:<div className="catalog-progress" role="status"><Spin/><span>{t('browse.loading')}</span></div>):<>
       {shelfMode?<div className="shopping-shelves">{shelves.map((shelf,shelfIndex)=>{
        const facet=navigationCategories.find(c=>c.id===shelf.category),root=facet?.parentId?navigationCategories.find(c=>c.id===facet.parentId):undefined;

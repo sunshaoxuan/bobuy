@@ -33,7 +33,8 @@ public class ProductRatingService {
   if(!references.isEmpty())products.publicReviewLinks(references).stream().filter(RecommendationPublication::visible).map(i->i.productId).forEach(result::add);
   return result;
  }
- private Product visible(String id,boolean lock){return (lock?products.lockById(id):products.findById(id)).filter(p->reviewableIds(List.of(p)).contains(id)).orElseThrow(()->new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"error.product.not_found"));}
+ @org.springframework.beans.factory.annotation.Autowired private RegionalShelfService regions;
+ private Product visible(String id,boolean lock){if(regions!=null&&!regions.visibleProducts().test(id))throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"error.product.not_found");return (lock?products.lockById(id):products.findById(id)).filter(p->reviewableIds(List.of(p)).contains(id)).orElseThrow(()->new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"error.product.not_found"));}
  private static Value value(ProductReview row){return row==null?new Value(null,"",0,null):new Value(row.stars,row.comment,row.version,row.updatedAt);}
  @Transactional(readOnly=true) public Value get(String id){var user=author();visible(id,false);return value(reviews.findByProductIdAndUserId(id,user).orElse(null));}
  @Transactional public Value save(String id,Input input){

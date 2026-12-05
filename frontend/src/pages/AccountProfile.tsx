@@ -4,11 +4,12 @@ import {socialPlatformGroups,socialPlatformValue} from '../socialPlatforms';
 import {api, storefrontApi, type SelfProfile, type SelfProfilePatch} from '../api';
 import {getStoredAccessToken, getStoredAccessTokenExpiresAt, getStoredRefreshTokenExpiresAt, getStoredUser, storeAuthSession} from '../authStorage';
 import {useI18n} from '../i18n';
+import {Link} from 'react-router-dom';
 import {EnvironmentOutlined, TeamOutlined, UserOutlined} from '@ant-design/icons';
 import '../account.css';
 import MemoryControls from '../components/MemoryControls';
 
-export function AccountProfile({userId, verification, showBuyerMemory = false}: {userId:number; verification:(refresh:()=>Promise<void>, profile:SelfProfile)=>React.ReactNode; showBuyerMemory?:boolean}) {
+export function AccountProfile({userId, verification, showBuyerMemory = false, compact = false, passwordChangeAvailable = false}: {userId:number; verification:(refresh:()=>Promise<void>, profile:SelfProfile)=>React.ReactNode; showBuyerMemory?:boolean; compact?:boolean; passwordChangeAvailable?:boolean}) {
   const {t} = useI18n();
   const [form] = Form.useForm<SelfProfilePatch>();
   const [profile,setProfile] = useState<SelfProfile>();
@@ -56,7 +57,8 @@ export function AccountProfile({userId, verification, showBuyerMemory = false}: 
       // Send only editable social fields, never the trusted verification flag.
       const socialAccounts=(values.socialAccounts??[]).map(({platform,handle,displayName})=>({platform,handle,displayName}));
       const defaultAddress=values.defaultAddress && Object.values(values.defaultAddress).some(value=>value!=null && String(value).trim()) ? values.defaultAddress : null;
-      await storefrontApi.saveProfile({name:values.name,email:values.email,phone:values.phone??null,defaultAddress,socialAccounts});
+      if(compact) await storefrontApi.saveProfile({email:values.email});
+      else await storefrontApi.saveProfile({name:values.name,email:values.email,phone:values.phone??null,defaultAddress,socialAccounts});
       if(!current())return;
       const refreshed=refresh(), sequence=refreshSequence.current;
       await refreshed;
@@ -64,6 +66,22 @@ export function AccountProfile({userId, verification, showBuyerMemory = false}: 
     } catch(e) {if(current())setError((e as Error).message);}
     finally {if(current())setBusy(false);}
   }
+  if (compact) return <section className="account-profile compact-account-profile" aria-label={t('profile.title')}>
+    {error&&<Alert type="error" message={t(error)}/>}
+    {saved&&<Alert type="success" message={t('profile.saved')}/>}
+    {!profile ? error?<Button onClick={()=>void refresh().catch(()=>{})}>{t('maintenance.retry')}</Button>:<Spin/> : <>
+      <p>{t('store.username')} · <strong>{profile.username}</strong></p>
+      {passwordChangeAvailable&&<Link to="/forgot-password">{t('mobile.change_password')}</Link>}
+      <Form form={form} layout="vertical" requiredMark={false} onFinish={submit} disabled={busy}>
+        <Form.Item name="email" label={t('store.email')} rules={[{required:true,type:'email',max:254,message:t('store.email_required')}]}>
+          <Input type="email" autoComplete="email" maxLength={254}/>
+        </Form.Item>
+        <Button type="primary" htmlType="submit" loading={busy}>{t('profile.save')}</Button>
+      </Form>
+      {verification(refresh,profile)}
+      <Link to="/account/addresses">{t('mobile.addresses')}</Link>
+    </>}
+  </section>;
   return <section className="account-profile" aria-label={t('profile.title')}>
     <header className="profile-heading"><h2>{t('profile.title')}</h2>{profile&&<span>{t('store.username')} · {profile.username}</span>}</header>
     {error&&<Alert type="error" message={error}/>}

@@ -2,6 +2,27 @@ import type { Dictionary } from './types';
 import experience from './experience.zh-CN.json';
 
 const messages: Dictionary = {
+  "region.empty_override": "覆盖范围为空时，所有地区均不可配送。",
+  "region.title": "地区货架",
+  "region.record_type": "配置对象",
+  "region.product": "商品",
+  "region.supplier": "供应商",
+  "region.trip": "行程",
+  "region.bound_trips": "绑定行程",
+  "region.purchase_points": "常设购买点",
+  "region.override": "覆盖供应商发货范围",
+  "region.shipping_areas": "发货范围",
+  "region.shelf_areas": "可售地区",
+  "region.delivery_areas": "行程交付目的地",
+  "region.save": "保存设置",
+  "region.saved": "设置已保存",
+  "region.select": "选择此地区",
+  "region.delivery_area": "收货地址地区",
+  "region.permission_title": "显示当前地区可购商品",
+  "region.permission_body": "允许 Bobuy 在应用打开时使用当前地区。Bobuy 仅发送地区代码，用于判断可显示的商品。",
+  "region.permission_button": "使用当前位置",
+  "region.permission_denied": "当前无法取得位置，地区限定商品已隐藏。",
+  "checkout.region_unavailable": "部分商品不支持当前地区、行程或收货地址。",
   "store.cart_choose_replacement": "选择同一商家可预订的行程，导入本设备保存的商品。",
   "purchase.err.CART_DRAFT_TRIP_INVALID": "商品仍保存在此设备上。请选择原商家可预订的行程。",
   "purchase.err.CART_MIXED_CURRENCY": "购物车只能使用一种币种。请移除其他币种的商品后再添加。",
@@ -1813,3 +1834,24 @@ Object.assign(messages,{"memory.updated":"更新于 {date}","memory.unavailable"
 
 Object.assign(messages, {'support.message_read': '已读'});
 Object.assign(messages,{"ai.save":"保存 AI 设置","ai.retry":"重试 AI 设置","ai.settings_title":"系统设置","ai.eyebrow":"平台 AI","ai.title":"系统设置 · AI","ai.subtitle":"选择普通文字请求使用的主要模型。","ai.saved_state":"已保存配置","ai.baseline_state":"部署基线","ai.load_failed":"AI 设置暂时无法读取，下方邮件设置仍可独立使用。","ai.key_missing":"AI 受保护密钥存储未就绪","ai.key_missing_help":"挂载 AI 专用密钥环后，才能保存需要新密钥的端点。","ai.endpoint":"OpenAI 兼容端点","ai.endpoint_invalid":"请输入有效的 HTTPS 地址","ai.api_key":"API 密钥（只写）","ai.key_keep":"同一端点留空会继续使用已保存密钥。","ai.key_optional":"匿名端点或完全相同的部署基线可留空。","ai.discover":"读取实时模型","ai.models_loaded":"已读取实时模型","ai.discovery_failed":"无法读取模型，请检查端点、密钥和服务状态。","ai.primary_model":"主要文字模型","ai.select_model":"请选择实时模型","ai.discover_first":"请先读取模型","ai.scope":"仅影响普通文字、批量文字解析和文字请购；视觉、OCR、音频及专用集成保持独立。","ai.saved":"AI 设置已验证并保存","ai.save_failed":"设置未保存；如有其他管理员修改，请重新读取，或检查端点与模型。","ai.restore":"恢复部署基线","ai.restored":"部署基线已在本地恢复","ai.restore_failed":"无法恢复部署基线，当前设置保持不变。"});
+
+Object.assign(messages, {
+  "mobile.home": "主页",
+  "mobile.me": "我",
+  "mobile.browse": "浏览",
+  "mobile.delivery": "配送",
+  "mobile.postal_unset": "未设置邮编",
+  "mobile.trip_unset": "未选择行程",
+  "mobile.change_password": "修改密码",
+  "mobile.addresses": "送货地址",
+  "mobile.primary": "主地址",
+  "mobile.edit": "编辑",
+  "mobile.set_primary": "设为主地址",
+  "mobile.add_address": "添加地址",
+  "mobile.cancel": "取消",
+  "mobile.remove_address": "删除送货地址",
+  "mobile.cart_quantity": "购物车内：{count}",
+  "mobile.back": "返回",
+  "profile.address_replacement": "请选择替代主地址。",
+  "profile.address_missing": "此送货地址不可用。"
+});

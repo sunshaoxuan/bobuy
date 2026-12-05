@@ -204,6 +204,7 @@ public class LiveCartService {
         } else {
             int quantity = quantity(input.quantity(), false);
             if (quantity > old.quantity && old.productId != null && !"TEXT_CUSTOMER".equals(old.addedBy)) {
+                if (regions!=null && !regions.visibleProducts().test(old.productId)) throw LiveCartException.invalid("CART_PRODUCT_UNAVAILABLE");
                 requireCustomerCurrency(cartId, old.currency);
             }
             db.sql("update bb_live_cart_line set quantity=?, version=version+1, updated_at=? where id=?")
@@ -503,7 +504,18 @@ public class LiveCartService {
 
     private LiveCartModels.Cart view(long cartId, boolean customer) {
         List<LiveCartModels.Line> all = lines(cartId, customer);
-        List<LiveCartModels.Line> open = all.stream().filter(line -> line.settlementId == null).toList();
+        java.util.function.Predicate<String> visible = customer && regions != null ? regions.visibleProducts() : id -> true;
+        List<LiveCartModels.Line> open = all.stream().filter(line -> line.settlementId == null)
+            .filter(line -> line.productId == null || visible.test(line.productId)).toList();
+        if (customer && regions!=null && regions.enabled()) {
+            for (var line : open) {
+                if (line.extras.get("candidates") instanceof List<?> candidates) {
+                    line.put("candidates", candidates.stream()
+                        .filter(candidate -> candidate instanceof Map<?,?> item
+                            && item.get("productId") instanceof String id && visible.test(id)).toList());
+                }
+            }
+        }
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (LiveCartModels.Line line : open) {
             if (line.productId != null) counts.merge(line.productId, 1, Integer::sum);
@@ -556,7 +568,13 @@ public class LiveCartService {
         return new LiveCartModels.Total(rows.size(), items, amount.setScale(digits, RoundingMode.HALF_UP), unpricedLines, unpricedItems, currency);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.bobbuy.service.RegionalShelfService regions;
+
     private Product cartProduct(String productId) {
+        if (regions!=null && !regions.visibleProducts().test(productId)) {
+            throw LiveCartException.invalid("CART_PRODUCT_UNAVAILABLE");
+        }
         return products.findById(productId).filter(Product::publiclyCartEnabled).orElseThrow(() -> LiveCartException.invalid("CART_PRODUCT_UNAVAILABLE"));
     }
 

@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Browsing is independent of sale readiness and trip availability. No private/draft expansion. */
 @Service
 public class PublicProductCatalogService {
+    @org.springframework.beans.factory.annotation.Autowired private RegionalShelfService regions;
  private final ProductRatingService ratings;private final ProductRepository products;private final RecommendationPostRepository posts;private final RecommendationItemRepository items;
  private final RecommendationTaxonomyService taxonomy;private final ReferenceQuoteService quotes;private final CategoryRepository categories;
  public PublicProductCatalogService(ProductRepository p,RecommendationPostRepository r,RecommendationItemRepository i,RecommendationTaxonomyService t,ReferenceQuoteService q,CategoryRepository c){this(p,r,i,t,q,c,null);} public PublicProductCatalogService(ProductRepository p,RecommendationPostRepository r,RecommendationItemRepository i,RecommendationTaxonomyService t,ReferenceQuoteService q,CategoryRepository c,ProductRatingService rating){this(p,r,i,t,q,c,rating,null,null);}
@@ -31,7 +32,8 @@ public class PublicProductCatalogService {
   var originals=published.isEmpty()?List.<RecommendationItem>of():candidates==null?items.findByPostIdInOrderById(published.stream().map(p->p.id).toList()):candidates.stream().filter(i->owners.containsKey(i.postId)).toList();
   quotes.decorate(originals,false);var displayed=taxonomy.display(originals,true);
   var linked=new HashMap<String,List<RecommendationItem>>();for(var i:displayed)if(i.productId!=null)linked.computeIfAbsent(i.productId,k->new ArrayList<>()).add(i);
-  var eligible=(selectedProductIds==null?products.findAll():products.findAllById(selectedProductIds)).stream().filter(p->!p.isDeleted()).filter(p->merchantId==null||merchantId.equals(p.getMerchantId()))
+  java.util.function.Predicate<String> regionalVisibility=regions==null?id->true:regions.visibleProducts();
+  var eligible=(selectedProductIds==null?products.findAll():products.findAllById(selectedProductIds)).stream().filter(p->!p.isDeleted()&&regionalVisibility.test(p.getId())).filter(p->merchantId==null||merchantId.equals(p.getMerchantId()))
    .filter(p->p.getVisibilityStatus()==ProductVisibility.PUBLIC||p.getVisibilityStatus()==ProductVisibility.DRAFTER_ONLY&&linked.getOrDefault(p.getId(),List.of()).stream().anyMatch(i->Objects.equals(owners.get(i.postId),p.getMerchantId())))
    .sorted(Comparator.comparing(Product::getId)).toList();
   return new Snapshot(eligible,owners,linked);

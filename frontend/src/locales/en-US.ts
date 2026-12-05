@@ -2,6 +2,27 @@ import type { Dictionary } from './types';
 import experience from './experience.en-US.json';
 
 const messages: Dictionary = {
+  "region.empty_override": "An empty override blocks shipping to all areas.",
+  "region.title": "Regional shelves",
+  "region.record_type": "Record type",
+  "region.product": "Product",
+  "region.supplier": "Supplier",
+  "region.trip": "Trip",
+  "region.bound_trips": "Linked trips",
+  "region.purchase_points": "Standing purchase locations",
+  "region.override": "Override supplier shipping areas",
+  "region.shipping_areas": "Shipping areas",
+  "region.shelf_areas": "Shelf areas",
+  "region.delivery_areas": "Trip delivery destinations",
+  "region.save": "Save settings",
+  "region.saved": "Settings saved",
+  "region.select": "Use this area",
+  "region.delivery_area": "Delivery address area",
+  "region.permission_title": "Show nearby availability",
+  "region.permission_body": "Allow Bobuy to use your current area while the app is open. Bobuy sends only the area code to check which products you can see.",
+  "region.permission_button": "Use current location",
+  "region.permission_denied": "Location is unavailable. Products limited to certain regions are hidden.",
+  "checkout.region_unavailable": "A product is unavailable for your current area, trip, or delivery address.",
 "products.archive_failed":"Product archive could not be loaded.",
 "products.archive_loading":"Loading products",
 "products.archive_navigation":"Product pages",
@@ -1813,3 +1834,24 @@ Object.assign(messages,{"memory.updated":"Updated {date}","memory.unavailable":"
 
 Object.assign(messages, {'support.message_read': 'Read'});
 Object.assign(messages,{"ai.save":"Save AI settings","ai.retry":"Retry AI settings","ai.settings_title":"System settings","ai.eyebrow":"Platform AI","ai.title":"System settings · AI","ai.subtitle":"Choose the primary model used for ordinary text requests.","ai.saved_state":"Saved configuration","ai.baseline_state":"Deployment baseline","ai.load_failed":"AI settings could not be loaded. Mail settings remain available below.","ai.key_missing":"Protected AI secret storage is unavailable","ai.key_missing_help":"An endpoint that needs a new key cannot be saved until the AI keyring is mounted.","ai.endpoint":"OpenAI-compatible endpoint","ai.endpoint_invalid":"Enter a valid HTTPS URL","ai.api_key":"API key (write only)","ai.key_keep":"Leave blank to keep the saved key for this same endpoint.","ai.key_optional":"Leave blank for an anonymous endpoint or the exact deployment baseline.","ai.discover":"Load live models","ai.models_loaded":"Live models loaded","ai.discovery_failed":"Models could not be loaded. Check the endpoint, credential, and service availability.","ai.primary_model":"Primary text model","ai.select_model":"Select a live model","ai.discover_first":"Load models first","ai.scope":"This changes ordinary text, batch text parsing, and text purchase requests. Visual, OCR, audio, and specialist integrations are unchanged.","ai.saved":"AI settings verified and saved","ai.save_failed":"The settings were not saved. Reload if another administrator changed them, or check the endpoint and model.","ai.restore":"Restore deployment baseline","ai.restored":"Deployment baseline restored locally","ai.restore_failed":"The deployment baseline could not be restored, so the current settings remain active."});
+
+Object.assign(messages, {
+  "mobile.home": "Home",
+  "mobile.me": "Me",
+  "mobile.browse": "Browse",
+  "mobile.delivery": "Delivery",
+  "mobile.postal_unset": "No postal code",
+  "mobile.trip_unset": "No trip selected",
+  "mobile.change_password": "Change password",
+  "mobile.addresses": "Delivery addresses",
+  "mobile.primary": "Primary",
+  "mobile.edit": "Edit",
+  "mobile.set_primary": "Set as primary",
+  "mobile.add_address": "Add address",
+  "mobile.cancel": "Cancel",
+  "mobile.remove_address": "Remove delivery address",
+  "mobile.cart_quantity": "In cart: {count}",
+  "mobile.back": "Go back",
+  "profile.address_replacement": "Choose a replacement primary address.",
+  "profile.address_missing": "This delivery address is unavailable."
+});
