@@ -1,0 +1,35 @@
+name: Shopping QA device compile
+
+on:
+  pull_request:
+    branches: [codex-ios-regional-qa]
+    paths:
+      - .github/workflows/shopping-device-qa.yml
+      - qa/ios-regional/**
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-device:
+    name: Unsigned iOS QA device build
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate pinned project
+        run: |
+          git fetch --no-tags origin codex-ios-mobile-shopping-policy
+          python3 qa/ios-regional/prepare.py --shopping --repo . --host isolated.fixture.ts.net --output "$RUNNER_TEMP/bobuy-shopping-qa"
+          command -v xcodegen || brew install xcodegen
+          cd "$RUNNER_TEMP/bobuy-shopping-qa"
+          xcodegen generate
+      - name: Compile unsigned Debug device app
+        run: |
+          cd "$RUNNER_TEMP/bobuy-shopping-qa"
+          xcodebuild -project Bobuy.xcodeproj -scheme Bobuy -configuration Debug -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
