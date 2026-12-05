@@ -35,7 +35,7 @@ final class WebContainerTests: XCTestCase {
             XCTAssertTrue(error.waitForExistence(timeout: 15))
             let viewport = app.frame
             XCTAssertEqual(viewport.width, 375, accuracy: 1)
-            let controls = ["back", "products", "account", "share", "retry"].map { app.buttons[$0] }
+            let controls = ["back", "products", "account", "region", "share", "retry"].map { app.buttons[$0] }
             for control in controls {
                 XCTAssertTrue(control.exists, "\(language) \(control.identifier)")
                 XCTAssertGreaterThanOrEqual(control.frame.height, 44, "\(language) \(control.identifier)")
@@ -52,6 +52,12 @@ final class WebContainerTests: XCTestCase {
             app.buttons["retry"].tap()
             XCTAssertTrue(app.webViews.staticTexts["Fixture catalog"].waitForExistence(timeout: 15))
             attach(app, name: "\(language)-catalog")
+            app.buttons["region"].tap()
+            let titles = ["en": "Show nearby availability", "zh-Hans": "显示当前地区可购商品",
+                          "zh-Hant": "顯示目前地區可購商品", "ja": "現在地で購入可能な商品を表示"]
+            guard let title = titles[language] else { return XCTFail("Missing expected locale") }
+            XCTAssertTrue(app.alerts.staticTexts[title].waitForExistence(timeout: 5))
+            attach(app, name: "\(language)-region-permission")
             app.terminate()
         }
     }

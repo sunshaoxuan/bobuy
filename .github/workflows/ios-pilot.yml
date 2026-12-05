@@ -6,12 +6,18 @@ on:
     paths:
       - ios/**
       - .github/workflows/ios-pilot.yml
+  workflow_dispatch:
+    inputs:
+      live_catalog:
+        description: Capture the public production storefront
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-pilot-${{ github.event.pull_request.number }}
+  group: ios-pilot-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -58,7 +64,7 @@ jobs:
             -parallel-testing-enabled NO -derivedDataPath DerivedData \
             -skip-testing:BobuyUITests/LiveCatalogEvidenceTests \
             -resultBundlePath Bobuy.xcresult CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
-      - name: Verify packaged AppIcon and localized names
+      - name: Verify packaged icon, names and location permission
         if: ${{ !cancelled() && steps.device.outcome == 'success' }}
         working-directory: ios
         run: |
@@ -66,13 +72,16 @@ jobs:
           test -s "$app/Assets.car"
           /usr/libexec/PlistBuddy -c 'Print CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist" | grep -Fx AppIcon
           /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist" | grep -Fx cc.bobuy.app
+          /usr/libexec/PlistBuddy -c 'Print NSLocationDefaultAccuracyReduced' "$app/Info.plist" | grep -Fx true
+          /usr/libexec/PlistBuddy -c 'Print NSLocationWhenInUseUsageDescription' "$app/Info.plist" >/dev/null
           for entry in 'en|BoBuy' 'zh-Hans|宝宝败' 'zh-Hant|寶寶敗' 'ja|ボボバイ'; do
             language="${entry%%|*}"
             expected="${entry#*|}"
             /usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$app/$language.lproj/InfoPlist.strings" | grep -Fx "$expected"
+            /usr/libexec/PlistBuddy -c 'Print NSLocationWhenInUseUsageDescription' "$app/$language.lproj/InfoPlist.strings" | grep -q '[^[:space:]]'
           done
       - name: Capture public product catalog and detail
-        if: ${{ !cancelled() && steps.device.outcome == 'success' }}
+        if: ${{ inputs.live_catalog && !cancelled() && steps.device.outcome == 'success' }}
         id: live-catalog
         continue-on-error: true
         working-directory: ios
@@ -83,7 +92,7 @@ jobs:
             -only-testing:BobuyUITests/LiveCatalogEvidenceTests \
             -resultBundlePath PublicCatalog.xcresult CODE_SIGNING_ALLOWED=NO
       - name: Read public account capability
-        if: ${{ !cancelled() }}
+        if: ${{ inputs.live_catalog && !cancelled() }}
         continue-on-error: true
         run: |
           set -o pipefail
