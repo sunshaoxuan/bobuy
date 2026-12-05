@@ -2,6 +2,9 @@ package com.bobbuy.api;
 
 import com.bobbuy.api.response.ApiResponse;
 import com.bobbuy.service.MerchantOrderDrafts;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
@@ -14,7 +17,7 @@ public class MerchantOrderDraftController {
     public MerchantOrderDraftController(MerchantOrderDrafts workflow) { this.workflow = workflow; }
     public record ProfileInput(UUID id, String alias) {}
     public record LinkInput(Long accountId) {}
-    public record SubmitInput(String productId, int quantity, double unitPrice) {}
+    public record SubmitInput(@NotBlank String productId, @NotNull Integer quantity, @NotNull Double unitPrice) {}
 
     @GetMapping("/customer-profiles")
     public ApiResponse<List<MerchantOrderDrafts.Profile>> profiles() { return ApiResponse.success(workflow.profiles()); }
@@ -37,7 +40,7 @@ public class MerchantOrderDraftController {
         return ApiResponse.success(workflow.create(input));
     }
     @PostMapping("/order-drafts/{id}/submit")
-    public ApiResponse<com.bobbuy.model.OrderHeader> submit(@PathVariable UUID id, @RequestBody SubmitInput input) {
+    public ApiResponse<com.bobbuy.model.OrderHeader> submit(@PathVariable UUID id, @Valid @RequestBody SubmitInput input) {
         return ApiResponse.success(workflow.submit(id,input.productId(),input.quantity(),input.unitPrice()));
     }
 }
