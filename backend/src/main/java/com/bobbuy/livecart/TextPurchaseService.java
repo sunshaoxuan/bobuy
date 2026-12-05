@@ -151,7 +151,7 @@ public class TextPurchaseService {
         if (!orderAppend || request.expectedVersion() != null) {
             version(cartId, request.expectedVersion() == null ? 0 : request.expectedVersion());
         }
-        List<CatalogMatcher.ProductView> catalog = catalog(merchantId);
+        List<CatalogMatcher.ProductView> catalog = catalog(merchantId, customerView);
         Map<String, Existing> existing = existing(cartId, catalog);
         int openCount = db.sql("select count(*) from bb_live_cart_line where cart_id=? and settlement_id is null").param(cartId).query(Integer.class).single();
         UUID batchId = UUID.randomUUID();
@@ -217,6 +217,9 @@ public class TextPurchaseService {
         if (row[2] != null) throw LiveCartException.conflict("CART_LINE_SETTLED");
         long merchantId = db.sql("select merchant_id from bb_live_cart where id=?").param(cartId).query(Long.class).single();
         if ("LINK".equals(action)) {
+            if (customer && regions!=null && !regions.visibleProducts().test(productId)) {
+                throw LiveCartException.invalid("CART_PRODUCT_UNAVAILABLE");
+            }
             Product product = products.findById(productId).filter(item -> item.publiclyCartEnabled() && Objects.equals(merchantId, item.getMerchantId()))
                 .orElseThrow(() -> LiveCartException.invalid("CART_PRODUCT_UNAVAILABLE"));
             var quote = sales.quote(product);
@@ -250,12 +253,16 @@ public class TextPurchaseService {
         return order.getCustomerId();
     }
 
-    private List<CatalogMatcher.ProductView> catalog(long merchantId) {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.bobbuy.service.RegionalShelfService regions;
+
+    private List<CatalogMatcher.ProductView> catalog(long merchantId, boolean customer) {
+        java.util.function.Predicate<String> visible = customer && regions!=null ? regions.visibleProducts() : id -> true;
         List<String> ids = db.sql("select id from bb_product where merchant_id=? and deleted_at is null and cart_enabled=true and visibility_status='PUBLIC'")
             .param(merchantId).query(String.class).list();
         List<CatalogMatcher.ProductView> views = new ArrayList<>();
         for (Product product : products.findAllById(ids)) {
-            if (!product.publiclyCartEnabled()) continue;
+            if (!product.publiclyCartEnabled() || !visible.test(product.getId())) continue;
             views.add(new CatalogMatcher.ProductView(product.getId(), product.getItemNumber(),
                 product.getName() == null ? Map.of() : product.getName(),
                 product.getCatalogData() == null || product.getCatalogData().specification() == null ? Map.of() : product.getCatalogData().specification()));

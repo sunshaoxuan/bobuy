@@ -28,6 +28,7 @@ public class SelfProfileService {
     private final EmailChallengeRepository challenges;
     private final AuthService auth;
     private final Validator validator;
+    @org.springframework.beans.factory.annotation.Autowired private com.bobbuy.repository.GeographicAreaRepository areas;
     @PersistenceContext private EntityManager entityManager;
 
     public SelfProfileService(UserRepository users, EmailChallengeRepository challenges, AuthService auth, Validator validator) {
@@ -95,9 +96,9 @@ public class SelfProfileService {
         if (!user.isEnabled()) throw new ApiException(ErrorCode.UNAUTHORIZED, "error.auth.user_disabled");
     }
 
-    private static User.UserAddress address(JsonNode value, User.UserAddress prior) {
+    private User.UserAddress address(JsonNode value, User.UserAddress prior) {
         if (value.isNull()) return null;
-        allow(value, Set.of("contactName", "phone", "countryRegion", "city", "addressLine", "postalCode", "latitude", "longitude"));
+        allow(value, Set.of("contactName", "phone", "countryRegion", "city", "addressLine", "postalCode", "latitude", "longitude", "areaCode"));
         User.UserAddress result = new User.UserAddress();
         // Nested omission is also preservation. An explicit null clears the whole address.
         result.setContactName(value.has("contactName") ? text(value.get("contactName"), 100, false) : prior == null ? null : prior.getContactName());
@@ -108,6 +109,16 @@ public class SelfProfileService {
         result.setPostalCode(value.has("postalCode") ? text(value.get("postalCode"), 30, false) : prior == null ? null : prior.getPostalCode());
         result.setLatitude(value.has("latitude") ? coordinate(value.get("latitude"), 90) : prior == null ? null : prior.getLatitude());
         result.setLongitude(value.has("longitude") ? coordinate(value.get("longitude"), 180) : prior == null ? null : prior.getLongitude());
+        String areaCode = value.has("areaCode") ? text(value.get("areaCode"), 8, false)
+            : prior != null && Objects.equals(result.getCity(), prior.getCity())
+                && Objects.equals(result.getCountryRegion(), prior.getCountryRegion()) ? prior.getAreaCode() : null;
+        if (areaCode != null) {
+            var area = areas.findById(areaCode).orElseThrow(SelfProfileService::invalid);
+            var country = areas.findById(areaCode.substring(0, 2)).orElseThrow(SelfProfileService::invalid);
+            result.setCountryRegion(country.getName());
+            if (area.getLevel() == 3) result.setCity(area.getName());
+        }
+        result.setAreaCode(areaCode);
         return result;
     }
 

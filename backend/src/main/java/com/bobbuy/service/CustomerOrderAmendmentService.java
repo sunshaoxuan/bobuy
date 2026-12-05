@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** A separate customer command. Never call the management replacement/default-payment path. */
 @Service
 public class CustomerOrderAmendmentService {
+    @org.springframework.beans.factory.annotation.Autowired private RegionalShelfService regions;
     private final AuthService auth;
     private final UserRepository users;
     private final OrderHeaderRepository orders;
@@ -58,18 +59,32 @@ public class CustomerOrderAmendmentService {
         if(prior.isPresent()) {
             var receipt=prior.get();
             if(!Objects.equals(receipt.customerId,user.getId())||!Objects.equals(receipt.orderId,orderId)||!Objects.equals(receipt.payloadHash,hash))throw conflict(orderId);
-            try{return json.treeToValue(receipt.resultView,CustomerOrderAmendmentView.class);}catch(Exception e){throw new IllegalStateException("Invalid amendment receipt",e);}
+            try {
+                var recorded=json.treeToValue(receipt.resultView,CustomerOrderAmendmentView.class);
+                if (regions==null || !regions.enabled()) return recorded;
+                var visible=regions.visibleProducts();
+                return new CustomerOrderAmendmentView(recorded.orderId(),recorded.revision(),recorded.reason(),
+                    recorded.editable(),recorded.lines(),recorded.delivery(),recorded.merchantId(),recorded.tripId(),
+                    recorded.currency(),recorded.totalAmount(),recorded.products().stream().filter(p -> visible.test(p.id())).toList(),
+                    recorded.originalProducts());
+            }catch(Exception e){throw new IllegalStateException("Invalid amendment receipt",e);}
         }
         var admission=admission(user.getId(),order,trip);
         if(!admission.editable())throw conflict(orderId);
         if(!admission.currentRevision().equals(request.expectedRevision()))throw conflict(orderId);
         var before=json.valueToTree(order);
+        var priorDelivery=order.getDeliverySnapshot();
+        var destination=priorDelivery==null?null:priorDelivery.areaCode();
+        if (regions!=null && regions.enabled() && request.delivery()!=null
+                && (priorDelivery==null || !Objects.equals(priorDelivery.countryRegion(),request.delivery().countryRegion())
+                    || !Objects.equals(priorDelivery.city(),request.delivery().city()))) throw conflict(orderId);
         var requested=request.lines().stream().sorted(Comparator.comparing(CustomerOrderAmendmentRequest.Line::productId)).toList();
         var locked=new LinkedHashMap<String,Product>();
         for(var line:requested) {
             var product=products.lockById(line.productId()).orElseThrow(()->conflict(orderId));
             entities.refresh(product,LockModeType.PESSIMISTIC_WRITE);
             if(product.getVisibilityStatus()!=ProductVisibility.PUBLIC||!Objects.equals(product.getMerchantId(),trip.getAgentId()))throw conflict(orderId);
+            if (regions!=null && !regions.checkoutAllowed(product.getId(),trip.getId(),destination)) throw conflict(orderId);
             locked.put(product.getId(),product);
         }
         Instant pricedAt=sales.now();BigDecimal total=BigDecimal.ZERO;var changed=new ArrayList<OrderLine>();
@@ -85,7 +100,7 @@ public class CustomerOrderAmendmentService {
             changed.add(line);total=total.add(quote.amount().multiply(BigDecimal.valueOf(input.quantity())));
         }
         if(request.delivery()!=null) {
-            var d=request.delivery();order.setDeliverySnapshot(new OrderDeliverySnapshot(1,d.contactName(),d.phone(),d.countryRegion(),d.city(),d.addressLine(),d.postalCode()));
+            var d=request.delivery();order.setDeliverySnapshot(new OrderDeliverySnapshot(1,d.contactName(),d.phone(),d.countryRegion(),d.city(),d.addressLine(),d.postalCode(),regions!=null && regions.enabled()?destination:null));
         }
         order.setLines(changed);order.setTotalAmount(total.doubleValue());order.setStatusUpdatedAt(LocalDateTime.now());order.retainProductIdentities();
         orders.saveAndFlush(order);

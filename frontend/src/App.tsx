@@ -1,6 +1,7 @@
+import {deviceRegionRevision,subscribeDeviceRegion} from './storefrontRegion';
 import BrandLogo from './components/BrandLogo';
 import SiteMetadata from './components/SiteMetadata';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
 import { Button, Drawer, Menu, Spin, Tooltip } from 'antd';
 import { MenuOutlined, LogoutOutlined, AppstoreOutlined, CalendarOutlined, ShoppingOutlined, InboxOutlined, ScanOutlined, CheckSquareOutlined, TagsOutlined, TeamOutlined, ShopOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -22,6 +23,7 @@ const PickingMaster = lazy(() => import('./pages/PickingMaster'));
 const ProductArchive = lazy(() => import('./pages/ProductArchive'));
 const ProductMarkers = lazy(() => import('./pages/ProductMarkers'));
 const Recommendations = lazy(() => import('./pages/Recommendations'));
+const RegionalShelves = lazy(() => import('./pages/RegionalShelves'));
 const Suppliers = lazy(() => import('./pages/Suppliers'));
 const MerchantCustomers = lazy(() => import('./pages/MerchantCustomers'));
 const ZenAuditView = lazy(() => import('./pages/ZenAuditView'));
@@ -46,7 +48,7 @@ const adminPages = [
   ['category-path-import', 'categoryImport.title', CategoryPathImport, TagsOutlined],
   ['category-tree', 'categoryTree.title', CategoryTreeManagement, TagsOutlined],
   ['recommendations', 'rec.title', Recommendations, ShopOutlined],
-  ['suppliers', 'nav.suppliers', Suppliers, ShopOutlined], ['customers', 'nav.customers', MerchantCustomers, TeamOutlined],
+  ['suppliers', 'nav.suppliers', Suppliers, ShopOutlined], ['regional-shelves', 'region.title', RegionalShelves, ShopOutlined], ['customers', 'nav.customers', MerchantCustomers, TeamOutlined],
   ['basic-data/currencies', 'currency.title', Currencies, TagsOutlined],
   ['basic-data/geographic-areas', 'geo.title', GeographicAreas, TagsOutlined]
 ] as const;
@@ -98,7 +100,8 @@ function Admin({passwordResetToken}:{passwordResetToken:string}) {
 }
 
 export default function App({passwordResetToken=''}:{passwordResetToken?:string}) {
+  const regionRevision = useSyncExternalStore(subscribeDeviceRegion, deviceRegionRevision, deviceRegionRevision);
   return <><SiteMetadata /><Suspense fallback={<div className="store-loading"><Spin /></div>}>
-    <Routes><Route path="/admin/*" element={<Admin passwordResetToken={passwordResetToken} />} /><Route path="/*" element={<Storefront passwordResetToken={passwordResetToken} />} /></Routes>
+    <Routes><Route path="/admin/*" element={<Admin passwordResetToken={passwordResetToken} />} /><Route path="/*" element={<Storefront key={regionRevision} passwordResetToken={passwordResetToken} />} /></Routes>
   </Suspense></>;
 }
