@@ -1,0 +1,11 @@
+"back" = "返回";
+"products" = "商品";
+"account" = "帳號";
+"share" = "分享";
+"loading" = "正在載入 Bobuy";
+"offline" = "目前沒有網路連線，請檢查網路。";
+"unavailable" = "暫時無法開啟 Bobuy。";
+"retry" = "重試";
+"externalTitle" = "開啟外部網站？";
+"externalOpen" = "在瀏覽器中開啟";
+"cancel" = "取消";
