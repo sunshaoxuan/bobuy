@@ -2,7 +2,7 @@ vi.mock('./ProductPhotoHistory',()=>({default:()=>null}));
 import {fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {beforeEach,expect,it,vi} from 'vitest';
 import ProductCatalogPanel from './ProductCatalogPanel';
-import {I18nProvider} from '../i18n';
+import {I18nProvider,translate,type Locale} from '../i18n';
 // jsdom's selector engine cannot parse Ant Select's :has sibling selector.
 // Exercise the panel contract here; real Select behavior is covered in browser acceptance.
 vi.mock('antd',async()=>{const actual=await vi.importActual<typeof import('antd')>('antd');return {...actual,TreeSelect:(await import('../test/CategoryTreeSelectMock')).CategoryTreeSelectMock,Select:({options=[],value,onChange,...props}:any)=><select aria-label={props['aria-label']} value={value??''} onChange={event=>onChange?.(event.target.value)}><option value=""/>{options.map((option:any)=><option key={option.value} value={option.value}>{option.label}</option>)}</select>};});
@@ -53,6 +53,19 @@ it('saves and clears a private note without reviewing or saving the other produc
  await screen.findByText('Management note saved.');
  expect(mock.saveManagementNote).toHaveBeenLastCalledWith('p1',expanded,'');
  expect(mock.save).not.toHaveBeenCalled();expect(mock.preview).not.toHaveBeenCalled();expect(tree.assign).not.toHaveBeenCalled();
+});
+it.each<[Locale,string]>([
+ ['zh-CN','简短填写当前状态或待核事项'],
+ ['zh-TW','簡短填寫目前狀態或待確認事項'],
+ ['ja-JP','現在の状況や確認事項を簡潔に入力'],
+ ['en-US','Briefly note the current status or items to review']
+])('shows a compact multiline management note hint only while empty in %s',async(locale,placeholder)=>{
+ localStorage.setItem('bobbuy_locale',locale);mock.get.mockResolvedValue({value:{...value,managementNote:null},canonical:true,sourceItemIds:[1]});
+ render(<I18nProvider><ProductCatalogPanel entries={[]} id="p1" onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);
+ const note=await screen.findByRole('textbox',{name:translate(locale,'master.management_note')});
+ expect(note).toHaveAttribute('rows','1');expect(note).toHaveAttribute('placeholder',placeholder);expect(note).toHaveValue('');expect(note).not.toHaveAttribute('maxlength');
+ fireEvent.change(note,{target:{value:'first line\nsecond line'}});
+ expect(note).toHaveValue('first line\nsecond line');expect(note).not.toHaveDisplayValue(placeholder);
 });
 it('exports actual audit originals without previewing or canonicalizing legacy masters',async()=>{
  const original={current:{value,canonical:false,sourceItemIds:[248]},originalCatalogData:null,sources:[{itemId:248,postId:7,referencePrice:1234}]};mock.audit.mockResolvedValue([original]);

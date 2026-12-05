@@ -1458,6 +1458,7 @@ const messages: Dictionary = {
   "master.active": "Recommendations read product information from this master.",
   "master.not_adopted": "Legacy profile: after reviewed save, linked recommendations read this master.",
   "master.management_note": "Management note",
+  "master.management_note_placeholder": "Briefly note the current status or items to review",
   "master.note_save": "Save management note",
   "master.note_saved": "Management note saved.",
   "master.note_conflict": "Someone else updated this note. Copy your draft, reopen the product, and add your changes to the latest note.",

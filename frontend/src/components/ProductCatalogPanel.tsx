@@ -184,7 +184,7 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
       <label>{t('master.categories')}<CategoryTreeMultiPicker nodes={treeNodes} disabled={busy} values={categoryNodeIds} primary={categoryNodeId} onChange={(values,primary)=>{setCategoryNodeIds(values);setCategoryNodeId(primary);setReviewed(false);}}/></label>
       <label>{t('master.supplier')}<Select disabled={busy} aria-label={t('master.supplier')} allowClear value={draft.supplierId??undefined} onChange={supplierId=>patch({supplierId:supplierId??null})} options={options.suppliers.map(c=>({value:c.id,label:localizedContent(c.name,locale)}))}/></label>
       <div className="catalog-management-note">
-       <label>{t('master.management_note')}<Input.TextArea rows={3} value={note} onChange={e=>{setNote(e.target.value);setNoteError('');setNoteSaved(false);}}/></label>
+       <label>{t('master.management_note')}<Input.TextArea className="catalog-management-note-input" rows={1} placeholder={t('master.management_note_placeholder')} value={note} onChange={e=>{setNote(e.target.value);setNoteError('');setNoteSaved(false);}}/></label>
        <Button type="primary" disabled={!noteDirty||busy} onClick={()=>void saveNote()}>{t('master.note_save')}</Button>
        {noteError&&<Alert type="error" message={warning(noteError)}/>}
        {noteSaved&&<p role="status">{t('master.note_saved')}</p>}

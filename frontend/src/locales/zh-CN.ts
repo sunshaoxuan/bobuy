@@ -1463,6 +1463,7 @@ const messages: Dictionary = {
   "master.active": "推荐已通过关联读取此主档。",
   "master.not_adopted": "此为旧档案；确认保存后，关联推荐将读取主档资料。",
   "master.management_note": "管理备注",
+  "master.management_note_placeholder": "简短填写当前状态或待核事项",
   "master.note_save": "保存管理备注",
   "master.note_saved": "管理备注已保存。",
   "master.note_conflict": "其他人员已更新备注。请先复制当前草稿，重新打开商品，再追加到最新备注中。",
