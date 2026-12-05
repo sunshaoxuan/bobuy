@@ -2,7 +2,7 @@ import {useLayoutEffect,useRef} from 'react';
 import {currencies} from '../currency';
 import {useI18n} from '../i18n';
 /** Fit the complete price on one baseline; normal amounts keep their large CSS size. */
-export default function CardPrice({amount,currency='JPY',kind='sale'}:{amount?:number|null;currency?:string;kind?:'sale'|'reference'}){
+export default function CardPrice({amount,currency='JPY',kind='sale',label}:{amount?:number|null;currency?:string;label?:string;kind?:'sale'|'reference'}){
  const {locale,t}=useI18n(),className=kind==='sale'?'card-sale-value':'card-reference-value';
  const money=useRef<HTMLDivElement>(null),price=useRef<HTMLElement>(null);
  const definition=currencies[currency as keyof typeof currencies];
@@ -13,8 +13,10 @@ export default function CardPrice({amount,currency='JPY',kind='sale'}:{amount?:n
   const fit=()=>{
    frame=0;text.style.fontSize='';box.style.removeProperty('--card-amount-size');
    if(box.clientWidth<=0)return;
-   const base=parseFloat(getComputedStyle(text).fontSize),symbol=box.querySelector('small')!;
-   const available=box.clientWidth-symbol.getBoundingClientRect().width-parseFloat(getComputedStyle(box).columnGap);
+   const base=parseFloat(getComputedStyle(text).fontSize);
+   const siblings=Array.from(box.children).filter(element=>element!==text);
+   const occupied=siblings.reduce((width,element)=>width+element.getBoundingClientRect().width,0);
+   const available=box.clientWidth-occupied-siblings.length*parseFloat(getComputedStyle(box).columnGap);
    if(available>0&&text.scrollWidth>text.clientWidth){
     const size=Math.floor(base*(available-1)/text.scrollWidth*10)/10;
     text.style.fontSize=size+'px';box.style.setProperty('--card-amount-size',size+'px');
@@ -24,7 +26,7 @@ export default function CardPrice({amount,currency='JPY',kind='sale'}:{amount?:n
   const observer=new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(width!==lastWidth){lastWidth=width;schedule();}});
   fit();observer.observe(box);window.addEventListener('resize',schedule);
   return()=>{observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);};
- },[formatted,currency,kind,locale]);
+ },[formatted,currency,kind,locale,label]);
  if(amount==null)return <strong className={className} style={{fontSize:14,fontWeight:400}}>{t('rec.not_stated')}</strong>;
- return <div ref={money} className="card-money" title={currency+' '+formatted}><small className="card-currency" title={currency} aria-label={currency}>{definition?.symbol??currency}</small><strong ref={price} className={className}>{formatted}</strong></div>;
+ return <div ref={money} className="card-money" title={currency+' '+formatted}>{label&&<small className="card-money-label">{label}</small>}<small className="card-currency" title={currency} aria-label={currency}>{definition?.symbol??currency}</small><strong ref={price} className={className}>{formatted}</strong></div>;
 }
