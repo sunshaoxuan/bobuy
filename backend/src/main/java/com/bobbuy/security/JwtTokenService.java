@@ -53,11 +53,21 @@ public class JwtTokenService {
     }
 
     public IssuedAccessToken createAccessTokenDetails(User user) {
+        return createAccessTokenDetails(user, false);
+    }
+
+    public IssuedAccessToken createCustomerSsoAccessToken(User user) {
+        if (!user.isUnprivilegedCustomer()) throw new IllegalArgumentException("Customer sign-in is restricted");
+        return createAccessTokenDetails(user, true);
+    }
+
+    private IssuedAccessToken createAccessTokenDetails(User user, boolean customerSso) {
         Instant now = Instant.now();
         Map<String, Object> header = Map.of("alg", JWT_ALGORITHM, "typ", "JWT");
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("sub", String.valueOf(user.getId()));
         payload.put("roles", user.getRoles());
+        if (customerSso) payload.put("customer_sso", true);
         payload.put("username", user.getUsername());
         payload.put("name", user.getName());
         payload.put("jti", UUID.randomUUID().toString());
@@ -87,7 +97,7 @@ public class JwtTokenService {
         if (Instant.now().getEpochSecond() >= expiresAt) {
             throw new IllegalArgumentException("Token expired");
         }
-        return new VerifiedToken(readLong(payload.get("sub")), readString(payload.get("username")));
+        return new VerifiedToken(readLong(payload.get("sub")), readString(payload.get("username")), Boolean.TRUE.equals(payload.get("customer_sso")));
     }
 
     private String encodeJson(Map<String, Object> value) {
@@ -130,7 +140,7 @@ public class JwtTokenService {
         return value == null ? null : String.valueOf(value);
     }
 
-    public record VerifiedToken(Long userId, String username) {
+    public record VerifiedToken(Long userId, String username, boolean customerSso) {
     }
 
     public record IssuedAccessToken(String token, Instant expiresAt) {

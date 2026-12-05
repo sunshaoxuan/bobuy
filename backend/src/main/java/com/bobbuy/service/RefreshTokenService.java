@@ -56,14 +56,25 @@ public class RefreshTokenService {
 
     @Transactional
     public IssuedRefreshToken issue(User user, String clientFingerprint) {
+        return issue(user, clientFingerprint, false);
+    }
+
+    @Transactional
+    public IssuedRefreshToken issueCustomerSso(User user, String clientFingerprint) {
+        return issue(user, clientFingerprint, true);
+    }
+
+    private IssuedRefreshToken issue(User user, String clientFingerprint, boolean customerSso) {
         // The user row is the common serialization point for session issuance,
         // rotation, and password reset.
-        user = userRepository.lockById(user.getId()).filter(User::isEnabled)
+        user = userRepository.lockById(user.getId()).filter(account -> account.isEnabled()
+            && (!customerSso || account.isUnprivilegedCustomer()))
             .orElseThrow(this::invalidRefreshToken);
         Instant now = Instant.now();
         String rawToken = generateOpaqueToken();
         RefreshTokenSession session = new RefreshTokenSession();
         session.setUserId(user.getId());
+        session.setCustomerSso(customerSso);
         session.setTokenHash(hashToken(rawToken));
         session.setFamilyId(generateFamilyId());
         session.setClientFingerprint(sanitizeClientFingerprint(clientFingerprint));
@@ -71,7 +82,7 @@ public class RefreshTokenService {
         session.setLastUsedAt(now);
         session.setExpiresAt(now.plus(refreshTokenTtl));
         refreshTokenSessionRepository.save(session);
-        return new IssuedRefreshToken(rawToken, session.getExpiresAt(), session.getFamilyId(), session.getUserId());
+        return new IssuedRefreshToken(rawToken, session.getExpiresAt(), session.getFamilyId(), session.getUserId(), customerSso);
     }
 
     @Transactional(noRollbackFor = ApiException.class)
@@ -98,18 +109,23 @@ public class RefreshTokenService {
             throw invalidRefreshToken();
         }
         if (!Objects.equals(session.getUserId(), user.getId())) throw invalidRefreshToken();
+        if (session.isCustomerSso() && !user.isUnprivilegedCustomer()) {
+            revokeSession(session, now, "CUSTOMER_ROLE_CHANGED");
+            throw invalidRefreshToken();
+        }
 
         session.setLastUsedAt(now);
         session.setClientFingerprint(sanitizeClientFingerprint(clientFingerprint));
 
         if (!rotationEnabled) {
             refreshTokenSessionRepository.save(session);
-            return new IssuedRefreshToken(normalizedToken, session.getExpiresAt(), session.getFamilyId(), user.getId());
+            return new IssuedRefreshToken(normalizedToken, session.getExpiresAt(), session.getFamilyId(), user.getId(), session.isCustomerSso());
         }
 
         String rotatedToken = generateOpaqueToken();
         RefreshTokenSession rotatedSession = new RefreshTokenSession();
         rotatedSession.setUserId(user.getId());
+        rotatedSession.setCustomerSso(session.isCustomerSso());
         rotatedSession.setTokenHash(hashToken(rotatedToken));
         rotatedSession.setFamilyId(session.getFamilyId());
         rotatedSession.setRotationSourceId(session.getId());
@@ -120,7 +136,7 @@ public class RefreshTokenService {
         refreshTokenSessionRepository.save(rotatedSession);
 
         revokeSession(session, now, REVOCATION_ROTATED);
-        return new IssuedRefreshToken(rotatedToken, rotatedSession.getExpiresAt(), rotatedSession.getFamilyId(), user.getId());
+        return new IssuedRefreshToken(rotatedToken, rotatedSession.getExpiresAt(), rotatedSession.getFamilyId(), user.getId(), session.isCustomerSso());
     }
 
     @Transactional
@@ -211,6 +227,6 @@ public class RefreshTokenService {
         return new ApiException(ErrorCode.UNAUTHORIZED, "error.auth.invalid_refresh_token");
     }
 
-    public record IssuedRefreshToken(String token, Instant expiresAt, String familyId, Long userId) {
+    public record IssuedRefreshToken(String token, Instant expiresAt, String familyId, Long userId, boolean customerSso) {
     }
 }

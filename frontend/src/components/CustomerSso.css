@@ -1,0 +1,30 @@
+.storefront .customer-sso {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.storefront .customer-sso h3,
+.storefront .customer-sso p { margin: 0; }
+.storefront .customer-sso-password { display: grid; gap: 0.375rem; }
+.storefront .customer-sso-password .ant-input-affix-wrapper { min-height: 44px; }
+.storefront .customer-sso-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.storefront .customer-sso-buttons .ant-btn {
+  flex: 1 1 10rem;
+  height: auto;
+  min-height: 44px;
+  border-radius: 8px;
+  white-space: normal;
+}
+.storefront .customer-sso-buttons .ant-btn:focus-visible {
+  outline: 2px solid #795908;
+  outline-offset: 2px;
+}
+
+.storefront .customer-sso .customer-sso-switch {
+  justify-self: start;
+  min-height: 44px;
+  height: auto;
+  padding-inline: 0.25rem;
+  white-space: normal;
+}
