@@ -57,7 +57,8 @@
 
 .catalog-identity-grid .catalog-management-note{grid-column:1 / -1;min-width:0;display:grid;justify-items:start;gap:10px}
 .catalog-management-note>label{width:100%}
-.catalog-management-note-input{min-height:44px;resize:vertical}
+.catalog-editor .catalog-management-note .catalog-management-note-input{min-height:44px;resize:vertical}
+.catalog-editor .catalog-management-note .catalog-management-note-input::placeholder{color:#68685d;opacity:1}
 .catalog-management-note>.ant-btn{min-height:44px}
 .catalog-management-note:lang(en)>.ant-btn>span{transform:translateY(-2px)}
 .catalog-management-note>p{margin:0}
