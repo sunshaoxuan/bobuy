@@ -24,6 +24,10 @@ spring:
     password: ${SPRING_RABBITMQ_PASSWORD:${RABBITMQ_DEFAULT_PASS:bobbuypassword}}
 
 bobbuy:
+  ai:
+    settings:
+      keyring-file: ${BOBBUY_AI_SETTINGS_KEYRING_FILE:}
+      active-key-id: ${BOBBUY_AI_SETTINGS_ACTIVE_KEY_ID:}
   security:
     default-role: CUSTOMER
     service-token:

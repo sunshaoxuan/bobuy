@@ -56,7 +56,7 @@ function Admin({passwordResetToken}:{passwordResetToken:string}) {
   const { t } = useI18n();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const pages = [...(isMerchant ? adminPages : []), ...(user?.platformAdmin&&!isMerchant?adminPages.filter(([path])=>path==='products'||path==='category-path-import'||path==='category-tree'):[]), ...(user?.platformAdmin ? [['users', 'accounts.title', Users, TeamOutlined] as const, ['settings', 'mail.title', MailSettings, TagsOutlined] as const, ['support-memory', 'memory.admin_title', MemoryAdmin, InboxOutlined] as const] : [])];
+  const pages = [...(isMerchant ? adminPages : []), ...(user?.platformAdmin&&!isMerchant?adminPages.filter(([path])=>path==='products'||path==='category-path-import'||path==='category-tree'):[]), ...(user?.platformAdmin ? [['users', 'accounts.title', Users, TeamOutlined] as const, ['settings', 'ai.settings_title', MailSettings, TagsOutlined] as const, ['support-memory', 'memory.admin_title', MemoryAdmin, InboxOutlined] as const] : [])];
   const menuItems = pages.filter(([path]) => !path.startsWith('basic-data/')).map(([path, label, , Icon]) => ({
     key: `/admin/${path}`, icon: <Icon />, label: <Link to={`/admin/${path}`} onClick={() => setOpen(false)}>{t(label)}</Link>
   }));
