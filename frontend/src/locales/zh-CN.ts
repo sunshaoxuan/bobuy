@@ -1813,3 +1813,24 @@ Object.assign(messages,{"memory.updated":"更新于 {date}","memory.unavailable"
 
 Object.assign(messages, {'support.message_read': '已读'});
 Object.assign(messages,{"ai.save":"保存 AI 设置","ai.retry":"重试 AI 设置","ai.settings_title":"系统设置","ai.eyebrow":"平台 AI","ai.title":"系统设置 · AI","ai.subtitle":"选择普通文字请求使用的主要模型。","ai.saved_state":"已保存配置","ai.baseline_state":"部署基线","ai.load_failed":"AI 设置暂时无法读取，下方邮件设置仍可独立使用。","ai.key_missing":"AI 受保护密钥存储未就绪","ai.key_missing_help":"挂载 AI 专用密钥环后，才能保存需要新密钥的端点。","ai.endpoint":"OpenAI 兼容端点","ai.endpoint_invalid":"请输入有效的 HTTPS 地址","ai.api_key":"API 密钥（只写）","ai.key_keep":"同一端点留空会继续使用已保存密钥。","ai.key_optional":"匿名端点或完全相同的部署基线可留空。","ai.discover":"读取实时模型","ai.models_loaded":"已读取实时模型","ai.discovery_failed":"无法读取模型，请检查端点、密钥和服务状态。","ai.primary_model":"主要文字模型","ai.select_model":"请选择实时模型","ai.discover_first":"请先读取模型","ai.scope":"仅影响普通文字、批量文字解析和文字请购；视觉、OCR、音频及专用集成保持独立。","ai.saved":"AI 设置已验证并保存","ai.save_failed":"设置未保存；如有其他管理员修改，请重新读取，或检查端点与模型。","ai.restore":"恢复部署基线","ai.restored":"部署基线已在本地恢复","ai.restore_failed":"无法恢复部署基线，当前设置保持不变。"});
+
+Object.assign(messages, {
+  "mobile.home": "主页",
+  "mobile.me": "我",
+  "mobile.browse": "浏览",
+  "mobile.delivery": "配送",
+  "mobile.postal_unset": "未设置邮编",
+  "mobile.trip_unset": "未选择行程",
+  "mobile.change_password": "修改密码",
+  "mobile.addresses": "送货地址",
+  "mobile.primary": "主地址",
+  "mobile.edit": "编辑",
+  "mobile.set_primary": "设为主地址",
+  "mobile.add_address": "添加地址",
+  "mobile.cancel": "取消",
+  "mobile.remove_address": "删除送货地址",
+  "mobile.cart_quantity": "购物车内：{count}",
+  "mobile.back": "返回",
+  "profile.address_replacement": "请选择替代主地址。",
+  "profile.address_missing": "此送货地址不可用。"
+});
