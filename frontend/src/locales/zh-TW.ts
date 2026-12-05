@@ -1602,6 +1602,7 @@ const messages: Dictionary = {
   "master.active": "推薦已透過關聯讀取此主檔。",
   "master.not_adopted": "此為舊檔案；確認儲存後，關聯推薦將讀取主檔資料。",
   "master.management_note": "管理備註",
+  "master.management_note_placeholder": "簡短填寫目前狀態或待確認事項",
   "master.note_save": "儲存管理備註",
   "master.note_saved": "管理備註已儲存。",
   "master.note_conflict": "其他人員已更新備註。請先複製目前草稿，重新開啟商品，再追加到最新備註中。",

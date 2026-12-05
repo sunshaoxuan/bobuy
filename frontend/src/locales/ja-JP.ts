@@ -1463,6 +1463,7 @@ const messages: Dictionary = {
   "master.active": "おすすめはこのマスターから商品情報を表示します。",
   "master.not_adopted": "旧形式の商品です。確認保存後、関連するおすすめはマスターを参照します。",
   "master.management_note": "管理メモ",
+  "master.management_note_placeholder": "現在の状況や確認事項を簡潔に入力",
   "master.note_save": "管理メモを保存",
   "master.note_saved": "管理メモを保存しました。",
   "master.note_conflict": "別の利用者が管理メモを更新しました。入力内容をコピーし、商品を開き直して最新のメモに追記してください。",

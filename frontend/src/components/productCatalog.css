@@ -57,6 +57,7 @@
 
 .catalog-identity-grid .catalog-management-note{grid-column:1 / -1;min-width:0;display:grid;justify-items:start;gap:10px}
 .catalog-management-note>label{width:100%}
+.catalog-management-note-input{min-height:44px;resize:vertical}
 .catalog-management-note>.ant-btn{min-height:44px}
 .catalog-management-note:lang(en)>.ant-btn>span{transform:translateY(-2px)}
 .catalog-management-note>p{margin:0}
