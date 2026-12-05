@@ -1826,3 +1826,24 @@ Object.assign(messages,{"memory.updated":"更新日時: {date}","memory.unavaila
 
 Object.assign(messages, {'support.message_read': '既読'});
 Object.assign(messages,{"ai.save":"AI 設定を保存","ai.retry":"AI 設定を再試行","ai.settings_title":"システム設定","ai.eyebrow":"プラットフォーム AI","ai.title":"システム設定 · AI","ai.subtitle":"通常のテキスト要求で使うプライマリモデルを選択します。","ai.saved_state":"保存済み設定","ai.baseline_state":"デプロイ基準","ai.load_failed":"AI 設定を読み込めません。下のメール設定は引き続き利用できます。","ai.key_missing":"AI 用の保護された秘密ストレージが未準備です","ai.key_missing_help":"新しいキーが必要なエンドポイントを保存するには、AI 専用キーリングをマウントしてください。","ai.endpoint":"OpenAI 互換エンドポイント","ai.endpoint_invalid":"有効な HTTPS URL を入力してください","ai.api_key":"API キー（書き込み専用）","ai.key_keep":"同じエンドポイントでは空欄にすると保存済みキーを維持します。","ai.key_optional":"匿名エンドポイントまたは完全に一致するデプロイ基準では空欄にできます。","ai.discover":"モデル一覧を取得","ai.models_loaded":"モデル一覧を取得しました","ai.discovery_failed":"モデルを取得できません。エンドポイント、認証情報、サービス状態を確認してください。","ai.primary_model":"プライマリテキストモデル","ai.select_model":"取得したモデルを選択してください","ai.discover_first":"先にモデル一覧を取得してください","ai.scope":"通常テキスト、バッチ解析、テキスト購入依頼だけに適用されます。画像、OCR、音声、専用連携は変更されません。","ai.saved":"AI 設定を検証して保存しました","ai.save_failed":"設定は保存されませんでした。別の管理者による変更を再読込するか、エンドポイントとモデルを確認してください。","ai.restore":"デプロイ基準に戻す","ai.restored":"デプロイ基準をローカルで復元しました","ai.restore_failed":"デプロイ基準を復元できなかったため、現在の設定を維持しました。"});
+
+Object.assign(messages, {
+  "mobile.home": "ホーム",
+  "mobile.me": "マイページ",
+  "mobile.browse": "商品一覧",
+  "mobile.delivery": "配送",
+  "mobile.postal_unset": "郵便番号未設定",
+  "mobile.trip_unset": "日程未選択",
+  "mobile.change_password": "パスワードを変更",
+  "mobile.addresses": "配送先住所",
+  "mobile.primary": "既定の住所",
+  "mobile.edit": "編集",
+  "mobile.set_primary": "既定に設定",
+  "mobile.add_address": "住所を追加",
+  "mobile.cancel": "キャンセル",
+  "mobile.remove_address": "配送先住所を削除",
+  "mobile.cart_quantity": "カート内：{count}点",
+  "mobile.back": "戻る",
+  "profile.address_replacement": "代わりの既定の住所を選択してください。",
+  "profile.address_missing": "この配送先住所は利用できません。"
+});

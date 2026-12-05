@@ -1826,3 +1826,24 @@ Object.assign(messages,{"memory.updated":"Updated {date}","memory.unavailable":"
 
 Object.assign(messages, {'support.message_read': 'Read'});
 Object.assign(messages,{"ai.save":"Save AI settings","ai.retry":"Retry AI settings","ai.settings_title":"System settings","ai.eyebrow":"Platform AI","ai.title":"System settings · AI","ai.subtitle":"Choose the primary model used for ordinary text requests.","ai.saved_state":"Saved configuration","ai.baseline_state":"Deployment baseline","ai.load_failed":"AI settings could not be loaded. Mail settings remain available below.","ai.key_missing":"Protected AI secret storage is unavailable","ai.key_missing_help":"An endpoint that needs a new key cannot be saved until the AI keyring is mounted.","ai.endpoint":"OpenAI-compatible endpoint","ai.endpoint_invalid":"Enter a valid HTTPS URL","ai.api_key":"API key (write only)","ai.key_keep":"Leave blank to keep the saved key for this same endpoint.","ai.key_optional":"Leave blank for an anonymous endpoint or the exact deployment baseline.","ai.discover":"Load live models","ai.models_loaded":"Live models loaded","ai.discovery_failed":"Models could not be loaded. Check the endpoint, credential, and service availability.","ai.primary_model":"Primary text model","ai.select_model":"Select a live model","ai.discover_first":"Load models first","ai.scope":"This changes ordinary text, batch text parsing, and text purchase requests. Visual, OCR, audio, and specialist integrations are unchanged.","ai.saved":"AI settings verified and saved","ai.save_failed":"The settings were not saved. Reload if another administrator changed them, or check the endpoint and model.","ai.restore":"Restore deployment baseline","ai.restored":"Deployment baseline restored locally","ai.restore_failed":"The deployment baseline could not be restored, so the current settings remain active."});
+
+Object.assign(messages, {
+  "mobile.home": "Home",
+  "mobile.me": "Me",
+  "mobile.browse": "Browse",
+  "mobile.delivery": "Delivery",
+  "mobile.postal_unset": "No postal code",
+  "mobile.trip_unset": "No trip selected",
+  "mobile.change_password": "Change password",
+  "mobile.addresses": "Delivery addresses",
+  "mobile.primary": "Primary",
+  "mobile.edit": "Edit",
+  "mobile.set_primary": "Set as primary",
+  "mobile.add_address": "Add address",
+  "mobile.cancel": "Cancel",
+  "mobile.remove_address": "Remove delivery address",
+  "mobile.cart_quantity": "In cart: {count}",
+  "mobile.back": "Go back",
+  "profile.address_replacement": "Choose a replacement primary address.",
+  "profile.address_missing": "This delivery address is unavailable."
+});

@@ -1784,6 +1784,16 @@ export const productMarkerApi = {
     publicAssignments:(ids:string[])=>storeGet<PublicMarkerAssignment[]>('/api/storefront/product-marker-assignments?'+new URLSearchParams({productIds:ids.join(',')})),
     markedCatalog:(page=0,merchantId?:number)=>storeGet<PublicCatalogPage>('/api/storefront/marked-product-catalog?'+new URLSearchParams({page:String(page),...(merchantId===undefined?{}:{merchantId:String(merchantId)})}))
 };
+export type SavedDeliveryAddress = {id: string; primary: boolean; address: SelfAddress};
+const addressBookPath = '/api/auth/profile/addresses';
+export const addressBookApi = {
+    list: () => apiRequest<SavedDeliveryAddress[]>(addressBookPath),
+    save: (id: string | undefined, address: SelfAddress) => apiRequest<SavedDeliveryAddress[]>(
+        id ? addressBookPath + '/' + id : addressBookPath, id ? 'PATCH' : 'POST', address),
+    makePrimary: (id: string) => apiRequest<SavedDeliveryAddress[]>(addressBookPath + '/' + id + '/primary', 'PUT'),
+    remove: (id: string, replacement?: string) => apiRequest<SavedDeliveryAddress[]>(
+        addressBookPath + '/' + id + (replacement ? '?' + new URLSearchParams({replacement}) : ''), 'DELETE'),
+};
 export const storefrontApi = {
     profile: () => storeGet<SelfProfile>('/api/auth/profile'),
     saveProfile: (payload: SelfProfilePatch) => patchJson<SelfProfile, SelfProfilePatch>('/api/auth/profile', payload),

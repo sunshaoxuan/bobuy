@@ -7,7 +7,7 @@ export default function CatalogDock({heading,children,hasNavigation}:{heading:Re
  const pendingSelection=useRef<{track:HTMLElement;active:HTMLElement;compact:boolean}|null>(null);
  const manualGesture=useRef<{x:number;y:number;horizontal:boolean}|null>(null),cancelProtection=useRef<()=>void>(()=>{});
  useLayoutEffect(()=>{
-  const header=anchor.current?.closest('.storefront')?.querySelector<HTMLElement>('.store-header');
+  const header=anchor.current?.closest('.storefront')?.querySelector<HTMLElement>('.store-header, .mobile-shopping-header');
   let frame=0;
   const measure=()=>{
    frame=0;
