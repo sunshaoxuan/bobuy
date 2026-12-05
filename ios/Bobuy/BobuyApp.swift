@@ -10,8 +10,23 @@ struct BobuyApp: App {
 
 private struct BobuyScreen: View {
     @StateObject private var browser = Browser()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        ShellContent(browser: browser, region: browser.region)
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { browser.region.setForeground(true) }
+                if phase == .background { browser.region.setForeground(false) }
+            }
+    }
+}
+
+private struct ShellContent: View {
+    @ObservedObject var browser: Browser
+    @ObservedObject var region: ForegroundRegion
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var systemLocale
+    @State private var regionExplanation = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,6 +63,9 @@ private struct BobuyScreen: View {
                     .disabled(!browser.canGoBack)
                 tool("products", symbol: "magnifyingglass", id: "products") { browser.visit(SitePolicy.products) }
                 tool("account", symbol: "person.crop.circle", id: "account") { browser.visit(SitePolicy.account) }
+                tool("regionTitle", symbol: region.status == .available ? "location.fill" : "location", id: "region") {
+                    regionExplanation = true
+                }
                 ShareLink(item: SitePolicy.shareURL(browser.location)) {
                     Image(systemName: "square.and.arrow.up")
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -58,6 +76,17 @@ private struct BobuyScreen: View {
             .buttonStyle(.borderless)
             .padding(.horizontal, 8)
             .background(.bar)
+        }
+        .alert("regionTitle", isPresented: $regionExplanation) {
+            Button("regionUse", action: region.enable)
+            if region.status != .disabled { Button("regionStop", action: region.disable) }
+            Button("cancel", role: .cancel) {}
+        } message: {
+            if region.status == .unavailable {
+                Text("regionUnavailable")
+            } else {
+                Text("regionBody")
+            }
         }
         .environment(\.locale, browser.siteLanguage?.locale ?? systemLocale)
         .tint(Color(red: 217.0 / 255, green: 54.0 / 255, blue: 48.0 / 255))
@@ -110,6 +139,11 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     @Published var external: URL?
     @Published private(set) var siteLanguage: SiteLanguage?
     let webView: WKWebView
+    lazy var region = ForegroundRegion { [weak self] value in
+        self?.deviceRegion = value
+        self?.deliverRegion()
+    }
+    private var deviceRegion: DeviceRegion?
     private var observations: [NSKeyValueObservation] = []
     private var target = SitePolicy.products
     private var configured = false
@@ -137,11 +171,14 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
             ))
         }
         #endif
+        let regionBridge = RegionPageBridge()
+        regionBridge.install(in: configuration.userContentController)
         let localeHandler = SiteLanguageHandler()
         configuration.userContentController.add(localeHandler, name: SiteLanguageHandler.name)
         configuration.userContentController.addUserScript(.init(source: SiteLanguageHandler.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
+        regionBridge.pageReady = { [weak self] in self?.deliverRegion() }
         localeHandler.receive = { [weak self] language in self?.updateLanguage(language) }
         #if DEBUG
         if !fixtures { restoreLanguage() }
@@ -266,6 +303,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         loading = false
         failure = nil
         updateNavigation()
+        deliverRegion()
     }
 
     func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -313,8 +351,14 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         UserDefaults.standard.set(language.rawValue, forKey: Self.languagePreference)
     }
 
+    private func deliverRegion() {
+        RegionPageBridge.deliver(deviceRegion, into: webView)
+    }
+
     private func updateNavigation() {
+        let oldLocation = location
         location = webView.url
+        if oldLocation != location { deliverRegion() }
         canGoBack = webView.backForwardList.backItem.map { SitePolicy.classify($0.url, userActivated: false) == .webView } ?? false
         if !loading, let location, SitePolicy.classify(location, userActivated: false) == .webView { target = location }
     }

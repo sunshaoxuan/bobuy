@@ -9,3 +9,8 @@
 "externalTitle" = "打开外部网站？";
 "externalOpen" = "在浏览器中打开";
 "cancel" = "取消";
+"regionTitle" = "显示当前地区可购商品";
+"regionUse" = "使用当前位置";
+"regionStop" = "停止使用定位";
+"regionBody" = "应用打开时，宝宝败使用当前地区来显示可购商品。只向宝宝败发送地区代码和定位时间。";
+"regionUnavailable" = "当前无法取得位置，地区限定商品已隐藏。";

@@ -9,3 +9,8 @@
 "externalTitle" = "外部サイトを開きますか？";
 "externalOpen" = "ブラウザで開く";
 "cancel" = "キャンセル";
+"regionTitle" = "現在地で購入可能な商品を表示";
+"regionUse" = "現在地を使う";
+"regionStop" = "位置情報の利用を停止";
+"regionBody" = "ボボバイはアプリの使用中に、購入可能な商品を表示するため、地域コードと位置情報の取得時刻を送信します。";
+"regionUnavailable" = "位置情報を取得できません。地域限定の商品は表示されません。";
