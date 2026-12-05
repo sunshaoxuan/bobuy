@@ -24,6 +24,12 @@ public class RefreshTokenSession {
     @Column(name = "family_id", nullable = false, length = 64)
     private String familyId;
 
+    @Column(name = "customer_sso", nullable = false)
+    private boolean customerSso;
+
+    public boolean isCustomerSso() { return customerSso; }
+    public void setCustomerSso(boolean value) { customerSso = value; }
+
     @Column(name = "rotation_source_id")
     private Long rotationSourceId;
 

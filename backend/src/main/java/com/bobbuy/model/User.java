@@ -112,6 +112,8 @@ public class User {
 
   public Set<Role> getRoles() { return Set.copyOf(roles); }
   public void setRoles(Set<Role> roles) { this.roles = new HashSet<>(roles); }
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public boolean isUnprivilegedCustomer() { return !platformAdmin && roles.equals(Set.of(Role.CUSTOMER)); }
   public boolean hasRole(Role role) { return roles.contains(role); }
   public boolean isPlatformAdmin() { return platformAdmin; }
   public void setPlatformAdmin(boolean value) { platformAdmin = value; }

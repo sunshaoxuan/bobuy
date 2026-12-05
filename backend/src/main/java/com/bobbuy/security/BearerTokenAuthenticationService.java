@@ -21,7 +21,7 @@ public class BearerTokenAuthenticationService {
     public Authentication authenticate(String token) {
         JwtTokenService.VerifiedToken verifiedToken = jwtTokenService.verify(token);
         User user = userRepository.findById(verifiedToken.userId())
-            .filter(User::isEnabled)
+            .filter(account -> account.isEnabled() && (!verifiedToken.customerSso() || account.isUnprivilegedCustomer()))
             .orElseThrow(() -> new IllegalArgumentException("User not found"));
         BobbuyAuthenticatedUser principal =
             new BobbuyAuthenticatedUser(user.getId(), user.getUsername(), user.getName(), user.getRoles());
