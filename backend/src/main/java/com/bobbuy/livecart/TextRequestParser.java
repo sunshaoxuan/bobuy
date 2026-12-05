@@ -85,17 +85,17 @@ public final class TextRequestParser {
     }
 
     private static boolean standaloneToken(String fragment, int start, int end) {
-        return onlySeparators(fragment, 0, start) || onlySeparators(fragment, end, fragment.length())
-            || (separator(fragment.charAt(start - 1)) && separator(fragment.charAt(end)));
+        return tokenBoundary(fragment, start, -1) && tokenBoundary(fragment, end, 1);
     }
 
-    private static boolean onlySeparators(String value, int start, int end) {
-        for (int index = start; index < end; index++) if (!separator(value.charAt(index))) return false;
-        return true;
+    private static boolean tokenBoundary(String value, int index, int direction) {
+        int cursor = direction < 0 ? index - 1 : index;
+        while (cursor >= 0 && cursor < value.length() && Character.isWhitespace(value.charAt(cursor))) cursor += direction;
+        return cursor < 0 || cursor >= value.length() || separator(value.charAt(cursor));
     }
 
     private static boolean separator(char value) {
-        return Character.isWhitespace(value) || ",，、;；".indexOf(value) >= 0;
+        return ",，、;；".indexOf(value) >= 0;
     }
 
     private static void addUncertainText(List<Item> items, String value) {
