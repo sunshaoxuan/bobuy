@@ -61,12 +61,24 @@ html:has(.storefront),body:has(.storefront) { height:auto; min-height:100%; over
 .text-request-toggle:hover { border-color:#ce3028; }
 .text-request-toggle:focus-visible,.request-cart-picker button:focus-visible,.request-line .ant-btn:focus-visible { outline:2px solid #795908; outline-offset:2px; }
 .request-line { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 0; border-bottom:1px solid #ededed; }
+.request-line-controls { display:contents; }
 .request-line p,.request-line small { margin:4px 0 0; color:#626262; }
 .request-actions,.request-cart-picker { display:flex; flex-wrap:wrap; gap:8px; }
+.text-request-undo { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
 .request-cart-picker button,.request-state { border-radius:8px; }
 .request-cart-picker button { border:1px solid #d9d9d9; background:#f5f5f5; padding:0 16px; }
 .request-cart-picker button[aria-pressed=true] { background:#242424; color:#fff; }
 .request-order { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; }
 .request-order .ant-input { min-height:44px; max-width:220px; border-radius:8px; }
-@media(max-width:767px) { .request-line,.request-order { align-items:stretch; } .request-line .ant-btn,.request-order .ant-input { width:100%; max-width:none; } }
+@media(max-width:767px) {
+  .request-line,.request-order { align-items:stretch; }
+  .request-line .ant-btn,.request-order .ant-input { width:100%; max-width:none; }
+  .text-purchase-request .request-line { align-items:flex-start; }
+  .text-purchase-request .request-line-details { flex:0 0 100%; min-width:0; overflow-wrap:anywhere; }
+  .text-purchase-request .request-line-controls { display:flex; flex:0 0 100%; flex-wrap:wrap; align-items:flex-start; gap:8px; min-width:0; }
+  .text-purchase-request .request-line-controls>.ant-input-number { flex:0 0 auto; height:44px; min-height:44px; }
+  .text-purchase-request .request-line-controls .ant-input-number .ant-input-number-input { height:42px; }
+  .text-purchase-request .request-actions { flex:1 1 180px; min-width:0; }
+  .text-purchase-request .request-actions .ant-btn { width:auto; max-width:100%; height:auto; min-height:44px; white-space:normal; overflow-wrap:anywhere; }
+}
 @media(prefers-reduced-motion:reduce) { .text-purchase-request *,.merchant-text-request * { transition:none; } }

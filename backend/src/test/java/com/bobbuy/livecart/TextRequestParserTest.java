@@ -60,4 +60,80 @@ class TextRequestParserTest {
         assertThat(items.get(0).hints()).contains("kiwi");
         assertThat(items.get(1).name()).isEqualTo("草莓");
     }
+
+    @Test
+    void mergedItemNumberKeepsOnlyTheNumberCertainAndDoesNotCloneModelMetadata() {
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
+            [{"fragment":"苹果，59363，雪糕","name":"苹果","quantity":4,"unit":"箱","constraints":"红色","quantityConfirmed":true,"hints":["fruit"]}]
+            """));
+
+        var items = TextRequestParser.parse("苹果，59363，雪糕", true, llm, json);
+
+        assertThat(items).extracting(TextRequestParser.Item::fragment).containsExactly("苹果", "59363", "雪糕");
+        assertThat(items).extracting(TextRequestParser.Item::name).containsExactly("苹果", "59363", "雪糕");
+        assertThat(items).allSatisfy(item -> {
+            assertThat(item.quantity()).isOne();
+            assertThat(item.quantityConfirmed()).isFalse();
+            assertThat(item.unit()).isNull();
+            assertThat(item.constraints()).isNull();
+            assertThat(item.hints()).isEmpty();
+        });
+    }
+
+    @Test
+    void naturalCommaTextIsKeptTogetherAroundAnIndependentItemNumber() {
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
+            [{"fragment":"苹果，香甜，59363","name":"苹果","quantity":2,"constraints":"香甜","quantityConfirmed":true}]
+            """));
+
+        assertThat(TextRequestParser.parse("苹果，香甜，59363", true, llm, json))
+            .extracting(TextRequestParser.Item::fragment).containsExactly("苹果，香甜", "59363");
+    }
+
+    @Test
+    void numbersInsideWordsAreNotTreatedAsIndependentItemNumbers() {
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
+            [{"fragment":"苹果A59363款，雪糕","name":"组合","quantity":1}]
+            """));
+
+        assertThat(TextRequestParser.parse("苹果A59363款，雪糕", true, llm, json))
+            .singleElement().extracting(TextRequestParser.Item::fragment).isEqualTo("苹果A59363款，雪糕");
+    }
+
+    @Test
+    void attachedSpecificationNumberIsKeptWhileDelimitedItemNumberIsSplit() {
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
+            [{"fragment":"59363克苹果，48271","name":"苹果","quantity":1}]
+            """));
+
+        assertThat(TextRequestParser.parse("59363克苹果，48271", true, llm, json))
+            .extracting(TextRequestParser.Item::fragment).containsExactly("59363克苹果", "48271");
+
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
+            [{"fragment":"苹果Code59363，48271","name":"苹果","quantity":1}]
+            """));
+
+        assertThat(TextRequestParser.parse("苹果Code59363，48271", true, llm, json))
+            .extracting(TextRequestParser.Item::fragment).containsExactly("苹果Code59363", "48271");
+    }
+
+    @Test
+    void itemNumbersAtBothEndsRemainCompleteTokens() {
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
+            [{"fragment":"59363，苹果，48271","name":"苹果","quantity":1}]
+            """));
+
+        assertThat(TextRequestParser.parse("59363，苹果，48271", true, llm, json))
+            .extracting(TextRequestParser.Item::fragment).containsExactly("59363", "苹果", "48271");
+    }
+
+    @Test
+    void englishSpecificationSeparatedOnlyBySpacesIsNotAnItemNumber() {
+        when(llm.generate(any(), any(), any())).thenReturn(Optional.of("""
+            [{"fragment":"apples Code 59363, 48271","name":"apples","quantity":1}]
+            """));
+
+        assertThat(TextRequestParser.parse("apples Code 59363, 48271", true, llm, json))
+            .extracting(TextRequestParser.Item::fragment).containsExactly("apples Code 59363", "48271");
+    }
 }

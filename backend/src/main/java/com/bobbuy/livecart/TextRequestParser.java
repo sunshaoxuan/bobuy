@@ -71,14 +71,36 @@ public final class TextRequestParser {
         if (!hasNumber || !hasWords) return List.of(item);
         if (NEGATION.matcher(item.fragment).find()) throw LiveCartException.invalid("CART_REQUEST_RECOGNITION_FAILED");
         List<Item> split = new ArrayList<>();
-        for (String token : tokens) {
-            String trimmed = token.trim();
-            if (trimmed.isEmpty()) continue;
-            boolean number = ITEM_NUMBER.matcher(trimmed).matches();
-            split.add(new Item(trimmed, number ? trimmed : item.name, number ? 1 : item.quantity, number ? null : item.unit,
-                number ? null : item.constraints, !number && item.quantityConfirmed, number ? List.of() : item.hints));
+        int textStart = 0;
+        var numbers = ITEM_NUMBER.matcher(item.fragment);
+        while (numbers.find()) {
+            if (!standaloneToken(item.fragment, numbers.start(), numbers.end())) continue;
+            addUncertainText(split, item.fragment.substring(textStart, numbers.start()));
+            String number = numbers.group();
+            split.add(new Item(number, number, 1, null, null, false, List.of()));
+            textStart = numbers.end();
         }
+        addUncertainText(split, item.fragment.substring(textStart));
         return split.isEmpty() ? List.of(item) : split;
+    }
+
+    private static boolean standaloneToken(String fragment, int start, int end) {
+        return tokenBoundary(fragment, start, -1) && tokenBoundary(fragment, end, 1);
+    }
+
+    private static boolean tokenBoundary(String value, int index, int direction) {
+        int cursor = direction < 0 ? index - 1 : index;
+        while (cursor >= 0 && cursor < value.length() && Character.isWhitespace(value.charAt(cursor))) cursor += direction;
+        return cursor < 0 || cursor >= value.length() || separator(value.charAt(cursor));
+    }
+
+    private static boolean separator(char value) {
+        return ",，、;；".indexOf(value) >= 0;
+    }
+
+    private static void addUncertainText(List<Item> items, String value) {
+        String fragment = value.replaceAll("^[\\s,，、;；]+|[\\s,，、;；]+$", "");
+        if (!fragment.isEmpty()) items.add(new Item(fragment, fragment, 1, null, null, false, List.of()));
     }
 
     private static List<String> hints(JsonNode node) {

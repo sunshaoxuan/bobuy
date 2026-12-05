@@ -44,3 +44,46 @@ it('keeps the draft and reuses the operation id when recognition fails',async()=
  expect(screen.getByText(/牛奶/)).toBeInTheDocument();
  expect(mocks.addText.mock.calls[1][0].operationId).toBe(operationId);
 });
+
+it('offers undo only for newly inserted lines and uses the exact returned version',async()=>{
+ const added=line(11,{requestBatchId:'new-batch'});
+ mocks.addText.mockResolvedValue({batchId:'new-batch',cart:cart(7,[added]),replayed:false,alreadyPresent:[]});
+ mocks.undo.mockResolvedValue(cart(8,[]));
+ render(<I18nProvider><TextPurchaseRequest merchantId={1} enabled/></I18nProvider>);
+ await waitFor(()=>expect(mocks.customer).toHaveBeenCalled());
+ fireEvent.click(screen.getByRole('button',{name:'文字请购'}));
+ fireEvent.change(screen.getByLabelText('请购原文'),{target:{value:'草莓'}});
+ fireEvent.click(screen.getByRole('button',{name:'识别并加入'}));
+ fireEvent.click(await screen.findByRole('button',{name:'撤销这次加入'}));
+ await waitFor(()=>expect(mocks.undo).toHaveBeenCalledWith('new-batch',7));
+ expect(screen.queryByRole('button',{name:'撤销这次加入'})).not.toBeInTheDocument();
+});
+
+it.each([
+ ['an idempotent replay',true,[line(12,{requestBatchId:'same-batch'})]],
+ ['a request that added no lines',false,[line(13,{requestBatchId:'older-batch'})]],
+])('does not offer undo for %s',async(_label,replayed,openLines)=>{
+ mocks.addText.mockResolvedValue({batchId:'same-batch',cart:cart(4,openLines),replayed,alreadyPresent:[]});
+ render(<I18nProvider><TextPurchaseRequest merchantId={1} enabled/></I18nProvider>);
+ await waitFor(()=>expect(mocks.customer).toHaveBeenCalled());
+ fireEvent.click(screen.getByRole('button',{name:'文字请购'}));
+ fireEvent.change(screen.getByLabelText('请购原文'),{target:{value:'草莓'}});
+ fireEvent.click(screen.getByRole('button',{name:'识别并加入'}));
+ await screen.findByText('已加入购物车');
+ expect(screen.queryByRole('button',{name:'撤销这次加入'})).not.toBeInTheDocument();
+});
+
+it('removes the stale undo action and refreshes after a version conflict',async()=>{
+ const refresh=vi.fn().mockResolvedValue(undefined);
+ mocks.addText.mockResolvedValue({batchId:'new-batch',cart:cart(7,[line(11,{requestBatchId:'new-batch'})]),replayed:false,alreadyPresent:[]});
+ mocks.undo.mockRejectedValue(new Error('购物车刚刚更新了，请再试一次'));
+ render(<I18nProvider><TextPurchaseRequest merchantId={1} enabled onCartRefresh={refresh}/></I18nProvider>);
+ await waitFor(()=>expect(mocks.customer).toHaveBeenCalled());
+ fireEvent.click(screen.getByRole('button',{name:'文字请购'}));
+ fireEvent.change(screen.getByLabelText('请购原文'),{target:{value:'草莓'}});
+ fireEvent.click(screen.getByRole('button',{name:'识别并加入'}));
+ fireEvent.click(await screen.findByRole('button',{name:'撤销这次加入'}));
+ expect(await screen.findByText('购物车刚刚更新了，请再试一次')).toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'撤销这次加入'})).not.toBeInTheDocument();
+ expect(refresh).toHaveBeenCalled();
+});
