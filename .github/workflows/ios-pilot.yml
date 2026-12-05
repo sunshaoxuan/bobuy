@@ -111,3 +111,10 @@ jobs:
             ios/PublicCatalog.xcresult
             ios/evidence
           if-no-files-found: warn
+      - name: Upload screenshots and measurements separately
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bobuy-ios-screenshots
+          path: ios/evidence
+          if-no-files-found: warn

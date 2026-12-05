@@ -47,3 +47,44 @@ final class SiteLanguageHandler: NSObject, WKScriptMessageHandler {
     })();
     """
 }
+
+#if DEBUG
+extension SiteLanguage {
+    // Exercise the real storefront menu even when its WebKit menu items have no XCTest nodes.
+    var evidenceSelectionScript: String {
+        let label = switch self {
+        case .simplifiedChinese: "简体中文"
+        case .traditionalChinese: "繁體中文"
+        case .japanese: "日本語"
+        case .english: "English"
+        }
+        return """
+        (() => {
+          if (location.origin !== 'https://bobuy.cc' || location.pathname !== '/products') return;
+          let attempts = 0;
+          let opened = false;
+          const timer = setInterval(() => {
+            if (++attempts > 75 || document.documentElement.lang === '\(rawValue)') {
+              clearInterval(timer);
+              return;
+            }
+            const choices = document.querySelectorAll(
+              '.ant-dropdown:not(.ant-dropdown-hidden) [role^="menuitem"], .ant-dropdown:not(.ant-dropdown-hidden) li'
+            );
+            const choice = [...choices].find(element => element.textContent.trim() === '\(label)');
+            if (choice) {
+              clearInterval(timer);
+              choice.click();
+              return;
+            }
+            const trigger = document.querySelector('button.language-switcher');
+            if (trigger && !opened) {
+              opened = true;
+              trigger.click();
+            }
+          }, 200);
+        })();
+        """
+    }
+}
+#endif

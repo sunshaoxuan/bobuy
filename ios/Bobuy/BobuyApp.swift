@@ -130,6 +130,12 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         if ProcessInfo.processInfo.arguments.contains("--web-fixtures") {
             configuration.websiteDataStore = .nonPersistent()
         }
+        if let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--evidence-language=") }),
+           let language = SiteLanguage(rawValue: String(argument.dropFirst("--evidence-language=".count))) {
+            configuration.userContentController.addUserScript(.init(
+                source: language.evidenceSelectionScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true
+            ))
+        }
         #endif
         let localeHandler = SiteLanguageHandler()
         configuration.userContentController.add(localeHandler, name: SiteLanguageHandler.name)
