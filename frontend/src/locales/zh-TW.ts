@@ -1952,3 +1952,24 @@ Object.assign(messages,{"memory.updated":"更新於 {date}","memory.unavailable"
 
 Object.assign(messages, {'support.message_read': '已讀'});
 Object.assign(messages,{"ai.save":"儲存 AI 設定","ai.retry":"重試 AI 設定","ai.settings_title":"系統設定","ai.eyebrow":"平台 AI","ai.title":"系統設定 · AI","ai.subtitle":"選擇一般文字請求使用的主要模型。","ai.saved_state":"已儲存設定","ai.baseline_state":"部署基準","ai.load_failed":"AI 設定暫時無法讀取，下方郵件設定仍可獨立使用。","ai.key_missing":"AI 受保護金鑰儲存尚未就緒","ai.key_missing_help":"掛載 AI 專用金鑰環後，才能儲存需要新金鑰的端點。","ai.endpoint":"OpenAI 相容端點","ai.endpoint_invalid":"請輸入有效的 HTTPS 網址","ai.api_key":"API 金鑰（僅寫入）","ai.key_keep":"同一端點留空會繼續使用已儲存金鑰。","ai.key_optional":"匿名端點或完全相同的部署基準可留空。","ai.discover":"讀取即時模型","ai.models_loaded":"已讀取即時模型","ai.discovery_failed":"無法讀取模型，請檢查端點、金鑰與服務狀態。","ai.primary_model":"主要文字模型","ai.select_model":"請選擇即時模型","ai.discover_first":"請先讀取模型","ai.scope":"僅影響一般文字、批次文字解析與文字請購；視覺、OCR、音訊及專用整合維持獨立。","ai.saved":"AI 設定已驗證並儲存","ai.save_failed":"設定未儲存；若其他管理員已修改，請重新讀取，或檢查端點與模型。","ai.restore":"恢復部署基準","ai.restored":"部署基準已在本機恢復","ai.restore_failed":"無法恢復部署基準，目前設定維持不變。"});
+
+Object.assign(messages, {
+  "mobile.home": "主頁",
+  "mobile.me": "我",
+  "mobile.browse": "瀏覽",
+  "mobile.delivery": "配送",
+  "mobile.postal_unset": "未設定郵遞區號",
+  "mobile.trip_unset": "未選擇行程",
+  "mobile.change_password": "修改密碼",
+  "mobile.addresses": "送貨地址",
+  "mobile.primary": "主要地址",
+  "mobile.edit": "編輯",
+  "mobile.set_primary": "設為主要地址",
+  "mobile.add_address": "新增地址",
+  "mobile.cancel": "取消",
+  "mobile.remove_address": "刪除送貨地址",
+  "mobile.cart_quantity": "購物車內：{count}",
+  "mobile.back": "返回",
+  "profile.address_replacement": "請選擇替代的主要地址。",
+  "profile.address_missing": "此送貨地址無法使用。"
+});
