@@ -9,8 +9,7 @@ enum LinkDestination: Equatable {
 enum SitePolicy {
     static let origin = URL(string: "https://bobuy.cc")!
     static let products = origin.appending(path: "products")
-    static let account = origin.appending(path: "account")
-    static let routes = ["/", "/products", "/account", "/login", "/register", "/forgot-password", "/reset-password"]
+    static let routes = ["/", "/products", "/account", "/account/addresses", "/cart", "/login", "/register", "/forgot-password", "/reset-password"]
 
     static func classify(_ url: URL, userActivated: Bool) -> LinkDestination {
         guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil,
@@ -73,7 +72,7 @@ enum SitePolicy {
           }, true);
           const addStyle = () => {
             const style = document.createElement('style');
-            style.textContent = 'a[href="/cart"],a[href^="/cart?"],a[href^="/checkout"],a[href^="/client/"],a[href^="/admin"],a[href*="/oauth"],a[href*="accounts.google.com"],a[href*="appleid.apple.com"], .reservation-add, .catalog-master-detail .consumer-detail-info > button.ant-btn-primary, .marker-management-scope{display:none!important}';
+            style.textContent = 'a[href^="/checkout"],a[href^="/client/"],a[href^="/admin"],a[href*="/oauth"],a[href*="accounts.google.com"],a[href*="appleid.apple.com"], .checkout-cta, .text-purchase-request, .marker-management-scope{display:none!important}';
             (document.head || document.documentElement).append(style);
           };
           document.addEventListener('DOMContentLoaded', addStyle, {once: true});
@@ -88,7 +87,13 @@ enum SitePolicy {
         let providerHosts = ["accounts.google.com", "appleid.apple.com", "firebaseapp.com"]
         let filters = servicePaths.map { "^https://bobuy[.]cc/api/" + $0 }
             + providerHosts.map { host in host.replacingOccurrences(of: ".", with: "[.]") }
+        // Preserve the cart block for all other endpoints, including text and voice requests.
+        let ordinaryCartPaths = ["$", "/lines$", "/import-draft$", "/[0-9]+/lines/[0-9]+$", "/[0-9]+/lines/[0-9]+[?]expectedVersion=[0-9]+$"]
         let rules = filters.map { ["trigger": ["url-filter": $0], "action": ["type": "block"]] }
+            + ordinaryCartPaths.map {
+                ["trigger": ["url-filter": "^https://bobuy[.]cc/api/cart" + $0],
+                 "action": ["type": "ignore-previous-rules"]]
+            }
         guard let json = try? JSONEncoder().encode(rules) else { return "" }
         return String(decoding: json, as: UTF8.self)
     }
