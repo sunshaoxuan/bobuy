@@ -28,6 +28,7 @@ public interface OrderHeaderRepository extends JpaRepository<OrderHeader, Long> 
     Optional<OrderHeader> findByBusinessId(String businessId);
 
     List<OrderHeader> findByTripId(Long tripId);
+    List<OrderHeader> findByMerchantProfileId(java.util.UUID profileId);
 
     List<OrderHeader> findByTripIdOrderByCreatedAtAscIdAsc(Long tripId);
 

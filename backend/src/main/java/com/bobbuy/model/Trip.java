@@ -39,6 +39,27 @@ public class Trip {
   private TripStatus status;
 
   private LocalDateTime statusUpdatedAt;
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  private LocalDateTime cancelledAt;
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  private String cancellationReason;
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  private Long cancelledBy;
+
+  public void cancel(String reason, Long operator, LocalDateTime now) {
+    status = TripStatus.CANCELLED;
+    statusUpdatedAt = now;
+    cancelledAt = now;
+    cancellationReason = reason;
+    cancelledBy = operator;
+  }
+
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public LocalDateTime getCancelledAt() { return cancelledAt; }
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public String getCancellationReason() { return cancellationReason; }
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public Long getCancelledBy() { return cancelledBy; }
 
   @Transient
   private double currentWeight;
@@ -130,10 +151,11 @@ public class Trip {
   }
 
   public boolean isSettlementFrozen() {
-    return status == TripStatus.COMPLETED || status == TripStatus.SETTLED;
+    return status == TripStatus.COMPLETED || status == TripStatus.SETTLED || status == TripStatus.CANCELLED;
   }
 
   public String getSettlementFreezeStage() {
+    if (status == TripStatus.CANCELLED) return "CANCELLED";
     if (status == TripStatus.SETTLED) {
       return "SETTLED_FROZEN";
     }
