@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Orders from '../Orders';
 import { I18nProvider } from '../../i18n';
-import { api } from '../../api';
+import { api, merchantWorkflows } from '../../api';
 import { message } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,7 +18,7 @@ vi.mock('antd', async () => {
       <select
         aria-label={placeholder ?? 'select'}
         value={value}
-        onChange={(event) => onChange?.(event.target.value)}
+        onChange={(event) => onChange?.(options.find((option: {value: unknown})=>String(option.value)===event.target.value)?.value)}
         disabled={disabled}
       >
         <option value="" disabled>
@@ -68,7 +68,9 @@ vi.mock('../../api', () => ({
     trips: vi.fn(),
     orders: vi.fn(),
     createOrder: vi.fn()
-  }
+  },
+  merchantWorkflows: {profiles: vi.fn(), drafts: vi.fn(), createDraft: vi.fn()},
+  storefrontApi:{customers:vi.fn().mockResolvedValue([])}
 }));
 
 const mockApi = api as unknown as {
@@ -84,12 +86,6 @@ const renderOrders = () =>
     </I18nProvider>
   );
 
-const fillRequiredFields = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.type(screen.getByPlaceholderText('Enter customer ID'), '1001');
-  await user.type(screen.getByPlaceholderText('Enter trip ID'), '2000');
-  await user.type(screen.getByPlaceholderText('e.g. Limited Edition Sneakers'), 'Matcha Kit');
-};
-
 describe('Orders page', () => {
   beforeEach(() => {
     window.localStorage.setItem('bobbuy_locale', 'en-US');
@@ -104,7 +100,7 @@ describe('Orders page', () => {
         id: 2000,
         agentId: 1000,
         deliveryArea: 'Shanghai',
-        deliveryDate: '2026-02-01',
+        deliveryDate: '2099-02-01',
 
 
 
@@ -115,67 +111,30 @@ describe('Orders page', () => {
       }
     ]);
     mockApi.orders.mockResolvedValue([]);
+    vi.mocked(merchantWorkflows.profiles).mockResolvedValue([]);
+    vi.mocked(merchantWorkflows.drafts).mockResolvedValue([]);
+    vi.mocked(merchantWorkflows.createDraft).mockReset();
   });
 
-  it('submits the form and refreshes the list', async () => {
+  it('saves a draft from the trip and internal alias without invoking formal order creation', async () => {
     const user = userEvent.setup();
-    mockApi.createOrder.mockResolvedValue({
-      id: 3001,
-      businessId: '20260117001',
-      customerId: 1001,
-      tripId: 2000,
-      status: 'NEW',
-      totalAmount: 71,
-      lines: [
-        { skuId: 'SKU-MATCHA', itemName: 'Matcha Kit', quantity: 2, unitPrice: 32.5 }
-      ]
-    });
-
-    renderOrders();
-    await waitFor(() => expect(mockApi.trips).toHaveBeenCalled());
-    await waitFor(() => expect(mockApi.orders).toHaveBeenCalledWith(2000));
-
-    await fillRequiredFields(user);
-    await user.click(screen.getByRole('button', { name: 'Create Order' }));
-
-    await waitFor(() => expect(mockApi.createOrder).toHaveBeenCalled());
-    expect(mockApi.orders.mock.calls.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('validates required fields', async () => {
-    const user = userEvent.setup();
-    renderOrders();
-    await waitFor(() => expect(mockApi.trips).toHaveBeenCalled());
-
-    await user.click(screen.getByRole('button', { name: 'Create Order' }));
-
-    expect(await screen.findByText('Please enter customer ID')).toBeInTheDocument();
-    expect(await screen.findByText('Please enter item name')).toBeInTheDocument();
-  });
-
-  it('shows success feedback after a successful submit', async () => {
-    const user = userEvent.setup();
-    mockApi.createOrder.mockResolvedValue({
-      id: 3001,
-      businessId: '20260117001',
-      customerId: 1001,
-      tripId: 2000,
-      status: 'NEW',
-      totalAmount: 71,
-      lines: [
-        { skuId: 'SKU-MATCHA', itemName: 'Matcha Kit', quantity: 2, unitPrice: 32.5 }
-      ]
-    });
-
-    renderOrders();
-    await waitFor(() => expect(mockApi.trips).toHaveBeenCalled());
-
-    await fillRequiredFields(user);
-    await user.click(screen.getByRole('button', { name: 'Create Order' }));
-
-    await waitFor(() =>
-      expect(message.success).toHaveBeenCalledWith('Order created successfully')
-    );
+    vi.stubGlobal('crypto',{randomUUID:()=> '00000000-0000-4000-8000-000000000111'});
+    try {
+      vi.mocked(merchantWorkflows.createDraft).mockResolvedValue({id:'draft',tripId:2000,bookable:true});
+      renderOrders();
+      const draft = await screen.findByText('Order drafts');
+      const panel=within(draft.closest('.ant-card') as HTMLElement);
+      const [trip,customer]=panel.getAllByRole('combobox');
+      await within(trip).findByRole('option',{name:/Shanghai/});
+      await user.selectOptions(trip,'2000');
+      await user.selectOptions(customer,'new');
+      await user.type(panel.getByRole('textbox',{name:'Internal alias'}),'Offline example');
+      await user.click(panel.getByRole('button',{name:'Save draft'}));
+      await waitFor(()=>expect(merchantWorkflows.createDraft).toHaveBeenCalledWith({
+        id:'00000000-0000-4000-8000-000000000111',tripId:2000,newAlias:'Offline example'
+      }));
+      expect(mockApi.createOrder).not.toHaveBeenCalled();
+    } finally {vi.unstubAllGlobals();}
   });
 
   it('renders order header and line items when data is available', async () => {
@@ -200,30 +159,13 @@ describe('Orders page', () => {
     expect(within(collapse).getByText('BIZ-001')).toBeInTheDocument();
   });
 
-  it('disables create flow when trip is settlement frozen', async () => {
-    const user = userEvent.setup();
-    mockApi.trips.mockResolvedValueOnce([
-      {
-        id: 2000,
-        agentId: 1000,
-        deliveryArea: 'Shanghai',
-        deliveryDate: '2026-02-01',
-
-
-
-        status: 'COMPLETED',
-        settlementFrozen: true,
-        settlementFreezeStage: 'DELIVERY_PENDING_SETTLEMENT',
-        settlementFreezeReason: 'Frozen'
-      }
-    ]);
-
+  it('does not offer a completed trip as a draft destination', async () => {
+    mockApi.trips.mockResolvedValueOnce([{id:2000,deliveryArea:'Frozen',deliveryDate:'2099-02-01',
+      status:'COMPLETED',settlementFrozen:true}]);
     renderOrders();
-    await waitFor(() => expect(mockApi.trips).toHaveBeenCalled());
-    const submitButton = await screen.findByRole('button', { name: 'Create Order' });
-    expect(submitButton).toBeDisabled();
-    await fillRequiredFields(user);
-    await user.click(submitButton);
-    expect(mockApi.createOrder).not.toHaveBeenCalled();
+    await screen.findByText('Frozen');
+    const panel=within(screen.getByText('Order drafts').closest('.ant-card') as HTMLElement);
+    expect(within(panel.getAllByRole('combobox')[0]).queryByRole('option',{name:/Frozen/})).toBeNull();
+    expect(merchantWorkflows.createDraft).not.toHaveBeenCalled();
   });
 });

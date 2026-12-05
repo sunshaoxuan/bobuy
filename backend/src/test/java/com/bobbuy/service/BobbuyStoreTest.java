@@ -88,8 +88,9 @@ class BobbuyStoreTest {
     Trip updated = store.updateTrip(created.getId(), created).orElseThrow();
     assertThat(updated.getDeliveryArea()).isEqualTo("Macau");
     assertThat(store.updateTrip(9999L, created)).isEmpty();
-    assertThat(store.deleteTrip(created.getId())).isTrue();
-    assertThat(store.deleteTrip(created.getId())).isFalse();
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> store.deleteTrip(created.getId()))
+        .isInstanceOf(com.bobbuy.api.response.ApiException.class);
+    assertThat(store.getTrip(created.getId())).isPresent();
   }
 
   @Test
