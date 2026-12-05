@@ -113,7 +113,7 @@ export default function ClientOrders({node}:{node?:number}) {
           />
         </Space>
         <Text type="secondary" data-testid="orders-summary">
-          Orders: {summary.totalOrders} | Total: {formatAmount(summary.totalAmount)}
+          {t('orders.reference_summary',{count:summary.totalOrders,total:formatAmount(summary.totalAmount)})}
         </Text>
         {editError&&<Alert type="error" message={editError}/>}
         {error?<Alert type="error" message={error}/>:loading ? (
@@ -135,13 +135,13 @@ export default function ClientOrders({node}:{node?:number}) {
                     {t('orders.table.items')}: {order.lines?.length ?? 0}
                   </Text>
                   <Text strong>
-                    {t('orders.table.total')}: {formatMoney(order.totalAmount,order.currency??'JPY',locale)}
+                    {t('price.reference_total')}: {formatMoney(order.totalAmount,order.currency??'JPY',locale)}
                   </Text>
                   <Link to={`/support?orderId=${order.id}`}><Button>{t('support.contact_order')}</Button></Link>
                   {order.status==='NEW'&&order.paymentStatus==='UNPAID'?<Button onClick={()=>void openAmendment(order.id)} loading={editBusy===order.id}>{t('amendment.edit')}</Button>:<Text type="secondary">{t('amendment.locked')}</Text>}
                   {editing?.orderId===order.id&&<>
                     <CustomerOrderAmendment subject={String(user?.id)} sessionKey={identity} order={{...editing,id:editing.orderId}}
-                      labels={{title:t('amendment.title'),quantity:t('amendment.quantity'),save:t('amendment.save'),reload:t('amendment.reload'),conflict:t('amendment.conflict'),failed:t('amendment.failed'),locked:t('amendment.locked'),saved:t('amendment.saved'),remove:t('amendment.remove'),add:t('amendment.add'),select:t('amendment.select'),changeAddress:t('amendment.change_address'),contactName:t('amendment.contact_name'),phone:t('amendment.phone'),countryRegion:t('amendment.country'),city:t('amendment.city'),addressLine:t('amendment.address_line'),postalCode:t('amendment.postal_code'),unavailable:t('amendment.unavailable'),total:t('amendment.total')}}
+                      labels={{title:t('amendment.title'),quantity:t('amendment.quantity'),save:t('amendment.save'),reload:t('amendment.reload'),conflict:t('amendment.conflict'),failed:t('amendment.failed'),locked:t('amendment.locked'),saved:t('amendment.saved'),remove:t('amendment.remove'),add:t('amendment.add'),select:t('amendment.select'),changeAddress:t('amendment.change_address'),contactName:t('amendment.contact_name'),phone:t('amendment.phone'),countryRegion:t('amendment.country'),city:t('amendment.city'),addressLine:t('amendment.address_line'),postalCode:t('amendment.postal_code'),unavailable:t('amendment.unavailable'),total:t('price.reference_total')}}
                       name={names=>localizedContent(names,locale)} money={(amount,currency)=>formatMoney(amount,currency,locale)}
                       reload={()=>refreshAmendment(order.id,generation.current,editGeneration.current,identity)}
                       save={async(id,input)=>{const request=generation.current,edit=editGeneration.current,scope=identity;

@@ -382,10 +382,10 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
       <div className="basket-lines">{displayedLines.map(({id,count:qty,line}) => {
         const product = products.find(p => p.id === id);
         const amount=displayedPrice(id,line);
-        return product&&amount!==undefined ? <article className="basket-line" key={line?.id??id}><div className="basket-photo">{image(product)}</div><div><h2>{text(product.name)}</h2><p>{money(amount,product.currency)} / {productFactText(product.saleUnit,locale)}</p>{stepper(product, qty,line)}</div><strong>{money(amount*qty,product.currency)}</strong></article> :
+        return product&&amount!==undefined ? <article className="basket-line" key={line?.id??id}><div className="basket-photo">{image(product)}</div><div><h2>{text(product.name)}</h2><p>{t('price.reference_selling')}: {money(amount,product.currency)} / {productFactText(product.saleUnit,locale)}</p>{stepper(product, qty,line)}</div><strong>{money(amount*qty,product.currency)}</strong></article> :
           <article key={line?.id??id} className="basket-line"><span>{t(cartPricesReady?'store.unavailable':'browse.sales_pending')}</span><Button disabled={live.busy||busy} icon={<DeleteOutlined />} onClick={() => change(id, 0,line)}>{t('store.remove')}</Button></article>;
       })}</div>
-      <div className="basket-total"><span>{t('store.total')} {!mixedLiveCart&&<small>{cart.currency??'JPY'}</small>}</span><strong>{totalText}</strong></div>
+      <div className="basket-total"><span>{t('price.reference_total')} {!mixedLiveCart&&<small>{cart.currency??'JPY'}</small>}</span><strong>{totalText}</strong></div>
       <p className="muted">{t('store.payment_hint')}</p>
       {location.pathname !== '/checkout' && <Button block size="large" type="primary" disabled={invalidCart} onClick={() => navigate('/checkout')}>{t('store.checkout')} <ArrowRightOutlined /></Button>}
     </>:null}
@@ -441,9 +441,9 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
       </button>)}</div>
     </Drawer>}
     <Drawer className="quantity-sheet" title={t('store.quantity_title')} placement="bottom" height="auto" open={!!quantityProduct} onClose={() => setQuantityProduct(undefined)} destroyOnClose>
-      {quantityProduct && <div className="quantity-sheet-content"><div className="quantity-product"><div>{image(quantityProduct)}</div><section><small>{quantityProduct.brand}</small><h2>{text(quantityProduct.name)}</h2><strong>{money(quantityProduct.price,quantityProduct.currency)} <small>{t('store.each')}</small></strong></section></div>
+      {quantityProduct && <div className="quantity-sheet-content"><div className="quantity-product"><div>{image(quantityProduct)}</div><section><small>{quantityProduct.brand}</small><h2>{text(quantityProduct.name)}</h2><strong>{t('price.reference_selling')}: {money(quantityProduct.price,quantityProduct.currency)} <small>{t('store.each')}</small></strong></section></div>
         <div className="quantity-selection"><span>{t('store.quantity')}</span><div className="quantity-control"><Button icon={<MinusOutlined />} aria-label={t('store.quantity_minus')} disabled={draftQuantity <= 1} onClick={() => setDraftQuantity(value => value - 1)} /><InputNumber aria-label={t('store.quantity_title')} min={1} max={99} precision={0} controls={false} value={draftQuantity} onChange={value => setDraftQuantity(value ?? 1)} /><Button icon={<PlusOutlined />} aria-label={t('store.quantity_plus')} disabled={draftQuantity >= 99} onClick={() => setDraftQuantity(value => value + 1)} /></div></div>
-        <div className="quantity-subtotal"><span>{t('store.subtotal')}</span><strong>{money(quantityProduct.price * draftQuantity,quantityProduct.currency)}</strong></div>
+        <div className="quantity-subtotal"><span>{t('price.reference_subtotal')}</span><strong>{money(quantityProduct.price * draftQuantity,quantityProduct.currency)}</strong></div>
         <Button type="primary" block aria-label={cart.items[quantityProduct.id] ? t('store.update_cart') : t('store.add_cart')} onClick={() => { change(quantityProduct.id, draftQuantity); setQuantityProduct(undefined); }}>{cart.items[quantityProduct.id] ? t('store.update_cart') : t('store.add_cart')} <ShoppingCartOutlined /></Button></div>}
     </Drawer>
   </div>;

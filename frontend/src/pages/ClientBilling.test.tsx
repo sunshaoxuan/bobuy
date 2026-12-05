@@ -104,6 +104,12 @@ describe('ClientBilling', () => {
     expect(modalConfirmSpy).toHaveBeenCalled();
   });
 
+  it('uses the confirmed ledger amount rather than an order snapshot total', async () => {
+    ledgerMock.mockResolvedValue([{...((await ledgerMock()) as any[])[0],businessId:'SYNTHETIC',totalReceivable:18,amountDueThisTrip:18,billingConfirmedAt:'2026-12-05T01:00:00',billingConfirmedBy:'Buyer'}]);
+    render(<I18nProvider><ClientBilling /></I18nProvider>);
+    expect(await screen.findByText('JPY ¥18')).toBeInTheDocument();expect(screen.getByText(/Buyer · 2026-12-05/)).toBeInTheDocument();expect(screen.queryByText('JPY ¥24')).toBeNull();
+  });
+
   it('allows receipt confirmation after delivery completion', async () => {
     tripsMock.mockResolvedValue([{ id: 2000, deliveryArea: 'Shanghai', deliveryDate: '2026-11-01', status: 'COMPLETED', settlementFrozen: true }]);
     const user = userEvent.setup();
