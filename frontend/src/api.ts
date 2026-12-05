@@ -1070,7 +1070,7 @@ async function patchJson<TResponse, TBody>(url: string, body: TBody, options?: J
     return parseSuccessPayload(response);
 }
 
-async function putJson<TResponse, TBody>(url: string, body: TBody, options?: RequestOptions): Promise<TResponse> {
+async function putJson<TResponse, TBody>(url: string, body: TBody, options?: JsonWriteOptions): Promise<TResponse> {
     const response = await authorizedFetch(url, {
         method: 'PUT',
         body: JSON.stringify(body)
@@ -1080,7 +1080,7 @@ async function putJson<TResponse, TBody>(url: string, body: TBody, options?: Req
             clearAuthSession();
         }
         const errorMessage = await parseErrorMessage(response);
-        message.error(errorMessage);
+        if (options?.notifyOnError !== false) message.error(errorMessage);
         throw new Error(errorMessage);
     }
     return parseSuccessPayload(response);
@@ -1427,9 +1427,9 @@ export const api = {
     saveMailSettings: (settings:MailSettingsEdit) => putJson<MailSettingsView,MailSettingsEdit>('/api/admin/settings/mail',settings),
     testMailSettings: (recipient:string) => postJson<string,{recipient:string}>('/api/admin/settings/mail/test',{recipient}),
     aiSettings: () => fetchJson<AiSettingsView | null>('/api/admin/settings/ai', null),
-    discoverAiModels: (endpoint:string,apiKey:string) => postJson<AiModels,{endpoint:string;apiKey:string}>('/api/admin/settings/ai/models',{endpoint,apiKey}),
-    saveAiSettings: (settings:{revision:number;endpoint:string;model:string;apiKey:string}) => putJson<AiSettingsView,typeof settings>('/api/admin/settings/ai',settings),
-    restoreAiSettings: (revision:number) => postJson<AiSettingsView,{revision:number}>('/api/admin/settings/ai/restore',{revision}),
+    discoverAiModels: (endpoint:string,apiKey:string) => postJson<AiModels,{endpoint:string;apiKey:string}>('/api/admin/settings/ai/models',{endpoint,apiKey},{notifyOnError:false}),
+    saveAiSettings: (settings:{revision:number;endpoint:string;model:string;apiKey:string}) => putJson<AiSettingsView,typeof settings>('/api/admin/settings/ai',settings,{notifyOnError:false}),
+    restoreAiSettings: (revision:number) => postJson<AiSettingsView,{revision:number}>('/api/admin/settings/ai/restore',{revision},{notifyOnError:false}),
     customerTrips: () => fetchJson<Trip[]>('/api/customer/trips', []),
     customerOrders: (tripId: number) => fetchJson<Order[]>(`/api/customer/orders?tripId=${tripId}`, []),
     customerAmendment: (orderId:number) => customerAmendmentRequest(orderId),

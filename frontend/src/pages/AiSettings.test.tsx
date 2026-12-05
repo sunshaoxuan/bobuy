@@ -36,3 +36,9 @@ it('preserves the saved selection when a successful refresh still includes it',a
  await waitFor(()=>expect(mocks.models).toHaveBeenCalled());expect(select).toHaveValue('text-old');
 });
 it('keeps mail-independent load failure retryable',async()=>{mocks.get.mockResolvedValueOnce(null);render(<I18nProvider><AiSettings/></I18nProvider>);fireEvent.click(await screen.findByRole('button',{name:'Retry AI settings'}));await screen.findByLabelText('OpenAI-compatible endpoint');expect(mocks.get).toHaveBeenCalledTimes(2);});
+it('moves only the English restore content and reports restore failures inline',async()=>{
+ mocks.restore.mockRejectedValue(new Error('unavailable'));render(<I18nProvider><AiSettings/></I18nProvider>);
+ const button=await screen.findByRole('button',{name:/Restore deployment baseline/});const content=button.querySelector('.ai-restore-content');
+ expect(content).not.toBeNull();expect(button).not.toHaveClass('ai-restore-content');fireEvent.click(button);
+ await screen.findByText('The deployment baseline could not be restored, so the current settings remain active.');
+});

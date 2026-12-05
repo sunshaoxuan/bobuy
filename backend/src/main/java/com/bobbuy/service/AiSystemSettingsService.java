@@ -62,13 +62,13 @@ public class AiSystemSettingsService {
   client.complete(endpoint,blankToNull(key),edit.model(),"Reply with exactly OK.",32,Duration.ofSeconds(20));
   String encrypted=null,keyId=null;
   if(key!=null&&!key.isBlank()&&!deploymentKey(endpoint).filter(key::equals).isPresent()){if(!cipher.ready())throw new IllegalStateException("AI_SETTINGS_KEY_UNAVAILABLE");encrypted=cipher.encrypt(key,context(endpoint));keyId=cipher.activeId();}
-  long actor=auth.currentUser(authentication).id();if(repository.replace(edit.revision(),endpoint.toString(),edit.model().trim(),encrypted,keyId,actor)!=1)throw new Conflict();
-  return new View(edit.revision()+1,endpoint.toString(),edit.model().trim(),encrypted!=null,cipher.ready(),deploymentKey(endpoint).isPresent(),Instant.now());
+  long actor=auth.currentUser(authentication).id();Instant updatedAt=Instant.now();if(repository.replace(edit.revision(),endpoint.toString(),edit.model().trim(),encrypted,keyId,actor,updatedAt)!=1)throw new Conflict();
+  return new View(edit.revision()+1,endpoint.toString(),edit.model().trim(),encrypted!=null,cipher.ready(),deploymentKey(endpoint).isPresent(),updatedAt);
  }
  @Transactional
  public View restore(long revision,Authentication authentication){AiSystemSettings current=repository.findById(1).orElseThrow(Conflict::new);
   if(current.revision!=revision)throw new Conflict();
-  long actor=auth.currentUser(authentication).id();if(repository.replace(revision,"","",null,null,actor)!=1)throw new Conflict();
+  long actor=auth.currentUser(authentication).id();if(repository.replace(revision,"","",null,null,actor,Instant.now())!=1)throw new Conflict();
   URI endpoint=canonicalDeployment();
   return new View(revision+1,endpoint==null?"":endpoint.toString(),model,false,cipher.ready(),deploymentKey(endpoint).isPresent(),null);
  }

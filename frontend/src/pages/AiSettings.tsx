@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 
 type FormValue={endpoint:string;apiKey:string;model:string};
 export default function AiSettings(){
- const {t}=useI18n();const [form]=Form.useForm<FormValue>();const [saved,setSaved]=useState<AiSettingsView|null>(null);
+ const {locale,t}=useI18n();const [form]=Form.useForm<FormValue>();const [saved,setSaved]=useState<AiSettingsView|null>(null);
  const [models,setModels]=useState<string[]>([]);const [busy,setBusy]=useState<'load'|'models'|'save'|'restore'|null>('load');
  const [loadFailed,setLoadFailed]=useState(false);const [notice,setNotice]=useState<{type:'success'|'error'|'warning';key:string}>();
  const apply=(value:AiSettingsView)=>{setSaved(value);setModels(value.model?[value.model]:[]);form.setFieldsValue({endpoint:value.endpoint,model:value.model,apiKey:''});};
@@ -27,7 +27,7 @@ export default function AiSettings(){
    <Button icon={<SearchOutlined/>} loading={busy==='models'} disabled={!!busy} onClick={()=>void discover()}>{t('ai.discover')}</Button>
    <Form.Item name="model" label={t('ai.primary_model')} rules={[{required:true,message:t('ai.select_model')}]}><Select aria-label={t('ai.primary_model')} disabled={!models.length||!!busy} options={models.map(value=>({value,label:value}))} placeholder={t(models.length?'ai.select_model':'ai.discover_first')}/></Form.Item>
    <p className="mail-small">{t('ai.scope')}</p><footer className="mail-form-actions"><Button type="primary" htmlType="submit" icon={<SaveOutlined/>} loading={busy==='save'} disabled={!!busy||!models.length}>{t('ai.save')}</Button>
-    <Button icon={<ReloadOutlined/>} disabled={!!busy} onClick={()=>void load()}>{t('mail.reload')}</Button><Button icon={<UndoOutlined/>} loading={busy==='restore'} disabled={!!busy} onClick={()=>void restore()}>{t('ai.restore')}</Button></footer>
+    <Button icon={<ReloadOutlined/>} disabled={!!busy} onClick={()=>void load()}>{t('mail.reload')}</Button><Button loading={busy==='restore'} disabled={!!busy} onClick={()=>void restore()}><span className={locale==='en-US'?'ai-restore-content':undefined}><UndoOutlined/><span>{t('ai.restore')}</span></span></Button></footer>
   </Form>}
  </section>;
 }
