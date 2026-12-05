@@ -79,7 +79,7 @@ export default function TextPurchaseRequest({merchantId,enabled,onQuantityChange
    </Space>
   </div>
   {lines.map(line=><article className="request-line" key={line.id}>
-   <div>
+   <div className="request-line-details">
     <Tag>{t(line.productId?'purchase.matched':line.candidates?.length?'purchase.choose_match':line.temporary?'purchase.temporary':'purchase.unmatched')}</Tag>
     <strong>{line.productId?localizedContent(line.productName,locale)||t('purchase.unnamed'):line.requestedName}</strong>
     <p>{t('purchase.original')}: {line.originalRequest}</p>
@@ -87,11 +87,13 @@ export default function TextPurchaseRequest({merchantId,enabled,onQuantityChange
     {!line.quantityConfirmed&&<small>{t('purchase.quantity_uncertain')}</small>}
     {line.productId&&<p>{[line.itemNumber,localizedContent(line.productSpecification??{},locale)].filter(Boolean).join(' · ')}</p>}
    </div>
-   <InputNumber min={1} max={99} precision={0} value={line.quantity} aria-label={t('purchase.quantity')} onChange={value=>{if (cart&&value!==null&&value!==line.quantity) void run(()=>liveCartApi.change(cart.id,line.id,value,cart.version));}}/>
-   <div className="request-actions">
-    <Button onClick={()=>setEditing(line.id)}>{t(line.productId?'purchase.replace':'purchase.link')}</Button>
-    {line.productId&&cart&&<Button onClick={()=>void run(()=>liveCartApi.unlink(cart.id,line.id,cart.version))}>{t('purchase.unlink')}</Button>}
-    {line.candidates?.map(candidate=><Button key={candidate.productId} onClick={()=>cart&&void run(()=>liveCartApi.link(cart.id,line.id,candidate.productId,cart.version))}>{localizedContent(candidate.name,locale)||t('purchase.unnamed')}{candidate.itemNumber?` · ${candidate.itemNumber}`:''}</Button>)}
+   <div className="request-line-controls">
+    <InputNumber min={1} max={99} precision={0} value={line.quantity} aria-label={t('purchase.quantity')} onChange={value=>{if (cart&&value!==null&&value!==line.quantity) void run(()=>liveCartApi.change(cart.id,line.id,value,cart.version));}}/>
+    <div className="request-actions">
+     <Button onClick={()=>setEditing(line.id)}>{t(line.productId?'purchase.replace':'purchase.link')}</Button>
+     {line.productId&&cart&&<Button onClick={()=>void run(()=>liveCartApi.unlink(cart.id,line.id,cart.version))}>{t('purchase.unlink')}</Button>}
+     {line.candidates?.map(candidate=><Button key={candidate.productId} onClick={()=>cart&&void run(()=>liveCartApi.link(cart.id,line.id,candidate.productId,cart.version))}>{localizedContent(candidate.name,locale)||t('purchase.unnamed')}{candidate.itemNumber?` · ${candidate.itemNumber}`:''}</Button>)}
+    </div>
    </div>
    {editing===line.id&&merchantId&&<PurchaseProductPicker merchantId={merchantId} onChoose={id=>cart&&void run(()=>liveCartApi.link(cart.id,line.id,id,cart.version))} onCancel={()=>setEditing(undefined)}/>}
   </article>)}
