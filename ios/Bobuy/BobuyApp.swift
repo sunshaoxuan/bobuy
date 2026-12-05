@@ -11,6 +11,7 @@ struct BobuyApp: App {
 private struct BobuyScreen: View {
     @StateObject private var browser = Browser()
     @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var systemLocale
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,6 +56,7 @@ private struct BobuyScreen: View {
             .padding(.horizontal, 8)
             .background(.bar)
         }
+        .environment(\.locale, browser.siteLanguage?.locale ?? systemLocale)
         .tint(Color(red: 217.0 / 255, green: 54.0 / 255, blue: 48.0 / 255))
         .confirmationDialog("externalTitle", isPresented: Binding(
             get: { browser.external != nil },
@@ -102,6 +104,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     @Published private(set) var failure: Failure?
     @Published private(set) var location: URL?
     @Published var external: URL?
+    @Published private(set) var siteLanguage: SiteLanguage?
     let webView: WKWebView
     private var observations: [NSKeyValueObservation] = []
     private var target = SitePolicy.products
@@ -124,8 +127,17 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
             configuration.websiteDataStore = .nonPersistent()
         }
         #endif
+        let localeHandler = SiteLanguageHandler()
+        configuration.userContentController.add(localeHandler, name: SiteLanguageHandler.name)
+        configuration.userContentController.addUserScript(.init(source: SiteLanguageHandler.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
+        localeHandler.receive = { [weak self] language in self?.updateLanguage(language) }
+        #if DEBUG
+        if !fixtures { restoreLanguage() }
+        #else
+        restoreLanguage()
+        #endif
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
@@ -274,6 +286,21 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         activeNavigation = nil
         loading = false
         self.failure = failure
+    }
+
+    private static let languagePreference = "bobuy.lastSiteLanguage"
+
+    private func restoreLanguage() {
+        siteLanguage = UserDefaults.standard.string(forKey: Self.languagePreference).flatMap(SiteLanguage.init(rawValue:))
+    }
+
+    private func updateLanguage(_ language: SiteLanguage) {
+        guard siteLanguage != language else { return }
+        siteLanguage = language
+        #if DEBUG
+        if fixtures { return }
+        #endif
+        UserDefaults.standard.set(language.rawValue, forKey: Self.languagePreference)
     }
 
     private func updateNavigation() {
