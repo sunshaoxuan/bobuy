@@ -29,10 +29,13 @@ private struct BobuyScreen: View {
                         Text(failure.title).font(.headline)
                             .multilineTextAlignment(.center)
                             .accessibilityIdentifier("load-error")
-                        Button("retry", action: browser.retry)
-                            .buttonStyle(.borderedProminent)
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("retry")
+                        Button(action: browser.retry) {
+                            Text("retry")
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("retry")
                     }
                     .padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -58,10 +61,10 @@ private struct BobuyScreen: View {
         }
         .environment(\.locale, browser.siteLanguage?.locale ?? systemLocale)
         .tint(Color(red: 217.0 / 255, green: 54.0 / 255, blue: 48.0 / 255))
-        .confirmationDialog("externalTitle", isPresented: Binding(
+        .alert("externalTitle", isPresented: Binding(
             get: { browser.external != nil },
             set: { if !$0 { browser.external = nil } }
-        ), titleVisibility: .visible, presenting: browser.external) { url in
+        ), presenting: browser.external) { url in
             Button("externalOpen") { openURL(url); browser.external = nil }
             Button("cancel", role: .cancel) { browser.external = nil }
         } message: { url in
@@ -73,6 +76,7 @@ private struct BobuyScreen: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier(id)

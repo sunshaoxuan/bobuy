@@ -16,7 +16,9 @@ final class WebContainerTests: XCTestCase {
 
         app.webViews.links["Fixture external link"].tap()
         XCTAssertTrue(app.buttons["Open in browser"].waitForExistence(timeout: 5))
-        app.buttons["Cancel"].tap()
+        let cancel = app.alerts.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
 
         app.buttons["account"].tap()
         XCTAssertTrue(app.webViews.staticTexts["Fixture account"].waitForExistence(timeout: 10))
@@ -36,7 +38,7 @@ final class WebContainerTests: XCTestCase {
             let controls = ["back", "products", "account", "share", "retry"].map { app.buttons[$0] }
             for control in controls {
                 XCTAssertTrue(control.exists, "\(language) \(control.identifier)")
-                XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+                XCTAssertGreaterThanOrEqual(control.frame.height, 44, "\(language) \(control.identifier)")
                 XCTAssertGreaterThanOrEqual(control.frame.width, 44)
                 XCTAssertTrue(viewport.contains(control.frame))
             }
