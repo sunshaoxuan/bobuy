@@ -48,4 +48,10 @@ The server's `bobuy-offer-markers.timer` runs daily at 01:00 Asia/Tokyo. Its tra
 
 The shared resolver supplies regular/effective prices, adjustment identity and the next boundary. Quotes retain their accepted SHA256 price fingerprint. Checkout locks sorted products and prices them at one server timestamp; stale/expired acceptance requires a fresh review. Idempotent retries return the original order. Saved order amounts, currency/unit, document identity and pricing timestamp remain unchanged by later price changes.
 
+## Customer price meaning
+
+Customer product details, quantity sheets, ordinary/shared carts and order history describe the reviewed website quote and its calculated subtotal or total as a **reference** amount. In Simplified Chinese these labels are exactly `参考售价` and `常规售价`; a regular amount identical to the displayed reference selling amount is not repeated. The existing card quote precedence remains unchanged: an available website quote still wins over a selected source reference quote.
+
+`OrderHeader.totalAmount` records the ordered amount and can be updated by authorized order amendments. Customer order and support surfaces label that amount as a reference total throughout the order lifecycle. The existing billing page presents the customer ledger's `amountDueThisTrip`, using the ledger's `totalReceivable` for older responses. The BILLING command records confirmation metadata.
+
 V35 removes old mapped columns, requiring compatible Java services to switch together. This business-data conversion uses a verified stopped-writer backup and isolated restore/migration checks. Before reopening, a failed upgrade can restore that verified snapshot and the matching old applications. After actual or uncertain reopening, database restoration is forbidden; use forward recovery. Protected services and object-storage settings remain unchanged.

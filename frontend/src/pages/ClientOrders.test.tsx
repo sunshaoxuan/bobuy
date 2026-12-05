@@ -14,6 +14,10 @@ const row:Order={id:9,businessId:'SYNTHETIC',customerId:2,tripId:7,status:'NEW',
 beforeEach(()=>{localStorage.clear();localStorage.setItem('bobbuy_locale','en-US');vi.clearAllMocks();mocks.user={id:2};mocks.token='session-a';mocks.trips.mockResolvedValue([{id:7,agentId:3,deliveryArea:'Synthetic',deliveryDate:'2026-11-12'}]);mocks.orders.mockResolvedValue([row]);mocks.view.mockResolvedValue(view);mocks.save.mockResolvedValue(view);});
 function page(){return <I18nProvider><MemoryRouter><ClientOrders/></MemoryRouter></I18nProvider>;}
 describe('wired own-order journey',()=>{
+  it('keeps a billing-confirmed order snapshot labeled as a reference total',async()=>{
+    mocks.orders.mockResolvedValue([{...row,totalAmount:24,status:'DELIVERED',paymentStatus:'PAID',billingConfirmedAt:'2026-12-05T01:00:00'}]);
+    render(page());expect(await screen.findByText('Reference total: JPY ¥24')).toBeInTheDocument();expect(screen.queryByText(/Final total/i)).toBeNull();
+  });
   it.each<Locale>(['en-US','zh-CN','zh-TW','ja-JP'])('opens and saves through customer API, then reads fresh state before success (%s)',async locale=>{
     localStorage.setItem('bobbuy_locale',locale);render(page());fireEvent.click(await screen.findByText(translate(locale,'amendment.edit')));
     const input=await screen.findByLabelText(translate(locale,'amendment.quantity')+' '+productId);fireEvent.change(input,{target:{value:'3'}});
