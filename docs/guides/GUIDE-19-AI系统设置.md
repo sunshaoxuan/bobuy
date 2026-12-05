@@ -10,9 +10,11 @@ Core 与 AI 服务必须同时只读挂载同一份 **AI 专用** properties key
 ai_20261205=<32-byte AES key encoded as Base64>
 ```
 
+供应时在受限制的管理机生成 32 字节随机值（例如 `openssl rand -base64 32`），写入 `/etc/bobuy-secrets/ai-keyring.properties`，文件权限设为仅 root 可读。该文件是解密数据库中管理员密钥的根密钥：必须在现有受控、加密的秘密备份中保留稳定副本，并在 Core 与 AI 服务的每个副本上挂载相同内容。不得随发布重新生成或仅保存在容器文件系统中；轮换时先保留旧 key id，完成重加密后才能移除。
+
 设置 `BOBBUY_AI_SETTINGS_KEYRING_FILE=/run/bobuy-ai/keyring.properties` 与 `BOBBUY_AI_SETTINGS_ACTIVE_KEY_ID=ai_20261205`。页面仅接受写入密钥；读取 API 只返回是否已保存，不返回、记录或回显明文。端点不需要认证时留空即可；切换端点不会复制旧端点密钥。
 
-既有 `BOBBUY_AI_LLM_CODEX_BRIDGE_*` 部署值继续作为基线，并且其明文或既有加密环境凭据只会用于与部署基线**完全相同的规范化端点**。静态值无效或缺失不会阻止服务启动。恢复基线和保存设置都要先验证实时模型与短探测；失败时当前配置保持有效。
+既有 `BOBBUY_AI_LLM_CODEX_BRIDGE_*` 部署值继续作为基线，并且其明文或既有加密环境凭据只会用于与部署基线**完全相同的规范化端点**。静态值无效或缺失不会阻止服务启动。保存设置要先验证实时模型与短探测；失败时当前配置保持有效。「恢复基线」只清除数据库覆盖并递增 revision，不连接旧端点；之后完全回到部署前已有的静态 provider、路由、模型、限制与自托管端点行为。
 
 ## 网络与并发约束
 

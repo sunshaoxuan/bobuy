@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
 
 class LlmGatewayTest {
 
@@ -28,6 +29,26 @@ class LlmGatewayTest {
     if (bridgeServer != null) {
       bridgeServer.stop(0);
     }
+  }
+
+  @Test
+  void textRoutingUsesBaselineThenOverrideThenRestoredBaseline() throws Exception {
+    bridgeServer=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+    bridgeServer.createContext("/v1/models",exchange->writeJson(exchange,200,"{\"data\":[]}"));
+    bridgeServer.createContext("/v1/chat/completions",exchange->writeJson(exchange,200,"{\"choices\":[{\"message\":{\"content\":\"baseline\"}}]}"));
+    bridgeServer.start();
+    var gateway=new LlmGateway(new ObjectMapper(),"","fixture","codex-bridge","",1,"http://127.0.0.1:"+bridgeServer.getAddress().getPort()+"/v1","fixture","synthetic-test-key",5,"","","","",200000,"",1,"","","");
+    gateway.initializeMainProvider();
+    var settings=mock(AiSystemSettingsService.class);
+    when(settings.completeOverride(anyString())).thenReturn(
+        new AiSystemSettingsService.Attempt(false,Optional.empty()),
+        new AiSystemSettingsService.Attempt(true,Optional.of("override")),
+        new AiSystemSettingsService.Attempt(false,Optional.empty()));
+    gateway.setAiSystemSettings(settings);
+    assertThat(gateway.generate("one",null,null)).contains("baseline");
+    assertThat(gateway.generate("two",null,null)).contains("override");
+    assertThat(gateway.generate("three",null,null)).contains("baseline");
+    verify(settings,times(3)).completeOverride(anyString());
   }
 
   @Test

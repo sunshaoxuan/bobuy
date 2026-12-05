@@ -19,5 +19,5 @@ public class AiSystemSettingsController {
  public record Restore(@Min(0) long revision){}
  @PostMapping("/restore") public ApiResponse<AiSystemSettingsService.View> restore(@Valid @RequestBody Restore request,Authentication authentication){return ApiResponse.success(service.restore(request.revision(),authentication));}
  @ExceptionHandler(AiSystemSettingsService.Conflict.class) ResponseEntity<ApiError> conflict(){return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("CONFLICT","AI_SETTINGS_CONFLICT"));}
- @ExceptionHandler({OpenAiCompatibleClient.Failure.class,IllegalStateException.class}) ResponseEntity<ApiError> safe(RuntimeException error){String code=error instanceof OpenAiCompatibleClient.Failure failure?failure.code:error.getMessage();return ResponseEntity.badRequest().body(new ApiError("INVALID_REQUEST",code));}
+ @ExceptionHandler({OpenAiCompatibleClient.Failure.class,IllegalStateException.class}) ResponseEntity<ApiError> safe(RuntimeException error){String code=error instanceof OpenAiCompatibleClient.Failure failure?failure.code:"AI_SETTINGS_UNAVAILABLE";return ResponseEntity.badRequest().body(new ApiError("INVALID_REQUEST",code));}
 }

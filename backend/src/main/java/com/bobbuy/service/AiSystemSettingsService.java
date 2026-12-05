@@ -10,12 +10,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.validation.constraints.*;
 
 @Service
 public class AiSystemSettingsService {
- public record Runtime(URI endpoint,String model,Optional<String> apiKey,long revision,boolean saved){}
+ public record Runtime(URI endpoint,String model,Optional<String> apiKey,long revision,boolean saved){
+  @Override public String toString(){return "Runtime[endpoint="+endpoint+", model="+model+", apiKey=REDACTED, revision="+revision+", saved="+saved+"]";}
+ }
+ public record Attempt(boolean configured,Optional<String> content){}
  public record View(long revision,String endpoint,String model,boolean apiKeyStored,boolean secretKeyReady,boolean deploymentCredentialAvailable,Instant updatedAt){}
- public record Candidate(long revision,String endpoint,String model,String apiKey) { @Override public String toString(){return "AiCandidate[REDACTED]";} }
+ public record Candidate(@Min(0) long revision,@NotBlank @Size(max=2048) String endpoint,
+  @NotBlank @Size(max=255) String model,@Size(max=4096) String apiKey) { @Override public String toString(){return "AiCandidate[REDACTED]";} }
  public record Models(String endpoint,List<String> models){}
  public static final class Conflict extends RuntimeException{}
  private final AiSystemSettingsRepository repository;private final AiSettingsSecretCipher cipher;private final OpenAiCompatibleClient client;private final AuthService auth;
@@ -35,17 +40,22 @@ public class AiSystemSettingsService {
   URI endpoint=canonicalDeployment();return new Runtime(endpoint,model,deploymentKey(endpoint),saved==null?0:saved.revision,false);
  }
  public boolean configured(){try{Runtime value=runtime();return value.endpoint()!=null&&!value.model().isBlank();}catch(RuntimeException ignored){return false;}}
- public Optional<String> complete(String prompt){Runtime value=runtime();if(value.endpoint()==null||value.model().isBlank())return Optional.empty();
-  try{return Optional.of(client.complete(value.endpoint(),value.apiKey().orElse(null),value.model(),prompt,4096,normalTimeout).content());}
-  catch(OpenAiCompatibleClient.Failure failure){return Optional.empty();}}
+ public Attempt completeOverride(String prompt){AiSystemSettings saved=repository.findById(1).orElse(null);
+  if(!hasOverride(saved))return new Attempt(false,Optional.empty());
+  Runtime value;
+  try{value=runtime(saved);}catch(RuntimeException error){return new Attempt(true,Optional.empty());}
+  try{return new Attempt(true,Optional.of(client.complete(value.endpoint(),value.apiKey().orElse(null),value.model(),prompt,4096,normalTimeout).content()));}
+  catch(OpenAiCompatibleClient.Failure failure){return new Attempt(true,Optional.empty());}}
+ public Optional<String> complete(String prompt){return completeOverride(prompt).content();}
  public View view(){AiSystemSettings saved=repository.findById(1).orElseGet(AiSystemSettings::new);Runtime active;
-  try{active=saved.revision>0?runtime(saved):new Runtime(canonicalDeployment(),model,deploymentKey(canonicalDeployment()),saved.revision,false);}catch(RuntimeException error){active=new Runtime(null,"",Optional.empty(),saved.revision,false);}
-  return new View(saved.revision,active.endpoint()==null?"":active.endpoint().toString(),active.model(),saved.encryptedApiKey!=null,cipher.ready(),deploymentKey(active.endpoint()).isPresent(),saved.updatedAt);
+  try{URI deployed=canonicalDeployment();active=hasOverride(saved)?runtime(saved):new Runtime(deployed,model,deploymentKey(deployed),saved.revision,false);}catch(RuntimeException error){active=new Runtime(null,"",Optional.empty(),saved.revision,false);}
+  return new View(saved.revision,active.endpoint()==null?"":active.endpoint().toString(),active.model(),saved.encryptedApiKey!=null,cipher.ready(),deploymentKey(active.endpoint()).isPresent(),hasOverride(saved)?saved.updatedAt:null);
  }
  public Models discover(String endpoint,String submittedKey){URI target=client.canonical(endpoint);AiSystemSettings current=repository.findById(1).orElse(null);String key=credentialForCandidate(target,submittedKey,current);
   return new Models(target.toString(),client.models(target,blankToNull(key),Duration.ofSeconds(15)).stream().map(OpenAiCompatibleClient.Model::id).toList());}
  @Transactional
  public View save(Candidate edit,Authentication authentication){AiSystemSettings current=repository.findById(1).orElseThrow(Conflict::new);URI endpoint=client.canonical(edit.endpoint());
+  if(current.revision!=edit.revision())throw new Conflict();
   if(edit.model()==null||edit.model().isBlank()||edit.model().length()>255||hasCrlf(edit.model()))throw new OpenAiCompatibleClient.Failure("AI_MODEL_INVALID");
   String key=credentialForCandidate(endpoint,edit.apiKey(),current);List<String> models=client.models(endpoint,blankToNull(key),Duration.ofSeconds(15)).stream().map(OpenAiCompatibleClient.Model::id).toList();
   if(!models.contains(edit.model()))throw new OpenAiCompatibleClient.Failure("AI_MODEL_UNAVAILABLE");
@@ -56,16 +66,17 @@ public class AiSystemSettingsService {
   return new View(edit.revision()+1,endpoint.toString(),edit.model().trim(),encrypted!=null,cipher.ready(),deploymentKey(endpoint).isPresent(),Instant.now());
  }
  @Transactional
- public View restore(long revision,Authentication authentication){AiSystemSettings current=repository.findById(1).orElseThrow(Conflict::new);URI endpoint=canonicalDeployment();
-  if(endpoint==null||model==null||model.isBlank())throw new OpenAiCompatibleClient.Failure("AI_BASELINE_UNAVAILABLE");
-  String key=deploymentKey(endpoint).orElse(null);client.models(endpoint,key,Duration.ofSeconds(15));client.complete(endpoint,key,model,"Reply with exactly OK.",32,Duration.ofSeconds(20));
-  long actor=auth.currentUser(authentication).id();if(repository.replace(revision,endpoint.toString(),model,null,null,actor)!=1)throw new Conflict();
-  return new View(revision+1,endpoint.toString(),model,false,cipher.ready(),deploymentKey(endpoint).isPresent(),Instant.now());
+ public View restore(long revision,Authentication authentication){AiSystemSettings current=repository.findById(1).orElseThrow(Conflict::new);
+  if(current.revision!=revision)throw new Conflict();
+  long actor=auth.currentUser(authentication).id();if(repository.replace(revision,"","",null,null,actor)!=1)throw new Conflict();
+  URI endpoint=canonicalDeployment();
+  return new View(revision+1,endpoint==null?"":endpoint.toString(),model,false,cipher.ready(),deploymentKey(endpoint).isPresent(),null);
  }
  private Runtime runtime(AiSystemSettings saved){URI endpoint=client.canonical(saved.endpoint);Optional<String> key;
   if(saved.encryptedApiKey!=null)key=Optional.of(cipher.decrypt(saved.encryptedApiKey,saved.keyId,context(endpoint)));else key=deploymentKey(endpoint);
   return new Runtime(endpoint,saved.model,key,saved.revision,true);
  }
+ private static boolean hasOverride(AiSystemSettings saved){return saved!=null&&saved.revision>0&&saved.endpoint!=null&&!saved.endpoint.isBlank()&&saved.model!=null&&!saved.model.isBlank();}
  private String credentialForCandidate(URI endpoint,String submitted,AiSystemSettings current){
   if(submitted!=null&&!submitted.isEmpty()){if(submitted.length()>4096||hasCrlf(submitted))throw new OpenAiCompatibleClient.Failure("AI_CREDENTIAL_INVALID");return submitted;}
   if(current!=null&&current.revision>0&&endpoint.toString().equals(current.endpoint)&&current.encryptedApiKey!=null)return cipher.decrypt(current.encryptedApiKey,current.keyId,context(endpoint));

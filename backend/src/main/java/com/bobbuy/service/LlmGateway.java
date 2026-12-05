@@ -185,12 +185,13 @@ public class LlmGateway {
                 "type","object","required",List.of("name","quantity"),"properties",Map.of(
                 "name",Map.of("type","string"),"quantity",Map.of("type","number"),"note",Map.of("type","string")))));
         Optional<String> generated;
-        if (aiSystemSettings != null) {
-            generated = aiSystemSettings.complete(prompt);
+        AiSystemSettingsService.Attempt override = aiSystemSettings == null ? null : aiSystemSettings.completeOverride(prompt);
+        if (override != null && override.configured()) {
+            generated = override.content();
         } else if (bridgeRouter != null && bridgeRouter.enabled() && "codex-bridge".equals(resolveActiveMainProvider())) {
             generated = bridgeRouter.route(BridgeRoutingProperties.Task.BATCH_TEXT, prompt, List.of(), itemSchema::validates)
                     .map(CodexBridgeRouter.Result::content);
-        } else generated = generate(prompt, mainModel, null);
+        } else generated = generateStatic(prompt, mainModel, null);
         return generated.map(response -> {
             try {
                 List<Map<String, Object>> parsed = objectMapper.readValue(response, new TypeReference<>() {});
@@ -221,8 +222,17 @@ public class LlmGateway {
 
         // System settings govern ordinary text only. Vision/OCR and specialist routes stay independent.
         if (!isVision && aiSystemSettings != null) {
-            return aiSystemSettings.complete(prompt);
+            AiSystemSettingsService.Attempt override = aiSystemSettings.completeOverride(prompt);
+            if (override.configured()) {
+                return override.content();
+            }
         }
+
+        return generateStatic(prompt, targetModel, base64Images);
+    }
+
+    private Optional<String> generateStatic(String prompt, String targetModel, List<String> base64Images) {
+        boolean isVision = (base64Images != null && !base64Images.isEmpty()) || (targetModel != null && targetModel.contains("llava"));
 
         if (bridgeRouter != null && bridgeRouter.enabled() && "codex-bridge".equals(resolveActiveMainProvider())) {
             var task = isVision ? BridgeRoutingProperties.Task.VISION_EXTRACTION : BridgeRoutingProperties.Task.TEXT_ANALYSIS;
