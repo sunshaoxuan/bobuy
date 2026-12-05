@@ -43,6 +43,7 @@ public class StorefrontService {
     private boolean requireProtectedDelivery;
     @org.springframework.beans.factory.annotation.Value("${bobbuy.auth-abuse.enabled:false}")
     private boolean registrationAbuseEnabled;
+    @org.springframework.beans.factory.annotation.Autowired private RegionalShelfService regions;
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entities;
 
     public StorefrontService(UserRepository users, TripRepository trips, ProductRepository products,
@@ -74,7 +75,8 @@ public class StorefrontService {
     /** Same sale policy, bounded requested identities; no new sale eligibility. */
     public List<PublicProduct> publicProducts(List<String> ids) {
         if(ids!=null&&(ids.isEmpty()||ids.size()>24||ids.stream().anyMatch(id->id==null||id.isBlank()||id.length()>255)||new HashSet<>(ids).size()!=ids.size()))throw new ApiException(ErrorCode.INVALID_REQUEST,"Invalid sale product IDs");
-        return products.findAll().stream().sorted(Comparator.comparing(Product::getId))
+        java.util.function.Predicate<String> regionalVisibility=regions==null?id->true:regions.visibleProducts();
+        return products.findAll().stream().filter(p->regionalVisibility.test(p.getId())).sorted(Comparator.comparing(Product::getId))
             .filter(p->ids==null||ids.contains(p.getId()))
             .filter(p->p.getVisibilityStatus()==ProductVisibility.PUBLIC)
             .flatMap(p->sales.quote(p).stream().map(q->new PublicProduct(p.getId(),p.getMerchantId(),p.getName(),ids==null?p.getDescription():Map.of(),p.getBrand(),q.amount().doubleValue(),
@@ -210,6 +212,9 @@ public class StorefrontService {
                 .filter(p -> p.getVisibilityStatus() == ProductVisibility.PUBLIC)
                 .filter(p -> trip.getAgentId().equals(p.getMerchantId()))
                 .orElseThrow(() -> invalid("商品已下架，请刷新购物车"));
+            if (regions != null && !regions.checkoutAllowed(productId, trip.getId(), user.getDefaultAddress().getAreaCode())) {
+                throw invalid("checkout.region_unavailable");
+            }
             lockedProducts.put(productId,product);
         }
         // Wait for all sorted product locks before choosing the common pricing

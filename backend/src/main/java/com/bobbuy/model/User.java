@@ -171,6 +171,10 @@ public class User {
     private String city;
     private String addressLine;
     private String postalCode;
+    private String areaCode;
+
+    public String getAreaCode() { return areaCode; }
+    public void setAreaCode(String areaCode) { this.areaCode = areaCode; }
     private Double latitude;
     private Double longitude;
 

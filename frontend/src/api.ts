@@ -1,3 +1,4 @@
+import {applyRegionHeaders} from './storefrontRegion';
 import { message } from 'antd';
 import { retryRead, ReadRequestError, isTransientReadStatus } from './readRecovery';
 import { prepareCatalogImageUpload, prepareImageUpload } from './imageUpload';
@@ -883,12 +884,12 @@ export async function authorizedFetch(url: string, init?: RequestInit, options?:
     const response = await fetch(url, {
         ...init,
         credentials: 'same-origin',
-        headers: createRequestHeaders(
+        headers: applyRegionHeaders(url, createRequestHeaders(
             init?.headers,
             requestOptions.withJsonContentType,
             requestOptions.includeAccessToken !== false,
             requestOptions.includeCsrfToken === true
-        )
+        ))
     });
     if (response.status === 401 && requestOptions.retryOnUnauthorized !== false && !isAuthEndpoint(url)) {
         const refreshedSession = await refreshAuthSession();
@@ -1771,7 +1772,7 @@ export const storefrontApi = {
         postJson<{ orderId: number; total: number;currency:string; status: string; emailVerified: boolean; merchantApproved: boolean }, typeof payload>('/api/checkout', payload)
 };
 
-export type SelfAddress = {contactName?:string|null;phone?:string|null;countryRegion?:string|null;city?:string|null;addressLine?:string|null;postalCode?:string|null;latitude?:number|null;longitude?:number|null};
+export type SelfAddress = {areaCode?:string|null;contactName?:string|null;phone?:string|null;countryRegion?:string|null;city?:string|null;addressLine?:string|null;postalCode?:string|null;latitude?:number|null;longitude?:number|null};
 export type SelfSocialInput = {platform:string;handle:string;displayName?:string|null};
 export type SelfProfile = {id:number;username:string;name:string;email:string;emailVerified:boolean;phone?:string|null;defaultAddress?:SelfAddress|null;socialAccounts:Array<SelfSocialInput & {verified:boolean}>};
 export type SelfProfilePatch = {name?:string;email?:string;phone?:string|null;defaultAddress?:SelfAddress|null;socialAccounts?:SelfSocialInput[]};
@@ -1801,3 +1802,16 @@ function buildChatCursorQuery(params?: { beforeId?: number; limit?: number }, ha
     }
     return `${hasExistingQuery ? '&' : '?'}${search.toString()}`;
 }
+
+
+export type ProductRegionConfig = {supplierId: string | null; shippingOverride: string[] | null; tripIds: number[]; purchasePointAreas: string[]};
+export type TripRegionConfig = {shelfAreas: string[]; destinationAreas: string[]};
+const regionConfigPath = '/api/merchant/regional-shelves/';
+export const regionalShelfApi = {
+    product: (id: string) => storeGet<ProductRegionConfig>(regionConfigPath + 'products/' + encodeURIComponent(id)),
+    saveProduct: (id: string, config: ProductRegionConfig) => putJson<ProductRegionConfig, ProductRegionConfig>(regionConfigPath + 'products/' + encodeURIComponent(id), config),
+    supplier: (id: string) => storeGet<string[]>(regionConfigPath + 'suppliers/' + encodeURIComponent(id)),
+    saveSupplier: (id: string, areas: string[]) => putJson<string[], string[]>(regionConfigPath + 'suppliers/' + encodeURIComponent(id), areas),
+    trip: (id: number) => storeGet<TripRegionConfig>(regionConfigPath + 'trips/' + id),
+    saveTrip: (id: number, config: TripRegionConfig) => putJson<TripRegionConfig, TripRegionConfig>(regionConfigPath + 'trips/' + id, config)
+};
