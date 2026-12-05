@@ -15,8 +15,7 @@ private struct BobuyScreen: View {
     var body: some View {
         ShellContent(browser: browser, region: browser.region)
             .onChange(of: scenePhase, initial: true) { _, phase in
-                if phase == .active { browser.region.setForeground(true) }
-                if phase == .background { browser.region.setForeground(false) }
+                browser.region.setForeground(phase == .active)
             }
     }
 }

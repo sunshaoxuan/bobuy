@@ -50,7 +50,10 @@ final class DeviceRegionTests: XCTestCase {
     }
 
     func testFirstPartyBridgeWaitsForSetterAndClearsRegionalViews() async throws {
-        let view = WKWebView()
+        let configuration = WKWebViewConfiguration()
+        let bridge = RegionPageBridge()
+        bridge.install(in: configuration.userContentController)
+        let view = WKWebView(frame: .zero, configuration: configuration)
         let delegate = PageLoadObserver()
         view.navigationDelegate = delegate
         view.loadHTMLString(Self.shelf, baseURL: SitePolicy.products)
@@ -87,7 +90,17 @@ final class DeviceRegionTests: XCTestCase {
         _ = try await send(DeviceRegion(areaCode: "JP", observedAt: now.addingTimeInterval(-600)))
         let expired = try await visible()
         XCTAssertEqual(expired, [])
-        _ = try await send(DeviceRegion(areaCode: "JP", observedAt: Date()))
+        let fresh = DeviceRegion(areaCode: "JP", observedAt: Date())
+        _ = try await send(fresh)
+        _ = try await view.evaluateJavaScript("dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}))")
+        let hidden = try await visible()
+        XCTAssertEqual(hidden, [])
+
+        let restored = XCTestExpectation(description: "Cached first-party page requests refreshed region")
+        bridge.pageReady = { restored.fulfill() }
+        _ = try await view.evaluateJavaScript("dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")
+        await fulfillment(of: [restored], timeout: 5)
+        _ = try await send(fresh)
         let activeAgain = try await visible()
         XCTAssertEqual(activeAgain, jpVisible)
     }
@@ -96,7 +109,8 @@ final class DeviceRegionTests: XCTestCase {
         let view = WKWebView()
         let delegate = PageLoadObserver()
         view.navigationDelegate = delegate
-        view.loadHTMLString(Self.shelf, baseURL: URL(string: "https://example.test/products"))
+        // About:blank is a locally loaded document and has no first-party origin.
+        view.loadHTMLString(Self.shelf, baseURL: nil)
         await fulfillment(of: [delegate.finished], timeout: 10)
 
         let output = try await view.callAsyncJavaScript(RegionPageBridge.deliveryScript,
