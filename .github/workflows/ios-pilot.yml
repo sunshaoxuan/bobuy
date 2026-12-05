@@ -1,0 +1,72 @@
+name: iOS pilot
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ios/**
+      - .github/workflows/ios-pilot.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-pilot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: iPhone SE simulator
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          echo "Build number: $GITHUB_RUN_NUMBER"
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Build and run XCTest
+        working-directory: ios
+        run: |
+          xcodebuild test -project Bobuy.xcodeproj -scheme Bobuy \
+            -destination 'platform=iOS Simulator,name=iPhone SE (3rd generation),OS=26.2' \
+            -parallel-testing-enabled NO -derivedDataPath DerivedData \
+            -skip-testing:BobuyUITests/LiveCatalogEvidenceTests \
+            -resultBundlePath Bobuy.xcresult CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - name: Capture public product catalog and detail
+        if: ${{ !cancelled() }}
+        id: live-catalog
+        continue-on-error: true
+        working-directory: ios
+        run: |
+          xcodebuild test-without-building -project Bobuy.xcodeproj -scheme Bobuy \
+            -destination 'platform=iOS Simulator,name=iPhone SE (3rd generation),OS=26.2' \
+            -parallel-testing-enabled NO -derivedDataPath DerivedData \
+            -only-testing:BobuyUITests/LiveCatalogEvidenceTests \
+            -resultBundlePath PublicCatalog.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Export screenshots and geometry attachments
+        if: always()
+        working-directory: ios
+        run: |
+          for result in Bobuy PublicCatalog; do
+            if [[ -d "$result.xcresult" ]]; then
+              mkdir -p "evidence/$result"
+              xcrun xcresulttool export attachments --path "$result.xcresult" --output-path "evidence/$result"
+            fi
+          done
+      - name: Upload simulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bobuy-ios-simulator
+          path: |
+            ios/Bobuy.xcresult
+            ios/PublicCatalog.xcresult
+            ios/evidence
+          if-no-files-found: warn

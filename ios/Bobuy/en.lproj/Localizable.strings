@@ -1,0 +1,11 @@
+"back" = "Back";
+"products" = "Products";
+"account" = "Account";
+"share" = "Share";
+"loading" = "Loading Bobuy";
+"offline" = "You’re offline. Check your connection.";
+"unavailable" = "Couldn’t open Bobuy.";
+"retry" = "Try again";
+"externalTitle" = "Open an external website?";
+"externalOpen" = "Open in browser";
+"cancel" = "Cancel";
