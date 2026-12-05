@@ -76,6 +76,8 @@ class TripControllerIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.agentId").value(1000))
         .andExpect(jsonPath("$.data.deliveryArea").value("Shanghai region"))
+        .andExpect(jsonPath("$.data.deliveryDate").value("2026-11-01"))
+        .andExpect(jsonPath("$.data.executionDate").value("2026-11-01"))
         .andExpect(jsonPath("$.data.status").value("PUBLISHED"))
         .andExpect(jsonPath("$.data.capacity").doesNotExist())
         .andExpect(jsonPath("$.data.origin").doesNotExist());
@@ -86,6 +88,26 @@ class TripControllerIntegrationTest {
           .content("{\"deliveryArea\":\"Area\",\"deliveryDate\":\"2026-11-01\",\"" + field + "\":\"ignored\"}"))
           .andExpect(status().isBadRequest());
     }
+  }
+
+  @Test
+  void executionDateCanDifferAndOldUpdateKeepsSavedValue() throws Exception {
+    String created = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/trips")
+        .header(RoleInjectionFilter.ROLE_HEADER, AGENT_ROLE).header(RoleInjectionFilter.USER_HEADER, AGENT_USER)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{\"deliveryArea\":\"Independent\",\"deliveryDate\":\"2026-11-01\",\"executionDate\":\"2026-10-28\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.executionDate").value("2026-10-28"))
+        .andReturn().getResponse().getContentAsString();
+    long id = objectMapper.readTree(created).path("data").path("id").asLong();
+
+    mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/trips/{id}", id)
+        .header(RoleInjectionFilter.ROLE_HEADER, AGENT_ROLE).header(RoleInjectionFilter.USER_HEADER, AGENT_USER)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{\"deliveryArea\":\"Independent updated\",\"deliveryDate\":\"2026-11-03\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.deliveryDate").value("2026-11-03"))
+        .andExpect(jsonPath("$.data.executionDate").value("2026-10-28"));
   }
 
   @Test

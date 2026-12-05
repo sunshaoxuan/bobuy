@@ -30,6 +30,10 @@ public class Trip {
   @JsonFormat(pattern = "yyyy-MM-dd")
   private LocalDate deliveryDate;
 
+  @NotNull(message = "{validation.trip.execution_date.required}")
+  @JsonFormat(pattern = "yyyy-MM-dd")
+  private LocalDate executionDate;
+
 
   @Enumerated(EnumType.STRING)
   private TripStatus status;
@@ -51,6 +55,7 @@ public class Trip {
     this.agentId = agentId;
     this.deliveryArea = deliveryArea;
     this.deliveryDate = deliveryDate;
+    this.executionDate = deliveryDate;
     this.status = status;
     this.statusUpdatedAt = statusUpdatedAt;
   }
@@ -82,6 +87,10 @@ public class Trip {
   public LocalDate getDeliveryDate() { return deliveryDate; }
 
   public void setDeliveryDate(LocalDate deliveryDate) { this.deliveryDate = deliveryDate; }
+
+  public LocalDate getExecutionDate() { return executionDate; }
+
+  public void setExecutionDate(LocalDate executionDate) { this.executionDate = executionDate; }
 
   public TripStatus getStatus() {
     return status;

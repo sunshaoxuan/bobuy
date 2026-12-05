@@ -14,7 +14,7 @@ vi.mock('antd', async () => {
 });
 vi.mock('../../api', () => ({ api: { trips: vi.fn(), createTrip: vi.fn(), updateTrip: vi.fn() } }));
 const mockApi = vi.mocked(api);
-const trip = { id: 2001, agentId: 1000, deliveryArea: 'Seoul region', deliveryDate: '2026-11-01', status: 'PUBLISHED', settlementFrozen: false };
+const trip = { id: 2001, agentId: 1000, deliveryArea: 'Seoul region', deliveryDate: '2026-11-01', executionDate: '2026-11-01', status: 'PUBLISHED', settlementFrozen: false };
 const show = () => render(<I18nProvider><Trips /></I18nProvider>);
 
 describe('Regional delivery management', () => {
@@ -30,18 +30,29 @@ describe('Regional delivery management', () => {
     const user = userEvent.setup(); show();
     await user.type(screen.getByLabelText('Delivery Area'), 'Seoul region');
     await user.type(screen.getByLabelText('Delivery Date'), '2026-11-01');
+    expect(screen.getByLabelText('Execution Date')).toHaveValue('2026-11-01');
     await user.click(screen.getByRole('button', { name: /Publish Delivery/ }));
-    await waitFor(() => expect(mockApi.createTrip).toHaveBeenCalledWith({ deliveryArea: 'Seoul region', deliveryDate: '2026-11-01' }));
+    await waitFor(() => expect(mockApi.createTrip).toHaveBeenCalledWith({ deliveryArea: 'Seoul region', deliveryDate: '2026-11-01', executionDate: '2026-11-01' }));
     expect(screen.queryByLabelText('Agent ID')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Capacity')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Origin')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+  it('keeps an explicitly selected execution date independent on create', async () => {
+    const user = userEvent.setup(); show();
+    await user.type(screen.getByLabelText('Delivery Area'), 'Seoul region');
+    await user.type(screen.getByLabelText('Delivery Date'), '2026-11-01');
+    await user.clear(screen.getByLabelText('Execution Date'));
+    await user.type(screen.getByLabelText('Execution Date'), '2026-10-28');
+    await user.click(screen.getByRole('button', { name: /Publish Delivery/ }));
+    await waitFor(() => expect(mockApi.createTrip).toHaveBeenCalledWith({ deliveryArea: 'Seoul region', deliveryDate: '2026-11-01', executionDate: '2026-10-28' }));
   });
   it('validates required area and date', async () => {
     const user = userEvent.setup(); show();
     await user.click(screen.getByRole('button', { name: /Publish Delivery/ }));
     expect(await screen.findByText('Please enter delivery area')).toBeInTheDocument();
     expect(await screen.findByText('Please select delivery date')).toBeInTheDocument();
+    expect(await screen.findByText('Please select execution date')).toBeInTheDocument();
     expect(mockApi.createTrip).not.toHaveBeenCalled();
   });
   it('edits existing delivery without changing owner or status', async () => {
@@ -50,7 +61,7 @@ describe('Regional delivery management', () => {
     await user.clear(screen.getByLabelText('Delivery Area'));
     await user.type(screen.getByLabelText('Delivery Area'), 'Busan region');
     await user.click(screen.getByRole('button', { name: /Save Changes/ }));
-    await waitFor(() => expect(mockApi.updateTrip).toHaveBeenCalledWith(2001, { deliveryArea: 'Busan region', deliveryDate: '2026-11-01' }));
+    await waitFor(() => expect(mockApi.updateTrip).toHaveBeenCalledWith(2001, { deliveryArea: 'Busan region', deliveryDate: '2026-11-01', executionDate: '2026-11-01' }));
   });
   it('disables editing frozen deliveries', async () => {
     mockApi.trips.mockResolvedValue([{ ...trip, status: 'SETTLED', settlementFrozen: true }]); show();

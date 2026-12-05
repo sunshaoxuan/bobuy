@@ -485,6 +485,7 @@ public class BobbuyStore {
         if (trip.getAgentId() == null) throw new ApiException(ErrorCode.FORBIDDEN, "商家身份无效");
         trip.setId(nextTripId());
         trip.setDeliveryArea(trip.getDeliveryArea().trim());
+        if (trip.getExecutionDate() == null) trip.setExecutionDate(trip.getDeliveryDate());
         trip.setStatus(TripStatus.PUBLISHED);
         trip.setStatusUpdatedAt(LocalDateTime.now());
         return tripRepository.save(trip);
@@ -499,6 +500,8 @@ public class BobbuyStore {
             if (trip.isSettlementFrozen()) throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
             trip.setDeliveryArea(input.getDeliveryArea().trim());
             trip.setDeliveryDate(input.getDeliveryDate());
+            // Old clients omit this field; omission must not couple an already saved date back to delivery.
+            if (input.getExecutionDate() != null) trip.setExecutionDate(input.getExecutionDate());
             return tripRepository.save(trip);
         });
     }
