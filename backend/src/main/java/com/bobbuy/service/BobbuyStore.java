@@ -506,12 +506,9 @@ public class BobbuyStore {
     @Transactional
     public boolean deleteTrip(Long id) {
         if (getTrip(id).isEmpty()) return false;
-        orderWriters.trip(id);
-        if (!tripRepository.existsById(id)) {
-            return false;
-        }
-        tripRepository.deleteById(id);
-        return true;
+        var trip = orderWriters.trip(id);
+        com.bobbuy.security.MerchantScope.require(trip.getAgentId());
+        throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.use_cancellation");
     }
 
     public List<Product> listProducts() {
@@ -967,7 +964,8 @@ public class BobbuyStore {
         }
         if (order.getTripId() != null) {
             Trip trip = orderWriters.trip(order.getTripId());
-            if (trip.isSettlementFrozen() && nextStatus != OrderStatus.SETTLED) {
+            if (trip.getStatus() == TripStatus.CANCELLED || order.isHeld() ||
+                (trip.isSettlementFrozen() && nextStatus != OrderStatus.SETTLED)) {
                 throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
             }
         }

@@ -5,6 +5,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
 import { api, Trip } from '../api';
 import { useI18n } from '../i18n';
+import TripCancellationPanel from '../components/TripCancellationPanel';
 
 type TripForm = { deliveryArea: string; deliveryDate: Dayjs };
 
@@ -13,6 +14,7 @@ export default function Trips() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [cancelling,setCancelling]=useState<Trip>();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form] = Form.useForm<TripForm>();
 
@@ -41,17 +43,22 @@ export default function Trips() {
     { title: t('trips.table.delivery_date'), dataIndex: 'deliveryDate', width: 150 },
     { title: t('trips.table.status'), dataIndex: 'status', width: 150,
       render: (status: string) => <Tag color={status === 'SETTLED' ? 'green' : 'blue'}>{t(`enum.trip_status.${status}`)}</Tag> },
-    { title: t('trips.table.actions'), width: 72,
-      render: (_: unknown, trip) => <Tooltip title={t('trips.form.edit')}><Button icon={<EditOutlined />} aria-label={t('trips.form.edit')}
+    { title: t('trips.table.actions'), width: 180,
+      render: (_: unknown, trip) => <Space wrap><Tooltip title={t('trips.form.edit')}><Button icon={<EditOutlined />} aria-label={t('trips.form.edit')}
         disabled={submitting || trip.settlementFrozen} onClick={() => {
           setEditingId(trip.id);
           form.setFieldsValue({ deliveryArea: trip.deliveryArea, deliveryDate: dayjs(trip.deliveryDate) });
           form.getFieldInstance('deliveryArea')?.focus();
           document.querySelector('.trip-editor')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        }} /></Tooltip> }
+        }} /></Tooltip>
+        {trip.status!=='SETTLED'&&<Button danger={trip.status!=='CANCELLED'} style={{minHeight:44}}
+          onClick={()=>setCancelling(trip)}>{t(trip.status==='CANCELLED'?'workflow.cancellation_record':'workflow.cancel_trip')}</Button>}
+      </Space> }
   ];
 
   return <div className="page-card">
+    {cancelling&&<TripCancellationPanel key={cancelling.id} trip={cancelling} trips={trips}
+      onDismiss={()=>setCancelling(undefined)} onChanged={()=>{void refreshTrips();}}/>}
     <div className="section-title" data-testid="trips-title">{t('trips.title')}</div>
     <section className="trip-editor">
       <h2 className="trip-editor-heading">{t(editingId !== null ? 'trips.form.edit' : 'trips.form.create')}</h2>

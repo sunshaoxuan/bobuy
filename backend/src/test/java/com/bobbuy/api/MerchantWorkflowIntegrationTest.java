@@ -1,0 +1,143 @@
+package com.bobbuy.api;
+
+import com.bobbuy.model.*;
+import com.bobbuy.security.RoleInjectionFilter;
+import com.bobbuy.service.BobbuyStore;
+import java.time.LocalDate;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:merchant_workflow;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
+@AutoConfigureMockMvc
+@Sql(scripts="/db/migration/V64__merchant_trip_order_workflows.sql")
+class MerchantWorkflowIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired BobbuyStore store;
+    @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
+
+    @BeforeEach void seed() {
+        db.sql("delete from bb_merchant_order_draft").update();
+        db.sql("delete from bb_merchant_customer_profile").update();
+        store.seed();
+    }
+
+    @Test void cancellationPreservesCommitmentsAndBlocksOrdinaryWrites() throws Exception {
+        Trip source=trip("Original");
+        Trip target=trip("Replacement");
+        OrderHeader fresh=order(source,"workflow-new",OrderStatus.NEW);
+        OrderHeader bought=order(source,"workflow-purchased",OrderStatus.PURCHASED);
+        OrderHeader settled=order(source,"workflow-settled",OrderStatus.SETTLED);
+        String endpoint="/api/merchant/trip-cancellations/"+source.getId();
+        mvc.perform(auth(get(endpoint),"CUSTOMER","1001")).andExpect(status().isForbidden());
+        mvc.perform(auth(get(endpoint),"AGENT","1002")).andExpect(status().isForbidden());
+        mvc.perform(merchant(post(endpoint)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Synthetic closure\",\"action\":\"CANCEL_ELIGIBLE\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"))
+            .andExpect(jsonPath("$.data.cancelledBy").value(1000));
+        assertThat(store.getOrder(fresh.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(store.getOrder(bought.getId()).orElseThrow().isHeld()).isTrue();
+        assertThat(store.getOrder(bought.getId()).orElseThrow().getTotalAmount()).isEqualTo(10);
+        assertThat(store.getOrder(settled.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.SETTLED);
+        assertThat(store.getTrip(source.getId()).orElseThrow().bookableOn(LocalDate.now())).isFalse();
+        assertThat(store.getTrip(target.getId()).orElseThrow().bookableOn(LocalDate.now())).isTrue();
+        mvc.perform(merchant(post(endpoint)).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Retry\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.reason").value("Synthetic closure"));
+        mvc.perform(merchant(patch("/api/orders/"+bought.getId()+"/status")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DELIVERED\"}")).andExpect(status().isBadRequest());
+        mvc.perform(merchant(post(endpoint+"/orders/"+bought.getId())).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"targetTripId\":"+target.getId()+"}")).andExpect(status().isOk());
+        OrderHeader moved=store.getOrder(bought.getId()).orElseThrow();
+        assertThat(moved.getTripId()).isEqualTo(target.getId());
+        assertThat(moved.isHeld()).isFalse();
+        assertThat(moved.getStatus()).isEqualTo(OrderStatus.PURCHASED);
+    }
+
+    @Test void draftRetriesSerializeAndNeverCreatePublicOrdersOrAccounts() throws Exception {
+        Trip trip=trip("Draft");
+        UUID id=UUID.randomUUID();
+        String payload="{\"id\":\""+id+"\",\"tripId\":"+trip.getId()+",\"newAlias\":\"Private synthetic alias\"}";
+        String endpoint="/api/merchant/order-drafts";
+        var executor=Executors.newFixedThreadPool(2);
+        try {
+            var left=executor.submit(()->mvc.perform(merchant(post(endpoint)).contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk()).andReturn());
+            var right=executor.submit(()->mvc.perform(merchant(post(endpoint)).contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk()).andReturn());
+            assertThat(left.get().getResponse().getContentAsString()).isEqualTo(right.get().getResponse().getContentAsString());
+        } finally {executor.shutdownNow();}
+        assertThat(store.listOrders(trip.getId())).isEmpty();
+        mvc.perform(merchant(get(endpoint))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(merchant(get("/api/merchant/customer-profiles")))
+            .andExpect(jsonPath("$.data[0].alias").value("Private synthetic alias"));
+        mvc.perform(auth(get("/api/merchant/customer-profiles"),"CUSTOMER","1001")).andExpect(status().isForbidden());
+        mvc.perform(auth(get("/api/orders"),"CUSTOMER","1001")).andExpect(status().isOk())
+            .andExpect(result->assertThat(result.getResponse().getContentAsString()).doesNotContain("Private synthetic alias"));
+        mvc.perform(merchant(post("/api/merchant/customer-profiles/"+id+"/link")).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"accountId\":1001}")).andExpect(status().isForbidden());
+    }
+
+    @Test void cancelledTripRejectsNewDraftAndRetainsItself() throws Exception {
+        Trip trip=trip("Empty");
+        mvc.perform(merchant(post("/api/merchant/trip-cancellations/"+trip.getId()))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Cancelled\"}")).andExpect(status().isOk());
+        mvc.perform(merchant(delete("/api/trips/"+trip.getId()))).andExpect(status().isBadRequest());
+        mvc.perform(merchant(post("/api/merchant/order-drafts")).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"id\":\""+UUID.randomUUID()+"\",\"tripId\":"+trip.getId()+",\"newAlias\":\"Blocked\"}"))
+            .andExpect(status().isBadRequest());
+        assertThat(store.getTrip(trip.getId())).isPresent();
+    }
+
+    @Test void offlineDraftCanBecomeAFormalOrderWithoutAUserOrPublicAlias() throws Exception {
+        Trip trip=trip("Offline");
+        UUID id=UUID.randomUUID();
+        String endpoint="/api/merchant/order-drafts";
+        mvc.perform(merchant(post(endpoint)).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"id\":\""+id+"\",\"tripId\":"+trip.getId()+",\"newAlias\":\"Private offline buyer\"}"))
+            .andExpect(status().isOk());
+        String product=store.listProducts().stream().filter(p->Long.valueOf(1000).equals(p.getMerchantId())).findFirst().orElseThrow().getId();
+        String payload="{\"productId\":\""+product+"\",\"quantity\":2,\"unitPrice\":9}";
+        for (int attempt=0;attempt<2;attempt++) {
+            mvc.perform(merchant(post(endpoint+"/"+id+"/submit")).contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalAmount").value(18))
+                .andExpect(jsonPath("$.data.merchantProfileId").doesNotExist());
+        }
+        assertThat(store.listOrders(trip.getId())).singleElement().satisfies(order->{
+            assertThat(order.getCustomerId()).isNull();
+            assertThat(order.getMerchantProfileId()).isEqualTo(id);
+        });
+        mvc.perform(auth(get("/api/orders").param("tripId",Long.toString(trip.getId())),"CUSTOMER","1001"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    private Trip trip(String name) {
+        return store.createTrip(new Trip(null,1000L,name,LocalDate.now().plusDays(1),TripStatus.PUBLISHED,null));
+    }
+
+    private OrderHeader order(Trip trip,String id,OrderStatus status) {
+        OrderHeader order=new OrderHeader(id,1001L,trip.getId());
+        order.setStatus(status);
+        order.addLine(new OrderLine("synthetic", "Synthetic",null,1,10));
+        return store.upsertOrder(order);
+    }
+
+    private MockHttpServletRequestBuilder merchant(MockHttpServletRequestBuilder request) {
+        return auth(request,"AGENT","1000");
+    }
+
+    private MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder request,String role,String user) {
+        return request.header(RoleInjectionFilter.ROLE_HEADER,role).header(RoleInjectionFilter.USER_HEADER,user);
+    }
+}
