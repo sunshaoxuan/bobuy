@@ -11,6 +11,7 @@ it('changes the browse cache scope and request header when the device area chang
     setDeviceRegion({areaCode:'JP-13101',observedAt});
     const request = '/api/storefront/product-browse/synthetic-costco';
     expect(applyRegionHeaders(request,new Headers()).get('X-Bobuy-Region')).toBe('JP-13101');
+    expect(applyRegionHeaders('/api/product-reviews/synthetic-costco/mine',new Headers()).get('X-Bobuy-Region')).toBe('JP-13101');
     setDeviceRegion({areaCode:'TW',observedAt});
     expect(applyRegionHeaders(request,new Headers()).get('X-Bobuy-Region')).toBe('TW');
     expect(applyRegionHeaders('https://example.test/api/storefront/products',new Headers()).has('X-Bobuy-Region')).toBe(false);

@@ -31,7 +31,11 @@ export function subscribeDeviceRegion(listener: () => void) {
 export function deviceRegionRevision() { return revision; }
 
 export function applyRegionHeaders(url: string, headers: Headers) {
-    if ((url.startsWith('/api/storefront/') || url === '/api/checkout' || url === '/api/cart' || url.startsWith('/api/cart/') || url.startsWith('/api/customer/orders/')) && valid(context)) {
+    const path = url.split('?', 1)[0];
+    const scoped = path === '/api/cart' || path === '/api/checkout'
+        || ['/api/cart/', '/api/storefront/', '/api/product-reviews/', '/api/customer/orders/']
+            .some(prefix => path.startsWith(prefix));
+    if (scoped && valid(context)) {
         headers.set('X-Bobuy-Region', context.areaCode);
         headers.set('X-Bobuy-Region-Observed-At', context.observedAt);
     }
