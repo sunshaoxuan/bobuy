@@ -101,7 +101,7 @@ html[lang=en-US] .accounts-heading>.ant-btn>span { transform:translateX(-2px); }
 .merchant-drawer .ant-drawer-body { display:flex; flex-direction:column; }
 .merchant-drawer .merchant-identity>.ant-btn { margin-left:auto; }
 .trip-editor input.ant-input { padding-block:3px 5px; }
-.trip-editor .ant-picker-input>input { transform:translateY(-1px); }
+.trip-editor .ant-picker-input>input { transform:translateY(-0.5px); }
 .trip-form-actions .ant-btn>span { position:relative; top:-1px; }
 .merchant-shell .merchant-nav-label,.merchant-shell .merchant-identity small,.merchant-content .helper-text,.merchant-content .trip-list-heading span { color:#6d6d77; }
 .merchant-content .ant-table-thead>tr>th { color:#6d6d77; }
@@ -142,3 +142,7 @@ html[lang=en-US] .accounts-heading>.ant-btn>span { transform:translateX(-2px); }
 @media(prefers-reduced-motion:reduce){.merchant-shell *,.catalog-editor *{scroll-behavior:auto!important;transition:none!important}}
 .client-billing-page .ant-tag { white-space:normal; overflow-wrap:anywhere; }
 .storefront .client-billing-actions .ant-btn:disabled { background:#f2f2f3; color:#66666e; border-color:#d9d9de; }
+
+/* Keep the two trip dates as one explicit desktop pair; the existing mobile grid
+   collapses them without widening the viewport. */
+.trip-form-grid > .trip-area-field { grid-column:1 / -1; }

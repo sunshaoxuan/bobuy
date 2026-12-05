@@ -13,11 +13,14 @@ public class TripWriteRequest {
   private String deliveryArea;
   @NotNull(message = "{validation.trip.delivery_date.required}")
   private LocalDate deliveryDate;
+  private LocalDate executionDate;
 
   public String getDeliveryArea() { return deliveryArea; }
   public void setDeliveryArea(String value) { deliveryArea = value; }
   public LocalDate getDeliveryDate() { return deliveryDate; }
   public void setDeliveryDate(LocalDate value) { deliveryDate = value; }
+  public LocalDate getExecutionDate() { return executionDate; }
+  public void setExecutionDate(LocalDate value) { executionDate = value; }
 
   @JsonAnySetter
   public void rejectUnknown(String key, Object value) {
@@ -25,6 +28,8 @@ public class TripWriteRequest {
   }
 
   public Trip toTrip() {
-    return new Trip(null, null, deliveryArea.trim(), deliveryDate, null, null);
+    Trip trip = new Trip(null, null, deliveryArea.trim(), deliveryDate, null, null);
+    trip.setExecutionDate(executionDate);
+    return trip;
   }
 }

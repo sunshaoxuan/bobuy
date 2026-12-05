@@ -43,6 +43,7 @@ export type Trip = {
     agentId: number;
     deliveryArea: string;
     deliveryDate: string;
+    executionDate: string;
     status: string;
     statusUpdatedAt?: string;
     settlementFrozen?: boolean;
@@ -691,9 +692,7 @@ const fallback = {
             agentId: 1000,
             deliveryArea: 'Shanghai',
             deliveryDate: new Date().toISOString().slice(0, 10),
-
-
-
+            executionDate: new Date().toISOString().slice(0, 10),
             status: 'PUBLISHED'
         }
     ],
@@ -1437,10 +1436,10 @@ export const api = {
         postJson<AuthSessionResponse, { account: typeof account }>('/api/auth/register-account', { account }, { includeAccessToken: false, retryOnUnauthorized: false }),
     createUser: (user: UserEdit) => postJson<ManagedUser, UserEdit>('/api/admin/users', user),
     updateUser: (id: number, user: UserEdit) => putJson<ManagedUser, UserEdit>(`/api/admin/users/${id}`, user),
-    createTrip: (trip: Pick<Trip, 'deliveryArea' | 'deliveryDate'>) =>
-        postJson<Trip, Pick<Trip, 'deliveryArea' | 'deliveryDate'>>('/api/trips', trip),
-    updateTrip: (id: number, trip: Pick<Trip, 'deliveryArea' | 'deliveryDate'>) =>
-        putJson<Trip, Pick<Trip, 'deliveryArea' | 'deliveryDate'>>(`/api/trips/${id}`, trip),
+    createTrip: (trip: Pick<Trip, 'deliveryArea' | 'deliveryDate' | 'executionDate'>) =>
+        postJson<Trip, Pick<Trip, 'deliveryArea' | 'deliveryDate' | 'executionDate'>>('/api/trips', trip),
+    updateTrip: (id: number, trip: Pick<Trip, 'deliveryArea' | 'deliveryDate' | 'executionDate'>) =>
+        putJson<Trip, Pick<Trip, 'deliveryArea' | 'deliveryDate' | 'executionDate'>>(`/api/trips/${id}`, trip),
     createOrder: (order: Omit<Order, 'id' | 'statusUpdatedAt' | 'totalAmount'>) =>
         postJson<Order, Omit<Order, 'id' | 'statusUpdatedAt' | 'totalAmount'>>('/api/orders', order),
     parseOrderText: (text: string) =>
