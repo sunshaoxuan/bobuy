@@ -6,17 +6,17 @@ final class LiveCatalogEvidenceTests: XCTestCase {
         let systemArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         let web = app.webViews.firstMatch
         let languages = [
-            ("en-US", "Language", "Product Picks", "Product details:"),
-            ("zh-TW", "語言", "好物推薦", "商品詳情："),
-            ("ja-JP", "言語", "おすすめ商品", "商品詳細："),
-            ("zh-CN", "语言", "好物推荐", "商品详情：")
+            ("en-US", "Browse", "Show nearby availability", "Product details:"),
+            ("zh-TW", "瀏覽", "顯示目前地區可購商品", "商品詳情："),
+            ("ja-JP", "商品一覧", "現在地で購入可能な商品を表示", "商品詳細："),
+            ("zh-CN", "浏览", "显示当前地区可购商品", "商品详情：")
         ]
-        for (code, languageLabel, navigationTitle, cardPrefix) in languages {
+        for (code, browseLabel, regionLabel, cardPrefix) in languages {
             app.launchArguments = systemArguments + ["--evidence-language=\(code)"]
             app.launch()
-            let languageButton = web.buttons[languageLabel].firstMatch
-            guard languageButton.waitForExistence(timeout: 25),
-                  waitForLabel(navigationTitle, in: app.buttons["products"]) else {
+            let browseTab = web.links[browseLabel].firstMatch
+            guard browseTab.waitForExistence(timeout: 25),
+                  waitForLabel(regionLabel, in: app.buttons["region"]) else {
                 attach(app, "live-language-unavailable-\(code)")
                 XCTFail("The storefront and container did not switch to \(code).")
                 continue
@@ -25,8 +25,8 @@ final class LiveCatalogEvidenceTests: XCTestCase {
             app.terminate()
             app.launchArguments = systemArguments
             app.launch()
-            guard languageButton.waitForExistence(timeout: 25),
-                  waitForLabel(navigationTitle, in: app.buttons["products"]) else {
+            guard browseTab.waitForExistence(timeout: 25),
+                  waitForLabel(regionLabel, in: app.buttons["region"]) else {
                 attach(app, "live-relaunch-unavailable-\(code)")
                 XCTFail("The website or native language did not persist after restart: \(code)")
                 continue
@@ -50,8 +50,13 @@ final class LiveCatalogEvidenceTests: XCTestCase {
             }
             app.terminate()
         }
+        app.launchArguments = systemArguments + ["--evidence-language=en-US"]
         app.launch()
-        app.buttons["account"].tap()
+        // The phone shell labels the account tab "Me". The desktop header uses aria-label "My account".
+        let mobileAccount = web.links["Me"].firstMatch
+        let headerAccount = web.links["My account"].firstMatch
+        XCTAssertTrue(mobileAccount.waitForExistence(timeout: 20) || headerAccount.waitForExistence(timeout: 5))
+        (mobileAccount.exists ? mobileAccount : headerAccount).tap()
         let password = web.secureTextFields.firstMatch
         if password.waitForExistence(timeout: 20) {
             attach(app, "live-account-guest")
