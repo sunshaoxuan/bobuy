@@ -117,14 +117,14 @@ NEW -> CONFIRMED -> PURCHASED -> DELIVERED -> SETTLED
 
 请求：
 ```json
-{"deliveryArea":"上海市区及周边","deliveryDate":"2026-11-01"}
+{"deliveryArea":"上海市区及周边","deliveryDate":"2026-11-01","executionDate":"2026-10-30"}
 ```
 
-响应保留内部 `id`、`agentId`、`status`、`statusUpdatedAt` 与冻结信息，显示区域及送货日期。
+响应保留内部 `id`、`agentId`、`status`、`statusUpdatedAt` 与冻结信息，并持久化、返回区域、送货日期 `deliveryDate` 及独立执行日期 `executionDate`。创建时省略 `executionDate` 则以 `deliveryDate` 为默认值。
 客户端传入 `agentId`、`status`、`origin`、`destination`、`departDate` 或任何容量字段均返回 400。
 
 ### 4.3 更新区域送货安排
-- `PUT /api/trips/{id}`，请求与创建相同。归属及状态不能修改，冻结安排拒绝编辑。
+- `PUT /api/trips/{id}`，请求与创建相同。归属及状态不能修改，冻结安排拒绝编辑。更新时省略 `executionDate` 会保留已持久的执行日期，修改 `deliveryDate` 不会同步改写它。
 - `DELETE /api/trips/{id}` 保留既有删除与关联约束。
 - 容量预留接口及行程手工状态接口已移除。
 
