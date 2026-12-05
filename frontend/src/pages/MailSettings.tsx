@@ -4,6 +4,7 @@ import { CheckCircleOutlined, ClockCircleOutlined, MailOutlined, ReloadOutlined,
 import { api, type MailSettingsEdit, type MailSettingsView } from '../api';
 import { useI18n } from '../i18n';
 import './MailSettings.css';
+import AiSettings from './AiSettings';
 
 export default function MailSettings() {
  const { t } = useI18n();
@@ -59,7 +60,7 @@ export default function MailSettings() {
   try { await form.validateFields(); setNotice({type:'info',key:'mail.checked'}); }
   catch { setNotice({type:'error',key:'mail.check_failed'}); }
  };
- return <section className="mail-settings-page" aria-busy={!!busy}>
+ return <><AiSettings/><section className="mail-settings-page" aria-busy={!!busy}>
   <header className="mail-page-heading"><div><div className="mail-eyebrow"><MailOutlined />{t('mail.eyebrow')}</div><h1>{t('mail.title')}</h1><p>{t('mail.subtitle')}</p></div>
    {saved && <Tag color={dirty?'gold':saved.enabled?'green':'default'}>{t(dirty?'mail.unsaved':saved.enabled?'mail.active':'mail.inactive')}</Tag>}
   </header>
@@ -111,5 +112,5 @@ export default function MailSettings() {
     </section>
    </aside>
   </div>}
- </section>;
+ </section></>;
 }

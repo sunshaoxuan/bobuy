@@ -3,6 +3,8 @@ name: bobuy
 secrets:
   bobuy-mail-keyring:
     file: /etc/bobuy-secrets/mail-keyring.properties
+  bobuy-ai-keyring:
+    file: /etc/bobuy-secrets/ai-keyring.properties
 
 x-java: &java
   JAVA_TOOL_OPTIONS: -Xms96m -Xmx320m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2
@@ -110,6 +112,8 @@ services:
       BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_TAG: ${BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_TAG:-}
       BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_ITERATIONS: ${BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_ITERATIONS:-200000}
       BOBBUY_AI_SECRET_MASTER_PASSWORD: ${BOBBUY_AI_SECRET_MASTER_PASSWORD:-}
+      BOBBUY_AI_SETTINGS_KEYRING_FILE: /run/bobuy-ai/keyring.properties
+      BOBBUY_AI_SETTINGS_ACTIVE_KEY_ID: ${BOBBUY_AI_SETTINGS_ACTIVE_KEY_ID:-ai_20261205}
       BOBBUY_MEDIA_WORKER_ENABLED: ${BOBBUY_MEDIA_WORKER_ENABLED:-false}
       BOBBUY_ACCOUNT_REGISTRATION_ENABLED: ${BOBBUY_ACCOUNT_REGISTRATION_ENABLED:-false}
       BOBBUY_ACCOUNT_REGISTRATION_TEST_ENABLED: ${BOBBUY_ACCOUNT_REGISTRATION_TEST_ENABLED:-false}
@@ -147,6 +151,8 @@ services:
     secrets:
       - source: bobuy-mail-keyring
         target: /run/bobuy-mail/keyring.properties
+      - source: bobuy-ai-keyring
+        target: /run/bobuy-ai/keyring.properties
     deploy:
       resources:
         limits:
@@ -158,8 +164,22 @@ services:
     healthcheck: *java-health
     environment:
       <<: [*java, *media]
+      BOBBUY_AI_LLM_CODEX_BRIDGE_URL: ${BOBBUY_AI_LLM_CODEX_BRIDGE_URL:-}
+      BOBBUY_AI_LLM_CODEX_BRIDGE_API_KEY: ${BOBBUY_AI_LLM_CODEX_BRIDGE_API_KEY:-}
+      BOBBUY_AI_LLM_CODEX_BRIDGE_TIMEOUT_SECONDS: ${BOBBUY_AI_LLM_CODEX_BRIDGE_TIMEOUT_SECONDS:-120}
+      BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_SALT: ${BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_SALT:-}
+      BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_NONCE: ${BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_NONCE:-}
+      BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_CIPHERTEXT: ${BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_CIPHERTEXT:-}
+      BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_TAG: ${BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_TAG:-}
+      BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_ITERATIONS: ${BOBBUY_AI_LLM_CODEX_BRIDGE_SECRET_ITERATIONS:-200000}
+      BOBBUY_AI_SECRET_MASTER_PASSWORD: ${BOBBUY_AI_SECRET_MASTER_PASSWORD:-}
+      BOBBUY_AI_SETTINGS_KEYRING_FILE: /run/bobuy-ai/keyring.properties
+      BOBBUY_AI_SETTINGS_ACTIVE_KEY_ID: ${BOBBUY_AI_SETTINGS_ACTIVE_KEY_ID:-ai_20261205}
       BOBBUY_MEDIA_WORKER_ENABLED: 'false'
     volumes: *media-files
+    secrets:
+      - source: bobuy-ai-keyring
+        target: /run/bobuy-ai/keyring.properties
     deploy:
       resources:
         limits:

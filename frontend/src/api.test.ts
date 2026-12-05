@@ -1,4 +1,5 @@
 import { api } from './api';
+import { message } from 'antd';
 import { clearAuthSession, getStoredAccessToken, storeAuthSession } from './authStorage';
 
 describe('api authentication headers and refresh recovery', () => {
@@ -218,5 +219,22 @@ describe('api authentication headers and refresh recovery', () => {
     );
     const headers = fetchMock.mock.calls[0][1]?.headers as Headers;
     expect(headers.get('X-BOBBUY-CSRF-TOKEN')).toBe('csrf-123');
+  });
+});
+
+describe('AI settings error presentation', () => {
+  it('leaves discovery, save, and restore errors to the page inline alert', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ message: 'fixture failure' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' }
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const toast = vi.spyOn(message, 'error');
+
+    await expect(api.discoverAiModels('https://models.example.test/v1', '')).rejects.toThrow('fixture failure');
+    await expect(api.saveAiSettings({ revision: 3, endpoint: 'https://models.example.test/v1', model: 'text', apiKey: '' })).rejects.toThrow('fixture failure');
+    await expect(api.restoreAiSettings(3)).rejects.toThrow('fixture failure');
+
+    expect(toast).not.toHaveBeenCalled();
   });
 });

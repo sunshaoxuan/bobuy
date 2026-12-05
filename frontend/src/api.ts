@@ -37,6 +37,8 @@ export type MailSettingsView = { version:number; enabled:boolean; host:string; p
  fromAddress:string; replyTo:string; passwordStored:boolean; keyId:string|null; keyReady:boolean; updatedAt:string|null;
  allowedHosts:string[]; testRecipients:string[] };
 export type MailSettingsEdit = Pick<MailSettingsView,'version'|'enabled'|'host'|'port'|'tlsMode'|'username'|'fromAddress'|'replyTo'> & {password?:string};
+export type AiSettingsView = {revision:number;endpoint:string;model:string;apiKeyStored:boolean;secretKeyReady:boolean;deploymentCredentialAvailable:boolean;updatedAt:string|null};
+export type AiModels = {endpoint:string;models:string[]};
 
 export type Trip = {
     id: number;
@@ -1068,7 +1070,7 @@ async function patchJson<TResponse, TBody>(url: string, body: TBody, options?: J
     return parseSuccessPayload(response);
 }
 
-async function putJson<TResponse, TBody>(url: string, body: TBody, options?: RequestOptions): Promise<TResponse> {
+async function putJson<TResponse, TBody>(url: string, body: TBody, options?: JsonWriteOptions): Promise<TResponse> {
     const response = await authorizedFetch(url, {
         method: 'PUT',
         body: JSON.stringify(body)
@@ -1078,7 +1080,7 @@ async function putJson<TResponse, TBody>(url: string, body: TBody, options?: Req
             clearAuthSession();
         }
         const errorMessage = await parseErrorMessage(response);
-        message.error(errorMessage);
+        if (options?.notifyOnError !== false) message.error(errorMessage);
         throw new Error(errorMessage);
     }
     return parseSuccessPayload(response);
@@ -1424,6 +1426,10 @@ export const api = {
     mailSettings: () => fetchJson<MailSettingsView | null>('/api/admin/settings/mail', null),
     saveMailSettings: (settings:MailSettingsEdit) => putJson<MailSettingsView,MailSettingsEdit>('/api/admin/settings/mail',settings),
     testMailSettings: (recipient:string) => postJson<string,{recipient:string}>('/api/admin/settings/mail/test',{recipient}),
+    aiSettings: () => fetchJson<AiSettingsView | null>('/api/admin/settings/ai', null),
+    discoverAiModels: (endpoint:string,apiKey:string) => postJson<AiModels,{endpoint:string;apiKey:string}>('/api/admin/settings/ai/models',{endpoint,apiKey},{notifyOnError:false}),
+    saveAiSettings: (settings:{revision:number;endpoint:string;model:string;apiKey:string}) => putJson<AiSettingsView,typeof settings>('/api/admin/settings/ai',settings,{notifyOnError:false}),
+    restoreAiSettings: (revision:number) => postJson<AiSettingsView,{revision:number}>('/api/admin/settings/ai/restore',{revision},{notifyOnError:false}),
     customerTrips: () => fetchJson<Trip[]>('/api/customer/trips', []),
     customerOrders: (tripId: number) => fetchJson<Order[]>(`/api/customer/orders?tripId=${tripId}`, []),
     customerAmendment: (orderId:number) => customerAmendmentRequest(orderId),

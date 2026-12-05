@@ -66,9 +66,12 @@ public class LlmGateway {
     private volatile HttpClient pinnedHttpClient;
     private final ThreadLocal<Long> pinnedDeadline = new ThreadLocal<>();
     private volatile CodexBridgeRouter bridgeRouter;
+    private volatile AiSystemSettingsService aiSystemSettings;
 
     @Autowired(required = false)
     void setBridgeRouter(CodexBridgeRouter bridgeRouter) { this.bridgeRouter = bridgeRouter; }
+    @Autowired(required = false)
+    void setAiSystemSettings(AiSystemSettingsService aiSystemSettings) { this.aiSystemSettings = aiSystemSettings; }
 
     // Edge Node (Local) - Low latency, Vision/OCR
     private final String edgeUrl;
@@ -173,7 +176,7 @@ public class LlmGateway {
     }
 
     public Optional<List<Map<String, Object>>> parseItems(String text) {
-        if (text == null || text.isBlank() || !isMainLlmConfigured()) {
+        if (text == null || text.isBlank()) {
             return Optional.empty();
         }
 
@@ -182,10 +185,13 @@ public class LlmGateway {
                 "type","object","required",List.of("name","quantity"),"properties",Map.of(
                 "name",Map.of("type","string"),"quantity",Map.of("type","number"),"note",Map.of("type","string")))));
         Optional<String> generated;
-        if (bridgeRouter != null && bridgeRouter.enabled() && "codex-bridge".equals(resolveActiveMainProvider())) {
+        AiSystemSettingsService.Attempt override = aiSystemSettings == null ? null : aiSystemSettings.completeOverride(prompt);
+        if (override != null && override.configured()) {
+            generated = override.content();
+        } else if (bridgeRouter != null && bridgeRouter.enabled() && "codex-bridge".equals(resolveActiveMainProvider())) {
             generated = bridgeRouter.route(BridgeRoutingProperties.Task.BATCH_TEXT, prompt, List.of(), itemSchema::validates)
                     .map(CodexBridgeRouter.Result::content);
-        } else generated = generate(prompt, mainModel, null);
+        } else generated = generateStatic(prompt, mainModel, null);
         return generated.map(response -> {
             try {
                 List<Map<String, Object>> parsed = objectMapper.readValue(response, new TypeReference<>() {});
@@ -198,7 +204,7 @@ public class LlmGateway {
     }
 
     public Optional<String> translate(String text, String targetLocale) {
-        if (text == null || text.isBlank() || !isMainLlmConfigured()) {
+        if (text == null || text.isBlank()) {
             return Optional.empty();
         }
 
@@ -212,6 +218,20 @@ public class LlmGateway {
      * Complex reasoning tasks default to the Main node.
      */
     public Optional<String> generate(String prompt, String targetModel, List<String> base64Images) {
+        boolean isVision = (base64Images != null && !base64Images.isEmpty()) || (targetModel != null && targetModel.contains("llava"));
+
+        // System settings govern ordinary text only. Vision/OCR and specialist routes stay independent.
+        if (!isVision && aiSystemSettings != null) {
+            AiSystemSettingsService.Attempt override = aiSystemSettings.completeOverride(prompt);
+            if (override.configured()) {
+                return override.content();
+            }
+        }
+
+        return generateStatic(prompt, targetModel, base64Images);
+    }
+
+    private Optional<String> generateStatic(String prompt, String targetModel, List<String> base64Images) {
         boolean isVision = (base64Images != null && !base64Images.isEmpty()) || (targetModel != null && targetModel.contains("llava"));
 
         if (bridgeRouter != null && bridgeRouter.enabled() && "codex-bridge".equals(resolveActiveMainProvider())) {
@@ -300,6 +320,7 @@ public class LlmGateway {
     }
 
     private boolean isMainLlmConfigured() {
+        if (aiSystemSettings != null) return aiSystemSettings.configured();
         if ("codex-bridge".equals(resolveActiveMainProvider())) {
             return isCodexBridgeConfigured();
         }
