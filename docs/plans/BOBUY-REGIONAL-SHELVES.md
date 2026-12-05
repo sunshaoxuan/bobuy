@@ -24,7 +24,7 @@
 
 - iPhone 首次申请由用户主动触发，使用 Core Location 的使用期间授权与系统地理解析。在可用精度下，发送国家代码或档案中有权威映射的最细代码，例 `JP`、`JP-13` 或 `JP-13206`。行政区或同名城市仅在上级链和代码可核对时发送。无法确认匹配地区时清空上下文。
 - 在第一方页面初始化完成后，WKWebView 调用 `window.bobuySetDeviceRegion({areaCode, observedAt})`。缺少授权、精度不足、解析失败或过期时调用 `window.bobuySetDeviceRegion(null)`。时间取本次定位观测时间，使用 UTC ISO 8601。地区变化和恢复前台时更新，使用最新可用定位。后台无需持续追踪。
-- 网站请求在第一方 `/api/storefront/**`、购物车和结算携带 `X-Bobuy-Region` 与 `X-Bobuy-Region-Observed-At`。服务端接收距观测时间少于 10 分钟且未来偏差至多 30 秒的上下文。新地区和失效切换会重建购物端页面读取状态。客户端直接调用产品 API 时可用同样请求头。设备信息不进入 URL 或业务记录，原始经纬度不发送。请求头可由客户端改写，地区匹配只作货架适配。
+- 网站请求在第一方 `/api/storefront/**`、商品评价、购物车和结算携带 `X-Bobuy-Region` 与 `X-Bobuy-Region-Observed-At`。服务端接收距观测时间少于 10 分钟且未来偏差至多 30 秒的上下文。新地区和失效切换会重建购物端页面读取状态。客户端直接调用产品 API 时可用同样请求头。设备信息不进入 URL 或业务记录，原始经纬度不发送。请求头可由客户端改写，地区匹配只作货架适配。
 - iOS 四语许可标题、解释、按钮和失败反馈见前端 `region.permission_title`、`region.permission_body`、`region.permission_button`、`region.permission_denied`。#241 需验证实体设备上的首次授权、拒绝、精度不足、前台恢复、过期，以及日本、台湾、美国和未知地区。通过后再验收 iOS 首发。
 - 商品与推荐的详情 URL 重新检查当前地区的可售资格。已经公开的独立图片 URL 仍按既有媒体规则服务，独立静态媒体的访问范围与商品货架视图的可见范围不同。
 
