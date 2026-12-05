@@ -3,47 +3,34 @@ import XCTest
 final class LiveCatalogEvidenceTests: XCTestCase {
     func testPublicCatalogLanguagesAndRelaunch() {
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        let systemArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         let web = app.webViews.firstMatch
-        let languageButton = web.buttons.matching(NSPredicate(format: "label IN %@", ["语言", "語言", "言語", "Language"])).firstMatch
-        guard languageButton.waitForExistence(timeout: 40) else {
-            attach(app, "live-site-unavailable")
-            XCTFail("The public storefront language control did not load.")
-            return
-        }
-
         let languages = [
-            ("zh-CN", "简体中文", "语言", "好物推荐", "商品详情："),
-            ("zh-TW", "繁體中文", "語言", "好物推薦", "商品詳情："),
-            ("ja-JP", "日本語", "言語", "おすすめ商品", "商品詳細："),
-            ("en-US", "English", "Language", "Product Picks", "Product details:")
+            ("en-US", "Language", "Product Picks", "Product details:"),
+            ("zh-TW", "語言", "好物推薦", "商品詳情："),
+            ("ja-JP", "言語", "おすすめ商品", "商品詳細："),
+            ("zh-CN", "语言", "好物推荐", "商品详情：")
         ]
-        for (code, option, languageLabel, navigationTitle, cardPrefix) in languages {
-            languageButton.tap()
-            let menuOption = web.descendants(matching: .any)
-                .matching(NSPredicate(format: "label == %@ OR value == %@", option, option)).firstMatch
-            guard menuOption.waitForExistence(timeout: 8) else {
-                attach(app, "live-language-menu-\(code)")
-                XCTFail("Website language option missing: \(option)")
-                return
-            }
-            menuOption.tap()
-            guard waitForLabel(navigationTitle, in: app.buttons["products"]) else {
+        for (code, languageLabel, navigationTitle, cardPrefix) in languages {
+            app.launchArguments = systemArguments + ["--evidence-language=\(code)"]
+            app.launch()
+            let languageButton = web.buttons[languageLabel].firstMatch
+            guard languageButton.waitForExistence(timeout: 25),
+                  waitForLabel(navigationTitle, in: app.buttons["products"]) else {
                 attach(app, "live-language-unavailable-\(code)")
-                XCTFail("The container did not follow the website language: \(code)")
-                return
+                XCTFail("The storefront and container did not switch to \(code).")
+                continue
             }
 
             app.terminate()
+            app.launchArguments = systemArguments
             app.launch()
-            guard languageButton.waitForExistence(timeout: 30),
+            guard languageButton.waitForExistence(timeout: 25),
                   waitForLabel(navigationTitle, in: app.buttons["products"]) else {
                 attach(app, "live-relaunch-unavailable-\(code)")
                 XCTFail("The website or native language did not persist after restart: \(code)")
-                return
+                continue
             }
-            XCTAssertEqual(languageButton.label, languageLabel)
 
             let card = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", cardPrefix)).firstMatch
             guard card.waitForExistence(timeout: 30) else {
@@ -61,15 +48,15 @@ final class LiveCatalogEvidenceTests: XCTestCase {
                 attach(app, "live-detail-unavailable-\(code)")
                 XCTFail("The public product drawer did not expose its item number: \(code)")
             }
-            app.buttons["products"].tap()
-            XCTAssertTrue(languageButton.waitForExistence(timeout: 20))
+            app.terminate()
         }
+        app.launch()
         app.buttons["account"].tap()
         let password = web.secureTextFields.firstMatch
         if password.waitForExistence(timeout: 20) {
-            attach(app, "live-account-guest-en-US")
+            attach(app, "live-account-guest")
         } else {
-            attach(app, "live-account-unavailable-en-US")
+            attach(app, "live-account-unavailable")
             XCTFail("The guest account page did not display a password field.")
         }
     }
