@@ -10,6 +10,7 @@ import tarfile
 import tempfile
 
 IOS_SHA = "c4eb8ba2dba7fda06641969da7e4a451e796fefb"
+SHOPPING_IOS_SHA = "f65e437ee8e4327e17fe64e824948d03e9a28ffd"
 HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ts\.net", re.ASCII)
 
 
@@ -29,20 +30,27 @@ def rewrite(path, transform):
     path.write_text(transform(path.read_text()))
 
 
-def configure(root, host):
+def configure(root, host, shopping=False):
     host = checked_host(host)
     origin = "https://" + host
     app = root / "Bobuy"
 
     def policy(text):
         text = text.replace("https://bobuy.cc", origin)
-        text = replace_once(text, '["/", "/products", "/account", "/login", "/register", "/forgot-password", "/reset-password"]',
-                            '["/", "/products"]')
+        if shopping:
+            text = replace_once(text, '["/", "/products", "/account", "/account/addresses", "/cart", "/login", "/register", "/forgot-password", "/reset-password"]',
+                                '["/", "/products", "/account", "/account/addresses", "/cart", "/login"]')
+        else:
+            text = replace_once(text, '["/", "/products", "/account", "/login", "/register", "/forgot-password", "/reset-password"]',
+                                '["/", "/products"]')
         text = replace_once(text, 'if host == "bobuy.cc"', f'if host == "{host}"')
         start = text.index("        guard !isIdentityProvider")
         end = text.index("    static func shareURL", start)
         text = text[:start] + "        return .blocked\n    }\n\n" + text[end:]
-        text = replace_once(text, "^https://bobuy[.]cc/api/", "^https://" + host.replace(".", "[.]") + "/api/")
+        pattern = "^https://bobuy[.]cc/api/"
+        if text.count(pattern) != (2 if shopping else 1):
+            raise ValueError("Unexpected number of pinned network rules")
+        text = text.replace(pattern, "^https://" + host.replace(".", "[.]") + "/api/")
         return replace_once(text, 'let rules = filters.map', '''let isolation = [
             ["trigger": ["url-filter": ".*"], "action": ["type": "block"]],
             ["trigger": ["url-filter": "^ORIGIN/"], "action": ["type": "ignore-previous-rules"]]
@@ -78,8 +86,9 @@ def configure(root, host):
                 .accessibilityIdentifier("qa-controls")""" + text[end + len('                .accessibilityIdentifier("share")'):]
 
     rewrite(app / "BobuyApp.swift", app_shell)
-    rewrite(app / "BobuyApp.swift", lambda text: replace_once(text,
-        '                tool("account", symbol: "person.crop.circle", id: "account") { browser.visit(SitePolicy.account) }\n', ''))
+    if not shopping:
+        rewrite(app / "BobuyApp.swift", lambda text: replace_once(text,
+            '                tool("account", symbol: "person.crop.circle", id: "account") { browser.visit(SitePolicy.account) }\n', ''))
     for display in app.glob("*.lproj/InfoPlist.strings"):
         rewrite(display, lambda text: re.sub(r'("CFBundleDisplayName" = "[^"]+)";', r'\1 QA";', text))
     info = root / "AppInfo.plist"
@@ -126,6 +135,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", type=Path, required=True)
     ap.add_argument("--host", required=True)
+    ap.add_argument("--shopping", action="store_true")
     ap.add_argument("--output", type=Path, required=True)
     args = ap.parse_args()
     try:
@@ -133,12 +143,12 @@ def main():
         output = args.output.resolve()
         if output.exists():
             raise ValueError("Output must be a new directory")
-        archive = subprocess.check_output(["git", "-C", str(args.repo), "archive", IOS_SHA, "ios"])
+        archive = subprocess.check_output(["git", "-C", str(args.repo), "archive", SHOPPING_IOS_SHA if args.shopping else IOS_SHA, "ios"])
         with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
             with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
                 tar.extractall(scratch, filter="data")
             source = Path(scratch) / "ios"
-            configure(source, args.host)
+            configure(source, args.host, args.shopping)
             source.rename(output)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         ap.exit(1, f"QA preparation stopped: {error}\n")

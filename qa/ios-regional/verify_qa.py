@@ -24,7 +24,7 @@ def verify(root):
     }
     for name, strings in expected.items():
         text = (root / "Bobuy" / name).read_text()
-        if "bobuy.cc" in text or not all(value in text for value in strings):
+        if "bobuy.cc" in text or "bobuy[.]cc" in text or not all(value in text for value in strings):
             raise ValueError(f"Origin or transport check failed in {name}")
     project = (root / "project.yml").read_text()
     if ("PRODUCT_BUNDLE_IDENTIFIER: cc.bobuy.app\n" not in project or "BobuyUITests:" in project
