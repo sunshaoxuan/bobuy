@@ -15,9 +15,24 @@ it('loads live models into a real select, clears stale choices, and saves withou
  fireEvent.change(key,{target:{value:'fixture-secret'}});expect(screen.getByLabelText('Primary text model')).toBeDisabled();expect(screen.getByLabelText('Primary text model')).toHaveValue('');fireEvent.click(screen.getByRole('button',{name:/Load live models/}));
  await waitFor(()=>expect(mocks.models).toHaveBeenCalledWith(saved.endpoint,'fixture-secret'));
  const select=screen.getByLabelText('Primary text model');expect(select).toBeEnabled();fireEvent.change(select,{target:{value:'text-new'}});
- fireEvent.click(screen.getByRole('button',{name:/Save mail settings/}));
+ fireEvent.click(screen.getByRole('button',{name:/Save AI settings/}));
  await waitFor(()=>expect(mocks.save).toHaveBeenCalledWith({revision:3,endpoint:saved.endpoint,model:'text-new',apiKey:'fixture-secret'}));
  await waitFor(()=>expect(key).toHaveValue(''));
  fireEvent.change(endpoint,{target:{value:'https://other.example.test/v1'}});expect(select).toBeDisabled();expect(select).toHaveValue('');
+});
+it('clears stale candidates and selection when a model refresh fails',async()=>{
+ mocks.models.mockRejectedValue(new Error('unavailable'));
+ render(<I18nProvider><AiSettings/></I18nProvider>);
+ const select=await screen.findByLabelText('Primary text model');expect(select).toHaveValue('text-old');
+ fireEvent.click(screen.getByRole('button',{name:/Load live models/}));
+ await screen.findByText('Models could not be loaded. Check the endpoint, credential, and service availability.');
+ expect(select).toBeDisabled();expect(select).toHaveValue('');
+});
+it('preserves the saved selection when a successful refresh still includes it',async()=>{
+ mocks.models.mockResolvedValue({endpoint:saved.endpoint,models:['text-new','text-old']});
+ render(<I18nProvider><AiSettings/></I18nProvider>);
+ const select=await screen.findByLabelText('Primary text model');
+ fireEvent.click(screen.getByRole('button',{name:/Load live models/}));
+ await waitFor(()=>expect(mocks.models).toHaveBeenCalled());expect(select).toHaveValue('text-old');
 });
 it('keeps mail-independent load failure retryable',async()=>{mocks.get.mockResolvedValueOnce(null);render(<I18nProvider><AiSettings/></I18nProvider>);fireEvent.click(await screen.findByRole('button',{name:'Retry AI settings'}));await screen.findByLabelText('OpenAI-compatible endpoint');expect(mocks.get).toHaveBeenCalledTimes(2);});

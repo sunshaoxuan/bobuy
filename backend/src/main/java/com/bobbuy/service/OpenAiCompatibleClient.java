@@ -11,7 +11,7 @@ import java.util.*;
 import org.apache.hc.client5.http.config.*;
 import org.apache.hc.client5.http.impl.classic.*;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
-import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
+import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactoryBuilder;
 import org.apache.hc.core5.http.*;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.util.Timeout;
@@ -84,8 +84,8 @@ public class OpenAiCompatibleClient {
    @Override public InetAddress[] resolve(String host)throws UnknownHostException{if(!expectedHost.equalsIgnoreCase(host))throw new UnknownHostException();return pinned.clone();}
    @Override public String resolveCanonicalHostname(String host)throws UnknownHostException{if(!expectedHost.equalsIgnoreCase(host))throw new UnknownHostException();return expectedHost;}
   };
-  var tls=ClientTlsStrategyBuilder.create().useSystemProperties().buildClassic();
-  var manager=PoolingHttpClientConnectionManagerBuilder.create().setDnsResolver(dns).setTlsSocketStrategy(tls)
+  var tls=SSLConnectionSocketFactoryBuilder.create().useSystemProperties().build();
+  var manager=PoolingHttpClientConnectionManagerBuilder.create().setDnsResolver(dns).setSSLSocketFactory(tls)
    .setDefaultConnectionConfig(ConnectionConfig.custom().setConnectTimeout(Timeout.of(duration)).setSocketTimeout(Timeout.of(duration)).build()).build();
   var config=RequestConfig.custom().setRedirectsEnabled(false).setConnectionRequestTimeout(Timeout.of(duration)).setResponseTimeout(Timeout.of(duration)).build();
   return HttpClients.custom().setConnectionManager(manager).setDefaultRequestConfig(config).disableRedirectHandling().disableAutomaticRetries().build();
