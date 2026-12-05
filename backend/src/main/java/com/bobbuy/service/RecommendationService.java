@@ -34,6 +34,7 @@ public class RecommendationService {
         this.referenceQuotes=referenceQuotes;
         this.articles=articles;
     }
+    @org.springframework.beans.factory.annotation.Autowired private RegionalShelfService regions;
     public record Summary(Long id, String title, boolean published, long version, LocalDateTime updatedAt, java.time.Instant publishedAt, String publisherName, String coverImageUrl, Long merchantId,java.util.Map<String,String> articleTitles,java.time.LocalDate issueDate,String issueDateSource) {
         public Summary(Long id,String title,boolean published,long version,LocalDateTime updatedAt,java.time.Instant publishedAt,String publisherName,String coverImageUrl,Long merchantId,java.util.Map<String,String> articleTitles){this(id,title,published,version,updatedAt,publishedAt,publisherName,coverImageUrl,merchantId,articleTitles,null,"UNKNOWN");}
     }
@@ -44,6 +45,13 @@ public class RecommendationService {
     @Transactional(readOnly = true)
     public List<PublicNode> publicNodes() {
         var ids = new TreeSet<Long>();
+        if (regions!=null && regions.enabled()) {
+            var owners=publicBrowseEntries(null).stream().map(d -> d.post().merchantId()).filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+            var names=new HashMap<Long,String>();
+            users.findAllById(owners).forEach(user -> names.put(user.getId(),user.getName()==null?"":user.getName().trim()));
+            return owners.stream().map(id -> new PublicNode(id,names.getOrDefault(id,""))).toList();
+        }
         var published=posts.findByPublishedTrue();
         var deleted=products.deletedIds();
         var withItems=published.isEmpty()?Set.<Long>of():items.findByPostIdInOrderById(published.stream().map(p->p.id).toList()).stream()
@@ -57,6 +65,7 @@ public class RecommendationService {
     private Detail detail(RecommendationPost post,boolean publicView) {
         var originals=items.findByPostIdOrderById(post.id);referenceQuotes.decorate(originals,false);
         var linked = taxonomy.display(originals,publicView);
+        if (publicView && !canDisclose(linked, post)) throw missing();
         referenceQuotes.decorate(linked,publicView);
         return new Detail(summary(post, linked.isEmpty()?null:publicView?(linked.get(0).gallery.isEmpty()?null:linked.get(0).gallery.get(0).url()):linked.get(0).imageUrl), post.body, linked,post.articleSourceLocale,articles.sourceHash(post),publicView?articles.current(post):articles.all(post),post.serviceOffer==null?null:publicView?post.serviceOffer.publicView():post.serviceOffer);
     }
@@ -106,9 +115,22 @@ public class RecommendationService {
         var displayed=taxonomy.display(originals,true);
         if(!displayed.isEmpty())referenceQuotes.decorate(displayed,true);
         var grouped=displayed.stream().collect(java.util.stream.Collectors.groupingBy(i->i.postId));
-        return selected.stream().map(post->{var linked=grouped.getOrDefault(post.id,List.of());return new Detail(summary(post,linked.isEmpty()||linked.get(0).gallery.isEmpty()?null:linked.get(0).gallery.get(0).url()),post.body,linked,post.articleSourceLocale,articles.sourceHash(post),articles.current(post),post.serviceOffer==null?null:post.serviceOffer.publicView());})
+        var visible=regions==null||!regions.enabled()?null:regions.visibleOwners();
+        return selected.stream().filter(post->canDisclose(grouped.getOrDefault(post.id,List.of()),post,visible)).map(post->{var linked=grouped.getOrDefault(post.id,List.of());return new Detail(summary(post,linked.isEmpty()||linked.get(0).gallery.isEmpty()?null:linked.get(0).gallery.get(0).url()),post.body,linked,post.articleSourceLocale,articles.sourceHash(post),articles.current(post),post.serviceOffer==null?null:post.serviceOffer.publicView());})
             .filter(detail->detail.serviceOffer()!=null||!detail.items().isEmpty()).toList();
     }
+    // Article titles and bodies are editorial text and may identify any product in the issue.
+    // Suppress the whole mixed-region issue until all its disclosed items can be shown.
+    private boolean canDisclose(List<RecommendationItem> items, RecommendationPost post) {
+        return canDisclose(items, post, regions==null||!regions.enabled()?null:regions.visibleOwners());
+    }
+
+    private boolean canDisclose(List<RecommendationItem> items, RecommendationPost post, Map<String,Long> visible) {
+        if (visible==null || post.serviceOffer!=null) return true;
+        return post.merchantId!=null && !items.isEmpty() && items.stream()
+            .allMatch(item -> item.productId!=null && post.merchantId.equals(visible.get(item.productId)));
+    }
+
     @Transactional(readOnly = true)
     public Detail publicGet(Long id, Long merchantId) {
         var post = posts.findByIdAndPublishedTrue(id).filter(p -> merchantId == null || merchantId.equals(p.merchantId)).orElseThrow(RecommendationService::missing);
