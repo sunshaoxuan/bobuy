@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "寶寶敗";
+"CFBundleName" = "寶寶敗";
+"NSLocationWhenInUseUsageDescription" = "App 開啟時，寶寶敗使用目前地區顯示可購商品。只向寶寶敗傳送地區代碼與定位時間。";

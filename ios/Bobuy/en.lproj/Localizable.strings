@@ -1,0 +1,16 @@
+"back" = "Back";
+"products" = "Product Picks";
+"account" = "My account";
+"share" = "Share";
+"loading" = "Loading BoBuy";
+"offline" = "You’re offline. Check your connection.";
+"unavailable" = "Couldn’t open BoBuy.";
+"retry" = "Retry";
+"externalTitle" = "Open an external website?";
+"externalOpen" = "Open in browser";
+"cancel" = "Cancel";
+"regionTitle" = "Show nearby availability";
+"regionUse" = "Use your current area";
+"regionStop" = "Stop using location";
+"regionBody" = "While the app is open, BoBuy uses your current area to show available products. It sends the area code and the time it was determined.";
+"regionUnavailable" = "Location is unavailable. Products limited to certain regions are hidden.";
