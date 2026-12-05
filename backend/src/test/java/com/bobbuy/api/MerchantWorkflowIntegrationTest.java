@@ -122,6 +122,12 @@ class MerchantWorkflowIntegrationTest {
         });
         mvc.perform(auth(get("/api/orders").param("tripId",Long.toString(trip.getId())),"CUSTOMER","1001"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        store.updateOrderStatus(store.listOrders(trip.getId()).get(0).getId(),OrderStatus.CONFIRMED);
+        String ledger="/api/procurement/"+trip.getId()+"/ledger";
+        mvc.perform(merchant(get(ledger))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+            .andExpect(result->assertThat(result.getResponse().getContentAsString()).doesNotContain("Private offline buyer"));
+        mvc.perform(auth(get(ledger),"AGENT","1002")).andExpect(status().isForbidden());
+        mvc.perform(auth(get(ledger),"CUSTOMER","1001")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test void linkingRequiresVerifiedAccountWithCurrentMerchantApproval() throws Exception {

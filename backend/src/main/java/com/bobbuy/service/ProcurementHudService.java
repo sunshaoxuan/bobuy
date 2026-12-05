@@ -336,7 +336,9 @@ public class ProcurementHudService {
     // Metadata/read selection first; never hold global order locks while waiting for a trip.
     List<OrderHeader> draftOrders = orderHeaderRepository.findByStatusOrderByCreatedAtAscIdAsc(OrderStatus.NEW);
     List<OrderHeader> selectedOrders = draftOrders.stream()
-        .filter(order -> tripRepository.findById(order.getTripId()).map(t -> com.bobbuy.security.MerchantScope.visible(t.getAgentId())).orElse(false))
+        .filter(order -> !order.isHeld() && order.getTripId()!=null)
+        .filter(order -> tripRepository.findById(order.getTripId())
+            .map(t -> t.getStatus()!=TripStatus.CANCELLED && com.bobbuy.security.MerchantScope.visible(t.getAgentId())).orElse(false))
         .filter(order -> safeLines(order).stream().anyMatch(line -> Objects.equals(line.getSkuId(), productId)))
         .sorted(Comparator
             .comparing(OrderHeader::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
@@ -613,6 +615,7 @@ public class ProcurementHudService {
   public List<CustomerBalanceLedgerResponse> getCustomerBalanceLedger(Long tripId, Authentication authentication) {
     Trip trip = tripRepository.findById(tripId)
         .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.trip.not_found"));
+    com.bobbuy.security.MerchantScope.require(trip.getAgentId());
     List<CustomerBalanceLedgerResponse> entries = orderHeaderRepository.findByTripIdOrderByCreatedAtAscIdAsc(tripId).stream()
         .filter(this::isSettlementRelevantOrder)
         .map(order -> buildLedgerEntry(trip, order))
@@ -1134,6 +1137,7 @@ public class ProcurementHudService {
 
   private void ensureBillingMutable(Trip trip) {
     Trip locked = orderWriters.trip(trip.getId());
+    com.bobbuy.security.MerchantScope.require(locked.getAgentId());
     if (locked.getStatus() == TripStatus.SETTLED || locked.getStatus() == TripStatus.CANCELLED) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
     }

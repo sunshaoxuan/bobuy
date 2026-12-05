@@ -55,6 +55,7 @@ public class OrderHeader {
     private Long heldFromTripId;
 
     public LocalDateTime getHeldAt() { return heldAt; }
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     public boolean isHeld() { return heldAt != null; }
     public void hold(LocalDateTime now) {
         if (heldAt == null) {
