@@ -20,3 +20,20 @@ Use only synthetic data. Verify the four tabs, address and trip labels and safe 
 Stop foreground Serve, stop the shopping runner and verify its container and listeners are gone. Revoke the temporary ACL, remove protected fixture configuration, clear simulation, delete the temporary QA app, and reinstall and launch build 1. Record redacted outcomes and the two source SHAs.
 
 Deployments proceed through the existing roles after approval. Flyway retains main V62 AI settings, then applies V63 customer addresses and V64 regional shelves. For UI rollback retain the compatible address service and V63/V64 schema. Contain the affected public routes before any rollback that would restore legacy visibility. Never overwrite new order records with a historical database. The private fixture runs are independent from production release and App Store submission.
+
+## Docker userspace node with a shared namespace
+
+When Docker host networking is unavailable, launch the QA runtime with
+`--network "container:$QA_NODE"`, where `QA_NODE` is the existing approved userspace
+node container on its isolated bridge. The runtime needs the existing Docker CLI
+and daemon socket access. Run inside that runtime:
+
+    python3 qa/ios-regional/shopping_preview.py --repo "$INTEGRATED_CHECKOUT" \
+      --jar-sha256 "$JAR_DIGEST" --host "$QA_HOST" --credentials "$PROTECTED_FILE" \
+      --docker-network-container "$QA_NODE"
+
+The runner checks that it shares the node's namespace. PostgreSQL uses a free
+loopback port inside that namespace, with no published port. Point foreground
+Serve in the approved node at the printed loopback URL. The lease and abnormal
+exit cleanup apply to the disposable database. Leaving out the option preserves
+the host-loopback published-port mode.

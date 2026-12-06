@@ -154,6 +154,51 @@ def gateway(host, backend, dist):
     return server
 
 
+def container_name(value):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", value):
+        raise argparse.ArgumentTypeError("Use the existing node's Docker container name or ID")
+    return value
+
+
+def check_shared_namespace(node):
+    mode = subprocess.check_output(
+        ["docker", "inspect", "--type", "container", "--format", "{{.HostConfig.NetworkMode}}", node],
+        text=True,
+    ).strip()
+    if not mode or mode in {"host", "none"} or mode.startswith("container:"):
+        raise ValueError("The approved node must own an isolated Docker bridge namespace")
+    node_namespace = subprocess.check_output(
+        ["docker", "exec", node, "readlink", "/proc/self/ns/net"], text=True,
+    ).strip()
+    if node_namespace != os.readlink("/proc/self/ns/net"):
+        raise ValueError("Start the runner runtime in the same approved node namespace")
+
+
+def start_database(cleanup, env, password, node, local_port, backend):
+    name = "bobuy-shopping-pg-" + secrets.token_hex(12)
+    if node:
+        check_shared_namespace(node)
+        port = local_port()
+        while port == backend:
+            port = local_port()
+        networking = ["--network", "container:" + node, "-e", f"PGPORT={port}"]
+        server = ["-c", "listen_addresses=127.0.0.1", "-p", str(port)]
+    else:
+        networking = ["-p", "127.0.0.1::5432"]
+        server = []
+    cleanup.callback(subprocess.run, ["docker", "stop", name],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    db = subprocess.check_output([
+        "docker", "run", "--rm", "-d", "--name", name, "--tmpfs", "/var/lib/postgresql/data",
+        "-e", "POSTGRES_PASSWORD", "-e", "POSTGRES_DB=bobuy_shopping_qa",
+        *networking, "postgres:16-alpine", *server,
+    ], text=True, env={**env, "POSTGRES_PASSWORD": password}).strip()
+    if node:
+        return db, port, port
+    port = int(subprocess.check_output(["docker", "port", db, "5432/tcp"], text=True).strip().split(":")[-1])
+    return db, port, 5432
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True, type=Path)
@@ -161,6 +206,8 @@ def main():
     parser.add_argument("--host", required=True)
     parser.add_argument("--credentials", required=True, type=Path)
     parser.add_argument("--lease", type=int, default=1800, choices=range(60, 7201), metavar="SECONDS")
+    parser.add_argument("--docker-network-container", type=container_name, metavar="NODE",
+                        help="Use the approved node namespace shared by this runtime")
     options = parser.parse_args()
     root = options.repo.resolve(strict=True)
     host = checked_host(options.host)
@@ -192,15 +239,12 @@ def main():
 
     signal.signal(signal.SIGTERM, halt)
     with tempfile.TemporaryDirectory(prefix="bobuy-shopping-qa-") as scratch, contextlib.ExitStack() as cleanup:
-        db = subprocess.check_output([
-            "docker", "run", "--rm", "-d", "--tmpfs", "/var/lib/postgresql/data", "-e", "POSTGRES_PASSWORD",
-            "-e", "POSTGRES_DB=bobuy_shopping_qa", "-p", "127.0.0.1::5432", "postgres:16-alpine",
-        ], text=True, env={**env, "POSTGRES_PASSWORD": password}).strip()
-        cleanup.callback(subprocess.run, ["docker", "stop", db], stdout=subprocess.DEVNULL, check=False)
-        port = int(subprocess.check_output(["docker", "port", db, "5432/tcp"], text=True).strip().split(":")[-1])
-        wait_for(lambda: subprocess.run(["docker", "exec", db, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"],
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0,
-                 "QA PostgreSQL")
+        db, port, pg_port = start_database(
+            cleanup, env, password, options.docker_network_container, support["local_port"], backend,
+        )
+        wait_for(lambda: subprocess.run(
+            ["docker", "exec", db, "pg_isready", "-h", "127.0.0.1", "-p", str(pg_port), "-U", "postgres"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0, "QA PostgreSQL")
         java = os.environ.get("BOBUY_QA_JAVA", "java")
         child_env = {
             **env, "SERVER_ADDRESS": "127.0.0.1", "SERVER_PORT": str(backend),
@@ -225,7 +269,7 @@ def main():
             sql += ("INSERT INTO bb_user(id,name,username,email,password_hash,roles) VALUES "
                     f"({id},'Synthetic QA buyer','{account}','{account}@fixture.invalid',"
                     f"crypt('{secret}',gen_salt('bf',10)),'[\"CUSTOMER\"]'::jsonb);\n")
-        subprocess.run(["docker", "exec", "-i", db, "psql", "-U", "postgres", "-d", "bobuy_shopping_qa",
+        subprocess.run(["docker", "exec", "-i", db, "psql", "-p", str(pg_port), "-U", "postgres", "-d", "bobuy_shopping_qa",
                         "-v", "ON_ERROR_STOP=1", "-q"], input=sql, text=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         with gateway(host, backend, dist) as server:
