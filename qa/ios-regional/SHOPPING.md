@@ -37,3 +37,7 @@ loopback port inside that namespace, with no published port. Point foreground
 Serve in the approved node at the printed loopback URL. The lease and abnormal
 exit cleanup apply to the disposable database. Leaving out the option preserves
 the host-loopback published-port mode.
+
+For offline handoff and evidence on the original phone, follow [Offline iPhone
+shopping handoff](OFFLINE.md). Its in-place installation and restoration
+procedure supersedes the removal step above for the registered phone.

@@ -5,6 +5,40 @@ from pathlib import Path
 import sys
 
 
+RUN_CONFIG = """
+schemes:
+  Bobuy:
+    build:
+      targets:
+        Bobuy: [run]
+    run:
+      config: Debug
+"""
+DEVICE_TEST_CONFIG = """
+  ShoppingDeviceTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ShoppingDeviceTests]
+    dependencies:
+      - target: Bobuy
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: cc.bobuy.app.ShoppingDeviceTests
+schemes:
+  Bobuy:
+    build:
+      targets:
+        Bobuy: [run, test]
+        ShoppingDeviceTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [ShoppingDeviceTests]
+"""
+
+
 def verify(root):
     info = plistlib.loads((root / "AppInfo.plist").read_bytes())
     domains = info.get("WKAppBoundDomains")
@@ -28,7 +62,7 @@ def verify(root):
             raise ValueError(f"Origin or transport check failed in {name}")
     project = (root / "project.yml").read_text()
     if ("PRODUCT_BUNDLE_IDENTIFIER: cc.bobuy.app\n" not in project or "BobuyUITests:" in project
-            or not project.endswith("        Bobuy: [run]\n    run:\n      config: Debug\n")):
+            or not project.endswith((RUN_CONFIG, DEVICE_TEST_CONFIG))):
         raise ValueError("Unexpected QA build identity")
 
 

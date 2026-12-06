@@ -1,5 +1,6 @@
 """Generate a disposable, origin-pinned iOS QA project from the exact pilot source."""
 import argparse
+import hashlib
 import io
 import plistlib
 import re
@@ -30,7 +31,7 @@ def rewrite(path, transform):
     path.write_text(transform(path.read_text()))
 
 
-def configure(root, host, shopping=False):
+def configure(root, host, shopping=False, device_tests=False):
     host = checked_host(host)
     origin = "https://" + host
     app = root / "Bobuy"
@@ -122,18 +123,45 @@ def configure(root, host, shopping=False):
             exit 1
           fi
           /usr/bin/python3 "$SRCROOT/verify_qa.py" "$SRCROOT"''')
-    project.write_text(text + "\nschemes:\n  Bobuy:\n    build:\n      targets:\n        Bobuy: [run]\n    run:\n      config: Debug\n")
     for folder in ("BobuyTests", "BobuyUITests"):
         shutil.rmtree(root / folder)
+    from verify_qa import DEVICE_TEST_CONFIG, RUN_CONFIG
+    if device_tests:
+        (root / "ShoppingDeviceTests").mkdir()
+        shutil.copyfile(Path(__file__).with_name("ShoppingDeviceTests.swift"),
+                        root / "ShoppingDeviceTests/ShoppingDeviceTests.swift")
+    project.write_text(text + (DEVICE_TEST_CONFIG if device_tests else RUN_CONFIG))
     shutil.copyfile(Path(__file__).with_name("verify_qa.py"), root / "verify_qa.py")
     shutil.copyfile(Path(__file__).with_name("README.md"), root / "README.md")
     import verify_qa
     verify_qa.verify(root)
 
 
+SHOPPING_ARCHIVE_SHA256 = "b0658d3b09a0c18e1a31c5a5690af12400da73a76cd14260e1a98b1f26c90472"
+
+
+def unpack_ios(archive, directory):
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:*") as tar:
+        for member in tar:
+            path = Path(member.name)
+            if (path.is_absolute() or not path.parts or path.parts[0] != "ios"
+                    or ".." in path.parts or not (member.isdir() or member.isfile())):
+                raise ValueError("Unexpected path or entry type in iOS archive")
+            target = directory / path
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with tar.extractfile(member) as source, target.open("xb") as destination:
+                    shutil.copyfileobj(source, destination)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--repo", type=Path, required=True)
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("--repo", type=Path)
+    source.add_argument("--ios-archive", type=Path)
+    ap.add_argument("--device-tests", action="store_true")
     ap.add_argument("--host", required=True)
     ap.add_argument("--shopping", action="store_true")
     ap.add_argument("--output", type=Path, required=True)
@@ -143,12 +171,19 @@ def main():
         output = args.output.resolve()
         if output.exists():
             raise ValueError("Output must be a new directory")
-        archive = subprocess.check_output(["git", "-C", str(args.repo), "archive", SHOPPING_IOS_SHA if args.shopping else IOS_SHA, "ios"])
+        if (args.ios_archive or args.device_tests) and not args.shopping:
+            raise ValueError("Offline archive and device tests require --shopping")
+        if args.ios_archive:
+            archive = args.ios_archive.read_bytes()
+            if hashlib.sha256(archive).hexdigest() != SHOPPING_ARCHIVE_SHA256:
+                raise ValueError("Archive does not match the frozen shopping iOS source")
+        else:
+            archive = subprocess.check_output(["git", "-C", str(args.repo), "archive",
+                                               SHOPPING_IOS_SHA if args.shopping else IOS_SHA, "ios"])
         with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
-            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-                tar.extractall(scratch, filter="data")
+            unpack_ios(archive, Path(scratch))
             source = Path(scratch) / "ios"
-            configure(source, args.host, args.shopping)
+            configure(source, args.host, args.shopping, args.device_tests)
             source.rename(output)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         ap.exit(1, f"QA preparation stopped: {error}\n")

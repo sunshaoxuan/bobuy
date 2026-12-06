@@ -1,0 +1,83 @@
+name: Shopping offline delivery
+on:
+  push:
+    branches: [codex-shopping-offline-delivery]
+    paths:
+      - .github/workflows/shopping-offline-delivery.yml
+      - qa/ios-regional/**
+permissions:
+  contents: read
+jobs:
+  transport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: Package and verify without Git objects
+        run: |
+          set -eu
+          source=qa/ios-regional
+          mkdir -p "$RUNNER_TEMP/transport/offline"
+          cp "$source"/{prepare.py,verify_qa.py,ShoppingDeviceTests.swift,OFFLINE.md,README.md,SHOPPING.md} "$RUNNER_TEMP/transport/"
+          cp "$source/offline/ios-f65e437.tar.gz" "$RUNNER_TEMP/transport/offline/"
+          cd "$RUNNER_TEMP/transport"
+          git init -q "$RUNNER_TEMP/empty"
+          test -z "$(git -C "$RUNNER_TEMP/empty" rev-list --all)"
+          python=$(command -v python3)
+          (
+            cd "$RUNNER_TEMP/empty"
+            PATH=/nonexistent "$python" "$RUNNER_TEMP/transport/prepare.py" --shopping \
+              --ios-archive "$RUNNER_TEMP/transport/offline/ios-f65e437.tar.gz" --host isolated.fixture.ts.net --output "$RUNNER_TEMP/qa-default"
+            PATH=/nonexistent "$python" "$RUNNER_TEMP/transport/prepare.py" --shopping --device-tests \
+              --ios-archive "$RUNNER_TEMP/transport/offline/ios-f65e437.tar.gz" --host isolated.fixture.ts.net --output "$RUNNER_TEMP/qa-tests"
+          )
+          sha256sum prepare.py verify_qa.py ShoppingDeviceTests.swift OFFLINE.md README.md SHOPPING.md offline/ios-f65e437.tar.gz > SHA256SUMS
+          du -sk .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shopping-offline-source
+          path: ${{ runner.temp }}/transport
+          retention-days: 3
+  test-target:
+    runs-on: macos-15
+    timeout-minutes: 18
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+      - name: Compile opt-in XCTest project
+        run: |
+          set -eu
+          command -v xcodegen || brew install xcodegen
+          /usr/bin/python3 qa/ios-regional/prepare.py --shopping --device-tests \
+            --ios-archive qa/ios-regional/offline/ios-f65e437.tar.gz \
+            --host isolated.fixture.ts.net --output "$RUNNER_TEMP/qa-tests"
+          cd "$RUNNER_TEMP/qa-tests"
+          xcodegen generate
+          xcodebuild build-for-testing -project Bobuy.xcodeproj -scheme Bobuy -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim-build" CODE_SIGNING_ALLOWED=NO
+      - name: Verify synthetic app data through update and restore
+        run: |
+          set -eu
+          runtime=$(xcrun simctl list runtimes available -j | jq -er '[.runtimes[]|select(.isAvailable and (.identifier|contains("SimRuntime.iOS")))]|last.identifier')
+          dev=$(xcrun simctl create OfflineRetention 'com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation' "$runtime")
+          trap 'xcrun simctl delete "$dev" || true' EXIT
+          xcrun simctl boot "$dev"
+          xcrun simctl bootstatus "$dev" -b
+          base="$RUNNER_TEMP/sim-build/Build/Products/Debug-iphonesimulator/Bobuy.app"
+          xcrun simctl install "$dev" "$base"
+          data=$(xcrun simctl get_app_container "$dev" cc.bobuy.app data)
+          mkdir -p "$data/Documents"
+          printf '%s\n' 'synthetic offline retention marker' > "$data/Documents/qa-retention"
+          expected=$(shasum -a 256 "$data/Documents/qa-retention" | cut -d' ' -f1)
+          ditto "$base" "$RUNNER_TEMP/Updated.app"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 2' "$RUNNER_TEMP/Updated.app/Info.plist"
+          codesign --force --sign - "$RUNNER_TEMP/Updated.app"
+          for app in "$RUNNER_TEMP/Updated.app" "$base"; do
+            xcrun simctl install "$dev" "$app"
+            data=$(xcrun simctl get_app_container "$dev" cc.bobuy.app data)
+            test "$(shasum -a 256 "$data/Documents/qa-retention" | cut -d' ' -f1)" = "$expected"
+          done
+          printf '%s\n' 'Synthetic container marker survived both in-place simulator installs.'
