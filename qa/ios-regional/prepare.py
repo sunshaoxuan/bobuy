@@ -87,7 +87,12 @@ def configure(root, host, shopping=False, device_tests=False):
                 .accessibilityIdentifier("qa-controls")""" + text[end + len('                .accessibilityIdentifier("share")'):]
 
     rewrite(app / "BobuyApp.swift", app_shell)
-    if not shopping:
+    if shopping:
+        rewrite(app / "BobuyApp.swift", lambda text: replace_once(
+            text, '"bobuy.lastSiteLanguage"', '"bobuy.isolatedQA.lastSiteLanguage"'))
+        rewrite(app / "DeviceRegion.swift", lambda text: replace_once(
+            text, '"bobuy.foregroundRegionalAvailability"', '"bobuy.isolatedQA.foregroundRegionalAvailability"'))
+    else:
         rewrite(app / "BobuyApp.swift", lambda text: replace_once(text,
             '                tool("account", symbol: "person.crop.circle", id: "account") { browser.visit(SitePolicy.account) }\n', ''))
     for display in app.glob("*.lproj/InfoPlist.strings"):

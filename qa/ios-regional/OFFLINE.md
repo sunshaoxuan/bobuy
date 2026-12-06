@@ -68,7 +68,7 @@ available locally before deployment. Ensure the QA app and Build 1 share
 registered iPhone use Xcode's update installation or CoreDevice's
 `xcrun devicectl device install app --device "$QA_DEVICE" "$APP_PATH"` over the
 installed app. Check the tool and supported flags on this Mac before the run.
-Do not remove either version or its data container. After QA, install the
+Do not remove either version or its data container. The generated QA app uses nonpersistent WebKit storage and separate keys for language and location opt-in. The OS location authorization belongs to the same app identity; record its starting state and preserve it where possible. After QA, install the
 verified Build 1 in place using the same command and launch it. Clear simulated
 location separately. If in-place install or restore reports a signing or version
 restriction, stop and preserve the installed app, data and original signed
