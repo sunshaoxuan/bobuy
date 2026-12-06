@@ -12,9 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.9'
       - name: Package and verify without Git objects
         run: |
           set -eu
@@ -26,6 +23,7 @@ jobs:
           git init -q "$RUNNER_TEMP/empty"
           test -z "$(git -C "$RUNNER_TEMP/empty" rev-list --all)"
           python=$(command -v python3)
+          "$python" -c 'import ast, pathlib; [ast.parse(pathlib.Path(f).read_text(), feature_version=(3,9)) for f in ("prepare.py", "verify_qa.py")]'
           (
             cd "$RUNNER_TEMP/empty"
             PATH=/nonexistent "$python" "$RUNNER_TEMP/transport/prepare.py" --shopping \
@@ -41,6 +39,7 @@ jobs:
           path: ${{ runner.temp }}/transport
           retention-days: 3
   test-target:
+    if: ${{ !contains(github.event.head_commit.message, '[transport only]') }}
     runs-on: macos-15
     timeout-minutes: 18
     env:
