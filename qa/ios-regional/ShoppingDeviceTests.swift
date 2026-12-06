@@ -39,11 +39,12 @@ final class ShoppingDeviceTests: XCTestCase {
         XCTAssertTrue(web.links["Delivery addresses"].waitForExistence(timeout: 120),
                       "Operator sign-in or protected fixture was unavailable.")
         web.links["Delivery addresses"].tap()
-        let primary = web.staticTexts["Primary"]
-        let switchPrimary = web.buttons["Set as primary"]
+        let primary = web.staticTexts.matching(identifier: "Primary")
+        let secondary = web.buttons.matching(identifier: "Set as primary")
+        let switchPrimary = secondary.firstMatch
         XCTAssertTrue(switchPrimary.waitForExistence(timeout: 20), "Prepare exactly two synthetic addresses.")
         XCTAssertEqual(primary.count, 1)
-        XCTAssertEqual(switchPrimary.count, 1)
+        XCTAssertEqual(secondary.count, 1)
         switchPrimary.tap()
         let postal = web.links.matching(NSPredicate(format: "label ENDSWITH %@", "100-0002")).firstMatch
         XCTAssertTrue(postal.waitForExistence(timeout: 20))
@@ -78,6 +79,8 @@ final class ShoppingDeviceTests: XCTestCase {
 
         func openJapan() {
             inject(35.6812, 139.7671)
+            let close = web.buttons["Close"].firstMatch
+            if close.isHittable { close.tap() }
             web.links["Home"].firstMatch.tap()
             let product = web.buttons["Product details: \(item)"]
             XCTAssertTrue(product.waitForExistence(timeout: 120), "Injected JP did not produce the fixture.")
@@ -99,7 +102,9 @@ final class ShoppingDeviceTests: XCTestCase {
             XCTAssertFalse(detail.exists)
             qaAction("QA: Open SKU 589778", in: app)
             XCTAssertTrue(web.links["Browse"].waitForExistence(timeout: 25))
-            XCTAssertTrue(detail.waitForNonExistence(timeout: 15))
+            let retry = web.buttons["Retry"].firstMatch
+            XCTAssertTrue(retry.waitForExistence(timeout: 25), "Direct detail must resolve to the unavailable view.")
+            XCTAssertFalse(detail.exists)
         }
 
         openJapan()
