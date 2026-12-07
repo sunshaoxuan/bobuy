@@ -1,6 +1,13 @@
 import { api } from './api';
 import { message } from 'antd';
+import { act } from '@testing-library/react';
 import { clearAuthSession, getStoredAccessToken, storeAuthSession } from './authStorage';
+
+afterEach(async () => {
+  await act(async () => {
+    message.destroy();
+  });
+});
 
 describe('api authentication headers and refresh recovery', () => {
   beforeEach(() => {
