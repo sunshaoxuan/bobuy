@@ -164,20 +164,20 @@ public class LiveCartService {
         if (!owned) throw LiveCartException.forbidden();
         lock(cartId);
         version(cartId, expectedVersion);
-        var lines = db.sql("""
+        var open = db.sql("""
             select * from bb_live_cart_line where cart_id=? and settlement_id is null
                 and visible_to_customer and added_by<>'TEXT_CUSTOMER'
             """).param(cartId).query(this::map).list();
+        // Match the customer cart view: hidden regional lines stay in the cart and are not part of checkout.
+        java.util.function.Predicate<String> visible = regions != null ? regions.visibleProducts() : id -> true;
+        var lines = open.stream().filter(line -> line.productId == null || visible.test(line.productId)).toList();
         Map<String, Integer> stored = new LinkedHashMap<>();
         for (var line : lines) stored.merge(line.productId, line.quantity, Integer::sum);
         if (!stored.equals(requested)) throw LiveCartException.conflict("CART_VERSION_CONFLICT");
         for (var line : lines) {
             event(cartId, line.id, customerId, "CUSTOMER", "STOREFRONT_CHECKOUT", line.quantity, null, line.unitPrice, null, null);
+            db.sql("delete from bb_live_cart_line where id=?").param(line.id).update();
         }
-        db.sql("""
-            delete from bb_live_cart_line where cart_id=? and settlement_id is null
-                and visible_to_customer and added_by<>'TEXT_CUSTOMER'
-            """).param(cartId).update();
         bump(cartId);
     }
 
