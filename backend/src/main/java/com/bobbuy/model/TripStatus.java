@@ -4,5 +4,6 @@ public enum TripStatus {
   PUBLISHED,
   IN_PROGRESS,
   COMPLETED,
-  SETTLED
+  SETTLED,
+  CANCELLED
 }

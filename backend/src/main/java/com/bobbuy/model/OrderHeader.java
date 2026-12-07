@@ -41,7 +41,39 @@ public class OrderHeader {
 
     @Column(name = "business_id", nullable = false, length = 64)
     private String businessId; // 业务幂等标识 (Event ID)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private java.util.UUID merchantProfileId;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public java.util.UUID getMerchantProfileId() { return merchantProfileId; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public void setMerchantProfileId(java.util.UUID value) { merchantProfileId = value; }
+
+    @jakarta.persistence.Transient
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private String merchantCustomerAlias;
+    public String getMerchantCustomerAlias() { return merchantCustomerAlias; }
+    public void setMerchantCustomerAlias(String value) { merchantCustomerAlias = value; }
+
     private Long customerId; // 客户 ID
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private LocalDateTime heldAt;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long heldFromTripId;
+
+    public LocalDateTime getHeldAt() { return heldAt; }
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    public boolean isHeld() { return heldAt != null; }
+    public void hold(LocalDateTime now) {
+        if (heldAt == null) {
+            heldAt = now;
+            heldFromTripId = tripId;
+        }
+    }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public Long getHeldFromTripId() { return heldFromTripId; }
+    public void releaseHold() { heldAt = null; }
+
     private Long tripId; // 行程 ID
     private String desiredDeliveryWindow; // 预订单期望收货窗口
     private LocalDateTime createdAt;
@@ -119,6 +151,9 @@ public class OrderHeader {
     }
     public void retainProductIdentitiesFrom(OrderHeader original){
         orderRevision = original.orderRevision;
+        merchantProfileId = original.merchantProfileId;
+        heldAt = original.heldAt;
+        heldFromTripId = original.heldFromTripId;
         deliverySnapshot = original.deliverySnapshot;
         checkoutPayloadHash = original.checkoutPayloadHash;
         productIdentities=new java.util.HashMap<>(original.productIdentities==null?java.util.Map.of():original.productIdentities);

@@ -68,12 +68,14 @@ export type OrderLine = {
 };
 
 export type Order = {
+    held?: boolean;
     orderRevision?: number;
     deliverySnapshot?: {version:number;contactName:string;countryRegion:string;city:string;addressLine:string;phone?:string|null;postalCode?:string|null}|null;
     currency?:string;
     id: number;
     businessId: string;
-    customerId: number;
+    customerId: number | null;
+    merchantCustomerAlias?: string | null;
     tripId?: number | null;
     desiredDeliveryWindow?: string;
     status: string;
@@ -1849,7 +1851,6 @@ function buildChatCursorQuery(params?: { beforeId?: number; limit?: number }, ha
     return `${hasExistingQuery ? '&' : '?'}${search.toString()}`;
 }
 
-
 export type ProductRegionConfig = {supplierId: string | null; shippingOverride: string[] | null; tripIds: number[]; purchasePointAreas: string[]};
 export type TripRegionConfig = {shelfAreas: string[]; destinationAreas: string[]};
 const regionConfigPath = '/api/merchant/regional-shelves/';
@@ -1860,4 +1861,26 @@ export const regionalShelfApi = {
     saveSupplier: (id: string, areas: string[]) => putJson<string[], string[]>(regionConfigPath + 'suppliers/' + encodeURIComponent(id), areas),
     trip: (id: number) => storeGet<TripRegionConfig>(regionConfigPath + 'trips/' + id),
     saveTrip: (id: number, config: TripRegionConfig) => putJson<TripRegionConfig, TripRegionConfig>(regionConfigPath + 'trips/' + id, config)
+};
+
+export type MerchantTripImpact = {
+    tripId:number;status:string;reason?:string;cancelledAt?:string;cancelledBy?:number;
+    orders:{id:number;businessId:string;status:string;held:boolean;cancellable:boolean}[];
+};
+export type MerchantProfile = {id:string;alias:string;accountId?:number};
+export type MerchantOrderDraft = {id:string;tripId:number;profileId?:string;accountId?:number;bookable:boolean;orderId?:number};
+export const merchantWorkflows = {
+    tripImpact:(id:number)=>storeGet<MerchantTripImpact>(`/api/merchant/trip-cancellations/${id}`),
+    cancelTrip:(id:number,body:{reason:string;action?:'HOLD'|'CANCEL_ELIGIBLE'})=>
+        postJson<MerchantTripImpact,typeof body>(`/api/merchant/trip-cancellations/${id}`,body),
+    resolveOrder:(trip:number,order:number,targetTripId?:number)=>
+        postJson<MerchantTripImpact,object>(`/api/merchant/trip-cancellations/${trip}/orders/${order}`,{targetTripId}),
+    profiles:()=>storeGet<MerchantProfile[]>('/api/merchant/customer-profiles'),
+    createProfile:(id:string,alias:string)=>postJson<MerchantProfile,object>('/api/merchant/customer-profiles',{id,alias}),
+    linkProfile:(id:string,accountId:number)=>postJson<MerchantProfile,object>(`/api/merchant/customer-profiles/${id}/link`,{accountId}),
+    drafts:()=>storeGet<MerchantOrderDraft[]>('/api/merchant/order-drafts'),
+    createDraft:(body:{id:string;tripId:number;profileId?:string;accountId?:number;newAlias?:string})=>
+        postJson<MerchantOrderDraft,typeof body>('/api/merchant/order-drafts',body),
+    submitDraft:(id:string,body:{productId:string;quantity:number;unitPrice:number})=>
+        postJson<Order,typeof body>(`/api/merchant/order-drafts/${id}/submit`,body)
 };

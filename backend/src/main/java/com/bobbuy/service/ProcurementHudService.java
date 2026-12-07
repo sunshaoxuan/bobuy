@@ -112,6 +112,8 @@ public class ProcurementHudService {
   private final WalletService walletService;
   private final CustomerIdentityResolver customerIdentityResolver;
   private final double referenceFxRate;
+  @org.springframework.beans.factory.annotation.Autowired
+  private org.springframework.jdbc.core.simple.JdbcClient profileLookup;
 
   public ProcurementHudService(TripRepository tripRepository,
                                TripWorkflowService tripWorkflow,
@@ -230,8 +232,11 @@ public class ProcurementHudService {
 
   @Transactional
   public TripExpenseResponse createTripExpense(Long tripId, TripExpenseRequest request) {
-    tripRepository.findById(tripId)
-        .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.trip.not_found"));
+    Trip locked = orderWriters.trip(tripId);
+    com.bobbuy.security.MerchantScope.require(locked.getAgentId());
+    if (locked.getStatus() == TripStatus.CANCELLED) {
+      throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
+    }
     if (request == null || request.getCost() <= 0 || request.getCategory() == null || request.getCategory().isBlank()) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.procurement.expense.invalid");
     }
@@ -333,7 +338,9 @@ public class ProcurementHudService {
     // Metadata/read selection first; never hold global order locks while waiting for a trip.
     List<OrderHeader> draftOrders = orderHeaderRepository.findByStatusOrderByCreatedAtAscIdAsc(OrderStatus.NEW);
     List<OrderHeader> selectedOrders = draftOrders.stream()
-        .filter(order -> tripRepository.findById(order.getTripId()).map(t -> com.bobbuy.security.MerchantScope.visible(t.getAgentId())).orElse(false))
+        .filter(order -> !order.isHeld() && order.getTripId()!=null)
+        .filter(order -> tripRepository.findById(order.getTripId())
+            .map(t -> t.getStatus()!=TripStatus.CANCELLED && com.bobbuy.security.MerchantScope.visible(t.getAgentId())).orElse(false))
         .filter(order -> safeLines(order).stream().anyMatch(line -> Objects.equals(line.getSkuId(), productId)))
         .sorted(Comparator
             .comparing(OrderHeader::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
@@ -481,8 +488,11 @@ public class ProcurementHudService {
 
   @Transactional
   public ProfitSharingConfigResponse updateProfitSharingConfig(Long tripId, ProfitSharingConfigRequest request) {
-    tripRepository.findById(tripId)
-        .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.trip.not_found"));
+    Trip locked = orderWriters.trip(tripId);
+    com.bobbuy.security.MerchantScope.require(locked.getAgentId());
+    if (locked.getStatus() == TripStatus.CANCELLED) {
+      throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
+    }
     if (request == null
         || request.getPurchaserRatioPercent() < 0
         || request.getPromoterRatioPercent() < 0
@@ -525,8 +535,11 @@ public class ProcurementHudService {
 
   @Transactional
   public LogisticsTrackingResponse createTripLogisticsTracking(Long tripId, LogisticsTrackingRequest request) {
-    tripRepository.findById(tripId)
-        .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.trip.not_found"));
+    Trip locked = orderWriters.trip(tripId);
+    com.bobbuy.security.MerchantScope.require(locked.getAgentId());
+    if (locked.getStatus() == TripStatus.CANCELLED) {
+      throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
+    }
     if (request == null || request.getTrackingNumber() == null || request.getTrackingNumber().isBlank()) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.procurement.logistics.invalid");
     }
@@ -547,8 +560,11 @@ public class ProcurementHudService {
 
   @Transactional
   public LogisticsTrackingResponse refreshTripLogisticsTracking(Long tripId, Long trackingId) {
-    tripRepository.findById(tripId)
-        .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.trip.not_found"));
+    Trip locked = orderWriters.trip(tripId);
+    com.bobbuy.security.MerchantScope.require(locked.getAgentId());
+    if (locked.getStatus() == TripStatus.CANCELLED) {
+      throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
+    }
     TripLogisticsTracking tracking = tripLogisticsTrackingRepository.findById(trackingId)
         .filter(item -> Objects.equals(item.getTripId(), tripId))
         .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.procurement.logistics.not_found"));
@@ -601,6 +617,7 @@ public class ProcurementHudService {
   public List<CustomerBalanceLedgerResponse> getCustomerBalanceLedger(Long tripId, Authentication authentication) {
     Trip trip = tripRepository.findById(tripId)
         .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.trip.not_found"));
+    com.bobbuy.security.MerchantScope.require(trip.getAgentId());
     List<CustomerBalanceLedgerResponse> entries = orderHeaderRepository.findByTripIdOrderByCreatedAtAscIdAsc(tripId).stream()
         .filter(this::isSettlementRelevantOrder)
         .map(order -> buildLedgerEntry(trip, order))
@@ -680,7 +697,7 @@ public class ProcurementHudService {
     OrderHeader order = getSettlementRelevantTripOrderByBusinessId(tripId, businessId);
     if (customerIdentityResolver.isCustomer(authentication)) {
       Long customerId = customerIdentityResolver.resolveCustomerId(authentication).orElse(null);
-      if (!Objects.equals(customerId, order.getCustomerId())) {
+      if (customerId == null || !Objects.equals(customerId, order.getCustomerId())) {
         throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.order.not_found");
       }
     }
@@ -1060,7 +1077,9 @@ public class ProcurementHudService {
         .map(this::toPaymentRecordResponse)
         .toList();
     double amountReceived = paymentRecords.stream().mapToDouble(CustomerPaymentRecordResponse::getAmount).sum();
-    double balanceBefore = calculateCustomerBalanceBeforeTrip(order.getCustomerId(), trip);
+    double balanceBefore = order.getMerchantProfileId()!=null && order.getCustomerId()==null
+        ? calculateOfflineProfileBalanceBeforeTrip(order, trip)
+        : order.getCustomerId()==null ? 0D : calculateCustomerBalanceBeforeTrip(order.getCustomerId(), trip);
     double balanceAfter = balanceBefore + amountReceived - totalReceivable;
     return new CustomerBalanceLedgerResponse(
         trip.getId(),
@@ -1120,7 +1139,8 @@ public class ProcurementHudService {
 
   private void ensureBillingMutable(Trip trip) {
     Trip locked = orderWriters.trip(trip.getId());
-    if (locked.getStatus() == TripStatus.SETTLED) {
+    com.bobbuy.security.MerchantScope.require(locked.getAgentId());
+    if (locked.getStatus() == TripStatus.SETTLED || locked.getStatus() == TripStatus.CANCELLED) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
     }
   }
@@ -1191,6 +1211,18 @@ public class ProcurementHudService {
         item.getNote(),
         item.getCreatedAt(),
         item.getOperator());
+  }
+
+  private double calculateOfflineProfileBalanceBeforeTrip(OrderHeader current, Trip trip) {
+    LocalDate cutoff = trip.getDeliveryDate() == null ? LocalDate.now() : trip.getDeliveryDate();
+    return round2(orderHeaderRepository.findByMerchantProfileId(current.getMerchantProfileId()).stream()
+        .filter(order -> order.getCustomerId()==null && !Objects.equals(order.getTripId(),trip.getId()))
+        .filter(order -> merchantTrip(order.getTripId(),trip.getAgentId()) && isHistoricalOrder(order,cutoff))
+        .filter(this::isSettlementRelevantOrder)
+        .mapToDouble(order -> customerPaymentLedgerRepository
+            .findByTripIdAndBusinessIdOrderByCreatedAtAscIdAsc(order.getTripId(),order.getBusinessId()).stream()
+            .mapToDouble(CustomerPaymentLedger::getAmount).sum() - calculateReceivable(order))
+        .sum());
   }
 
   private double calculateCustomerBalanceBeforeTrip(Long customerId, Long currentTripId) {
@@ -1400,14 +1432,28 @@ public class ProcurementHudService {
 
   private CustomerProfileSnapshot resolveCustomerProfile(OrderHeader order) {
     var snapshot = order.getDeliverySnapshot();
-    if (snapshot == null) return resolveCustomerProfile(order.getCustomerId()); // Explicit legacy fallback, not historical facts.
-    String name = userRepository.findById(order.getCustomerId()).map(com.bobbuy.model.User::getName).orElse(null);
+    if (snapshot == null) {
+      CustomerProfileSnapshot account = resolveCustomerProfile(order.getCustomerId()); // Explicit legacy fallback, not historical facts.
+      if (account.customerName() != null) return account;
+      String alias = merchantOnlyAlias(order);
+      return alias == null ? account : new CustomerProfileSnapshot(alias, null, null, null, null, null);
+    }
+    String name = order.getCustomerId()==null ? merchantOnlyAlias(order) : userRepository.findById(order.getCustomerId()).map(com.bobbuy.model.User::getName).orElse(null);
     String summary = java.util.stream.Stream.of(snapshot.countryRegion(), snapshot.city(), snapshot.addressLine(), snapshot.postalCode())
         .filter(value -> value != null && !value.isBlank()).collect(Collectors.joining(" "));
     return new CustomerProfileSnapshot(name, summary, snapshot.contactName(), snapshot.phone(), null, null);
   }
 
+  private String merchantOnlyAlias(OrderHeader order) {
+    if (order.getMerchantProfileId() == null || profileLookup == null
+        || com.bobbuy.security.MerchantScope.current() == null) return null;
+    return profileLookup.sql("select alias from bb_merchant_customer_profile where id=? and merchant_id=?")
+        .params(order.getMerchantProfileId(), com.bobbuy.security.MerchantScope.current())
+        .query(String.class).optional().orElse(null);
+  }
+
   private CustomerProfileSnapshot resolveCustomerProfile(Long customerId) {
+    if (customerId==null) return new CustomerProfileSnapshot(null, null, null, null, null, null);
     return userRepository.findById(customerId)
         .map(user -> {
           String addressSummary = buildAddressSummary(user.getDefaultAddress());

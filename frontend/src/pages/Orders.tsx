@@ -1,24 +1,21 @@
 import {OrderProductIdentity,OrderSpecification} from '../components/OrderProductIdentity';
-import { Button, Card, Collapse, Form, Input, InputNumber, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Collapse, Select, Space, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import { api, Order, OrderLine, Trip } from '../api';
 import { useI18n } from '../i18n';
+import MerchantDraftPanel from '../components/MerchantDraftPanel';
 
 const { Text } = Typography;
 
 const statusOptions = ['NEW', 'CONFIRMED', 'PURCHASED', 'DELIVERED', 'SETTLED', 'CANCELLED'] as const;
-const currencyOptions = ['CNY', 'JPY', 'USD', 'EUR'] as const;
-const paymentMethodOptions = ['ALIPAY', 'WECHAT', 'CASH'] as const;
 
 export default function Orders() {
   const { t } = useI18n();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<number | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [bulkUpdating, setBulkUpdating] = useState<string | null>(null);
-  const [form] = Form.useForm<Omit<Order, 'id' | 'statusUpdatedAt'>>();
 
   const refreshOrders = async (tripId?: number | null) => {
     const refreshed = await api.orders(typeof tripId === 'number' ? tripId : undefined);
@@ -110,56 +107,7 @@ export default function Orders() {
       return;
     }
     refreshOrders(selectedTripId);
-    if (typeof selectedTripId === 'number') {
-      form.setFieldsValue({ tripId: selectedTripId });
-    }
-  }, [selectedTripId, trips, form]);
-
-  const handleSubmit = async (values: any) => {
-    if (submitting || selectedTrip?.settlementFrozen) {
-      return;
-    }
-    try {
-      setSubmitting(true);
-
-      // 生成符合 PROD-03 规范的 Business ID (日期+序列号)
-      const now = new Date();
-      const datePart = now.toISOString().slice(0, 10).replace(/-/g, '');
-      const timePart = now.toTimeString().slice(0, 8).replace(/:/g, '');
-      const businessId = `${datePart}${timePart}${Math.floor(Math.random() * 100)}`;
-
-      // 转换为头行结构
-      const payload = {
-        businessId,
-        customerId: values.customerId,
-        tripId: typeof values.tripId === 'number' ? values.tripId : undefined,
-        desiredDeliveryWindow: values.desiredDeliveryWindow?.trim() || undefined,
-        status: values.status,
-        paymentMethod: values.paymentMethod,
-        paymentStatus: 'UNPAID',
-        lines: [
-          {
-            skuId: `SKU-${values.itemName.toUpperCase().replace(/\s+/g, '-')}`,
-            itemName: values.itemName,
-            quantity: values.quantity,
-            unitPrice: values.unitPrice
-          }
-        ]
-      };
-
-      await api.createOrder(payload as any);
-      message.success(t('orders.form.success'));
-      form.resetFields();
-      if (typeof values.tripId === 'number') {
-        setSelectedTripId(values.tripId);
-      }
-      await refreshOrders(values.tripId);
-    } catch {
-      // Errors are surfaced in the API layer.
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  }, [selectedTripId, trips]);
 
   const selectedTrip = trips.find((trip) => trip.id === selectedTripId);
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
@@ -172,7 +120,7 @@ export default function Orders() {
         <div>
           <Text strong>{order.businessId}</Text>
           <Text type="secondary" style={{ marginLeft: 12 }}>
-            {t('orders.header.customer_id')}: {order.customerId}
+            {t('orders.header.customer_id')}: {order.merchantCustomerAlias || order.customerId}
           </Text>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -180,6 +128,7 @@ export default function Orders() {
             {t('orders.header.total')}: {order.totalAmount?.toFixed(2)}
           </Text>
           <Tag color="gold">{t(`enum.order_status.${order.status}`)}</Tag>
+          {order.held&&<Tag color="orange">{t('workflow.held')}</Tag>}
         </div>
       </div>
     ),
@@ -191,7 +140,7 @@ export default function Orders() {
                 value={order.status}
                 onChange={(newStatus) => handleStatusChange(order.id, newStatus, order.status)}
                 options={statusOptions.map((status) => ({ value: status, label: t(`enum.order_status.${status}`) }))}
-                disabled={order.status === 'SETTLED' || order.status === 'CANCELLED' || settlementFrozen}
+                disabled={order.status === 'SETTLED' || order.status === 'CANCELLED' || settlementFrozen || order.held}
                 style={{ width: 160 }}
               />
           </div>
@@ -250,7 +199,7 @@ export default function Orders() {
               <div>
                 <Text type="secondary">{t('orders.trip.freeze_status')}</Text>
                 <div>
-                  {settlementFrozen ? <Tag color="red">{selectedTrip.settlementFreezeStage}</Tag> : <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
+                  {settlementFrozen ? <Tag color="red">{selectedTrip.status==='CANCELLED'?t('enum.trip_status.CANCELLED'):selectedTrip.settlementFreezeStage}</Tag> : <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
                 </div>
               </div>
               <div>
@@ -288,135 +237,7 @@ export default function Orders() {
         </div>
       </Card>
 
-      <Card style={{ marginTop: 16, marginBottom: 24 }} bordered={false}>
-        <Form
-          form={form}
-          layout="vertical"
-          onFinish={handleSubmit}
-          initialValues={{
-            currency: 'CNY',
-            status: 'NEW',
-            quantity: 1,
-            unitPrice: 0,
-            serviceFee: 0,
-            estimatedTax: 0,
-            paymentMethod: 'ALIPAY'
-          }}
-        >
-          {settlementFrozen ? <Text type="danger">{selectedTrip?.settlementFreezeReason || t('orders.trip.freeze_warning')}</Text> : null}
-          <Form.Item
-            label={t('orders.form.customer_id.label')}
-            name="customerId"
-            rules={[{ required: true, message: t('orders.form.customer_id.required') }]}
-          >
-            <InputNumber min={1} style={{ width: '100%' }} placeholder={t('orders.form.customer_id.placeholder')} />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.trip_id.label')}
-            name="tripId"
-            dependencies={['desiredDeliveryWindow']}
-            rules={[
-              ({ getFieldValue }) => ({
-                validator(_, value) {
-                  const hasWindow = Boolean(getFieldValue('desiredDeliveryWindow'));
-                  if (value || hasWindow) {
-                    return Promise.resolve();
-                  }
-                  return Promise.reject(new Error(t('orders.form.trip_or_window.required')));
-                }
-              })
-            ]}
-          >
-            <InputNumber min={1} style={{ width: '100%' }} placeholder={t('orders.form.trip_id.placeholder')} />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.desired_delivery_window.label')}
-            name="desiredDeliveryWindow"
-            dependencies={['tripId']}
-            rules={[
-              ({ getFieldValue }) => ({
-                validator(_, value) {
-                  const hasTrip = Boolean(getFieldValue('tripId'));
-                  if (hasTrip || (typeof value === 'string' && value.trim().length > 0)) {
-                    return Promise.resolve();
-                  }
-                  return Promise.reject(new Error(t('orders.form.trip_or_window.required')));
-                }
-              })
-            ]}
-          >
-            <Input placeholder={t('orders.form.desired_delivery_window.placeholder')} />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.item_name.label')}
-            name="itemName"
-            rules={[{ required: true, message: t('orders.form.item_name.required') }]}
-          >
-            <Input placeholder={t('orders.form.item_name.placeholder')} />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.quantity.label')}
-            name="quantity"
-            rules={[{ required: true, message: t('orders.form.quantity.required') }]}
-          >
-            <InputNumber min={1} style={{ width: '100%' }} placeholder={t('orders.form.quantity.placeholder')} />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.unit_price.label')}
-            name="unitPrice"
-            rules={[{ required: true, message: t('orders.form.unit_price.required') }]}
-          >
-            <InputNumber min={0} style={{ width: '100%' }} placeholder={t('orders.form.unit_price.placeholder')} />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.service_fee.label')}
-            name="serviceFee"
-            rules={[{ required: true, message: t('orders.form.service_fee.required') }]}
-          >
-            <InputNumber min={0} style={{ width: '100%' }} placeholder={t('orders.form.service_fee.placeholder')} />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.estimated_tax.label')}
-            name="estimatedTax"
-            rules={[{ required: true, message: t('orders.form.estimated_tax.required') }]}
-          >
-            <InputNumber min={0} style={{ width: '100%' }} placeholder={t('orders.form.estimated_tax.placeholder')} />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.currency.label')}
-            name="currency"
-            rules={[{ required: true, message: t('orders.form.currency.required') }]}
-          >
-            <Select
-              options={currencyOptions.map((currency) => ({ value: currency, label: t(`enum.currency.${currency}`) }))}
-              placeholder={t('orders.form.currency.placeholder')}
-            />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.payment_method.label')}
-            name="paymentMethod"
-            rules={[{ required: true, message: t('orders.form.payment_method.required') }]}
-          >
-            <Select
-              options={paymentMethodOptions.map((method) => ({ value: method, label: t(`enum.payment_method.${method}`) }))}
-              placeholder={t('orders.form.payment_method.placeholder')}
-            />
-          </Form.Item>
-          <Form.Item
-            label={t('orders.form.status.label')}
-            name="status"
-            rules={[{ required: true, message: t('orders.form.status.required') }]}
-          >
-            <Select
-              options={statusOptions.map((status) => ({ value: status, label: t(`enum.order_status.${status}`) }))}
-              placeholder={t('orders.form.status.placeholder')}
-            />
-          </Form.Item>
-          <Button type="primary" htmlType="submit" loading={submitting} disabled={submitting || settlementFrozen} data-testid="orders-submit">
-            {t('orders.form.submit')}
-          </Button>
-        </Form>
-      </Card>
+      <MerchantDraftPanel trips={trips} onSubmitted={id=>{setSelectedTripId(id);void refreshOrders(id);}}/>
 
       <Card bordered={false} title={t('orders.list.title')}>
         {orders.length === 0 ? (
