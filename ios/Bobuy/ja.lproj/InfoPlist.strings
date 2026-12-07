@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "ボボバイ";
+"CFBundleName" = "ボボバイ";
+"NSLocationWhenInUseUsageDescription" = "ボボバイはアプリの使用中に、購入可能な商品を表示するため、地域コードと位置情報の取得時刻を送信します。";

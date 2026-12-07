@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "BoBuy";
+"CFBundleName" = "BoBuy";
+"NSLocationWhenInUseUsageDescription" = "While the app is open, BoBuy uses your current area to show available products. It sends the area code and the time it was determined.";

@@ -1,0 +1,129 @@
+name: iOS pilot
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ios/**
+      - .github/workflows/ios-pilot.yml
+  workflow_dispatch:
+    inputs:
+      live_catalog:
+        description: Capture the public production storefront
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-pilot-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: iPhone SE simulator
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          echo "Build number: $GITHUB_RUN_NUMBER"
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Start the pinned simulator
+        id: device
+        run: |
+          xcrun simctl list runtimes
+          sim_id=""
+          for attempt in {1..24}; do
+            sim_id=$(xcrun simctl list devices available -j | jq -r '
+              [.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-2"][]?
+                | select(.name == "iPhone SE (3rd generation)") | .udid][0] // empty')
+            [[ -z "$sim_id" ]] || break
+            sleep 5
+          done
+          if [[ -z "$sim_id" ]]; then
+            sim_id=$(xcrun simctl create 'iPhone SE (3rd generation)' \
+              com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation \
+              com.apple.CoreSimulator.SimRuntime.iOS-26-2)
+          fi
+          xcrun simctl bootstatus "$sim_id" -b
+          echo "id=$sim_id" >> "$GITHUB_OUTPUT"
+      - name: Build and run XCTest
+        working-directory: ios
+        run: |
+          xcodebuild test -project Bobuy.xcodeproj -scheme Bobuy \
+            -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.id }}' \
+            -parallel-testing-enabled NO -derivedDataPath DerivedData \
+            -skip-testing:BobuyUITests/LiveCatalogEvidenceTests \
+            -resultBundlePath Bobuy.xcresult CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - name: Verify packaged icon, names and location permission
+        if: ${{ !cancelled() && steps.device.outcome == 'success' }}
+        working-directory: ios
+        run: |
+          app=DerivedData/Build/Products/Debug-iphonesimulator/Bobuy.app
+          test -s "$app/Assets.car"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist" | grep -Fx AppIcon
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist" | grep -Fx cc.bobuy.app
+          /usr/libexec/PlistBuddy -c 'Print NSLocationDefaultAccuracyReduced' "$app/Info.plist" | grep -Fx true
+          /usr/libexec/PlistBuddy -c 'Print NSLocationWhenInUseUsageDescription' "$app/Info.plist" >/dev/null
+          for entry in 'en|BoBuy' 'zh-Hans|宝宝败' 'zh-Hant|寶寶敗' 'ja|ボボバイ'; do
+            language="${entry%%|*}"
+            expected="${entry#*|}"
+            /usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$app/$language.lproj/InfoPlist.strings" | grep -Fx "$expected"
+            /usr/libexec/PlistBuddy -c 'Print NSLocationWhenInUseUsageDescription' "$app/$language.lproj/InfoPlist.strings" | grep -q '[^[:space:]]'
+          done
+      - name: Capture public product catalog and detail
+        if: ${{ inputs.live_catalog && !cancelled() && steps.device.outcome == 'success' }}
+        id: live-catalog
+        continue-on-error: true
+        working-directory: ios
+        run: |
+          xcodebuild test-without-building -project Bobuy.xcodeproj -scheme Bobuy \
+            -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.id }}' \
+            -parallel-testing-enabled NO -derivedDataPath DerivedData \
+            -only-testing:BobuyUITests/LiveCatalogEvidenceTests \
+            -resultBundlePath PublicCatalog.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Read public account capability
+        if: ${{ inputs.live_catalog && !cancelled() }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          curl --fail --silent --show-error --max-time 15 https://bobuy.cc/api/auth/capabilities \
+            | jq -e 'if (.data.registrationOpen | type) == "boolean"
+                     then {registrationOpen: .data.registrationOpen}
+                     else error("Registration capability unavailable") end'
+      - name: Export screenshots and geometry attachments
+        if: always()
+        working-directory: ios
+        run: |
+          for result in Bobuy PublicCatalog; do
+            if [[ -d "$result.xcresult" ]]; then
+              mkdir -p "evidence/$result"
+              xcrun xcresulttool export attachments --path "$result.xcresult" --output-path "evidence/$result"
+            fi
+          done
+      - name: Upload simulator evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bobuy-ios-simulator
+          path: |
+            ios/Bobuy.xcresult
+            ios/PublicCatalog.xcresult
+            ios/evidence
+          if-no-files-found: warn
+      - name: Upload screenshots and measurements separately
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bobuy-ios-screenshots
+          path: ios/evidence
+          if-no-files-found: warn

@@ -1,0 +1,16 @@
+"back" = "返回";
+"products" = "好物推薦";
+"account" = "我的賬戶";
+"share" = "分享";
+"loading" = "正在載入 Bobuy";
+"offline" = "目前沒有網路連線，請檢查網路。";
+"unavailable" = "暫時無法開啟 Bobuy。";
+"retry" = "重試";
+"externalTitle" = "開啟外部網站？";
+"externalOpen" = "在瀏覽器中開啟";
+"cancel" = "取消";
+"regionTitle" = "顯示目前地區可購商品";
+"regionUse" = "使用目前位置";
+"regionStop" = "停止使用定位";
+"regionBody" = "App 開啟時，寶寶敗使用目前地區顯示可購商品。只向寶寶敗傳送地區代碼與定位時間。";
+"regionUnavailable" = "目前無法取得位置，地區限定商品已隱藏。";
