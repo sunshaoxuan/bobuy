@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:merchant_workflow;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
-@Sql(scripts="/db/migration/V64__merchant_trip_order_workflows.sql")
+@Sql(scripts="/db/migration/V66__merchant_trip_order_workflows.sql")
 class MerchantWorkflowIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired BobbuyStore store;
@@ -125,7 +125,14 @@ class MerchantWorkflowIntegrationTest {
         store.updateOrderStatus(store.listOrders(trip.getId()).get(0).getId(),OrderStatus.CONFIRMED);
         String ledger="/api/procurement/"+trip.getId()+"/ledger";
         mvc.perform(merchant(get(ledger))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
-            .andExpect(result->assertThat(result.getResponse().getContentAsString()).doesNotContain("Private offline buyer"));
+            .andExpect(jsonPath("$.data[0].customerName").value("Private offline buyer"));
+        mvc.perform(merchant(get("/api/orders").param("tripId", Long.toString(trip.getId()))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].merchantCustomerAlias").value("Private offline buyer"))
+            .andExpect(jsonPath("$.data[0].merchantProfileId").doesNotExist());
+        Long orderId = store.listOrders(trip.getId()).get(0).getId();
+        mvc.perform(merchant(delete("/api/orders/"+orderId))).andExpect(status().isOk());
+        mvc.perform(merchant(delete("/api/orders/"+orderId))).andExpect(status().isNotFound());
+        assertThat(db.sql("select count(*) from bb_merchant_order_draft where id=? and order_id is null").param(id).query(Integer.class).single()).isEqualTo(1);
         mvc.perform(auth(get(ledger),"AGENT","1002")).andExpect(status().isForbidden());
         mvc.perform(auth(get(ledger),"CUSTOMER","1001")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
     }

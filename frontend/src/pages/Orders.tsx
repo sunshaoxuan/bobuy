@@ -120,7 +120,7 @@ export default function Orders() {
         <div>
           <Text strong>{order.businessId}</Text>
           <Text type="secondary" style={{ marginLeft: 12 }}>
-            {t('orders.header.customer_id')}: {order.customerId}
+            {t('orders.header.customer_id')}: {order.merchantCustomerAlias || order.customerId}
           </Text>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>

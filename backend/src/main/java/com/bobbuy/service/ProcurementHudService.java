@@ -112,6 +112,8 @@ public class ProcurementHudService {
   private final WalletService walletService;
   private final CustomerIdentityResolver customerIdentityResolver;
   private final double referenceFxRate;
+  @org.springframework.beans.factory.annotation.Autowired
+  private org.springframework.jdbc.core.simple.JdbcClient profileLookup;
 
   public ProcurementHudService(TripRepository tripRepository,
                                TripWorkflowService tripWorkflow,
@@ -1430,11 +1432,23 @@ public class ProcurementHudService {
 
   private CustomerProfileSnapshot resolveCustomerProfile(OrderHeader order) {
     var snapshot = order.getDeliverySnapshot();
-    if (snapshot == null) return resolveCustomerProfile(order.getCustomerId()); // Explicit legacy fallback, not historical facts.
-    String name = order.getCustomerId()==null ? null : userRepository.findById(order.getCustomerId()).map(com.bobbuy.model.User::getName).orElse(null);
+    if (snapshot == null) {
+      CustomerProfileSnapshot account = resolveCustomerProfile(order.getCustomerId()); // Explicit legacy fallback, not historical facts.
+      if (account.customerName() != null) return account;
+      String alias = merchantOnlyAlias(order);
+      return alias == null ? account : new CustomerProfileSnapshot(alias, null, null, null, null, null);
+    }
+    String name = order.getCustomerId()==null ? merchantOnlyAlias(order) : userRepository.findById(order.getCustomerId()).map(com.bobbuy.model.User::getName).orElse(null);
     String summary = java.util.stream.Stream.of(snapshot.countryRegion(), snapshot.city(), snapshot.addressLine(), snapshot.postalCode())
         .filter(value -> value != null && !value.isBlank()).collect(Collectors.joining(" "));
     return new CustomerProfileSnapshot(name, summary, snapshot.contactName(), snapshot.phone(), null, null);
+  }
+
+  private String merchantOnlyAlias(OrderHeader order) {
+    if (order.getMerchantProfileId() == null || com.bobbuy.security.MerchantScope.current() == null) return null;
+    return profileLookup.sql("select alias from bb_merchant_customer_profile where id=? and merchant_id=?")
+        .params(order.getMerchantProfileId(), com.bobbuy.security.MerchantScope.current())
+        .query(String.class).optional().orElse(null);
   }
 
   private CustomerProfileSnapshot resolveCustomerProfile(Long customerId) {

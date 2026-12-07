@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS bb_merchant_order_draft (
     id uuid PRIMARY KEY,
     merchant_id bigint NOT NULL REFERENCES bb_user(id),
     trip_id bigint NOT NULL REFERENCES bb_trip(id),
-    order_id bigint REFERENCES bb_order_header(id),
+    order_id bigint REFERENCES bb_order_header(id) ON DELETE SET NULL,
     profile_id uuid,
     account_id bigint REFERENCES bb_user(id),
     created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,

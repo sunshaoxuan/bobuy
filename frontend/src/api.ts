@@ -74,7 +74,8 @@ export type Order = {
     currency?:string;
     id: number;
     businessId: string;
-    customerId: number;
+    customerId: number | null;
+    merchantCustomerAlias?: string | null;
     tripId?: number | null;
     desiredDeliveryWindow?: string;
     status: string;

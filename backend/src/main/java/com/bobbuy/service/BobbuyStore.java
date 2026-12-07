@@ -66,6 +66,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @Service
 public class BobbuyStore {
     @org.springframework.beans.factory.annotation.Autowired private OrderWriteCoordinator orderWriters;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.jdbc.core.simple.JdbcClient jdbc;
     private static final Logger log = LoggerFactory.getLogger(BobbuyStore.class);
     private static final Long SYSTEM_USER_ID = 0L;
 
@@ -705,9 +706,11 @@ public class BobbuyStore {
         } else {
             orders = orderHeaderRepository.findByTripId(tripId);
         }
-        return orders.stream()
+        List<OrderHeader> visible = orders.stream()
                 .filter(order -> isOrderVisibleToAuthentication(order, authentication))
                 .collect(Collectors.toList());
+        attachMerchantAliases(visible);
+        return visible;
     }
 
     public Optional<OrderHeader> getOrder(Long id) {
@@ -716,7 +719,11 @@ public class BobbuyStore {
 
     public Optional<OrderHeader> getOrder(Long id, Authentication authentication) {
         return orderHeaderRepository.findById(id)
-                .filter(order -> isOrderVisibleToAuthentication(order, authentication));
+                .filter(order -> isOrderVisibleToAuthentication(order, authentication))
+                .map(order -> {
+                    attachMerchantAliases(List.of(order));
+                    return order;
+                });
     }
 
     public Optional<OrderHeader> getOrderByBusinessId(String businessId) {
@@ -890,6 +897,7 @@ public class BobbuyStore {
         }
         removed = Optional.of(orderWriters.existing(id));
         ensureOrderLinesMutable(removed.orElseThrow().getTripId());
+        jdbc.sql("update bb_merchant_order_draft set order_id=null where order_id=?").param(id).update();
         orderHeaderRepository.deleteById(id);
         tripWorkflow.refresh(removed.orElseThrow().getTripId());
         return true;
@@ -1027,6 +1035,17 @@ public class BobbuyStore {
         return customerIdentityResolver.resolveCustomerId(authentication)
                 .map(id -> orderHeaderRepository.findByCustomerId(id).stream().anyMatch(o -> tripId.equals(o.getTripId())))
                 .orElse(false);
+    }
+
+    private void attachMerchantAliases(List<OrderHeader> orders) {
+        Long merchant = com.bobbuy.security.MerchantScope.current();
+        if (merchant == null) return;
+        for (OrderHeader order : orders) {
+            if (order.getMerchantProfileId() == null) continue;
+            order.setMerchantCustomerAlias(jdbc.sql(
+                    "select alias from bb_merchant_customer_profile where id=? and merchant_id=?")
+                .params(order.getMerchantProfileId(), merchant).query(String.class).optional().orElse(null));
+        }
     }
 
     private boolean isOrderVisibleToAuthentication(OrderHeader order, Authentication authentication) {

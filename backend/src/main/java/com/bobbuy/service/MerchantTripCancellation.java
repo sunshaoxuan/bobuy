@@ -90,6 +90,9 @@ public class MerchantTripCancellation {
             if (!cancellable(order)) throw invalid();
             cancelOrder(order, LocalDateTime.now());
         } else {
+            // TODO(PM): a held order that already has payment, a receipt, billing, procurement, or a trip
+            // ledger stays on the cancelled trip. Do not add a transfer or settlement rule until that
+            // product decision is made. Uncommitted held orders keep the existing bookable-trip move.
             Trip target = owned(targetId);
             if (!target.bookableOn(LocalDate.now()) || hasTripBoundCommitment(order)) throw invalid();
             order.setTripId(targetId);

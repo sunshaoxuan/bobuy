@@ -48,6 +48,13 @@ public class OrderHeader {
     @com.fasterxml.jackson.annotation.JsonIgnore
     public void setMerchantProfileId(java.util.UUID value) { merchantProfileId = value; }
 
+    @jakarta.persistence.Transient
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private String merchantCustomerAlias;
+    public String getMerchantCustomerAlias() { return merchantCustomerAlias; }
+    public void setMerchantCustomerAlias(String value) { merchantCustomerAlias = value; }
+
     private Long customerId; // 客户 ID
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     private LocalDateTime heldAt;
