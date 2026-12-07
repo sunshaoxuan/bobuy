@@ -1,6 +1,27 @@
 import type { Dictionary } from './types';
 
 const messages: Dictionary = {
+  "region.empty_override": "覆寫範圍為空時，所有地區皆不可配送。",
+  "region.title": "地區貨架",
+  "region.record_type": "設定對象",
+  "region.product": "商品",
+  "region.supplier": "供應商",
+  "region.trip": "行程",
+  "region.bound_trips": "綁定行程",
+  "region.purchase_points": "常設購買點",
+  "region.override": "覆寫供應商出貨範圍",
+  "region.shipping_areas": "出貨範圍",
+  "region.shelf_areas": "可售地區",
+  "region.delivery_areas": "行程交付目的地",
+  "region.save": "儲存設定",
+  "region.saved": "設定已儲存",
+  "region.select": "選擇此地區",
+  "region.delivery_area": "收貨地址地區",
+  "region.permission_title": "顯示目前地區可購商品",
+  "region.permission_body": "允許 Bobuy 在應用程式開啟時使用目前地區。Bobuy 僅傳送地區代碼，用於判斷可顯示的商品。",
+  "region.permission_button": "使用目前位置",
+  "region.permission_denied": "目前無法取得位置，地區限定商品已隱藏。",
+  "checkout.region_unavailable": "部分商品不支援目前地區、行程或收貨地址。",
   "store.cart_choose_replacement": "選擇同一商家可預訂的行程，匯入本裝置儲存的商品。",
   "purchase.err.CART_DRAFT_TRIP_INVALID": "商品仍儲存在此裝置上。請選擇原商家可預訂的行程。",
   "purchase.err.CART_MIXED_CURRENCY": "購物車只能使用一種幣別。請移除其他幣別的商品後再新增。",
@@ -1965,3 +1986,24 @@ Object.assign(messages,{"memory.updated":"更新於 {date}","memory.unavailable"
 
 Object.assign(messages, {'support.message_read': '已讀'});
 Object.assign(messages,{"ai.save":"儲存 AI 設定","ai.retry":"重試 AI 設定","ai.settings_title":"系統設定","ai.eyebrow":"平台 AI","ai.title":"系統設定 · AI","ai.subtitle":"選擇一般文字請求使用的主要模型。","ai.saved_state":"已儲存設定","ai.baseline_state":"部署基準","ai.load_failed":"AI 設定暫時無法讀取，下方郵件設定仍可獨立使用。","ai.key_missing":"AI 受保護金鑰儲存尚未就緒","ai.key_missing_help":"掛載 AI 專用金鑰環後，才能儲存需要新金鑰的端點。","ai.endpoint":"OpenAI 相容端點","ai.endpoint_invalid":"請輸入有效的 HTTPS 網址","ai.api_key":"API 金鑰（僅寫入）","ai.key_keep":"同一端點留空會繼續使用已儲存金鑰。","ai.key_optional":"匿名端點或完全相同的部署基準可留空。","ai.discover":"讀取即時模型","ai.models_loaded":"已讀取即時模型","ai.discovery_failed":"無法讀取模型，請檢查端點、金鑰與服務狀態。","ai.primary_model":"主要文字模型","ai.select_model":"請選擇即時模型","ai.discover_first":"請先讀取模型","ai.scope":"僅影響一般文字、批次文字解析與文字請購；視覺、OCR、音訊及專用整合維持獨立。","ai.saved":"AI 設定已驗證並儲存","ai.save_failed":"設定未儲存；若其他管理員已修改，請重新讀取，或檢查端點與模型。","ai.restore":"恢復部署基準","ai.restored":"部署基準已在本機恢復","ai.restore_failed":"無法恢復部署基準，目前設定維持不變。"});
+
+Object.assign(messages, {
+  "mobile.home": "主頁",
+  "mobile.me": "我",
+  "mobile.browse": "瀏覽",
+  "mobile.delivery": "配送",
+  "mobile.postal_unset": "未設定郵遞區號",
+  "mobile.trip_unset": "未選擇行程",
+  "mobile.change_password": "修改密碼",
+  "mobile.addresses": "送貨地址",
+  "mobile.primary": "主要地址",
+  "mobile.edit": "編輯",
+  "mobile.set_primary": "設為主要地址",
+  "mobile.add_address": "新增地址",
+  "mobile.cancel": "取消",
+  "mobile.remove_address": "刪除送貨地址",
+  "mobile.cart_quantity": "購物車內：{count}",
+  "mobile.back": "返回",
+  "profile.address_replacement": "請選擇替代的主要地址。",
+  "profile.address_missing": "此送貨地址無法使用。"
+});

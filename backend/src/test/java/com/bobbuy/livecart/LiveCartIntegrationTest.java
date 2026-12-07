@@ -16,6 +16,7 @@ import com.bobbuy.repository.TripRepository;
 import com.bobbuy.repository.UserRepository;
 import com.bobbuy.security.JwtTokenService;
 import com.bobbuy.service.AccountMailProperties;
+import com.bobbuy.service.RegionalShelfService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -37,12 +38,18 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -74,6 +81,8 @@ class LiveCartIntegrationTest {
     @Autowired CurrencyRepository currencies;
     @Autowired JwtTokenService tokens;
     @Autowired LiveCartService service;
+    @Autowired PlatformTransactionManager transactions;
+    @Autowired RegionalShelfService regions;
     @Autowired LiveCartClock cartClock;
     @Autowired AccountMailProperties accountMail;
 
@@ -354,6 +363,31 @@ class LiveCartIntegrationTest {
         var events = jdbc.queryForList("select actor_role, action, before_quantity, after_quantity from bb_live_cart_event where line_id=? order by id", lineId);
         assertThat(events).isNotEmpty();
         assertThat(events.get(0).get("ACTOR_ROLE")).isEqualTo("CUSTOMER");
+    }
+
+    @Test
+    void checkoutConsumesOnlyLinesVisibleInTheCurrentRegion() throws Exception {
+        JsonNode cart = add(customerToken, pricedId, 1);
+        cart = add(customerToken, plainId, 2);
+        long cartId = cart.get("id").asLong();
+        long version = cart.get("version").asLong();
+        RegionalShelfService scoped = mock(RegionalShelfService.class);
+        when(scoped.visibleProducts()).thenReturn(id -> !plainId.equals(id));
+        ReflectionTestUtils.setField(service, "regions", scoped);
+        try {
+            new TransactionTemplate(transactions).executeWithoutResult(status ->
+                service.consumeStorefrontOrder(cartId, version, CUSTOMER, AGENT, Map.of(pricedId, 1)));
+            assertThat(jdbc.queryForList("select product_id from bb_live_cart_line where cart_id=? order by id", String.class, cartId))
+                .containsExactly(plainId);
+            long next = version(cartId);
+            assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(status ->
+                service.consumeStorefrontOrder(cartId, next, CUSTOMER, AGENT, Map.of(pricedId, 1, plainId, 2))))
+                .isInstanceOf(LiveCartException.class);
+            assertThat(jdbc.queryForList("select product_id from bb_live_cart_line where cart_id=?", String.class, cartId))
+                .containsExactly(plainId);
+        } finally {
+            ReflectionTestUtils.setField(service, "regions", regions);
+        }
     }
 
     @Test

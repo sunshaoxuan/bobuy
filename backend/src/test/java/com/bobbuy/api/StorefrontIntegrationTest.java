@@ -85,6 +85,57 @@ class StorefrontIntegrationTest {
         return mvc.perform(post("/api/checkout").header("Authorization","Bearer " + token).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    @Test void addressBookPersistsPrimaryAndSerializesConcurrentSwitches() throws Exception {
+        String bearer = token(register("address_book"));
+        String other = token(register("address_book_other"));
+        String path = "/api/auth/profile/addresses";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        var added = new ArrayList<String>();
+        for (String city : List.of("Tokyo", "Osaka", "Kyoto")) {
+            var response = mvc.perform(post(path).header("Authorization", "Bearer " + bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("contactName", "Buyer", "countryRegion", "Japan", "city", city, "addressLine", "Example street"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].primary").value(true))
+                .andReturn();
+            added.add(json.readTree(response.getResponse().getContentAsString()).get("data").get(added.size()).get("id").asText());
+        }
+        mvc.perform(delete(path + "/" + added.get(0)).header("Authorization", "Bearer " + bearer))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("profile.address_replacement"));
+        mvc.perform(put(path + "/" + added.get(0) + "/primary").header("Authorization", "Bearer " + other))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization", "Bearer " + other)).andExpect(jsonPath("$.data").isEmpty());
+
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            var requests = new ArrayList<java.util.concurrent.Future<Integer>>();
+            for (String id : added.subList(1, 3)) requests.add(executor.submit(() -> {
+                start.await();
+                return mvc.perform(put(path + "/" + id + "/primary").header("Authorization", "Bearer " + bearer))
+                    .andReturn().getResponse().getStatus();
+            }));
+            start.countDown();
+            for (var request : requests) assertThat(request.get(15, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+        } finally {executor.shutdownNow();}
+        var response = mvc.perform(get(path).header("Authorization", "Bearer " + bearer)).andExpect(status().isOk()).andReturn();
+        var entries = json.readTree(response.getResponse().getContentAsString()).get("data");
+        assertThat(entries).hasSize(3);
+        assertThat(entries.get(0).get("id").asText()).isIn(added.get(1), added.get(2));
+        assertThat(entries.get(0).get("primary").asBoolean()).isTrue();
+        for (int i = 1; i < entries.size(); i++) assertThat(entries.get(i).get("primary").asBoolean()).isFalse();
+
+        var id = entries.get(0).get("id").asText();
+        var replacement = entries.get(1).get("id").asText();
+        mvc.perform(delete(path + "/" + id).param("replacement", replacement).header("Authorization", "Bearer " + bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(replacement));
+        var third = entries.get(2).get("id").asText();
+        mvc.perform(delete(path + "/" + third).header("Authorization", "Bearer " + bearer)).andExpect(status().isOk());
+        mvc.perform(delete(path + "/" + replacement).header("Authorization", "Bearer " + bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get("/api/auth/profile").header("Authorization", "Bearer " + bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.defaultAddress").doesNotExist());
+    }
+
     @Test void publicCatalogExcludesDraftsAndPrivateFields() throws Exception {
         Trip draft = new Trip(9000L, 1000L, "Draft", LocalDate.now().plusDays(2), TripStatus.PUBLISHED, LocalDateTime.now());
         trips.save(draft);
