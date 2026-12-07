@@ -1869,3 +1869,5 @@ Object.assign(messages, {
   "profile.address_replacement": "代わりの既定の住所を選択してください。",
   "profile.address_missing": "この配送先住所は利用できません。"
 });
+
+Object.assign(messages, {"account.pending_review": "申請を受け付けました。管理者の承認後にログインしてください。"});

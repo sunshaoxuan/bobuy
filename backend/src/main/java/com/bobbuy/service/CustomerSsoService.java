@@ -24,6 +24,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class CustomerSsoService {
+    @org.springframework.beans.factory.annotation.Value("${bobbuy.registration.require-manual-approval:false}")
+    private boolean requireManualApproval;
+
     private final FirebaseCustomerIdentity firebase;
     private final UserRepository users;
     private final CustomerLoginIdentityRepository identities;
@@ -106,6 +109,9 @@ public class CustomerSsoService {
     private User findOrCreate(Identity identity) {
         var link = identities.findByProviderAndSubject(identity.provider().id(), subjectKey(identity.subject()));
         if (link.isPresent()) return customer(link.get().getUserId());
+        if (requireManualApproval) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "error.registration.unavailable");
+        }
         String email = normalizedEmail(identity.email());
         if (email != null && users.existsByEmailIgnoreCase(email)) throw identityConflict();
         long id = sequence.saveAndFlush(new CheckoutIdentity()).id;

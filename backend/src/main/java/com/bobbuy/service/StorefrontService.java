@@ -37,6 +37,8 @@ public class StorefrontService {
     @org.springframework.beans.factory.annotation.Autowired private RegistrationCleanup cleanup;
     @org.springframework.beans.factory.annotation.Value("${bobbuy.registration.enabled:true}")
     private boolean registrationEnabled = true;
+    @org.springframework.beans.factory.annotation.Value("${bobbuy.registration.require-manual-approval:false}")
+    private boolean requireManualApproval;
     @org.springframework.beans.factory.annotation.Value("${bobbuy.registration.test-enabled:false}")
     private boolean testRegistrationEnabled;
     @org.springframework.beans.factory.annotation.Value("${bobbuy.registration.require-protected-delivery:false}")
@@ -111,9 +113,10 @@ public class StorefrontService {
         User user = new User(nextId(), username, Role.CUSTOMER, 0);
         user.setUsername(username); user.setEmail(email);
         user.setPasswordHash(passwords.encode(request.password()));
+        user.setEnabled(!requireManualApproval);
         users.saveAndFlush(user);
         cleanup.markNewRegistration(user);
-        sendChallenge(user);
+        if (user.isEnabled()) sendChallenge(user);
         return user;
     }
 

@@ -1421,7 +1421,7 @@ export const api = {
             ({password: string} | {currentProvider: string; currentIdToken: string})) =>
             customerSsoWrite<boolean>('link', body),
         register: (payload: { username: string; password: string; email: string }) =>
-            postJson<AuthSessionResponse, typeof payload>('/api/auth/register', payload, { includeAccessToken: false, retryOnUnauthorized: false }),
+            postJson<AuthSessionResponse | {pendingReview:true}, typeof payload>('/api/auth/register', payload, { includeAccessToken: false, retryOnUnauthorized: false }),
         login: (payload: { username: string; password: string }) =>
             postJson<AuthSessionResponse, { username: string; password: string }>('/api/auth/login', payload, {
                 includeAccessToken: false,
@@ -1473,7 +1473,7 @@ export const api = {
     confirmOwnLedger: (tripId: number, businessId: string, action: 'RECEIPT' | 'BILLING') =>
         postJson<CustomerBalanceLedgerEntry, { action: 'RECEIPT' | 'BILLING' }>(`/api/customer/procurement/${tripId}/ledger/${encodeURIComponent(businessId)}/confirm`, { action }),
     registerAccount: (account: { username: string; password: string; email: string }) =>
-        postJson<AuthSessionResponse, { account: typeof account }>('/api/auth/register-account', { account }, { includeAccessToken: false, retryOnUnauthorized: false }),
+        postJson<AuthSessionResponse | {pendingReview:true}, { account: typeof account }>('/api/auth/register-account', { account }, { includeAccessToken: false, retryOnUnauthorized: false }),
     createUser: (user: UserEdit) => postJson<ManagedUser, UserEdit>('/api/admin/users', user),
     updateUser: (id: number, user: UserEdit) => putJson<ManagedUser, UserEdit>(`/api/admin/users/${id}`, user),
     createTrip: (trip: Pick<Trip, 'deliveryArea' | 'deliveryDate' | 'executionDate'>) =>

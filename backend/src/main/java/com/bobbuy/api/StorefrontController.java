@@ -31,10 +31,12 @@ public class StorefrontController {
     @GetMapping("/api/storefront/product-sales")
     public ApiResponse<List<StorefrontService.PublicProduct>> productSales(@RequestParam(defaultValue="") List<String> productIds) { return ApiResponse.success(storefront.publicProducts(productIds)); }
     @PostMapping("/api/auth/register")
-    public ApiResponse<AuthService.SessionResult> register(@Valid @RequestBody StorefrontService.Registration request,
+    public ApiResponse<?> register(@Valid @RequestBody StorefrontService.Registration request,
             HttpServletRequest httpRequest, HttpServletResponse response) {
         var attempt=abuse.begin(AuthAbuseService.Purpose.REGISTER,clientIps.resolve(httpRequest),request.email());
-        try{storefront.register(request);}catch(RuntimeException failure){abuse.failed(attempt);throw failure;}abuse.succeeded(attempt);
+        com.bobbuy.model.User user;
+        try{user=storefront.register(request);}catch(RuntimeException failure){abuse.failed(attempt);throw failure;}abuse.succeeded(attempt);
+        if (!user.isEnabled()) return ApiResponse.success(new ReviewReceipt(true));
         var session = auth.login(request.username(), request.password(), httpRequest.getHeader("User-Agent"));
         cookies.writeRefreshAndCsrfCookies(response, session.refreshToken(), session.refreshTokenExpiresAt());
         return ApiResponse.success(session);
@@ -42,14 +44,17 @@ public class StorefrontController {
     @PostMapping("/api/auth/email/resend")
     public ApiResponse<Boolean> resend(Authentication authentication,HttpServletRequest request) { var a=abuse.begin(AuthAbuseService.Purpose.VERIFICATION_RESEND,clientIps.resolve(request),authentication.getName());try{storefront.resend(authentication);}catch(RuntimeException failure){abuse.failed(a);throw failure;}abuse.succeeded(a);return ApiResponse.success(true); }
     @PostMapping("/api/auth/register-account")
-    public ApiResponse<AuthService.SessionResult> registerAccount(@Valid @RequestBody StorefrontService.AccountRegistration request,
+    public ApiResponse<?> registerAccount(@Valid @RequestBody StorefrontService.AccountRegistration request,
             HttpServletRequest httpRequest, HttpServletResponse response) {
         var attempt=abuse.begin(AuthAbuseService.Purpose.REGISTER,clientIps.resolve(httpRequest),request.account().email());
-        try{storefront.registerAccount(request);}catch(RuntimeException failure){abuse.failed(attempt);throw failure;}abuse.succeeded(attempt);
+        com.bobbuy.model.User user;
+        try{user=storefront.registerAccount(request);}catch(RuntimeException failure){abuse.failed(attempt);throw failure;}abuse.succeeded(attempt);
+        if (!user.isEnabled()) return ApiResponse.success(new ReviewReceipt(true));
         var session = auth.login(request.account().username(), request.account().password(), httpRequest.getHeader("User-Agent"));
         cookies.writeRefreshAndCsrfCookies(response, session.refreshToken(), session.refreshTokenExpiresAt());
         return ApiResponse.success(session);
     }
+    public record ReviewReceipt(boolean pendingReview) {}
     @PostMapping("/api/auth/email/verify")
     public ApiResponse<Boolean> verify(Authentication authentication, @Valid @RequestBody Verification request,HttpServletRequest httpRequest) {
         var a=abuse.begin(AuthAbuseService.Purpose.VERIFICATION_VERIFY,clientIps.resolve(httpRequest),authentication.getName());try{storefront.verify(authentication, request.code());}catch(RuntimeException failure){abuse.failed(a);throw failure;}abuse.succeeded(a);return ApiResponse.success(true);

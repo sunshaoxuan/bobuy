@@ -78,6 +78,7 @@ export function AccountForm({ afterLogin, checkout = false }: { afterLogin: () =
   const passwordResetAvailable = capabilities.status === 'ready' && capabilities.capabilities.passwordResetAvailable;
   const [mode, setMode] = useState('register');
   const [busy, setBusy] = useState(false);
+  const [pendingReview, setPendingReview] = useState(false);
   const [ssoBusy, setSsoBusy] = useState(false);
   const [ssoAvailable, setSsoAvailable] = useState(false);
   const [error, setError] = useState('');
@@ -88,7 +89,13 @@ export function AccountForm({ afterLogin, checkout = false }: { afterLogin: () =
     try {
       if (effectiveMode === 'register') {
         const account = { username: values.username, password: values.password, email: values.email };
-        storeAuthSession(await (checkout ? api.auth.register(account) : api.registerAccount(account)));
+        const result = await (checkout ? api.auth.register(account) : api.registerAccount(account));
+        if ('pendingReview' in result) {
+          setPendingReview(true);
+          setMode('login');
+          return;
+        }
+        storeAuthSession(result);
       }
       else await login(values.username, values.password);
       afterLogin();
@@ -105,6 +112,7 @@ export function AccountForm({ afterLogin, checkout = false }: { afterLogin: () =
     {capabilities.status === 'unavailable' && <AccountStatusCard kind="offline" onRetry={capabilities.retry} />}
     {!registrationOpen && capabilities.status !== 'unavailable' && capabilities.status !== 'loading' && <AccountStatusCard kind="closed" emailOnly={ssoAvailable} />}
     {registrationOpen && <Segmented block value={mode} options={[{value:'register',label:t('store.register')},{value:'login',label:t('store.login')}]} onChange={v => { setMode(String(v)); setError(''); }} />}
+    {pendingReview && <Alert type="success" message={t('account.pending_review')} />}
     {error && !edgeClosed && <Alert type="error" message={error} />}
     {registrationOpen || capabilities.status === 'loading' || effectiveMode === 'login' ? <Form key={effectiveMode} layout="vertical" onFinish={submit} requiredMark={false}>
       <Form.Item label={t('store.username')} name="username" rules={[{ required: true, message: t('store.username_required') },

@@ -2008,3 +2008,5 @@ Object.assign(messages, {
   "profile.address_replacement": "請選擇替代的主要地址。",
   "profile.address_missing": "此送貨地址無法使用。"
 });
+
+Object.assign(messages, {"account.pending_review": "申請已收到。請等待管理員審核通過後再登入。"});

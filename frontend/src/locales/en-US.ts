@@ -1869,3 +1869,5 @@ Object.assign(messages, {
   "profile.address_replacement": "Choose a replacement primary address.",
   "profile.address_missing": "This delivery address is unavailable."
 });
+
+Object.assign(messages, {"account.pending_review": "Application received. Sign in after an administrator approves your account."});
