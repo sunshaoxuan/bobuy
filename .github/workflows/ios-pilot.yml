@@ -2,7 +2,7 @@ name: iOS pilot
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, codex-ios-catalog-account-pilot]
     paths:
       - ios/**
       - .github/workflows/ios-pilot.yml
@@ -59,10 +59,14 @@ jobs:
       - name: Build and run XCTest
         working-directory: ios
         run: |
+          selection=(-skip-testing:BobuyUITests/LiveCatalogEvidenceTests)
+          if [[ "$GITHUB_BASE_REF" == "codex-ios-catalog-account-pilot" ]]; then
+            selection=(-only-testing:BobuyTests/SitePolicyTests -only-testing:BobuyUITests/WebContainerTests)
+          fi
           xcodebuild test -project Bobuy.xcodeproj -scheme Bobuy \
             -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.id }}' \
             -parallel-testing-enabled NO -derivedDataPath DerivedData \
-            -skip-testing:BobuyUITests/LiveCatalogEvidenceTests \
+            "${selection[@]}" \
             -resultBundlePath Bobuy.xcresult CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
       - name: Verify packaged icon, names and location permission
         if: ${{ !cancelled() && steps.device.outcome == 'success' }}

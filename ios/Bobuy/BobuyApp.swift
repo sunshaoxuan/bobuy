@@ -29,6 +29,22 @@ private struct ShellContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                tool("regionTitle", symbol: region.status == .available ? "location.fill" : "location", id: "region") {
+                    regionExplanation = true
+                }
+                ShareLink(item: SitePolicy.shareURL(browser.location)) {
+                    Image(systemName: "square.and.arrow.up")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(Text("share"))
+                .accessibilityIdentifier("share")
+            }
+            .buttonStyle(.borderless)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .background(.bar)
+            Divider()
             if browser.loading {
                 ProgressView()
                     .progressViewStyle(.linear)
@@ -56,25 +72,6 @@ private struct ShellContent: View {
                     .background(Color(uiColor: .systemBackground))
                 }
             }
-            Divider()
-            HStack(spacing: 0) {
-                tool("back", symbol: "chevron.backward", id: "back", action: browser.back)
-                    .disabled(!browser.canGoBack)
-                tool("products", symbol: "magnifyingglass", id: "products") { browser.visit(SitePolicy.products) }
-                tool("account", symbol: "person.crop.circle", id: "account") { browser.visit(SitePolicy.account) }
-                tool("regionTitle", symbol: region.status == .available ? "location.fill" : "location", id: "region") {
-                    regionExplanation = true
-                }
-                ShareLink(item: SitePolicy.shareURL(browser.location)) {
-                    Image(systemName: "square.and.arrow.up")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .accessibilityLabel(Text("share"))
-                .accessibilityIdentifier("share")
-            }
-            .buttonStyle(.borderless)
-            .padding(.horizontal, 8)
-            .background(.bar)
         }
         .alert("regionTitle", isPresented: $regionExplanation) {
             Button("regionUse", action: region.enable)
@@ -103,7 +100,7 @@ private struct ShellContent: View {
     private func tool(_ title: LocalizedStringKey, symbol: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(title))
@@ -132,7 +129,6 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     }
 
     @Published private(set) var loading = true
-    @Published private(set) var canGoBack = false
     @Published private(set) var failure: Failure?
     @Published private(set) var location: URL?
     @Published var external: URL?
@@ -144,7 +140,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     }
     private var deviceRegion: DeviceRegion?
     private var observations: [NSKeyValueObservation] = []
-    private var target = SitePolicy.products
+    private var target = SitePolicy.origin
     private var configured = false
     private var configuring = false
     private var activeNavigation: WKNavigation?
@@ -189,8 +185,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         webView.allowsBackForwardNavigationGestures = true
         webView.accessibilityIdentifier = "bobuy-web"
         observations = [
-            webView.observe(\.url, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.updateNavigation() } },
-            webView.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.updateNavigation() } }
+            webView.observe(\.url, options: [.new]) { [weak self] _, _ in Task { @MainActor in self?.updateNavigation() } }
         ]
         prepare()
     }
@@ -207,21 +202,12 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
                 fixtureOffline = false
                 showFailure(.offline)
             } else {
-                activeNavigation = webView.loadHTMLString(WebFixture.page(account: url == SitePolicy.account), baseURL: url)
+                activeNavigation = webView.loadHTMLString(WebFixture.page, baseURL: url)
             }
             return
         }
         #endif
         activeNavigation = webView.load(URLRequest(url: url))
-    }
-
-    func back() {
-        guard let item = webView.backForwardList.backItem,
-              SitePolicy.classify(item.url, userActivated: false) == .webView
-        else { return }
-        failure = nil
-        loading = true
-        activeNavigation = webView.goBack()
     }
 
     func retry() { visit(target) }
@@ -358,23 +344,30 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         let oldLocation = location
         location = webView.url
         if oldLocation != location { deliverRegion() }
-        canGoBack = webView.backForwardList.backItem.map { SitePolicy.classify($0.url, userActivated: false) == .webView } ?? false
         if !loading, let location, SitePolicy.classify(location, userActivated: false) == .webView { target = location }
     }
 }
 
 #if DEBUG
 private enum WebFixture {
-    static func page(account: Bool) -> String {
-        let content = account ? """
-        <h1>Fixture account</h1>
-        <label>Email <input type="email" autocomplete="username"></label>
-        <label>Password <input type="password" autocomplete="current-password"></label>
-        """ : """
+    static var page: String {
+        let content = """
         <h1>Fixture catalog</h1>
         <a href="https://example.com/help">Fixture external link</a>
         <a href="https://accounts.google.com/o/oauth2/v2/auth">Fixture Google login</a>
-        <button onclick="history.pushState({}, '', '/cart'); document.querySelector('#route').textContent = location.pathname === '/cart' ? 'Cart opened' : 'Cart blocked'">Fixture cart</button><p id="route"></p>
+        <button onclick="go('/cart', 'Cart')">Fixture cart</button>
+        <button onclick="go('/account/addresses', 'Addresses')">Fixture addresses</button>
+        <button onclick="go('/account', 'Account')">Fixture account</button>
+        <div id="account" hidden><label>Password <input type="password" autocomplete="current-password"></label></div>
+        <button onclick="go('/checkout', 'Checkout')">Fixture checkout</button>
+        <p id="route"></p>
+        <script>
+          function go(path, label) {
+            history.pushState({}, '', path);
+            document.querySelector('#route').textContent = label + (location.pathname === path ? ' opened' : ' blocked');
+            document.querySelector('#account').hidden = location.pathname !== '/account';
+          }
+        </script>
         """
         return """
         <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">

@@ -11,7 +11,11 @@ final class WebContainerTests: XCTestCase {
         XCTAssertTrue(app.webViews.staticTexts["Fixture catalog"].waitForExistence(timeout: 15))
 
         app.webViews.buttons["Fixture cart"].tap()
-        XCTAssertTrue(app.webViews.staticTexts["Cart blocked"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.webViews.staticTexts["Cart opened"].waitForExistence(timeout: 5))
+        app.webViews.buttons["Fixture addresses"].tap()
+        XCTAssertTrue(app.webViews.staticTexts["Addresses opened"].waitForExistence(timeout: 5))
+        app.webViews.buttons["Fixture checkout"].tap()
+        XCTAssertTrue(app.webViews.staticTexts["Checkout blocked"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.webViews.links["Fixture Google login"].isHittable)
 
         app.webViews.links["Fixture external link"].tap()
@@ -20,8 +24,8 @@ final class WebContainerTests: XCTestCase {
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         cancel.tap()
 
-        app.buttons["account"].tap()
-        XCTAssertTrue(app.webViews.staticTexts["Fixture account"].waitForExistence(timeout: 10))
+        app.webViews.buttons["Fixture account"].tap()
+        XCTAssertTrue(app.webViews.staticTexts["Account opened"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.webViews.secureTextFields.firstMatch.exists)
         XCTAssertTrue(app.buttons["share"].isEnabled)
     }
@@ -35,7 +39,7 @@ final class WebContainerTests: XCTestCase {
             XCTAssertTrue(error.waitForExistence(timeout: 15))
             let viewport = app.frame
             XCTAssertEqual(viewport.width, 375, accuracy: 1)
-            let controls = ["back", "products", "account", "region", "share", "retry"].map { app.buttons[$0] }
+            let controls = ["region", "share", "retry"].map { app.buttons[$0] }
             for control in controls {
                 XCTAssertTrue(control.exists, "\(language) \(control.identifier)")
                 XCTAssertGreaterThanOrEqual(control.frame.height, 44, "\(language) \(control.identifier)")
