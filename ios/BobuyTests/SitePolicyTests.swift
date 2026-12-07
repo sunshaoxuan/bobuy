@@ -29,6 +29,14 @@ final class SitePolicyTests: XCTestCase {
         }
     }
 
+    func testSupportEntryStaysBlockedAndHidden() throws {
+        let support = try XCTUnwrap(URL(string: "https://bobuy.cc/support"))
+        XCTAssertEqual(SitePolicy.classify(support, userActivated: true), .blocked)
+        XCTAssertFalse(SitePolicy.routes.contains("/support"))
+        XCTAssertTrue(SitePolicy.routeScript.contains("a[href=\"/support\"]"))
+        XCTAssertTrue(SitePolicy.routeScript.contains(".support-unread-badge"))
+    }
+
     func testShareOnlyIncludesPublicProductMetadata() throws {
         let detail = try XCTUnwrap(URL(string: "https://bobuy.cc/products?product=abc_1&token=secret&email=a@example.test&node=42#private"))
         XCTAssertEqual(SitePolicy.shareURL(detail).absoluteString, "https://bobuy.cc/products?product=abc_1&node=42")

@@ -73,7 +73,7 @@ enum SitePolicy {
           }, true);
           const addStyle = () => {
             const style = document.createElement('style');
-            style.textContent = 'a[href="/cart"],a[href^="/cart?"],a[href^="/checkout"],a[href^="/client/"],a[href^="/admin"],a[href*="/oauth"],a[href*="accounts.google.com"],a[href*="appleid.apple.com"], .reservation-add, .catalog-master-detail .consumer-detail-info > button.ant-btn-primary, .marker-management-scope{display:none!important}';
+            style.textContent = 'a[href="/cart"],a[href^="/cart?"],a[href^="/checkout"],a[href^="/client/"],a[href^="/admin"],a[href="/support"],a[href^="/support?"],a[href^="/support/"],a[href*="/oauth"],a[href*="accounts.google.com"],a[href*="appleid.apple.com"], .support-unread-badge, .reservation-add, .catalog-master-detail .consumer-detail-info > button.ant-btn-primary, .marker-management-scope{display:none!important}';
             (document.head || document.documentElement).append(style);
           };
           document.addEventListener('DOMContentLoaded', addStyle, {once: true});
