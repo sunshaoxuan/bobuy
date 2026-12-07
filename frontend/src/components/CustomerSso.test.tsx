@@ -43,7 +43,7 @@ it('enables Google independently and stores only a Bobuy session after exchange'
   fireEvent.click(await screen.findByRole('button',{name:'Continue with Google'}));
   expect(screen.queryByRole('button',{name:'Continue with Apple'})).not.toBeInTheDocument();
   await waitFor(() => expect(mocks.persist).toHaveBeenCalledWith(session));
-  expect(mocks.token).toHaveBeenCalledWith('google.com');
+  expect(mocks.token).toHaveBeenCalledWith('google.com', 'sign-in');
   expect(mocks.session).toHaveBeenCalledWith({provider:'google.com',idToken:'synthetic-id-token'});
   expect(afterLogin).toHaveBeenCalledOnce();
 });
@@ -60,6 +60,7 @@ it('requires current password and explicit Apple action before linking', async (
   expect(mocks.token).not.toHaveBeenCalled();
   fireEvent.click(button);
   expect(await screen.findByText('Sign-in method linked.')).toBeInTheDocument();
+  expect(mocks.token).toHaveBeenCalledWith('apple.com', 'link');
   expect(mocks.link).toHaveBeenCalledWith({provider:'apple.com',idToken:'synthetic-id-token',password:'synthetic-password'});
   expect(password).toHaveValue('');
   expect(mocks.persist).not.toHaveBeenCalled();
@@ -84,6 +85,8 @@ it('proves an existing provider before selecting another to link', async () => {
   expect(screen.queryByRole('button',{name:'Link Google'})).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button',{name:'Link Apple'}));
   expect(await screen.findByText('Sign-in method linked.')).toBeInTheDocument();
+  expect(mocks.token).toHaveBeenNthCalledWith(1, 'google.com', 'sign-in');
+  expect(mocks.token).toHaveBeenNthCalledWith(2, 'apple.com', 'link');
   expect(mocks.link).toHaveBeenCalledWith({provider:'apple.com',idToken:'synthetic-apple.com',
     currentProvider:'google.com',currentIdToken:'synthetic-google.com'});
 });

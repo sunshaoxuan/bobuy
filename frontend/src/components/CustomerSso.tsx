@@ -3,11 +3,11 @@ import {Alert, Button, Input} from 'antd';
 import {useEffect, useRef, useState} from 'react';
 import {api, type CustomerSsoConfig} from '../api';
 import {storeAuthSession} from '../authStorage';
-import type {CustomerProvider} from '../customerFirebase';
+import type {CustomerFirebaseIntent, CustomerProvider} from '../customerFirebase';
 import {useI18n} from '../i18n';
 import './CustomerSso.css';
 
-type GetToken = (provider: CustomerProvider) => Promise<string>;
+type GetToken = (provider: CustomerProvider, intent?: CustomerFirebaseIntent) => Promise<string>;
 const providers = [
   {id:'google.com', enabled:'googleEnabled', label:'Google', icon:<GoogleOutlined aria-hidden />},
   {id:'apple.com', enabled:'appleEnabled', label:'Apple', icon:<AppleFilled aria-hidden />},
@@ -65,7 +65,7 @@ export default function CustomerSso({afterLogin, link = false, disabled = false,
     try {
       let idToken:string;
       try {
-        idToken = await getToken(provider);
+        idToken = await getToken(provider, link && !verifyCurrent ? 'link' : 'sign-in');
       } catch {
         if (live.current) setStatus({message:t('sso.popup_failed'),error:true});
         return;

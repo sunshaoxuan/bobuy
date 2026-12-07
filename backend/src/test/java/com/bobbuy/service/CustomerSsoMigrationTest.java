@@ -20,7 +20,7 @@ class CustomerSsoMigrationTest {
             sql.execute("INSERT INTO bb_refresh_token_session (id) VALUES (1)");
             for (int run = 0; run < 2; run++) {
                 try (var script = new InputStreamReader(getClass().getResourceAsStream(
-                        "/db/migration/V62__customer_login_identity.sql"), StandardCharsets.UTF_8)) {
+                        "/db/migration/V63__customer_login_identity.sql"), StandardCharsets.UTF_8)) {
                     RunScript.execute(db, script);
                 }
             }

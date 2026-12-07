@@ -1372,9 +1372,12 @@ export const merchantArchivePageSize = 24;
 
 async function customerSsoWrite<T>(action: 'session' | 'link', body: object): Promise<T> {
     const url = '/api/auth/customer-sso/' + action;
+    const linking = action === 'link';
     const response = await authorizedFetch(url, {method: 'POST', body: JSON.stringify(body)}, {
-        withJsonContentType: true, includeAccessToken: action === 'link', includeCsrfToken: action === 'link',
-        retryOnUnauthorized: false,
+        withJsonContentType: true, includeAccessToken: linking, includeCsrfToken: linking,
+        // Session exchange stays anonymous. Linking can outlive the access token while a provider
+        // popup is open, so refresh the Bobuy session once and retry that authenticated write.
+        retryOnUnauthorized: linking,
     });
     if (!response.ok) throw new Error(await parseErrorMessage(response, url));
     return parseSuccessPayload(response);
