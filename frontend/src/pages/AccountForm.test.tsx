@@ -52,3 +52,17 @@ it.each(['Release maintenance in progress','The site is being updated','RELEASE_
  expect(screen.queryByText(raw)).not.toBeInTheDocument();
  expect(screen.queryByText('The site is being updated')).not.toBeInTheDocument();
 });
+
+it.each([false,true])('shows a pending-review receipt without storing a session (checkout=%s)', async checkout => {
+  const register = checkout ? mocks.register : mocks.account;
+  register.mockResolvedValueOnce({pendingReview:true});
+  mount(checkout);
+  fireEvent.change(screen.getByLabelText(/username/i), {target:{value:'review_customer'}});
+  fireEvent.change(screen.getByLabelText(/^email/i), {target:{value:'review@example.com'}});
+  fireEvent.change(screen.getByLabelText(/^password/i), {target:{value:'valid-password'}});
+  fireEvent.submit(document.querySelector('form')!);
+  expect(await screen.findByText('Application received. Sign in after an administrator approves your account.')).toBeInTheDocument();
+  expect(screen.queryByLabelText(/^email/i)).not.toBeInTheDocument();
+  expect(mocks.saved).not.toHaveBeenCalled();
+  expect(mocks.login).not.toHaveBeenCalled();
+});

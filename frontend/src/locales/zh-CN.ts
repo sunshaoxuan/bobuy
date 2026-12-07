@@ -1869,3 +1869,5 @@ Object.assign(messages, {
   "profile.address_replacement": "请选择替代主地址。",
   "profile.address_missing": "此送货地址不可用。"
 });
+
+Object.assign(messages, {"account.pending_review": "申请已收到。请等待管理员审核通过后再登录。"});

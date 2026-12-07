@@ -57,6 +57,25 @@ class CustomerSsoIntegrationTest {
     }
 
     @Test
+    void manualReviewBlocksNewSsoIdentityButAllowsExistingLink() {
+        when(firebase.verify(Provider.GOOGLE, "synthetic-linked")).thenReturn(
+            new Identity(Provider.GOOGLE, "review-existing", "Fixture", null, false));
+        when(firebase.verify(Provider.GOOGLE, "synthetic-new")).thenReturn(
+            new Identity(Provider.GOOGLE, "review-new", "Fixture", null, false));
+        long linked = sso.exchange(Provider.GOOGLE, "synthetic-linked", null).user().id();
+        long initial = users.count();
+        org.springframework.test.util.ReflectionTestUtils.setField(sso, "requireManualApproval", true);
+        try {
+            assertThatThrownBy(() -> sso.exchange(Provider.GOOGLE, "synthetic-new", null))
+                .isInstanceOf(ApiException.class);
+            assertThat(users.count()).isEqualTo(initial);
+            assertThat(sso.exchange(Provider.GOOGLE, "synthetic-linked", null).user().id()).isEqualTo(linked);
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(sso, "requireManualApproval", false);
+        }
+    }
+
+    @Test
     void appleCreatesCustomerWithRelayEmailAndLogsInAgainWithoutFirstUseProfile() throws Exception {
         String relay = "synthetic@privaterelay.appleid.com";
         when(firebase.verify(Provider.APPLE, "synthetic-first")).thenReturn(

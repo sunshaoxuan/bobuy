@@ -343,6 +343,49 @@ class StorefrontIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("account", account))));
     }
 
+    @Autowired StorefrontService registration;
+    @Autowired com.bobbuy.security.JwtTokenService registrationTokens;
+
+    @Test void manualRegistrationDoesNotIssueSessionUntilPlatformApproval() throws Exception {
+        var service = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(registration);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "requireManualApproval", true);
+        try {
+            for (String endpoint : List.of("/api/auth/register", "/api/auth/register-account")) {
+                String username = endpoint.endsWith("-account") ? "review_wrapped" : "review_legacy";
+                var account = Map.of("username", username, "password", "valid-password", "email", username + "@example.com");
+                mvc.perform(post(endpoint).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(endpoint.endsWith("-account") ? Map.of("account", account) : account)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.pendingReview").value(true))
+                    .andExpect(jsonPath("$.data.accessToken").doesNotExist()).andExpect(header().doesNotExist("Set-Cookie"));
+                var applicant = users.findByUsernameIgnoreCase(username).orElseThrow();
+                assertThat(applicant.isEnabled()).isFalse();
+                assertThat(applicant.getRoles()).containsExactly(Role.CUSTOMER);
+                assertThat(challenges.findById(applicant.getId())).isEmpty();
+                var login = post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("username", username, "password", "valid-password")));
+                mvc.perform(login).andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("Set-Cookie"));
+                String activation = json.writeValueAsString(Map.of("username", username, "name", applicant.getName(),
+                    "email", applicant.getEmail(), "roles", List.of("CUSTOMER"), "enabled", true));
+                String customer = registrationTokens.createAccessToken(users.findById(1001L).orElseThrow());
+                String administrator = registrationTokens.createAccessToken(users.findById(1000L).orElseThrow());
+                String adminPath = "/api/admin/users/" + applicant.getId();
+                mvc.perform(put(adminPath).header("Authorization", "Bearer " + customer)
+                        .contentType(MediaType.APPLICATION_JSON).content(activation))
+                    .andExpect(status().isForbidden());
+                mvc.perform(put(adminPath).header("Authorization", "Bearer " + administrator)
+                        .contentType(MediaType.APPLICATION_JSON).content(activation))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.enabled").value(true));
+                var signed = mvc.perform(login).andExpect(status().isOk()).andReturn();
+                String token = json.readTree(signed.getResponse().getContentAsString()).at("/data/accessToken").asText();
+                mvc.perform(post("/api/auth/email/resend").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk());
+                assertThat(challenges.findById(applicant.getId())).isPresent();
+            }
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "requireManualApproval", false);
+        }
+    }
+
     @Test void registrationValidationAndMailFailureLeaveNoPartialAccount() throws Exception {
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
             .content("{\"username\":\"bad!\",\"password\":\"short\",\"email\":\"bad\"}"))
