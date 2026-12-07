@@ -1,0 +1,770 @@
+[
+  {
+    "viewport": [
+      1280,
+      800
+    ],
+    "locale": "en-US",
+    "loginSizes": [
+      {
+        "label": "Continue with Google",
+        "width": 204,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Continue with Apple",
+        "width": 204,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "Link Google",
+        "width": 224,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Link Apple",
+        "width": 224,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 3,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      1280,
+      800
+    ],
+    "locale": "zh-CN",
+    "loginSizes": [
+      {
+        "label": "使用 Google 继续",
+        "width": 204,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "使用 Apple 继续",
+        "width": 204,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "关联 Google",
+        "width": 224,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "关联 Apple",
+        "width": 224,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      1280,
+      800
+    ],
+    "locale": "zh-TW",
+    "loginSizes": [
+      {
+        "label": "使用 Google 繼續",
+        "width": 204,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "使用 Apple 繼續",
+        "width": 204,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "連結 Google",
+        "width": 224,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "連結 Apple",
+        "width": 224,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      1280,
+      800
+    ],
+    "locale": "ja-JP",
+    "loginSizes": [
+      {
+        "label": "Google で続ける",
+        "width": 204,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Apple で続ける",
+        "width": 204,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "Google を連携",
+        "width": 224,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Apple を連携",
+        "width": 224,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      390,
+      844
+    ],
+    "locale": "en-US",
+    "loginSizes": [
+      {
+        "label": "Continue with Google",
+        "width": 173,
+        "height": 60,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Continue with Apple",
+        "width": 173,
+        "height": 60,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "Link Google",
+        "width": 322,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Link Apple",
+        "width": 322,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      390,
+      844
+    ],
+    "locale": "zh-CN",
+    "loginSizes": [
+      {
+        "label": "使用 Google 继续",
+        "width": 173,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "使用 Apple 继续",
+        "width": 173,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "关联 Google",
+        "width": 322,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "关联 Apple",
+        "width": 322,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      390,
+      844
+    ],
+    "locale": "zh-TW",
+    "loginSizes": [
+      {
+        "label": "使用 Google 繼續",
+        "width": 173,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "使用 Apple 繼續",
+        "width": 173,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "連結 Google",
+        "width": 322,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "連結 Apple",
+        "width": 322,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      390,
+      844
+    ],
+    "locale": "ja-JP",
+    "loginSizes": [
+      {
+        "label": "Google で続ける",
+        "width": 173,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Apple で続ける",
+        "width": 173,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "Google を連携",
+        "width": 322,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Apple を連携",
+        "width": 322,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      375,
+      812
+    ],
+    "locale": "en-US",
+    "loginSizes": [
+      {
+        "label": "Continue with Google",
+        "width": 166,
+        "height": 60,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Continue with Apple",
+        "width": 166,
+        "height": 60,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "Link Google",
+        "width": 307,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Link Apple",
+        "width": 307,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      375,
+      812
+    ],
+    "locale": "zh-CN",
+    "loginSizes": [
+      {
+        "label": "使用 Google 继续",
+        "width": 166,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "使用 Apple 继续",
+        "width": 166,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "关联 Google",
+        "width": 307,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "关联 Apple",
+        "width": 307,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      375,
+      812
+    ],
+    "locale": "zh-TW",
+    "loginSizes": [
+      {
+        "label": "使用 Google 繼續",
+        "width": 166,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "使用 Apple 繼續",
+        "width": 166,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "連結 Google",
+        "width": 307,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "連結 Apple",
+        "width": 307,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  },
+  {
+    "viewport": [
+      375,
+      812
+    ],
+    "locale": "ja-JP",
+    "loginSizes": [
+      {
+        "label": "Google で続ける",
+        "width": 166,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Apple で続ける",
+        "width": 166,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgb(255, 255, 255)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "linkSizes": [
+      {
+        "label": "Google を連携",
+        "width": 307,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      },
+      {
+        "label": "Apple を連携",
+        "width": 307,
+        "height": 44,
+        "radius": "8px",
+        "background": "rgba(0, 0, 0, 0.04)",
+        "border": "1px solid rgb(217, 217, 217)",
+        "overflow": false
+      }
+    ],
+    "writes": [
+      [
+        "POST",
+        "/api/auth/customer-sso/session"
+      ],
+      [
+        "POST",
+        "/api/auth/customer-sso/link"
+      ]
+    ],
+    "configReads": 2,
+    "errors": [],
+    "failures": [],
+    "external": [],
+    "warnings": [
+      "⚠️ React Router Future Flag Warning"
+    ]
+  }
+]

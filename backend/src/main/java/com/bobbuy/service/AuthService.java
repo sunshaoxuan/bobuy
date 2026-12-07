@@ -36,17 +36,22 @@ public class AuthService {
         Optional<User> candidate=userRepository.findByUsernameIgnoreCase(username == null ? "" : username.trim());
         String stored=candidate.map(User::getPasswordHash).filter(java.util.Objects::nonNull).orElse(dummyPasswordHash);
         boolean passwordMatches=passwordEncoder.matches(password==null?"":password,stored);
-        if(candidate.isEmpty()||!candidate.get().isEnabled()||!passwordMatches){
+        if(candidate.isEmpty()||!candidate.get().isEnabled()||candidate.get().getPasswordHash()==null||!passwordMatches){
             throw new ApiException(ErrorCode.UNAUTHORIZED, "error.auth.invalid_credentials");
         }
         User user=candidate.get();
         return createSessionResult(user, refreshTokenService.issue(user, clientFingerprint));
     }
 
+    SessionResult issueCustomerSsoSession(User user, String clientFingerprint) {
+        return createSessionResult(user, refreshTokenService.issueCustomerSso(user, clientFingerprint));
+    }
+
     public SessionResult refresh(String refreshToken, String clientFingerprint) {
         RefreshTokenService.IssuedRefreshToken issuedRefreshToken = refreshTokenService.refresh(refreshToken, clientFingerprint);
         User user = userRepository.findById(issuedRefreshToken.userId())
-            .filter(User::isEnabled)
+            .filter(userAccount -> userAccount.isEnabled()
+                && (!issuedRefreshToken.customerSso() || userAccount.isUnprivilegedCustomer()))
             .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED, "error.auth.invalid_refresh_token"));
         return createSessionResult(user, issuedRefreshToken);
     }
@@ -85,7 +90,8 @@ public class AuthService {
     }
 
     private SessionResult createSessionResult(User user, RefreshTokenService.IssuedRefreshToken issuedRefreshToken) {
-        JwtTokenService.IssuedAccessToken accessToken = jwtTokenService.createAccessTokenDetails(user);
+        JwtTokenService.IssuedAccessToken accessToken = issuedRefreshToken.customerSso() ? jwtTokenService.createCustomerSsoAccessToken(user)
+            : jwtTokenService.createAccessTokenDetails(user);
         return new SessionResult(
             accessToken.token(),
             accessToken.expiresAt(),

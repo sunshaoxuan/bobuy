@@ -7,8 +7,9 @@ import {useI18n} from '../i18n';
 import {EnvironmentOutlined, TeamOutlined, UserOutlined} from '@ant-design/icons';
 import '../account.css';
 import MemoryControls from '../components/MemoryControls';
+import CustomerSso from '../components/CustomerSso';
 
-export function AccountProfile({userId, verification, showBuyerMemory = false}: {userId:number; verification:(refresh:()=>Promise<void>, profile:SelfProfile)=>React.ReactNode; showBuyerMemory?:boolean}) {
+export function AccountProfile({userId, verification, showBuyerMemory = false, allowSsoLink = false}: {userId:number; verification:(refresh:()=>Promise<void>, profile:SelfProfile)=>React.ReactNode; showBuyerMemory?:boolean; allowSsoLink?:boolean}) {
   const {t} = useI18n();
   const [form] = Form.useForm<SelfProfilePatch>();
   const [profile,setProfile] = useState<SelfProfile>();
@@ -103,7 +104,7 @@ export function AccountProfile({userId, verification, showBuyerMemory = false}: 
         </section>
         <div className="profile-save"><Button type="primary" htmlType="submit" loading={busy}>{t('profile.save')}</Button></div>
       </Form>
-      <div className="profile-verification">{verification(refresh,profile)}{showBuyerMemory && <MemoryControls/>}</div>
+      <div className="profile-verification">{verification(refresh,profile)}{allowSsoLink && <CustomerSso link />}{showBuyerMemory && <MemoryControls/>}</div>
       </div>
     </>}
   </section>;

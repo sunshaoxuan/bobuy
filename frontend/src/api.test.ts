@@ -1,6 +1,13 @@
 import { api } from './api';
 import { message } from 'antd';
+import { act } from '@testing-library/react';
 import { clearAuthSession, getStoredAccessToken, storeAuthSession } from './authStorage';
+
+afterEach(async () => {
+  await act(async () => {
+    message.destroy();
+  });
+});
 
 describe('api authentication headers and refresh recovery', () => {
   beforeEach(() => {
@@ -219,6 +226,95 @@ describe('api authentication headers and refresh recovery', () => {
     );
     const headers = fetchMock.mock.calls[0][1]?.headers as Headers;
     expect(headers.get('X-BOBBUY-CSRF-TOKEN')).toBe('csrf-123');
+  });
+});
+
+describe('customer SSO session and link', () => {
+  const customer = {
+    id: 1,
+    username: 'customer_1',
+    name: 'Customer',
+    roles: ['CUSTOMER'] as ['CUSTOMER'],
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    document.cookie = 'bobbuy_csrf_token=csrf-123; path=/';
+    vi.restoreAllMocks();
+    clearAuthSession();
+    document.cookie = 'bobbuy_csrf_token=csrf-123; path=/';
+    storeAuthSession({
+      accessToken: 'token-123',
+      accessTokenExpiresAt: '2026-04-30T00:00:00Z',
+      refreshTokenExpiresAt: '2026-05-08T00:00:00Z',
+      user: customer,
+    });
+  });
+
+  it('refreshes once when linking and the Bobuy access token is rejected', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        statusText: 'Unauthorized',
+        json: async () => ({message: 'expired'}),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => ({
+          status: 'success',
+          data: {
+            accessToken: 'token-456',
+            accessTokenExpiresAt: '2026-05-01T00:00:00Z',
+            refreshTokenExpiresAt: '2026-05-08T00:00:00Z',
+            user: customer,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => ({status: 'success', data: true}),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.auth.linkCustomerSso({
+      provider: 'apple.com', idToken: 'firebase', password: 'secret',
+    })).resolves.toBe(true);
+
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      '/api/auth/customer-sso/link',
+      '/api/auth/refresh',
+      '/api/auth/customer-sso/link',
+    ]);
+    const first = fetchMock.mock.calls[0][1].headers as Headers;
+    const retried = fetchMock.mock.calls[2][1].headers as Headers;
+    expect(first.get('Authorization')).toBe('Bearer token-123');
+    expect(retried.get('Authorization')).toBe('Bearer token-456');
+    expect(retried.get('X-BOBBUY-CSRF-TOKEN')).toBe('csrf-123');
+    expect(fetchMock.mock.calls[2][1].body).toBe(JSON.stringify({
+      provider: 'apple.com', idToken: 'firebase', password: 'secret',
+    }));
+  });
+
+  it('does not refresh when the anonymous SSO session exchange is unauthorized', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      json: async () => ({message: 'invalid'}),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.auth.customerSsoSession({provider: 'google.com', idToken: 'firebase'})).rejects.toThrow('invalid');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/customer-sso/session');
+    expect((fetchMock.mock.calls[0][1].headers as Headers).get('Authorization')).toBeNull();
+    expect(getStoredAccessToken()).toBe('token-123');
   });
 });
 

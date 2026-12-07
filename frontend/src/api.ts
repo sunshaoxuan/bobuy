@@ -1370,6 +1370,28 @@ export type MerchantArchiveRow = {
 export type MerchantArchivePage = {rows: MerchantArchiveRow[]; total: number; allCartEnabled?: boolean};
 export const merchantArchivePageSize = 24;
 
+async function customerSsoWrite<T>(action: 'session' | 'link', body: object): Promise<T> {
+    const url = '/api/auth/customer-sso/' + action;
+    const linking = action === 'link';
+    const response = await authorizedFetch(url, {method: 'POST', body: JSON.stringify(body)}, {
+        withJsonContentType: true, includeAccessToken: linking, includeCsrfToken: linking,
+        // Session exchange stays anonymous. Linking can outlive the access token while a provider
+        // popup is open, so refresh the Bobuy session once and retry that authenticated write.
+        retryOnUnauthorized: linking,
+    });
+    if (!response.ok) throw new Error(await parseErrorMessage(response, url));
+    return parseSuccessPayload(response);
+}
+
+export type CustomerSsoConfig = {
+    googleEnabled: boolean;
+    appleEnabled: boolean;
+    projectId?: string;
+    authDomain?: string;
+    appId?: string;
+    apiKey?: string;
+};
+
 export const api = {
     merchantArchive: (page: number, query: string, signal?: AbortSignal) =>
         storeGet<MerchantArchivePage>('/api/merchant/product-archive?' + new URLSearchParams({page:String(page), query}), signal),
@@ -1386,6 +1408,15 @@ export const api = {
         get:(id:string)=>fetchJson<CostcoOnboardingJobView>('/api/ai/costco-onboarding/'+encodeURIComponent(id),null as unknown as CostcoOnboardingJobView)
     },
     auth: {
+        customerSsoConfig: async () => {
+            const response = await fetch('/api/auth/customer-sso/config', {credentials: 'same-origin', cache: 'no-store'});
+            return response.ok ? parseSuccessPayload<CustomerSsoConfig>(response) : null;
+        },
+        customerSsoSession: (body: {provider: string; idToken: string}) =>
+            customerSsoWrite<AuthSessionResponse>('session', body),
+        linkCustomerSso: (body: {provider: string; idToken: string} &
+            ({password: string} | {currentProvider: string; currentIdToken: string})) =>
+            customerSsoWrite<boolean>('link', body),
         register: (payload: { username: string; password: string; email: string }) =>
             postJson<AuthSessionResponse, typeof payload>('/api/auth/register', payload, { includeAccessToken: false, retryOnUnauthorized: false }),
         login: (payload: { username: string; password: string }) =>
