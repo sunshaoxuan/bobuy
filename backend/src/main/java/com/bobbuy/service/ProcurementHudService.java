@@ -1445,7 +1445,8 @@ public class ProcurementHudService {
   }
 
   private String merchantOnlyAlias(OrderHeader order) {
-    if (order.getMerchantProfileId() == null || com.bobbuy.security.MerchantScope.current() == null) return null;
+    if (order.getMerchantProfileId() == null || profileLookup == null
+        || com.bobbuy.security.MerchantScope.current() == null) return null;
     return profileLookup.sql("select alias from bb_merchant_customer_profile where id=? and merchant_id=?")
         .params(order.getMerchantProfileId(), com.bobbuy.security.MerchantScope.current())
         .query(String.class).optional().orElse(null);

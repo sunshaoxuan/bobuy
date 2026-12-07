@@ -897,7 +897,7 @@ public class BobbuyStore {
         }
         removed = Optional.of(orderWriters.existing(id));
         ensureOrderLinesMutable(removed.orElseThrow().getTripId());
-        jdbc.sql("update bb_merchant_order_draft set order_id=null where order_id=?").param(id).update();
+        detachDraftOrder(id);
         orderHeaderRepository.deleteById(id);
         tripWorkflow.refresh(removed.orElseThrow().getTripId());
         return true;
@@ -1035,6 +1035,15 @@ public class BobbuyStore {
         return customerIdentityResolver.resolveCustomerId(authentication)
                 .map(id -> orderHeaderRepository.findByCustomerId(id).stream().anyMatch(o -> tripId.equals(o.getTripId())))
                 .orElse(false);
+    }
+
+    private void detachDraftOrder(Long id) {
+        Integer tables = jdbc.sql("""
+            select count(*) from information_schema.tables
+            where lower(table_name)='bb_merchant_order_draft'
+            """).query(Integer.class).single();
+        if (tables == null || tables == 0) return;
+        jdbc.sql("update bb_merchant_order_draft set order_id=null where order_id=?").param(id).update();
     }
 
     private void attachMerchantAliases(List<OrderHeader> orders) {
