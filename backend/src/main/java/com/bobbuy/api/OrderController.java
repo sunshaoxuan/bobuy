@@ -33,8 +33,9 @@ public class OrderController {
 
   @GetMapping
   public ApiResponse<List<OrderHeader>> list(@RequestParam(required = false) Long tripId,
+                                             @RequestParam(required = false) boolean unassigned,
                                              Authentication authentication) {
-    List<OrderHeader> orders = store.listOrders(tripId, authentication);
+    List<OrderHeader> orders = unassigned ? store.listUnassignedOrders(authentication) : store.listOrders(tripId, authentication);
     return ApiResponse.success(orders, new ApiMeta(orders.size()));
   }
 

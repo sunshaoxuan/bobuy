@@ -44,6 +44,9 @@ export default function ClientOrders({node}:{node?:number}) {
         if (firstTripId) {
           setSelectedTripId(firstTripId);
           const next=await api.customerOrders(firstTripId);if(!cancelled&&request===generation.current)setOrders(next);
+        } else {
+          setSelectedTripId(-1);
+          const next=await api.customerUnassignedOrders();if(!cancelled&&request===generation.current)setOrders(next);
         }
       } catch(error) {if(!cancelled&&request===generation.current)setError((error as Error).message);
       } finally {
@@ -64,7 +67,8 @@ export default function ClientOrders({node}:{node?:number}) {
     setEditing(undefined);setEditBusy(undefined);setEditError('');editGeneration.current++;
     setLoading(true);setOrders([]);setError('');
     try {
-      const next=await api.customerOrders(tripId);if(request===generation.current)setOrders(next);
+      const next=tripId===-1?await api.customerUnassignedOrders():await api.customerOrders(tripId);
+      if(request===generation.current)setOrders(next);
     } catch(error) {if(request===generation.current)setError((error as Error).message);
     } finally {
       if(request===generation.current)setLoading(false);
@@ -81,7 +85,7 @@ export default function ClientOrders({node}:{node?:number}) {
   async function refreshAmendment(orderId:number,request:number,edit:number,scope:string) {
     if(selectedTripId===undefined)throw new Error(t('amendment.failed'));
     // Finite fresh reads after save/replay. The replay receipt is not permission to edit a later state.
-    const [view,list]=await Promise.all([api.customerAmendment(orderId),api.customerOrders(selectedTripId)]);
+    const [view,list]=await Promise.all([api.customerAmendment(orderId),selectedTripId===-1?api.customerUnassignedOrders():api.customerOrders(selectedTripId)]);
     if(request!==generation.current||edit!==editGeneration.current||scope!==currentIdentity.current)throw new Error(t('amendment.failed'));
     setEditing(view);setOrders(list);return{...view,id:view.orderId};
   }
@@ -106,10 +110,10 @@ export default function ClientOrders({node}:{node?:number}) {
             placeholder={t('orders.trip.select.placeholder')}
             onChange={onTripChange}
             style={{ minWidth: isMobile ? '100%' : 280 }}
-            options={trips.map((trip) => ({
+            options={[{value:-1,label:t('orders.no_trip')},...trips.map((trip) => ({
               value: trip.id,
               label: `${trip.deliveryArea} · ${trip.deliveryDate}`
-            }))}
+            }))]}
           />
         </Space>
         <Text type="secondary" data-testid="orders-summary">
@@ -130,6 +134,7 @@ export default function ClientOrders({node}:{node?:number}) {
                     <Tag>{order.status}</Tag>
                   </Space>
                   <Text>{order.businessId}</Text>
+                  <Text>{selectedTripId===-1?t('orders.no_trip'):`${trips.find(trip=>trip.id===selectedTripId)?.deliveryArea??''} · ${trips.find(trip=>trip.id===selectedTripId)?.deliveryDate??''}`}</Text>
                   <Text type="secondary">{order.deliverySnapshot?[order.deliverySnapshot.contactName,order.deliverySnapshot.countryRegion,order.deliverySnapshot.city,order.deliverySnapshot.addressLine,order.deliverySnapshot.postalCode].filter(Boolean).join(' · '):t('checkout.legacy_address')}</Text>
                   <Text type="secondary">
                     {t('orders.table.items')}: {order.lines?.length ?? 0}

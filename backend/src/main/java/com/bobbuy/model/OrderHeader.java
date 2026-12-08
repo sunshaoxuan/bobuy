@@ -73,6 +73,9 @@ public class OrderHeader {
     @com.fasterxml.jackson.annotation.JsonIgnore
     public Long getHeldFromTripId() { return heldFromTripId; }
     public void releaseHold() { heldAt = null; }
+    public void rememberSourceTrip(Long tripId) {
+        if (heldFromTripId == null && tripId != null) heldFromTripId = tripId;
+    }
 
     private Long tripId; // 行程 ID
     private String desiredDeliveryWindow; // 预订单期望收货窗口

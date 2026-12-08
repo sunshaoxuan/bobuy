@@ -29,6 +29,9 @@ class MerchantWorkflowIntegrationTest {
     @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
     @Autowired com.bobbuy.repository.UserRepository users;
     @Autowired com.bobbuy.repository.MerchantCustomerRepository relations;
+    @Autowired com.bobbuy.repository.CustomerPaymentLedgerRepository payments;
+    @Autowired com.bobbuy.repository.OrderReassignmentLogRepository history;
+    @Autowired com.bobbuy.repository.OrderHeaderRepository headers;
 
     @BeforeEach void seed() {
         db.sql("delete from bb_merchant_order_draft").update();
@@ -65,6 +68,76 @@ class MerchantWorkflowIntegrationTest {
         assertThat(moved.getTripId()).isEqualTo(target.getId());
         assertThat(moved.isHeld()).isFalse();
         assertThat(moved.getStatus()).isEqualTo(OrderStatus.PURCHASED);
+    }
+
+    @Test void merchantCanMoveOrSplitAPaidOrderWithoutChangingPrices() throws Exception {
+        Trip source=trip("Paid source");
+        Trip target=trip("Paid target");
+        Trip closed=store.createTrip(new Trip(null,1000L,"Closed",LocalDate.now().minusDays(1),TripStatus.PUBLISHED,null));
+        OrderHeader paid=new OrderHeader("workflow-paid",1001L,source.getId());
+        paid.setStatus(OrderStatus.CONFIRMED);
+        paid.setPaymentStatus(PaymentStatus.PAID);
+        paid.addLine(new OrderLine("synthetic","Synthetic",null,1,10));
+        paid=store.upsertOrder(paid);
+        payments.saveAndFlush(new CustomerPaymentLedger(source.getId(),paid.getBusinessId(),1001L,10,"CASH","synthetic",
+            java.time.LocalDateTime.now(),"1000"));
+        String move="/api/merchant/orders/"+paid.getId()+"/reassignment";
+        mvc.perform(auth(post(move),"CUSTOMER","1001").contentType(MediaType.APPLICATION_JSON).content("{\"targetTripId\":"+target.getId()+"}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(auth(post(move),"AGENT","1002").contentType(MediaType.APPLICATION_JSON).content("{\"targetTripId\":"+target.getId()+"}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(merchant(post(move)).contentType(MediaType.APPLICATION_JSON).content("{\"targetTripId\":"+closed.getId()+"}"))
+            .andExpect(status().isBadRequest());
+        assertThat(store.getOrder(paid.getId()).orElseThrow().getTripId()).isEqualTo(source.getId());
+        mvc.perform(merchant(post(move)).contentType(MediaType.APPLICATION_JSON).content("{\"targetTripId\":"+target.getId()+"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.toTripId").value(target.getId()));
+        OrderHeader moved=store.getOrder(paid.getId()).orElseThrow();
+        assertThat(moved.getTripId()).isEqualTo(target.getId());
+        assertThat(moved.getLines().get(0).getUnitPrice()).isEqualTo(10);
+        assertThat(moved.getTotalAmount()).isEqualTo(10);
+        assertThat(moved.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        var ledger=payments.findByTripIdAndBusinessIdOrderByCreatedAtAscIdAsc(target.getId(),paid.getBusinessId());
+        assertThat(ledger).hasSize(1);
+        assertThat(ledger.get(0).getAmount()).isEqualTo(10);
+        assertThat(payments.findByTripIdAndBusinessIdOrderByCreatedAtAscIdAsc(source.getId(),paid.getBusinessId())).isEmpty();
+        assertThat(history.findAll()).anySatisfy(row->{
+            assertThat(row.getActorId()).isEqualTo(1000L);
+            assertThat(row.getFromTripId()).isEqualTo(source.getId());
+            assertThat(row.getToTripId()).isEqualTo(target.getId());
+            assertThat(row.getLinesMoved()).isEqualTo("all");
+            assertThat(row.getNewOrderId()).isNull();
+        });
+
+        OrderHeader split=new OrderHeader("workflow-split",1001L,target.getId());
+        split.setStatus(OrderStatus.CONFIRMED);
+        split.setPaymentStatus(PaymentStatus.PAID);
+        split.addLine(new OrderLine("left","Left",null,2,5));
+        split.addLine(new OrderLine("right","Right",null,1,4));
+        split=store.upsertOrder(split);
+        Long line=split.getLines().get(0).getId();
+        String body="{\"targetTripId\":null,\"lines\":[{\"lineId\":"+line+",\"quantity\":1}]}";
+        mvc.perform(merchant(post("/api/merchant/orders/"+split.getId()+"/reassignment")).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isBadRequest());
+        assertThat(store.getOrder(split.getId()).orElseThrow().getTotalAmount()).isEqualTo(14);
+        mvc.perform(merchant(post("/api/merchant/orders/"+split.getId()+"/reassignment")).contentType(MediaType.APPLICATION_JSON)
+            .content(body.substring(0,body.length()-1)+",\"confirmBound\":true}")).andExpect(status().isOk());
+        OrderHeader kept=store.getOrder(split.getId()).orElseThrow();
+        assertThat(kept.getTripId()).isEqualTo(target.getId());
+        assertThat(kept.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(kept.getTotalAmount()).isEqualTo(9);
+        assertThat(kept.getLines()).extracting(OrderLine::getUnitPrice).containsExactlyInAnyOrder(5d,4d);
+        OrderHeader created=headers.findAll().stream().filter(item->item.getBusinessId().startsWith("workflow-split-split-")).findFirst().orElseThrow();
+        assertThat(created.getTripId()).isNull();
+        assertThat(created.getPaymentStatus()).isEqualTo(PaymentStatus.UNPAID);
+        assertThat(created.getTotalAmount()).isEqualTo(5);
+        assertThat(created.getLines().get(0).getUnitPrice()).isEqualTo(5);
+        mvc.perform(auth(get("/api/customer/orders?unassigned=true"),"CUSTOMER","1001")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].id").value(created.getId().intValue()))
+            .andExpect(jsonPath("$.data[0].paymentStatus").value("UNPAID"));
+        assertThat(history.findAll().stream().filter(row->row.getNewOrderId()!=null)).anySatisfy(row->{
+            assertThat(row.getToTripId()).isNull();
+            assertThat(row.getLinesMoved()).contains("\"quantity\":1");
+        });
     }
 
     @Test void draftRetriesSerializeAndNeverCreatePublicOrdersOrAccounts() throws Exception {

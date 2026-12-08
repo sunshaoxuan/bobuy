@@ -31,7 +31,7 @@ class OrderControllerTest {
 
   @Test
   void orderCrudFlow() {
-    ApiResponse<List<OrderHeader>> list = controller.list(null, null);
+    ApiResponse<List<OrderHeader>> list = controller.list(null, false, null);
     assertThat(list.getData()).isNotEmpty();
 
     OrderHeader payload = new OrderHeader("ORD-TEST", 1001L, 2000L);
