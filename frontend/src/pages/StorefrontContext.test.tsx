@@ -8,7 +8,7 @@ import {injectAccountCapabilitiesForTests} from '../accountCapabilities';
 import type {StoreProduct} from '../api';
 import {ReadRequestError} from '../readRecovery';
 import {storefrontFeatures} from '../storefrontFeatures';
-const mocks=vi.hoisted(()=>({trips:vi.fn(),activeTrips:vi.fn(),products:vi.fn(),productSales:vi.fn(),nodes:vi.fn(),privateTrips:vi.fn(),catalogProps:vi.fn(),recommendationProps:vi.fn(),liveCustomer:vi.fn(),liveAdd:vi.fn(),role:{user:{id:7,name:'Fixture',roles:['CUSTOMER']},isCustomer:true,isAuthenticated:true,loading:false,logout:vi.fn()}}));
+const mocks=vi.hoisted(()=>({trips:vi.fn(),activeTrips:vi.fn(),products:vi.fn(),productSales:vi.fn(),nodes:vi.fn(),privateTrips:vi.fn(),profile:vi.fn(),catalogProps:vi.fn(),recommendationProps:vi.fn(),liveCustomer:vi.fn(),liveAdd:vi.fn(),role:{user:{id:7,name:'Fixture',roles:['CUSTOMER']},isCustomer:true,isAuthenticated:true,loading:false,logout:vi.fn()}}));
 vi.mock('../api',()=>({
  api:{customerTrips:mocks.privateTrips},storefrontApi:mocks,recommendationApi:mocks,
  liveCartApi:{customer:mocks.liveCustomer,add:mocks.liveAdd},supportApi:{mine:vi.fn().mockResolvedValue({buyerUnread:0})},
@@ -18,7 +18,7 @@ vi.mock('../storefrontFeatures',()=>({storefrontFeatures:{trips:true,dealsBullet
 vi.mock('./PublicRecommendations',()=>({default:(props:{purchasePending:boolean;onDetail:(product:StoreProduct)=>void;onSales:(products:StoreProduct[])=>void})=>{mocks.recommendationProps(props);return <><h1>Recommendations fixture</h1><output data-testid="eligibility">{String(props.purchasePending)}</output></>;}}));
 vi.mock('./PublicProductCatalog',()=>({default:(props:{merchantId?:number;purchasePending:boolean;onAdd:(product:StoreProduct)=>void;canBuy:(product:StoreProduct)=>boolean})=>{mocks.catalogProps(props);return <><h1>Catalog fixture</h1><output data-testid="scope">{props.merchantId??'all'}</output><output data-testid="eligibility">{String(props.purchasePending)}</output></>;}}));
 vi.mock('antd',async()=>{const actual=await vi.importActual<typeof import('antd')>('antd');return {...actual,Select:({id,value,onChange,options,'aria-label':label}:{id:string;value:number;onChange:(id:number)=>void;options:{value:number;label:string}[];'aria-label':string})=><select id={id} aria-label={label} value={value} onChange={event=>onChange(Number(event.target.value))}>{options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>};});
-beforeEach(()=>{installCartLocks();vi.clearAllMocks();localStorage.clear();localStorage.setItem('bobbuy_locale','en-US');injectAccountCapabilitiesForTests({status:'ready',capabilities:{registrationOpen:true,passwordResetAvailable:false,emailVerificationRequired:false}});mocks.trips.mockResolvedValue([{id:11,merchantId:1,merchantName:'Shop',deliveryArea:'Area',deliveryDate:'2026-11-10'}]);mocks.activeTrips.mockImplementation(()=>mocks.trips());mocks.nodes.mockResolvedValue([]);mocks.privateTrips.mockResolvedValue([{agentId:4}]);mocks.productSales.mockResolvedValue([]);mocks.liveCustomer.mockResolvedValue([]);});
+beforeEach(()=>{installCartLocks();vi.clearAllMocks();localStorage.clear();localStorage.setItem('bobbuy_locale','en-US');injectAccountCapabilitiesForTests({status:'ready',capabilities:{registrationOpen:true,passwordResetAvailable:false,emailVerificationRequired:false}});mocks.trips.mockResolvedValue([{id:11,merchantId:1,merchantName:'Shop',deliveryArea:'Area',deliveryDate:'2026-11-10'}]);mocks.activeTrips.mockImplementation(()=>mocks.trips());mocks.nodes.mockResolvedValue([]);mocks.privateTrips.mockResolvedValue([{agentId:4}]);mocks.profile.mockResolvedValue({id:7,defaultAddress:null});mocks.productSales.mockResolvedValue([]);mocks.liveCustomer.mockResolvedValue([]);});
 it('recovers only failed trip metadata after foreground events and preserves the current route and cart',async()=>{
  mocks.activeTrips.mockRejectedValueOnce(new ReadRequestError('metadata offline',true)).mockResolvedValue([]);mount('/products?node=1');await screen.findByText('metadata offline');const before=readDraft('user:7').cart;
  const tripCalls=mocks.trips.mock.calls.length;act(()=>{window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});await waitFor(()=>expect(mocks.activeTrips).toHaveBeenCalledTimes(2));await waitFor(()=>expect(screen.queryByText('metadata offline')).not.toBeInTheDocument());expect(mocks.trips).toHaveBeenCalledTimes(tripCalls);expect(readDraft('user:7').cart).toEqual(before);expect(screen.getByTestId('route').textContent).toBe('/products?node=1');
@@ -85,6 +85,31 @@ it.each(['','?node=7&query=milk&source=email','?query=milk%20tea&source=email&so
  mount('/'+search);
  await screen.findByRole('heading',{name:'Catalog fixture'});
  expect(screen.getByTestId('route').textContent).toBe('/products'+search);
+});
+it('keeps brand, account and category access on a phone, including orders and billing',async()=>{
+ const width=window.innerWidth;
+ Object.defineProperty(window,'innerWidth',{configurable:true,writable:true,value:390});
+ try {
+  const view=mount('/products?node=7');
+  await screen.findByRole('heading',{name:'Catalog fixture'});
+  const header=view.container.querySelector('.mobile-shopping-header')!;
+  const brand=header.querySelector<HTMLAnchorElement>('.store-brand-header .browse-header-brand')!;
+  expect(brand).toHaveAttribute('href','/?node=7');
+  expect(brand.querySelector('.brand-lockup')).toBeVisible();
+  expect(header.contains(document.querySelector('.shopping-sidebar'))).toBe(false);
+  const account=screen.getByRole('link',{name:'My account'});
+  expect(account).toHaveAttribute('href','/account?node=7');
+  expect(header.querySelector('.store-header-actions')?.contains(account)).toBe(true);
+  expect(view.container.querySelector('.browse-mobile-shortcuts a[href="/account?node=7"]')).toBeNull();
+  const menu=header.querySelector('.browse-menu-toggle')!;
+  fireEvent.click(menu);
+  await waitFor(()=>expect(document.querySelector('.browse-drawer .browse-links')).toBeInTheDocument());
+  expect(menu).toHaveAttribute('aria-expanded','true');
+  fireEvent.click(account);
+  await screen.findByRole('heading',{name:'Me'});
+  expect(screen.getByRole('link',{name:/My orders/})).toHaveAttribute('href','/client/orders');
+  expect(screen.getByRole('link',{name:'My bills'})).toHaveAttribute('href','/client/billing');
+ } finally {Object.defineProperty(window,'innerWidth',{configurable:true,writable:true,value:width});}
 });
 it.each(['zh-CN','zh-TW','en-US','ja-JP'] as const)('lands / on product picks and keeps the sole account entry in the header in %s',async locale=>{
  const features=storefrontFeatures as {trips:boolean;dealsBulletin:boolean};features.dealsBulletin=false;

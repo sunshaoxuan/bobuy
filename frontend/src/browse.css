@@ -130,6 +130,10 @@
     padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
     background: #fff;
   }
+  .mobile-shopping-top {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;}
+  .storefront .mobile-shopping-header .store-header-actions {display:flex;margin-left:auto;gap:4px;}
+  .storefront .mobile-shopping-header .browse-menu-toggle {padding:0;border-radius:50%;box-shadow:none;background:#fff;}
+  .storefront .mobile-shopping-header .store-header-actions>a {width:44px;height:44px;min-width:44px;min-height:44px;}
   .mobile-shopping-search, .mobile-delivery-context {
     display: flex;
     align-items: center;
@@ -161,7 +165,7 @@
   .mobile-delivery-context .ant-btn {justify-content: flex-end; padding-inline: 4px;}
   .mobile-delivery-context .ant-btn > span {min-width: 0; white-space: normal;}
   .browse-mobile-shortcuts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
   }
   .browse-mobile-shortcuts>a {min-height: 60px;}

@@ -30,7 +30,7 @@ for(const mobile of [false,true])for(const state of ['no trips','available trip'
   else {await expect(page).toHaveURL(/\/recommendations\?node=1$/);await expect(page.locator('.rec-pin')).toHaveCount(1);}
   const shortcuts=page.getByRole('navigation',{name:'Quick navigation'});
   if(mobile){
-   await expect(shortcuts).toBeVisible();await expect(shortcuts.getByRole('link')).toHaveCount(4);
+   await expect(shortcuts).toBeVisible();await expect(shortcuts.getByRole('link')).toHaveCount(3);
    for(const link of await shortcuts.getByRole('link').all()){const box=await link.boundingBox();expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.width).toBeGreaterThanOrEqual(44);}
    expect((await shortcuts.boundingBox())!.y).toBeGreaterThan(700);await expect(shortcuts.locator('a[aria-current="page"]')).toHaveAttribute('href',hasActive?'/products?node=1':'/recommendations?node=1');
   }else{
@@ -44,7 +44,7 @@ for(const mobile of [false,true])for(const state of ['no trips','available trip'
   await nav.getByRole('link',{name:'Product Picks',exact:true}).click();await page.goBack();await expect(page).toHaveURL(/\/products\?node=1$/);await page.goForward();await expect(page).toHaveURL(/\/recommendations\?node=1$/);
   if(mobile){
    await shortcuts.getByRole('link',{name:'Cart',exact:true}).tap();await expect(page).toHaveURL(/\/cart\?node=1$/);
-   await shortcuts.getByRole('link',{name:'My account',exact:true}).tap();await expect(page).toHaveURL(/\/account\?node=1$/);await expect(page.getByRole('button',{name:'Register and continue',exact:true})).toBeVisible();
+   await page.getByRole('link',{name:'My account',exact:true}).tap();await expect(page).toHaveURL(/\/account\?node=1$/);await expect(page.getByRole('button',{name:'Register and continue',exact:true})).toBeVisible();
    await page.reload();await expect(page).toHaveURL(/\/account\?node=1$/);await shortcuts.getByRole('link',{name:'Product Picks',exact:true}).tap();
   }
   await page.goto('/recommendations/3?node=1&item=153');await expect(page.locator('.rec-gallery-inline')).toBeVisible();
