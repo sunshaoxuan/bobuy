@@ -457,6 +457,13 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
   return <div className={`storefront browse-shell ${mobile?'mobile-shopping-shell':''} ${(location.pathname === '/' || location.pathname === '/products' || location.pathname.startsWith('/recommendations')) ? 'storefront-catalog' : ''}`}>
     <StoreNavigation categories={shoppingCategories} mobile={navigationDeviceType==='mobile'} nodes={visibleNodes} node={node} loading={loading} homePath={homeNavigationPath} open={navigationOpen} onClose={()=>setNavigationOpen(false)} onNodeChange={changeNode}/>
     <div className="browse-workspace">{mobile?<header className="mobile-shopping-header">
+      <div className="mobile-shopping-top">
+        <div className="store-brand-header"><Link className="browse-header-brand" to={scopedPath('/',location.search)}><BrandLogo compact/></Link></div>
+        <div className="store-header-actions">
+          {showBrowseContext&&<Button className="browse-menu-toggle" icon={<MenuOutlined/>} aria-label={t(navigationOpen?'app.close_menu':'app.open_menu')} aria-expanded={navigationOpen} onClick={()=>setNavigationOpen(value=>!value)}/>}
+          <Link to={scopedPath('/account',location.search)} aria-label={t('store.account')}><UserOutlined/></Link>
+        </div>
+      </div>
       <div className="mobile-shopping-search">
         {canGoBack&&<Button icon={<ArrowLeftOutlined/>} aria-label={t('mobile.back')} onClick={()=>navigate(-1)}/>}
         <Input prefix={<SearchOutlined/>} aria-label={t('store.search')} placeholder={t('store.search')} allowClear value={search}
@@ -485,6 +492,8 @@ export default function Storefront({passwordResetToken=''}:{passwordResetToken?:
         </ProtectedRoute>}/>
         <Route path="account" element={isAuthenticated ? mobile&&isCustomer ? <section className="account-page mobile-profile">
           <h1>{t('mobile.me')}</h1>
+          <div className="account-utilities"><Link to="/client/billing">{t('store.billing')}</Link></div>
+          <AccountShortcuts canManage={!!(user?.roles.includes('AGENT')||user?.platformAdmin)} ordersPath="/client/orders"/>
           {user&&<AccountProfile key={user.id} userId={user.id} compact passwordChangeAvailable={accountCapabilities.status==='ready'&&accountCapabilities.capabilities.passwordResetAvailable} allowSsoLink={!user.platformAdmin && user.roles.length===1 && user.roles[0]==='CUSTOMER'} verification={(refresh,profile)=><EmailVerification key={profile.email} refresh={refresh}/>}/>}
           <LanguageSwitcher />
           <Button type="text" icon={<LogoutOutlined/>} onClick={()=>void logout()}>{t('store.logout')}</Button>

@@ -17,14 +17,13 @@ it.each(supportedLocales)('shows only enabled, non-duplicate customer entries in
     expect(screen.queryByRole('link',{name:translate(locale,key)})).not.toBeInTheDocument();
 });
 
-it.each(supportedLocales)('shows exactly four ordered mobile bottom shortcuts in %s',locale=>{
+it.each(supportedLocales)('keeps the mobile bottom shortcuts free of the account entry in %s',locale=>{
   localStorage.setItem('bobbuy_locale',locale);
-  render(<I18nProvider><MemoryRouter initialEntries={['/account?node=7']}><StoreMobileNavigation quantity={2}/></MemoryRouter></I18nProvider>);
+  render(<I18nProvider><MemoryRouter initialEntries={['/products?node=7']}><StoreMobileNavigation quantity={2}/></MemoryRouter></I18nProvider>);
   const tabs = screen.getAllByRole('link');
-  expect(tabs).toHaveLength(4);
+  expect(tabs).toHaveLength(3);
   const destinations = [
     ['mobile.home', '/?node=7'],
-    ['mobile.me', '/account?node=7'],
     ['store.cart', '/cart?node=7'],
     ['mobile.browse', '/products?node=7'],
   ];
@@ -32,7 +31,9 @@ it.each(supportedLocales)('shows exactly four ordered mobile bottom shortcuts in
     expect(tabs[index]).toHaveAccessibleName((key === 'store.cart' ? '2 ' : '') + translate(locale, key));
     expect(tabs[index]).toHaveAttribute('href', href);
   });
-  expect(tabs.filter(tab => tab.getAttribute('aria-current') === 'page')).toEqual([tabs[1]]);
+  expect(tabs.filter(tab => tab.getAttribute('aria-current') === 'page')).toEqual([tabs[2]]);
+  expect(screen.queryByRole('link',{name:translate(locale,'store.account')})).not.toBeInTheDocument();
+  expect(screen.queryByRole('link',{name:translate(locale,'mobile.me')})).not.toBeInTheDocument();
 });
 
 it.each([['zh-CN','活动邮报'],['zh-TW','活動郵報'],['en-US','Campaign Newsletter'],['ja-JP','キャンペーン便り']] as const)('names the campaign newsletter in %s', (locale,label)=>{

@@ -59,8 +59,10 @@
 .account-profile .verification>.ant-form { max-width:560px; }
 .account-profile .verification h2 { font-size:17px; }
 .account-profile .verification .action-row { margin-bottom:0; }
+.mobile-profile .account-utilities { flex-direction:row; align-items:center; justify-content:flex-start; width:100%; margin-top:8px; }
 @media(max-width:767px) {
   .account-heading { align-items:flex-start; gap:12px; margin-bottom:20px; }
+  .mobile-profile .account-utilities { align-items:center; justify-content:flex-start; }
   .account-utilities { flex-direction:column; align-items:flex-end; gap:6px; }
   .account-utilities>a { min-height:44px; padding:5px 8px 7px; }
   .account-shortcuts { gap:8px; margin-bottom:24px; }
