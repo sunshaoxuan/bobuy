@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 
 IOS_SHA = "c4eb8ba2dba7fda06641969da7e4a451e796fefb"
-SHOPPING_IOS_SHA = "f65e437ee8e4327e17fe64e824948d03e9a28ffd"
+SHOPPING_IOS_SHA = "d19e83fa3bb63b8bd5db7433bc5501c81f1566c5"
 HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ts\.net", re.ASCII)
 
 

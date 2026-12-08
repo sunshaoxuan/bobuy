@@ -1,6 +1,6 @@
 # Isolated shopping acceptance
 
-Web and backend use integration commit 0abfeda89e7a8a783c3232bc13846984329b65ae. The device generator uses iOS f65e437ee8e4327e17fe64e824948d03e9a28ffd and the QA signing rules from e10453d4ce9c22cc18dd0d6f5373c7eec0fa18bc. The earlier read-only region command still uses its own source and loopback listener. This shopping command starts a separate, expiring instance and only accepts the shopping routes for two disposable buyers.
+Web and backend use integration commit 0abfeda89e7a8a783c3232bc13846984329b65ae. The device generator uses iOS d19e83fa3bb63b8bd5db7433bc5501c81f1566c5 and the QA signing rules from e10453d4ce9c22cc18dd0d6f5373c7eec0fa18bc. The earlier read-only region command still uses its own source and loopback listener. This shopping command starts a separate, expiring instance and only accepts the shopping routes for two disposable buyers.
 
 ## Node and build
 
