@@ -59,8 +59,9 @@ public class OrderReassignment {
 
     @Transactional
     public Result move(Long orderId, Long targetTripId, List<LineMove> lines, boolean confirmBound) {
-        Long located = orders.findTripIdForOrder(orderId).orElseThrow(this::invalid);
-        writers.trips(java.util.stream.Stream.of(located, targetTripId).filter(Objects::nonNull).toList());
+        var place = orders.anchor(orderId).orElseThrow(this::invalid);
+        Long located = place.getTripId();
+        writers.trips(java.util.stream.Stream.of(located, place.getHeldFromTripId(), targetTripId).filter(Objects::nonNull).distinct().toList());
         OrderHeader order = writers.order(orderId);
         if (!Objects.equals(located, order.getTripId())) throw invalid();
         if (order.getStatus() == OrderStatus.SETTLED || order.getStatus() == OrderStatus.CANCELLED) throw invalid();
@@ -130,6 +131,7 @@ public class OrderReassignment {
         created.setCreatedAt(now);
         created.setStatusUpdatedAt(now);
         created.setPaymentStatus(PaymentStatus.UNPAID);
+        if (targetTripId == null) created.rememberSourceTrip(order.getTripId() != null ? order.getTripId() : order.getHeldFromTripId());
         for (OrderLine line : new ArrayList<>(order.getLines())) {
             LineMove request = lines.stream().filter(item -> item.lineId().equals(line.getId())).findFirst().orElse(null);
             if (request == null || request.quantity() == 0) continue;
@@ -159,8 +161,10 @@ public class OrderReassignment {
     }
 
     private void followMoney(OrderHeader order, Long targetTripId) {
-        if (order.getTripId() == null) return;
-        for (var row : payments.findByTripIdAndBusinessIdOrderByCreatedAtAscIdAsc(order.getTripId(), order.getBusinessId())) {
+        var rows = order.getTripId() != null
+            ? payments.findByTripIdAndBusinessIdOrderByCreatedAtAscIdAsc(order.getTripId(), order.getBusinessId())
+            : payments.findUnassignedByBusinessId(order.getBusinessId());
+        for (var row : rows) {
             row.setTripId(targetTripId);
             payments.save(row);
         }

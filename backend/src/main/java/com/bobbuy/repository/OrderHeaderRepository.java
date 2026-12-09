@@ -13,8 +13,11 @@ import java.util.Optional;
 
 public interface OrderHeaderRepository extends JpaRepository<OrderHeader, Long> {
     interface Location { Long getId(); Long getTripId(); }
+    interface Anchor { Long getId(); Long getTripId(); Long getHeldFromTripId(); }
     @Query("select o.id as id, o.tripId as tripId from OrderHeader o where o.id = :id")
     Optional<Location> locate(@Param("id") Long id);
+    @Query("select o.id as id, o.tripId as tripId, o.heldFromTripId as heldFromTripId from OrderHeader o where o.id = :id")
+    Optional<Anchor> anchor(@Param("id") Long id);
     @Query("select o.tripId from OrderHeader o where o.id = :id")
     Optional<Long> findTripIdForOrder(@Param("id") Long id);
 

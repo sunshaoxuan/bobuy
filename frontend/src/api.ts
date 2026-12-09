@@ -69,6 +69,7 @@ export type OrderLine = {
 
 export type Order = {
     held?: boolean;
+    bound?: boolean;
     orderRevision?: number;
     deliverySnapshot?: {version:number;contactName:string;countryRegion:string;city:string;addressLine:string;phone?:string|null;postalCode?:string|null}|null;
     currency?:string;

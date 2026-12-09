@@ -131,6 +131,11 @@ class MerchantWorkflowIntegrationTest {
         assertThat(created.getPaymentStatus()).isEqualTo(PaymentStatus.UNPAID);
         assertThat(created.getTotalAmount()).isEqualTo(5);
         assertThat(created.getLines().get(0).getUnitPrice()).isEqualTo(5);
+        assertThat(created.getHeldFromTripId()).isEqualTo(target.getId());
+        mvc.perform(merchant(get("/api/orders?unassigned=true"))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[?(@.id=="+created.getId().intValue()+")].businessId").isNotEmpty());
+        mvc.perform(auth(get("/api/orders?unassigned=true"),"AGENT","1002")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[?(@.id=="+created.getId().intValue()+")]").isEmpty());
         mvc.perform(auth(get("/api/customer/orders?unassigned=true"),"CUSTOMER","1001")).andExpect(status().isOk())
             .andExpect(jsonPath("$.data[0].id").value(created.getId().intValue()))
             .andExpect(jsonPath("$.data[0].paymentStatus").value("UNPAID"));
@@ -138,6 +143,46 @@ class MerchantWorkflowIntegrationTest {
             assertThat(row.getToTripId()).isNull();
             assertThat(row.getLinesMoved()).contains("\"quantity\":1");
         });
+    }
+
+    @Test void unassignedOrderReturnsToAnotherTripAndLedgerOnlyBindingIsReported() throws Exception {
+        Trip first=trip("Round first");
+        Trip second=trip("Round second");
+        OrderHeader order=new OrderHeader("round-trip",1001L,first.getId());
+        order.setStatus(OrderStatus.CONFIRMED);
+        order.setPaymentStatus(PaymentStatus.PAID);
+        order.addLine(new OrderLine("synthetic","Synthetic",null,1,10));
+        order=store.upsertOrder(order);
+        payments.saveAndFlush(new CustomerPaymentLedger(first.getId(),order.getBusinessId(),1001L,10,"CASH","synthetic",
+            java.time.LocalDateTime.now(),"1000"));
+        String path="/api/merchant/orders/"+order.getId()+"/reassignment";
+        mvc.perform(merchant(post(path)).contentType(MediaType.APPLICATION_JSON).content("{\"targetTripId\":null}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.toTripId").value(org.hamcrest.Matchers.nullValue()));
+        OrderHeader parked=headers.findById(order.getId()).orElseThrow();
+        assertThat(parked.getTripId()).isNull();
+        assertThat(parked.getHeldFromTripId()).isEqualTo(first.getId());
+        assertThat(payments.findUnassignedByBusinessId(order.getBusinessId())).hasSize(1);
+        mvc.perform(merchant(post(path)).contentType(MediaType.APPLICATION_JSON).content("{\"targetTripId\":"+second.getId()+"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.toTripId").value(second.getId()));
+        OrderHeader returned=headers.findById(order.getId()).orElseThrow();
+        assertThat(returned.getTripId()).isEqualTo(second.getId());
+        assertThat(returned.getLines().get(0).getUnitPrice()).isEqualTo(10);
+        assertThat(payments.findByTripIdAndBusinessIdOrderByCreatedAtAscIdAsc(second.getId(),order.getBusinessId()))
+            .singleElement().extracting(CustomerPaymentLedger::getAmount).isEqualTo(10d);
+        assertThat(payments.findUnassignedByBusinessId(order.getBusinessId())).isEmpty();
+
+        OrderHeader quiet=new OrderHeader("ledger-only",1001L,second.getId());
+        quiet.setStatus(OrderStatus.CONFIRMED);
+        quiet.setPaymentStatus(PaymentStatus.UNPAID);
+        quiet.addLine(new OrderLine("quiet","Quiet",null,1,3));
+        quiet=store.upsertOrder(quiet);
+        payments.saveAndFlush(new CustomerPaymentLedger(second.getId(),quiet.getBusinessId(),1001L,3,"CASH","ledger",
+            java.time.LocalDateTime.now(),"1000"));
+        mvc.perform(merchant(get("/api/orders?tripId="+second.getId()))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[?(@.businessId=='ledger-only')].bound").value(org.hamcrest.Matchers.contains(true)));
+        mvc.perform(merchant(get("/api/orders/"+quiet.getId()))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.bound").value(true))
+            .andExpect(jsonPath("$.data.paymentStatus").value("UNPAID"));
     }
 
     @Test void draftRetriesSerializeAndNeverCreatePublicOrdersOrAccounts() throws Exception {
