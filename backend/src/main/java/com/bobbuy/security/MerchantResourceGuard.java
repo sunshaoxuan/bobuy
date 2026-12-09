@@ -31,6 +31,11 @@ public class MerchantResourceGuard implements WebMvcConfigurer, HandlerIntercept
         }
         return true;
     }
-    private void requireOrder(Long id) { orders.findById(id).ifPresent(order -> requireTrip(order.getTripId())); }
-    private void requireTrip(Long id) { trips.findById(id).ifPresent(t -> MerchantScope.require(t.getAgentId())); }
+    private void requireOrder(Long id) {
+        orders.findById(id).ifPresent(order -> requireTrip(order.getTripId() != null ? order.getTripId() : order.getHeldFromTripId()));
+    }
+    private void requireTrip(Long id) {
+        if (id == null) return;
+        trips.findById(id).ifPresent(t -> MerchantScope.require(t.getAgentId()));
+    }
 }

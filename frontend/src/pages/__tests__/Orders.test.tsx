@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Orders from '../Orders';
 import { I18nProvider } from '../../i18n';
@@ -67,15 +67,17 @@ vi.mock('../../api', () => ({
   api: {
     trips: vi.fn(),
     orders: vi.fn(),
+    unassignedOrders: vi.fn(),
     createOrder: vi.fn()
   },
-  merchantWorkflows: {profiles: vi.fn(), drafts: vi.fn(), createDraft: vi.fn()},
+  merchantWorkflows: {profiles: vi.fn(), drafts: vi.fn(), createDraft: vi.fn(), reassignOrder: vi.fn()},
   storefrontApi:{customers:vi.fn().mockResolvedValue([])}
 }));
 
 const mockApi = api as unknown as {
   trips: ReturnType<typeof vi.fn>;
   orders: ReturnType<typeof vi.fn>;
+  unassignedOrders: ReturnType<typeof vi.fn>;
   createOrder: ReturnType<typeof vi.fn>;
 };
 
@@ -91,6 +93,7 @@ describe('Orders page', () => {
     window.localStorage.setItem('bobbuy_locale', 'en-US');
     mockApi.trips.mockReset();
     mockApi.orders.mockReset();
+    mockApi.unassignedOrders.mockReset();
     mockApi.createOrder.mockReset();
     (message.success as ReturnType<typeof vi.fn>).mockReset();
     (message.error as ReturnType<typeof vi.fn>).mockReset();
@@ -111,6 +114,7 @@ describe('Orders page', () => {
       }
     ]);
     mockApi.orders.mockResolvedValue([]);
+    mockApi.unassignedOrders.mockResolvedValue([]);
     vi.mocked(merchantWorkflows.profiles).mockResolvedValue([]);
     vi.mocked(merchantWorkflows.drafts).mockResolvedValue([]);
     vi.mocked(merchantWorkflows.createDraft).mockReset();
@@ -157,6 +161,29 @@ describe('Orders page', () => {
 
     const collapse = await screen.findByTestId('collapse');
     expect(within(collapse).getByText('BIZ-001')).toBeInTheDocument();
+  });
+
+  it('asks for confirmation when the server marks an unpaid order as bound', async () => {
+    mockApi.orders.mockResolvedValueOnce([{
+      id: 3001, businessId: 'LEDGER-ONLY', customerId: 1001, tripId: 2000, status: 'CONFIRMED',
+      paymentStatus: 'UNPAID', totalAmount: 3, bound: true,
+      lines: [{id: 9, skuId: 'SKU', itemName: 'Tea', quantity: 2, unitPrice: 3}]
+    }]);
+    renderOrders();
+    await screen.findByText('LEDGER-ONLY');
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Split selected quantities'}));
+    expect(screen.getByRole('checkbox', {name: 'Keep payment and vouchers on this order'})).toBeInTheDocument();
+  });
+
+  it('loads unassigned orders from the merchant trip filter', async () => {
+    const user = userEvent.setup();
+    mockApi.unassignedOrders.mockResolvedValueOnce([{
+      id: 4, businessId: 'PARKED', customerId: 1, status: 'NEW', paymentStatus: 'UNPAID', totalAmount: 1, lines: []
+    }]);
+    renderOrders();
+    await user.selectOptions(await screen.findByRole('combobox', {name: 'Select a trip'}), '-1');
+    await waitFor(() => expect(mockApi.unassignedOrders).toHaveBeenCalled());
+    expect(await screen.findByText('PARKED')).toBeInTheDocument();
   });
 
   it('does not offer a completed trip as a draft destination', async () => {

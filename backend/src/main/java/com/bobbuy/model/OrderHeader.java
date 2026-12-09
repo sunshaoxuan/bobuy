@@ -77,6 +77,12 @@ public class OrderHeader {
         if (heldFromTripId == null && tripId != null) heldFromTripId = tripId;
     }
 
+    @jakarta.persistence.Transient
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private boolean bound;
+    public boolean isBound() { return bound; }
+    public void setBound(boolean value) { bound = value; }
+
     private Long tripId; // 行程 ID
     private String desiredDeliveryWindow; // 预订单期望收货窗口
     private LocalDateTime createdAt;

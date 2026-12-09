@@ -153,7 +153,7 @@ export default function Orders() {
             <Tag color="blue">{t(`enum.payment_status.${order.paymentStatus ?? 'UNPAID'}`)}</Tag>
           </div>
         {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && <OrderReassignmentForm
-          order={{id: order.id, businessId: order.businessId, bound: (order.paymentStatus !== undefined && order.paymentStatus !== 'UNPAID') || Boolean(order.receiptConfirmedAt || order.billingConfirmedAt), lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: line.itemName, quantity: line.quantity, unitPrice: line.unitPrice}))}}
+          order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: line.itemName, quantity: line.quantity, unitPrice: line.unitPrice}))}}
           trips={destinations} busy={bulkUpdating !== null}
           onSubmit={async (input) => {
             await merchantWorkflows.reassignOrder(order.id, input);

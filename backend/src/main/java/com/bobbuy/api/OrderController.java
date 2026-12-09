@@ -6,6 +6,7 @@ import com.bobbuy.api.response.ApiResponse;
 import com.bobbuy.api.response.ErrorCode;
 import com.bobbuy.model.OrderHeader;
 import com.bobbuy.service.BobbuyStore;
+import com.bobbuy.service.OrderReassignment;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -26,9 +27,11 @@ import java.util.List;
 @RequestMapping("/api/orders")
 public class OrderController {
   private final BobbuyStore store;
+  private final OrderReassignment reassignment;
 
-  public OrderController(BobbuyStore store) {
+  public OrderController(BobbuyStore store, OrderReassignment reassignment) {
     this.store = store;
+    this.reassignment = reassignment;
   }
 
   @GetMapping
@@ -36,6 +39,7 @@ public class OrderController {
                                              @RequestParam(required = false) boolean unassigned,
                                              Authentication authentication) {
     List<OrderHeader> orders = unassigned ? store.listUnassignedOrders(authentication) : store.listOrders(tripId, authentication);
+    orders.forEach(this::markBound);
     return ApiResponse.success(orders, new ApiMeta(orders.size()));
   }
 
@@ -43,7 +47,12 @@ public class OrderController {
   public ResponseEntity<ApiResponse<OrderHeader>> get(@PathVariable Long id, Authentication authentication) {
     OrderHeader order = store.getOrder(id, authentication)
         .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.order.not_found"));
+    markBound(order);
     return ResponseEntity.ok(ApiResponse.success(order));
+  }
+
+  private void markBound(OrderHeader order) {
+    order.setBound(reassignment.bound(order));
   }
 
   @PostMapping

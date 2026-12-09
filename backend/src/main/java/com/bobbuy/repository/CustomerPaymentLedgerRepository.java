@@ -10,5 +10,8 @@ public interface CustomerPaymentLedgerRepository extends JpaRepository<CustomerP
 
   List<CustomerPaymentLedger> findByTripIdAndBusinessIdOrderByCreatedAtAscIdAsc(Long tripId, String businessId);
 
+  @org.springframework.data.jpa.repository.Query("select p from CustomerPaymentLedger p where p.tripId is null and p.businessId = :businessId order by p.createdAt asc, p.id asc")
+  List<CustomerPaymentLedger> findUnassignedByBusinessId(@org.springframework.data.repository.query.Param("businessId") String businessId);
+
   List<CustomerPaymentLedger> findByCustomerIdOrderByCreatedAtAscIdAsc(Long customerId);
 }
