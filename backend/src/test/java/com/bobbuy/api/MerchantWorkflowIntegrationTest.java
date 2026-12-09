@@ -183,6 +183,23 @@ class MerchantWorkflowIntegrationTest {
         mvc.perform(merchant(get("/api/orders/"+quiet.getId()))).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.bound").value(true))
             .andExpect(jsonPath("$.data.paymentStatus").value("UNPAID"));
+
+        OrderHeader parkedLedger=new OrderHeader("parked-ledger",1001L,first.getId());
+        parkedLedger.setStatus(OrderStatus.CONFIRMED);
+        parkedLedger.setPaymentStatus(PaymentStatus.UNPAID);
+        parkedLedger.addLine(new OrderLine("left","Left",null,2,4));
+        parkedLedger.addLine(new OrderLine("right","Right",null,1,1));
+        parkedLedger=store.upsertOrder(parkedLedger);
+        payments.saveAndFlush(new CustomerPaymentLedger(first.getId(),parkedLedger.getBusinessId(),1001L,4,"CASH","parked",
+            java.time.LocalDateTime.now(),"1000"));
+        mvc.perform(merchant(post("/api/merchant/orders/"+parkedLedger.getId()+"/reassignment")).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"targetTripId\":null}")).andExpect(status().isOk());
+        mvc.perform(merchant(get("/api/orders/"+parkedLedger.getId()))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.bound").value(true));
+        Long parkedLine=headers.findById(parkedLedger.getId()).orElseThrow().getLines().get(0).getId();
+        mvc.perform(merchant(post("/api/merchant/orders/"+parkedLedger.getId()+"/reassignment")).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"targetTripId\":"+second.getId()+",\"lines\":[{\"lineId\":"+parkedLine+",\"quantity\":1}]}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("error.order.reassignment_confirm"));
     }
 
     @Test void draftRetriesSerializeAndNeverCreatePublicOrdersOrAccounts() throws Exception {

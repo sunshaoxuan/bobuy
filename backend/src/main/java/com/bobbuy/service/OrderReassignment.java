@@ -52,7 +52,7 @@ public class OrderReassignment {
     public boolean bound(OrderHeader order) {
         if (order.getPaymentStatus() != PaymentStatus.UNPAID || order.getReceiptConfirmedAt() != null
                 || order.getBillingConfirmedAt() != null) return true;
-        if (order.getTripId() == null) return false;
+        if (order.getTripId() == null) return !payments.findUnassignedByBusinessId(order.getBusinessId()).isEmpty();
         return procurement.hasOrderProcurementCommitment(order)
             || !payments.findByTripIdAndBusinessIdOrderByCreatedAtAscIdAsc(order.getTripId(), order.getBusinessId()).isEmpty();
     }
