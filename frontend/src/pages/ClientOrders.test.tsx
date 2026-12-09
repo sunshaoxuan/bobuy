@@ -5,7 +5,7 @@ import {I18nProvider,translate,type Locale} from '../i18n';
 import ClientOrders from './ClientOrders';
 import type {CustomerAmendmentView,Order} from '../api';
 const mocks=vi.hoisted(()=>({trips:vi.fn(),orders:vi.fn(),view:vi.fn(),save:vi.fn(),user:{id:2},token:'session-a'}));
-vi.mock('../api',()=>({api:{customerTrips:mocks.trips,customerOrders:mocks.orders,customerAmendment:mocks.view,amendOwnOrder:mocks.save}}));
+vi.mock('../api',()=>({api:{customerTrips:mocks.trips,customerOrders:mocks.orders,customerUnassignedOrders:mocks.orders,customerAmendment:mocks.view,amendOwnOrder:mocks.save}}));
 vi.mock('../context/UserRoleContext',()=>({useUserRole:()=>({user:mocks.user})}));
 vi.mock('../authStorage',()=>({getStoredAccessToken:()=>mocks.token}));
 const productId='98e8de5e-2122-451b-89c8-693439d90b60';
@@ -43,6 +43,13 @@ describe('wired own-order journey',()=>{
     let resolve!:(v:CustomerAmendmentView)=>void;mocks.view.mockImplementationOnce(()=>new Promise<CustomerAmendmentView>(r=>{resolve=r;}));
     const {rerender}=render(page());fireEvent.click(await screen.findByText('Edit order'));mocks.user={id:4};mocks.token='session-b';mocks.orders.mockResolvedValue([]);rerender(page());resolve(view);
     await waitFor(()=>expect(mocks.trips).toHaveBeenCalledTimes(2));expect(screen.queryByLabelText('Quantity '+productId)).toBeNull();
+  });
+  it('labels an order that is not on a trip yet',async()=>{
+    mocks.trips.mockResolvedValue([]);
+    mocks.orders.mockResolvedValue([{...row,tripId:null}]);
+    render(page());
+    expect(await screen.findAllByText('No trip yet')).not.toHaveLength(0);
+    expect(screen.getByText('#9')).toBeTruthy();
   });
   it('keeps the order list usable when opening the edit view fails',async()=>{
     mocks.view.mockRejectedValueOnce(new Error('temporary read error'));render(page());fireEvent.click(await screen.findByText('Edit order'));await screen.findByText('temporary read error');

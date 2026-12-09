@@ -2,9 +2,10 @@ import {OrderProductIdentity,OrderSpecification} from '../components/OrderProduc
 import { Button, Card, Collapse, Select, Space, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
-import { api, Order, OrderLine, Trip } from '../api';
+import { api, merchantWorkflows, Order, OrderLine, Trip } from '../api';
 import { useI18n } from '../i18n';
 import MerchantDraftPanel from '../components/MerchantDraftPanel';
+import OrderReassignmentForm from '../components/OrderReassignmentForm';
 
 const { Text } = Typography;
 
@@ -18,7 +19,7 @@ export default function Orders() {
   const [bulkUpdating, setBulkUpdating] = useState<string | null>(null);
 
   const refreshOrders = async (tripId?: number | null) => {
-    const refreshed = await api.orders(typeof tripId === 'number' ? tripId : undefined);
+    const refreshed = tripId === -1 ? await api.unassignedOrders() : await api.orders(typeof tripId === 'number' ? tripId : undefined);
     setOrders(refreshed);
   };
 
@@ -111,7 +112,10 @@ export default function Orders() {
 
   const selectedTrip = trips.find((trip) => trip.id === selectedTripId);
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
-  const bulkDisabled = typeof selectedTripId !== 'number' || orders.length === 0 || settlementFrozen;
+  const bulkDisabled = typeof selectedTripId !== 'number' || selectedTripId < 0 || orders.length === 0 || settlementFrozen;
+  const today = new Date().toISOString().slice(0, 10);
+  const destinations = trips.filter((trip) => trip.id !== selectedTripId && trip.status === 'PUBLISHED' && trip.deliveryDate >= today)
+    .map((trip) => ({id: trip.id, label: `${trip.deliveryArea} · ${trip.deliveryDate}`}));
 
   const orderPanels = orders.map((order) => ({
     key: order.businessId,
@@ -148,6 +152,15 @@ export default function Orders() {
             <Text type="secondary">{t('orders.header.payment_status')}</Text>
             <Tag color="blue">{t(`enum.payment_status.${order.paymentStatus ?? 'UNPAID'}`)}</Tag>
           </div>
+        {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && <OrderReassignmentForm
+          order={{id: order.id, businessId: order.businessId, bound: (order.paymentStatus !== undefined && order.paymentStatus !== 'UNPAID') || Boolean(order.receiptConfirmedAt || order.billingConfirmedAt), lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: line.itemName, quantity: line.quantity, unitPrice: line.unitPrice}))}}
+          trips={destinations} busy={bulkUpdating !== null}
+          onSubmit={async (input) => {
+            await merchantWorkflows.reassignOrder(order.id, input);
+            message.success(t('orders.reassign_done'));
+            await refreshOrders(selectedTripId);
+            await refreshTrips();
+          }}/>}
         <Table<OrderLine>
           dataSource={order.lines}
           rowKey={(record) => record.id ?? `${record.skuId}-${record.spec ?? 'default'}`}
@@ -174,10 +187,10 @@ export default function Orders() {
                 value={selectedTripId ?? undefined}
                 onChange={(value) => setSelectedTripId(value)}
                 placeholder={t('orders.trip.select.placeholder')}
-                options={trips.map((trip) => ({
+                options={[{value: -1, label: t('orders.no_trip')}, ...trips.map((trip) => ({
                   value: trip.id,
                   label: `${trip.deliveryArea} · ${trip.deliveryDate}`
-                }))}
+                }))]}
                 style={{ width: '100%' }}
               />
             </div>

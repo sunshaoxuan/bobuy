@@ -699,6 +699,15 @@ public class BobbuyStore {
         return listOrders(tripId, null);
     }
 
+    public List<OrderHeader> listUnassignedOrders(Authentication authentication) {
+        List<OrderHeader> visible = orderHeaderRepository.findAll().stream()
+                .filter(order -> order.getTripId() == null)
+                .filter(order -> isOrderVisibleToAuthentication(order, authentication))
+                .collect(Collectors.toList());
+        attachMerchantAliases(visible);
+        return visible;
+    }
+
     public List<OrderHeader> listOrders(Long tripId, Authentication authentication) {
         List<OrderHeader> orders;
         if (tripId == null) {
@@ -1060,7 +1069,11 @@ public class BobbuyStore {
     private boolean isOrderVisibleToAuthentication(OrderHeader order, Authentication authentication) {
         if (authentication == null) authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         Long merchant = com.bobbuy.security.MerchantScope.current();
-        if (merchant != null) return tripRepository.findById(order.getTripId()).map(t -> merchant.equals(t.getAgentId())).orElse(false);
+        if (merchant != null) {
+            Long anchor = order.getTripId() != null ? order.getTripId() : order.getHeldFromTripId();
+            if (anchor == null) return false;
+            return tripRepository.findById(anchor).map(t -> merchant.equals(t.getAgentId())).orElse(false);
+        }
         if (!customerIdentityResolver.isCustomer(authentication)) {
             return true;
         }

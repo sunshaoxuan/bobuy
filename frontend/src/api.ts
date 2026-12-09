@@ -1449,6 +1449,7 @@ export const api = {
             typeof tripId === 'number' ? `/api/orders?tripId=${tripId}` : '/api/orders',
             fallback.orders
         ),
+    unassignedOrders: () => fetchJson<Order[]>('/api/orders?unassigned=true', []),
     users: () => fetchJson<User[]>('/api/users', fallback.users),
     adminUsers: () => fetchJson<ManagedUser[]>('/api/admin/users', []),
     privateMedia: async (path:string) => {
@@ -1466,6 +1467,7 @@ export const api = {
     restoreAiSettings: (revision:number) => postJson<AiSettingsView,{revision:number}>('/api/admin/settings/ai/restore',{revision},{notifyOnError:false}),
     customerTrips: () => fetchJson<Trip[]>('/api/customer/trips', []),
     customerOrders: (tripId: number) => fetchJson<Order[]>(`/api/customer/orders?tripId=${tripId}`, []),
+    customerUnassignedOrders: () => fetchJson<Order[]>('/api/customer/orders?unassigned=true', []),
     customerAmendment: (orderId:number) => customerAmendmentRequest(orderId),
     amendOwnOrder: (orderId:number,input:CustomerAmendmentInput) => customerAmendmentRequest(orderId,input),
     updateOrder: (order:Order) => putJson<Order,Order & {expectedOrderRevision?:number}>(`/api/orders/${order.id}`,{...order,expectedOrderRevision:order.orderRevision}),
@@ -1865,7 +1867,8 @@ export const regionalShelfApi = {
 
 export type MerchantTripImpact = {
     tripId:number;status:string;reason?:string;cancelledAt?:string;cancelledBy?:number;
-    orders:{id:number;businessId:string;status:string;held:boolean;cancellable:boolean}[];
+    orders:{id:number;businessId:string;status:string;held:boolean;cancellable:boolean;bound?:boolean;
+      lines?:{id:number;name?:string;quantity:number;unitPrice:number}[]}[];
 };
 export type MerchantProfile = {id:string;alias:string;accountId?:number};
 export type MerchantOrderDraft = {id:string;tripId:number;profileId?:string;accountId?:number;bookable:boolean;orderId?:number};
@@ -1875,6 +1878,8 @@ export const merchantWorkflows = {
         postJson<MerchantTripImpact,typeof body>(`/api/merchant/trip-cancellations/${id}`,body),
     resolveOrder:(trip:number,order:number,targetTripId?:number)=>
         postJson<MerchantTripImpact,object>(`/api/merchant/trip-cancellations/${trip}/orders/${order}`,{targetTripId}),
+    reassignOrder:(order:number,body:{targetTripId:number|null;confirmBound?:boolean;lines?:{lineId:number;quantity:number}[]})=>
+        postJson<{orderId:number;newOrderId?:number;fromTripId:number;toTripId:number|null},typeof body>(`/api/merchant/orders/${order}/reassignment`,body),
     profiles:()=>storeGet<MerchantProfile[]>('/api/merchant/customer-profiles'),
     createProfile:(id:string,alias:string)=>postJson<MerchantProfile,object>('/api/merchant/customer-profiles',{id,alias}),
     linkProfile:(id:string,accountId:number)=>postJson<MerchantProfile,object>(`/api/merchant/customer-profiles/${id}/link`,{accountId}),

@@ -2,6 +2,7 @@ import {Alert, Button, Form, Input, Modal, Select, Space, Spin, Tag} from 'antd'
 import {useEffect,useState} from 'react';
 import {merchantWorkflows,type MerchantTripImpact,type Trip} from '../api';
 import {useI18n} from '../i18n';
+import OrderReassignmentForm from './OrderReassignmentForm';
 
 export default function TripCancellationPanel({trip,trips,onDismiss,onChanged}:{
   trip:Trip;trips:Trip[];onDismiss:()=>void;onChanged:()=>void;
@@ -10,7 +11,6 @@ export default function TripCancellationPanel({trip,trips,onDismiss,onChanged}:{
   const [impact,setImpact]=useState<MerchantTripImpact>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
-  const [targets,setTargets]=useState<Record<number,number>>({});
   useEffect(()=>{
     let live=true;
     merchantWorkflows.tripImpact(trip.id).then(value=>{if(live)setImpact(value);})
@@ -26,7 +26,9 @@ export default function TripCancellationPanel({trip,trips,onDismiss,onChanged}:{
   const cancelled=impact?.status==='CANCELLED';
   const counts=new Map<string,number>();
   impact?.orders.forEach(order=>counts.set(order.status,(counts.get(order.status)??0)+1));
-  const candidates=trips.filter(other=>other.id!==trip.id&&other.status==='PUBLISHED');
+  const today=new Date().toISOString().slice(0,10);
+  const candidates=trips.filter(other=>other.id!==trip.id&&other.status==='PUBLISHED'&&other.deliveryDate>=today)
+    .map(other=>({id:other.id,label:`${other.deliveryArea} · ${other.deliveryDate}`}));
   return <Modal open title={t(cancelled?'workflow.cancellation_record':'workflow.cancel_trip')} footer={null} onCancel={onDismiss} width={680}>
     {error&&<Alert type="error" message={t(error)}/>}
     {!impact&&!error&&<Spin/>}
@@ -41,12 +43,8 @@ export default function TripCancellationPanel({trip,trips,onDismiss,onChanged}:{
             <strong>{order.businessId}</strong>
             <span>{t(`enum.order_status.${order.status}`)}</span>
             {order.held&&<Tag color="orange">{t('workflow.held')}</Tag>}
-            {order.held&&<Select aria-label={t('workflow.target_trip')} style={{minWidth:160}}
-              placeholder={t('workflow.target_trip')} value={targets[order.id]}
-              onChange={id=>setTargets(previous=>({...previous,[order.id]:id}))}
-              options={candidates.map(candidate=>({value:candidate.id,label:`${candidate.deliveryArea} · ${candidate.deliveryDate}`}))}/>}
-            {order.held&&<Button style={{minHeight:44}} disabled={busy||!targets[order.id]}
-              onClick={()=>void write(()=>merchantWorkflows.resolveOrder(trip.id,order.id,targets[order.id]))}>{t('workflow.resume')}</Button>}
+            {order.held&&<OrderReassignmentForm order={{id:order.id,businessId:order.businessId,bound:order.bound,lines:(order.lines??[]).map(line=>({id:line.id,itemName:line.name,quantity:line.quantity,unitPrice:line.unitPrice}))}}
+              trips={candidates} busy={busy} onSubmit={input=>write(()=>merchantWorkflows.reassignOrder(order.id,input).then(()=>merchantWorkflows.tripImpact(trip.id)))}/>}
             {order.held&&order.cancellable&&<Button danger style={{minHeight:44}} disabled={busy}
               onClick={()=>void write(()=>merchantWorkflows.resolveOrder(trip.id,order.id))}>{t('workflow.cancel_order')}</Button>}
           </Space>

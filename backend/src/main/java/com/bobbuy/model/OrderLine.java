@@ -11,6 +11,7 @@ public class OrderLine {
     private transient Runnable identityChanged;
     void observeIdentity(Object owner, Runnable listener) { identityOwner=owner;identityChanged=listener; }
     private void identityChanged() { if(identityChanged!=null)identityChanged.run(); }
+    public OrderLine detachedCopy() { return forOwner(new Object()); }
     OrderLine forOwner(Object owner) {
         if(identityOwner==null||identityOwner==owner)return this;
         var copy=new OrderLine();

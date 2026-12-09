@@ -18,8 +18,9 @@ public class CustomerViewController {
     private final ProcurementHudService procurement;
     public CustomerViewController(BobbuyStore store, ProcurementHudService procurement) { this.store = store; this.procurement = procurement; }
     @GetMapping("/trips") public ApiResponse<List<Trip>> trips() { return ApiResponse.success(store.listTrips()); }
-    @GetMapping("/orders") public ApiResponse<List<OrderHeader>> orders(@RequestParam(required = false) Long tripId, Authentication authentication) {
-        return ApiResponse.success(store.listOrders(tripId, authentication));
+    @GetMapping("/orders") public ApiResponse<List<OrderHeader>> orders(@RequestParam(required = false) Long tripId,
+            @RequestParam(required = false) boolean unassigned, Authentication authentication) {
+        return ApiResponse.success(unassigned ? store.listUnassignedOrders(authentication) : store.listOrders(tripId, authentication));
     }
     @GetMapping("/procurement/{tripId}/ledger")
     public ApiResponse<List<CustomerBalanceLedgerResponse>> ledger(@PathVariable Long tripId, Authentication authentication) {

@@ -10,7 +10,6 @@ import com.bobbuy.model.TripStatus;
 import com.bobbuy.repository.CustomerPaymentLedgerRepository;
 import com.bobbuy.repository.OrderHeaderRepository;
 import com.bobbuy.security.MerchantScope;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -20,7 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MerchantTripCancellation {
     public enum Action { HOLD, CANCEL_ELIGIBLE }
-    public record OrderImpact(Long id, String businessId, OrderStatus status, boolean held, boolean cancellable) {}
+    public record LineImpact(Long id, String name, int quantity, double unitPrice) {}
+    public record OrderImpact(Long id, String businessId, OrderStatus status, boolean held, boolean cancellable,
+                              boolean bound, List<LineImpact> lines) {}
     public record Impact(Long tripId, TripStatus status, String reason, LocalDateTime cancelledAt, Long cancelledBy,
                          List<OrderImpact> orders) {}
 
@@ -28,18 +29,18 @@ public class MerchantTripCancellation {
     private final OrderHeaderRepository orders;
     private final CustomerPaymentLedgerRepository payments;
     private final ProcurementHudService procurement;
-    private final TripWorkflowService workflow;
     private final AuditLogService audit;
+    private final OrderReassignment reassignment;
 
     public MerchantTripCancellation(OrderWriteCoordinator writers, OrderHeaderRepository orders,
-            CustomerPaymentLedgerRepository payments, ProcurementHudService procurement, TripWorkflowService workflow,
-            AuditLogService audit) {
+            CustomerPaymentLedgerRepository payments, ProcurementHudService procurement,
+            AuditLogService audit, OrderReassignment reassignment) {
         this.writers = writers;
         this.orders = orders;
         this.payments = payments;
         this.procurement = procurement;
-        this.workflow = workflow;
         this.audit = audit;
+        this.reassignment = reassignment;
     }
 
     @Transactional
@@ -90,15 +91,7 @@ public class MerchantTripCancellation {
             if (!cancellable(order)) throw invalid();
             cancelOrder(order, LocalDateTime.now());
         } else {
-            // TODO(PM): a held order that already has payment, a receipt, billing, procurement, or a trip
-            // ledger stays on the cancelled trip. Do not add a transfer or settlement rule until that
-            // product decision is made. Uncommitted held orders keep the existing bookable-trip move.
-            Trip target = owned(targetId);
-            if (!target.bookableOn(LocalDate.now()) || hasTripBoundCommitment(order)) throw invalid();
-            order.setTripId(targetId);
-            order.releaseHold();
-            orders.flush();
-            workflow.refresh(targetId);
+            reassignment.move(orderId, targetId, List.of(), false);
         }
         return impact(source, writers.orders(sourceId));
     }
@@ -113,7 +106,8 @@ public class MerchantTripCancellation {
 
     private Impact impact(Trip trip, List<OrderHeader> affected) {
         return new Impact(trip.getId(), trip.getStatus(), trip.getCancellationReason(), trip.getCancelledAt(), trip.getCancelledBy(),
-            affected.stream().map(o -> new OrderImpact(o.getId(), o.getBusinessId(), o.getStatus(), o.isHeld(), cancellable(o))).toList());
+            affected.stream().map(o -> new OrderImpact(o.getId(), o.getBusinessId(), o.getStatus(), o.isHeld(), cancellable(o),
+                reassignment.bound(o), o.getLines().stream().map(line -> new LineImpact(line.getId(), line.getItemName(), line.getQuantity(), line.getUnitPrice())).toList())).toList());
     }
 
     private boolean open(OrderHeader order) {
