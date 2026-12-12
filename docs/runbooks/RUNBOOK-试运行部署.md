@@ -298,7 +298,7 @@ Flyway 旧库 adoption / 回滚演练：
    - 通过 `BOBBUY_AI_LLM_MAIN_URL` / `BOBBUY_AI_LLM_EDGE_URL` 指定
 2. **Codex Bridge**
    - 适用于个人受控、OpenAI-compatible `/v1/chat/completions` 桥接服务
-   - 通过 `BOBBUY_AI_LLM_CODEX_BRIDGE_URL`、`BOBBUY_AI_LLM_CODEX_BRIDGE_MODEL` 指定
+   - 通过 `BOBBUY_AI_LLM_CODEX_BRIDGE_URL`、`BOBBUY_AI_LLM_CODEX_BRIDGE_MODEL` 指定；未覆盖时部署基线模型为 `gpt-6.3-astra`。管理端「系统设置」保存后，同一端点、模型与凭据用于文字、视觉/OCR 与桥接路由
    - key 可直接由环境变量 `BOBBUY_AI_LLM_CODEX_BRIDGE_API_KEY` 注入；如提交密文字段，必须把 `BOBBUY_AI_SECRET_MASTER_PASSWORD` 放在 git 外部
 3. **Codex CLI 本地兜底**
    - 仅适用于本地桌面、受控登录态

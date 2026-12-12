@@ -11,6 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class LlmGatewayPinnedTest {
     private static final URI NODE=URI.create("https://ccnode.briconbric.com:49530/v1");
@@ -105,6 +109,28 @@ class LlmGatewayPinnedTest {
     @Test void imageAndPromptBudgetsRejectBeforeCompletion(){
         var gateway=new Fake();assertThrows(LlmGateway.PinnedFailure.class,()->gateway.generatePinned(NODE,"x".repeat(100001),List.of()));assertTrue(gateway.targets.isEmpty());
         var image=new LlmGateway.PinnedImage("image/png",new byte[]{1});assertThrows(LlmGateway.PinnedFailure.class,()->gateway.generatePinned(NODE,"Return",List.of(image,image,image,image,image)));assertTrue(gateway.targets.isEmpty());
+    }
+    @Test void savedSettingsOnTheRequiredNodeReplaceThePinnedModelWithoutDecryptingDuringMetadata(){
+        var gateway=new Fake();
+        gateway.models="{\"data\":[{\"id\":\"gpt-6.3-astra\",\"capabilities\":{\"vision\":true}}]}";
+        gateway.raw=gateway.raw.replace("fixture-model","gpt-6.3-astra");
+        var settings=mock(AiSystemSettingsService.class);
+        when(settings.savedSelection()).thenReturn(Optional.of(new AiSystemSettingsService.Selection(NODE,"gpt-6.3-astra",true)));
+        when(settings.runtime()).thenReturn(new AiSystemSettingsService.Runtime(NODE,"gpt-6.3-astra",Optional.of("synthetic-test-key"),2,true));
+        gateway.setAiSystemSettings(settings);
+        var configuration=gateway.pinnedConfiguration(NODE);
+        assertTrue(configuration.ready());assertEquals("gpt-6.3-astra",configuration.model());
+        verify(settings,never()).runtime();
+        var result=gateway.generatePinned(NODE,"Return JSON",List.of());
+        assertEquals("gpt-6.3-astra",result.model());assertTrue(gateway.payload.contains("\"model\":\"gpt-6.3-astra\""));
+    }
+    @Test void savedSettingsOnAnotherEndpointDoNotRetargetThePinnedNode(){
+        var gateway=new Fake();var settings=mock(AiSystemSettingsService.class);
+        when(settings.savedSelection()).thenReturn(Optional.of(new AiSystemSettingsService.Selection(URI.create("https://other.example/v1"),"other-model",true)));
+        gateway.setAiSystemSettings(settings);
+        assertEquals("fixture-model",gateway.pinnedConfiguration(NODE).model());
+        assertEquals("fixture-model",gateway.generatePinned(NODE,"Return JSON",List.of()).model());
+        verify(settings,never()).runtime();
     }
     @Test void actualSubscriberCancelsOversizedBodiesAndImageBytesCannotMutate() throws Exception {
         var type=Class.forName("com.bobbuy.service.LlmGateway$LimitedJsonSubscriber");var constructor=type.getDeclaredConstructor();constructor.setAccessible(true);

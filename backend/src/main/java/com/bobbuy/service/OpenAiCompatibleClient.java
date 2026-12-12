@@ -59,13 +59,40 @@ public class OpenAiCompatibleClient {
   return List.copyOf(result);
  }
  public Completion complete(URI base,String key,String model,String prompt,int maxTokens,Duration timeout){
-  if(model==null||model.isBlank()||model.length()>255||crlf(model)||prompt==null||prompt.length()>100_000)throw fail("AI_REQUEST_INVALID");
-  ObjectNode body=json.createObjectNode();body.put("model",model);body.put("max_tokens",maxTokens);body.put("stream",false);
-  ArrayNode messages=body.putArray("messages");messages.addObject().put("role","user").put("content",prompt);
+  return complete(base,key,model,prompt,List.of(),maxTokens,timeout);
+ }
+ public Completion complete(URI base,String key,String model,String prompt,List<String> images,int maxTokens,Duration timeout){
+  ObjectNode body=chatRequest(model,prompt,images,maxTokens);
   JsonNode root=request(child(base,"chat/completions"),key,body,timeout,8*1024*1024);
   JsonNode choices=root.path("choices");if(!choices.isArray()||choices.size()!=1)throw fail("AI_RESPONSE_INVALID");
-  String content=choices.path(0).path("message").path("content").asText("");if(content.isBlank())throw fail("AI_RESPONSE_INVALID");
+  String content=messageText(choices.path(0).path("message").path("content"));if(content.isBlank())throw fail("AI_RESPONSE_INVALID");
   return new Completion(content);
+ }
+ ObjectNode chatRequest(String model,String prompt,List<String> images,int maxTokens){
+  if(model==null||model.isBlank()||model.length()>255||crlf(model)||prompt==null||prompt.length()>100_000)throw fail("AI_REQUEST_INVALID");
+  ObjectNode body=json.createObjectNode();body.put("model",model);body.put("max_tokens",maxTokens);body.put("stream",false);
+  ArrayNode messages=body.putArray("messages");List<String> frames=images==null?List.of():images;
+  if(frames.isEmpty())messages.addObject().put("role","user").put("content",prompt);
+  else{if(frames.size()>4)throw fail("AI_REQUEST_INVALID");
+   ArrayNode content=messages.addObject().put("role","user").putArray("content");content.addObject().put("type","text").put("text",prompt);
+   for(String image:frames){if(image==null||image.isBlank()||image.length()>16*1024*1024||crlf(image))throw fail("AI_REQUEST_INVALID");
+    content.addObject().put("type","image_url").set("image_url",json.createObjectNode().put("url",imageUrl(image)));}}
+  return body;
+ }
+ static String messageText(JsonNode node){
+  if(node==null||node.isNull())return "";
+  if(node.isTextual())return node.asText("");
+  if(!node.isArray())return "";
+  StringBuilder text=new StringBuilder();
+  for(JsonNode part:node){String piece=part.path("text").asText("");if(piece.isBlank())continue;if(!text.isEmpty())text.append('\n');text.append(piece);}
+  return text.toString();
+ }
+ static String imageUrl(String image){
+  if(image.regionMatches(true,0,"data:",0,5)||image.regionMatches(true,0,"http://",0,7)||image.regionMatches(true,0,"https://",0,8))return image;
+  String type=image.startsWith("/9j/")?"jpeg":"png";
+  if(image.startsWith("UklGR")&&image.length()>=16){try{byte[] header=Base64.getDecoder().decode(image.substring(0,16));
+   if(header.length>=12&&header[8]=='W'&&header[9]=='E'&&header[10]=='B'&&header[11]=='P')type="webp";}catch(IllegalArgumentException ignored){}}
+  return "data:image/"+type+";base64,"+image;
  }
  private JsonNode request(URI uri,String key,JsonNode body,Duration timeout,int limit){
   if(key!=null&&(key.length()>4096||crlf(key)))throw fail("AI_CREDENTIAL_INVALID");

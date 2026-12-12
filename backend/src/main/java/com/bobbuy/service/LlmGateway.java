@@ -85,7 +85,7 @@ public class LlmGateway {
                       @Value("${bobbuy.ai.llm.codex.command:codex}") String codexCommand,
                       @Value("${bobbuy.ai.llm.codex.timeout-seconds:120}") long codexTimeoutSeconds,
                       @Value("${bobbuy.ai.llm.codex-bridge.url:}") String codexBridgeUrl,
-                      @Value("${bobbuy.ai.llm.codex-bridge.model:gpt-6.1-terra}") String codexBridgeModel,
+                      @Value("${bobbuy.ai.llm.codex-bridge.model:" + AiSystemSettingsService.BASELINE_MODEL + "}") String codexBridgeModel,
                       @Value("${bobbuy.ai.llm.codex-bridge.api-key:}") String codexBridgeApiKey,
                       @Value("${bobbuy.ai.llm.codex-bridge.timeout-seconds:120}") long codexBridgeTimeoutSeconds,
                       @Value("${bobbuy.ai.llm.codex-bridge.secret.salt:}") String codexBridgeSecretSalt,
@@ -213,16 +213,16 @@ public class LlmGateway {
     }
 
     /**
-     * Intelligent routing between Main and Edge nodes.
-     * Vision tasks are pinned to the Edge node.
-     * Complex reasoning tasks default to the Main node.
+     * Saved admin settings, or the canonical HTTPS deployment baseline, use one endpoint, model and credential
+     * for text and vision. Local Ollama or the Codex CLI remain available only when that baseline is absent.
      */
     public Optional<String> generate(String prompt, String targetModel, List<String> base64Images) {
         boolean isVision = (base64Images != null && !base64Images.isEmpty()) || (targetModel != null && targetModel.contains("llava"));
 
-        // System settings govern ordinary text only. Vision/OCR and specialist routes stay independent.
-        if (!isVision && aiSystemSettings != null) {
-            AiSystemSettingsService.Attempt override = aiSystemSettings.completeOverride(prompt);
+        if (aiSystemSettings != null) {
+            AiSystemSettingsService.Attempt override = isVision
+                    ? aiSystemSettings.completeOverride(prompt, base64Images == null ? List.of() : base64Images)
+                    : aiSystemSettings.completeOverride(prompt);
             if (override.configured()) {
                 return override.content();
             }
@@ -233,26 +233,25 @@ public class LlmGateway {
 
     private Optional<String> generateStatic(String prompt, String targetModel, List<String> base64Images) {
         boolean isVision = (base64Images != null && !base64Images.isEmpty()) || (targetModel != null && targetModel.contains("llava"));
+        String provider = resolveActiveMainProvider();
 
-        if (bridgeRouter != null && bridgeRouter.enabled() && "codex-bridge".equals(resolveActiveMainProvider())) {
+        if (bridgeRouter != null && bridgeRouter.enabled() && "codex-bridge".equals(provider)) {
             var task = isVision ? BridgeRoutingProperties.Task.VISION_EXTRACTION : BridgeRoutingProperties.Task.TEXT_ANALYSIS;
             var routed = bridgeRouter.route(task, prompt, base64Images, value -> value != null && !value.isBlank());
             return routed.map(CodexBridgeRouter.Result::content);
         }
 
-        if(isVision && (edgeUrl==null || edgeUrl.isBlank()) && "codex-bridge".equals(resolveActiveMainProvider())) {
-            return generateWithCodexBridge(prompt,targetModel,base64Images);
+        if ("codex-bridge".equals(provider)) {
+            return generateWithCodexBridge(prompt, base64Images);
         }
 
-        if (!isVision && "codex".equals(resolveActiveMainProvider())) {
+        if (!isVision && "codex".equals(provider)) {
             return generateWithCodex(prompt);
-        }
-        if (!isVision && "codex-bridge".equals(resolveActiveMainProvider())) {
-            return generateWithCodexBridge(prompt, targetModel);
         }
         
         String url = isVision ? edgeUrl : mainUrl;
-        String model = targetModel != null && !targetModel.isBlank() ? targetModel : (isVision ? edgeModel : mainModel);
+        boolean legacyVisionAlias = targetModel != null && targetModel.toLowerCase(java.util.Locale.ROOT).contains("llava");
+        String model = targetModel != null && !targetModel.isBlank() && !legacyVisionAlias ? targetModel : (isVision ? edgeModel : mainModel);
 
         if (url == null || url.isBlank()) {
             log.warn("Target LLM URL is not configured (isVision: {})", isVision);
@@ -282,7 +281,7 @@ public class LlmGateway {
             
             if (raw == null || !(raw.get("response") instanceof String response) || response.isBlank()) {
                 log.warn("LLM Gateway at {} returned an empty response.", url);
-                return failoverFromMainEmptyResponse(prompt, targetModel, isVision);
+                return failoverFromMainEmptyResponse(prompt, isVision);
             }
             return Optional.of(response);
         } catch (Exception e) {
@@ -290,7 +289,7 @@ public class LlmGateway {
             if (!isVision && !"codex-bridge".equals(activeMainProvider) && isCodexBridgeConfigured()) {
                 activeMainProvider = "codex-bridge";
                 log.info("Ollama main node failed; switching active main LLM provider to Codex Bridge.");
-                return generateWithCodexBridge(prompt, targetModel);
+                return generateWithCodexBridge(prompt, base64Images);
             }
             if (!isVision && !"codex".equals(activeMainProvider) && isCodexConfigured()) {
                 activeMainProvider = "codex";
@@ -302,14 +301,14 @@ public class LlmGateway {
     }
 
 
-    private Optional<String> failoverFromMainEmptyResponse(String prompt, String targetModel, boolean isVision) {
+    private Optional<String> failoverFromMainEmptyResponse(String prompt, boolean isVision) {
         if (isVision) {
             return Optional.empty();
         }
         if (!"codex-bridge".equals(activeMainProvider) && isCodexBridgeConfigured()) {
             activeMainProvider = "codex-bridge";
             log.info("Main LLM returned an empty response; switching active main LLM provider to Codex Bridge.");
-            return generateWithCodexBridge(prompt, targetModel);
+            return generateWithCodexBridge(prompt, null);
         }
         if (!"codex".equals(activeMainProvider) && isCodexConfigured()) {
             activeMainProvider = "codex";
@@ -453,10 +452,29 @@ public class LlmGateway {
     }
 
     public String getMainModel() {
-        if ("codex-bridge".equals(resolveActiveMainProvider())) {
-            return codexBridgeModel;
+        return modelFor(false);
+    }
+
+    /** Model that will actually serve the next call, including a saved admin model and vision. */
+    public String modelFor(boolean vision) {
+        if (aiSystemSettings != null) {
+            try {
+                var active = aiSystemSettings.activeModelName();
+                if (active.isPresent()) return active.get();
+            } catch (RuntimeException ignored) { }
         }
+        if ("codex-bridge".equals(resolveActiveMainProvider())) return codexBridgeModel;
+        if (vision && edgeUrl != null && !edgeUrl.isBlank()) return edgeModel;
         return mainModel;
+    }
+
+    public String describeActiveProvider() {
+        if (aiSystemSettings != null) {
+            try {
+                if (aiSystemSettings.activeModelName().isPresent()) return "openai-compatible";
+            } catch (RuntimeException ignored) { }
+        }
+        return resolveActiveMainProvider();
     }
 
     public String getEdgeModel() {
@@ -500,13 +518,42 @@ public class LlmGateway {
                 || requiredNode.getUserInfo() != null || requiredNode.getQuery() != null || requiredNode.getFragment() != null
                 || !requiredNode.equals(configured))
             return new PinnedConfiguration(false, "ai.pinned_endpoint", "openai-compatible", null, requiredNode);
-        if (!List.of("auto", "codex-bridge", "openai-compatible").contains(mainProvider)
-                || codexBridgeModel == null || codexBridgeModel.isBlank())
+        if (!List.of("auto", "codex-bridge", "openai-compatible").contains(mainProvider))
             return new PinnedConfiguration(false, "ai.pinned_provider_or_model", "openai-compatible", null, requiredNode);
-        boolean secretPresent = codexBridgeApiKey != null && !codexBridgeApiKey.isBlank()
+        var pinned = resolvedPinnedModel(requiredNode);
+        if (pinned.model() == null || pinned.model().isBlank())
+            return new PinnedConfiguration(false, "ai.pinned_provider_or_model", "openai-compatible", null, requiredNode);
+        boolean deploymentSecret = codexBridgeApiKey != null && !codexBridgeApiKey.isBlank()
                 || hasEncryptedCodexBridgeSecret() && aiSecretMasterPassword != null && !aiSecretMasterPassword.isBlank();
+        boolean secretPresent = pinned.savedOnNode() ? pinned.credentialStored() : deploymentSecret;
         return new PinnedConfiguration(secretPresent, secretPresent ? "READY_UNPROBED" : "ai.pinned_credentials_missing",
-                "openai-compatible", codexBridgeModel, configured);
+                "openai-compatible", pinned.model(), configured);
+    }
+
+    private record PinnedModelChoice(String model, boolean savedOnNode, boolean credentialStored) {}
+    /** Metadata only. A saved admin model applies when its endpoint is this required node. */
+    private PinnedModelChoice resolvedPinnedModel(URI requiredNode) {
+        if (aiSystemSettings != null && requiredNode != null) {
+            try {
+                var selection = aiSystemSettings.savedSelection();
+                if (selection.isPresent() && requiredNode.equals(selection.get().endpoint())
+                        && selection.get().model() != null && !selection.get().model().isBlank())
+                    return new PinnedModelChoice(selection.get().model(), true, selection.get().credentialStored());
+            } catch (RuntimeException ignored) { }
+        }
+        return new PinnedModelChoice(codexBridgeModel, false, false);
+    }
+
+    private String pinnedKey(URI requiredNode) {
+        var choice = resolvedPinnedModel(requiredNode);
+        if (!choice.savedOnNode()) return resolveCodexBridgeApiKey().orElseThrow(() -> new PinnedFailure("ai.pinned_credentials_missing"));
+        try {
+            var runtime = aiSystemSettings.runtime();
+            if (runtime.endpoint() == null || !requiredNode.equals(runtime.endpoint()) || !choice.model().equals(runtime.model()))
+                throw new PinnedFailure("ai.pinned_endpoint");
+            return runtime.apiKey().orElseThrow(() -> new PinnedFailure("ai.pinned_credentials_missing"));
+        } catch (PinnedFailure error) { throw error; }
+        catch (RuntimeException error) { throw new PinnedFailure("ai.pinned_credentials_missing"); }
     }
 
     public PinnedCompletion generatePinned(URI requiredNode, String prompt, List<PinnedImage> images) {
@@ -516,7 +563,7 @@ public class LlmGateway {
         images = images == null ? List.of() : List.copyOf(images);
         if (images.size() > 4 || images.stream().mapToLong(i -> i.bytes.length).sum() > 12 * 1024 * 1024)
             throw new PinnedFailure("ai.pinned_image_budget");
-        String key = resolveCodexBridgeApiKey().orElseThrow(() -> new PinnedFailure("ai.pinned_credentials_missing"));
+        String key = pinnedKey(requiredNode);
         long started = System.nanoTime();
         pinnedDeadline.set(started+Duration.ofSeconds(Math.min(120,codexBridgeTimeout.toSeconds())).toNanos());
         try {
@@ -696,11 +743,7 @@ public class LlmGateway {
         }
     }
 
-    private Optional<String> generateWithCodexBridge(String prompt, String targetModel) {
-        return generateWithCodexBridge(prompt,targetModel,null);
-    }
-
-    private Optional<String> generateWithCodexBridge(String prompt, String targetModel,List<String> images) {
+    private Optional<String> generateWithCodexBridge(String prompt, List<String> images) {
         if(!secureBridgeUrl())return Optional.empty();
         Optional<String> apiKey = resolveCodexBridgeApiKey();
         if (codexBridgeUrl == null || codexBridgeUrl.isBlank() || apiKey.isEmpty()) {
@@ -708,13 +751,13 @@ public class LlmGateway {
             return Optional.empty();
         }
 
-        String model = targetModel != null && !targetModel.isBlank() ? targetModel : codexBridgeModel;
+        String model = codexBridgeModel;
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("model", model);
         payload.put("stream", false);
         if(images!=null&&!images.isEmpty()){
             var content=new java.util.ArrayList<Map<String,Object>>();content.add(Map.of("type","text","text",prompt));
-            for(String image:images)content.add(Map.of("type","image_url","image_url",Map.of("url",image.startsWith("data:")?image:"data:image/png;base64,"+image)));
+            for(String image:images)content.add(Map.of("type","image_url","image_url",Map.of("url",OpenAiCompatibleClient.imageUrl(image))));
             payload.put("messages",List.of(Map.of("role","user","content",content)));
         }else payload.put("messages", List.of(Map.of("role", "user", "content", prompt)));
 
