@@ -175,10 +175,10 @@ public class ProcurementReceiptRecognitionService {
     String inputRef = firstNonBlank(fileName, "inline-receipt");
     LocalDateTime startedAt = LocalDateTime.now();
     long startedNs = System.nanoTime();
-    String provider = llmGateway.getEdgeProvider();
-    String model = llmGateway.getEdgeModel();
+    String provider = llmGateway.describeActiveProvider();
+    String model = llmGateway.modelFor(true);
     try {
-      Optional<String> response = llmGateway.generate(prompt, "llava", List.of(base64Image));
+      Optional<String> response = llmGateway.generate(prompt, null, List.of(base64Image));
       if (response.isEmpty() || response.get().isBlank()) {
         return new ReceiptRecognitionAttempt(
             Optional.empty(),

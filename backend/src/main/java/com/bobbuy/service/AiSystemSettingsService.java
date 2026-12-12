@@ -22,11 +22,14 @@ public class AiSystemSettingsService {
  public record Candidate(@Min(0) long revision,@NotBlank @Size(max=2048) String endpoint,
   @NotBlank @Size(max=255) String model,@Size(max=4096) String apiKey) { @Override public String toString(){return "AiCandidate[REDACTED]";} }
  public record Models(String endpoint,List<String> models){}
+ /** Saved row only. Credential flag is metadata and does not decrypt a secret. */
+ public record Selection(URI endpoint,String model,boolean credentialStored){}
+ public static final String BASELINE_MODEL="gpt-6.3-astra";
  public static final class Conflict extends RuntimeException{}
  private final AiSystemSettingsRepository repository;private final AiSettingsSecretCipher cipher;private final OpenAiCompatibleClient client;private final AuthService auth;
  private final String base;private final String model;private final String plain;private final String salt,nonce,ciphertext,tag,password;private final int iterations;private final Duration normalTimeout;
  public AiSystemSettingsService(AiSystemSettingsRepository repository,AiSettingsSecretCipher cipher,OpenAiCompatibleClient client,AuthService auth,
-  @Value("${bobbuy.ai.llm.codex-bridge.url:}") String base,@Value("${bobbuy.ai.llm.codex-bridge.model:gpt-6.1-terra}") String model,
+  @Value("${bobbuy.ai.llm.codex-bridge.url:}") String base,@Value("${bobbuy.ai.llm.codex-bridge.model:"+BASELINE_MODEL+"}") String model,
   @Value("${bobbuy.ai.llm.codex-bridge.api-key:}") String plain,@Value("${bobbuy.ai.llm.codex-bridge.secret.salt:}") String salt,
   @Value("${bobbuy.ai.llm.codex-bridge.secret.nonce:}") String nonce,@Value("${bobbuy.ai.llm.codex-bridge.secret.ciphertext:}") String ciphertext,
   @Value("${bobbuy.ai.llm.codex-bridge.secret.tag:}") String tag,@Value("${bobbuy.ai.secret.master-password:}") String password,
@@ -40,11 +43,24 @@ public class AiSystemSettingsService {
   URI endpoint=canonicalDeployment();return new Runtime(endpoint,model,deploymentKey(endpoint),saved==null?0:saved.revision,false);
  }
  public boolean configured(){try{Runtime value=runtime();return value.endpoint()!=null&&!value.model().isBlank();}catch(RuntimeException ignored){return false;}}
- public Attempt completeOverride(String prompt){AiSystemSettings saved=repository.findById(1).orElse(null);
-  if(!hasOverride(saved))return new Attempt(false,Optional.empty());
-  Runtime value;
-  try{value=runtime(saved);}catch(RuntimeException error){return new Attempt(true,Optional.empty());}
-  try{return new Attempt(true,Optional.of(client.complete(value.endpoint(),value.apiKey().orElse(null),value.model(),prompt,4096,normalTimeout).content()));}
+ /** Model name for every active capability, without decrypting a credential. */
+ public Optional<String> activeModelName(){AiSystemSettings saved=repository.findById(1).orElse(null);
+  if(hasOverride(saved))return Optional.of(saved.model);
+  return canonicalDeployment()==null||model==null||model.isBlank()?Optional.empty():Optional.of(model);}
+ /** Saved endpoint and model. Empty when the row is still the deployment baseline. */
+ public Optional<Selection> savedSelection(){AiSystemSettings saved=repository.findById(1).orElse(null);if(!hasOverride(saved))return Optional.empty();
+  try{URI endpoint=client.canonical(saved.endpoint);return Optional.of(new Selection(endpoint,saved.model,saved.encryptedApiKey!=null||deploymentCredentialConfigured(endpoint)));}
+  catch(RuntimeException error){return Optional.empty();}}
+ public Attempt completeOverride(String prompt){return completeOverride(prompt,List.of());}
+ /** Saved settings, or the canonical HTTPS deployment baseline, serve text and images with one model. */
+ public Attempt completeOverride(String prompt,List<String> images){AiSystemSettings saved=repository.findById(1).orElse(null);boolean override=hasOverride(saved);Runtime value;
+  try{if(override)value=runtime(saved);else{URI endpoint=canonicalDeployment();if(endpoint==null||model==null||model.isBlank())return new Attempt(false,Optional.empty());
+   value=new Runtime(endpoint,model,deploymentKey(endpoint),saved==null?0:saved.revision,false);}}
+  catch(RuntimeException error){return new Attempt(override,Optional.empty());}
+  try{List<String> frames=images==null?List.of():images;var completion=frames.isEmpty()
+   ?client.complete(value.endpoint(),value.apiKey().orElse(null),value.model(),prompt,4096,normalTimeout)
+   :client.complete(value.endpoint(),value.apiKey().orElse(null),value.model(),prompt,frames,4096,normalTimeout);
+   return new Attempt(true,Optional.of(completion.content()));}
   catch(OpenAiCompatibleClient.Failure failure){return new Attempt(true,Optional.empty());}}
  public Optional<String> complete(String prompt){return completeOverride(prompt).content();}
  public View view(){AiSystemSettings saved=repository.findById(1).orElseGet(AiSystemSettings::new);Runtime active;
@@ -83,8 +99,10 @@ public class AiSystemSettingsService {
   return deploymentKey(endpoint).orElse(null);
  }
  private URI canonicalDeployment(){try{return base==null||base.isBlank()?null:client.canonical(base);}catch(RuntimeException error){return null;}}
- private Optional<String> deploymentKey(URI endpoint){URI configured=canonicalDeployment();if(endpoint==null||configured==null||!configured.equals(endpoint))return Optional.empty();
-  if(plain!=null&&!plain.isBlank())return Optional.of(plain);if(password==null||password.isBlank()||salt==null||salt.isBlank()||nonce==null||nonce.isBlank()||ciphertext==null||ciphertext.isBlank()||tag==null||tag.isBlank())return Optional.empty();
+ private boolean deploymentCredentialConfigured(URI endpoint){URI configured=canonicalDeployment();if(endpoint==null||configured==null||!configured.equals(endpoint))return false;
+  if(plain!=null&&!plain.isBlank())return true;return password!=null&&!password.isBlank()&&salt!=null&&!salt.isBlank()&&nonce!=null&&!nonce.isBlank()&&ciphertext!=null&&!ciphertext.isBlank()&&tag!=null&&!tag.isBlank();}
+ private Optional<String> deploymentKey(URI endpoint){if(!deploymentCredentialConfigured(endpoint))return Optional.empty();
+  if(plain!=null&&!plain.isBlank())return Optional.of(plain);
   try{String value=EncryptionUtils.decrypt(password,salt,nonce,ciphertext,tag,iterations);return value==null||value.isBlank()?Optional.empty():Optional.of(value);}catch(Exception ignored){return Optional.empty();}}
  private static String context(URI endpoint){return "bobuy-ai-settings:v1:1:"+endpoint;}
  private static boolean hasCrlf(String value){return value.indexOf('\r')>=0||value.indexOf('\n')>=0;}

@@ -87,7 +87,7 @@ class LlmGatewayTest {
         "",
         1,
         "http://127.0.0.1:" + bridgeServer.getAddress().getPort() + "/v1",
-        "gpt-6.1-terra",
+        "gpt-6.3-astra",
         "test-key",
         5,
         "",
@@ -108,6 +108,7 @@ class LlmGatewayTest {
     assertThat(response).contains("{\"name\":\"Mixed Seafood\",\"basePrice\":2698}");
     assertThat(gateway.getActiveMainProvider()).isEqualTo("codex-bridge");
     assertThat(bridgeRequestBody.get()).contains("\"messages\"");
+    assertThat(new ObjectMapper().readTree(bridgeRequestBody.get()).path("model").asText()).isEqualTo("gpt-6.3-astra");
     assertThat(new ObjectMapper().readTree(bridgeRequestBody.get()).path("messages").get(0).path("content").asText())
         .isEqualTo("Return JSON");
   }
@@ -139,7 +140,7 @@ class LlmGatewayTest {
         "definitely-not-installed-bobbuy-codex",
         1,
         "",
-        "gpt-6.1-terra",
+        "gpt-6.3-astra",
         "",
         5,
         "",
@@ -158,6 +159,47 @@ class LlmGatewayTest {
 
     assertThat(gateway.getActiveMainProvider()).isEqualTo("unconfigured");
     assertThat(gateway.generate("Return JSON", null, null)).isEmpty();
+  }
+
+  @Test
+  void savedSettingsServeVisionWithTheSameModelAndSkipTheBridge() throws Exception {
+    var calls = new java.util.concurrent.atomic.AtomicInteger();
+    bridgeServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    bridgeServer.createContext("/v1/chat/completions", exchange -> { calls.incrementAndGet(); writeJson(exchange, 200, "{\"choices\":[{\"message\":{\"content\":\"bridge\"}}]}"); });
+    bridgeServer.start();
+    var gateway = new LlmGateway(new ObjectMapper(), "", "qwen3:14b", "codex-bridge", "", 1,
+        "http://127.0.0.1:" + bridgeServer.getAddress().getPort() + "/v1", "gpt-6.3-astra", "synthetic-test-key", 5,
+        "", "", "", "", 200000, "", 1, "http://127.0.0.1:9", "llava", "");
+    var settings = mock(AiSystemSettingsService.class);
+    when(settings.completeOverride(eq("see"), anyList())).thenReturn(new AiSystemSettingsService.Attempt(true, Optional.of("from-settings")));
+    when(settings.activeModelName()).thenReturn(Optional.of("gpt-6.3-astra"));
+    gateway.setAiSystemSettings(settings);
+    assertThat(gateway.generate("see", "llava", java.util.List.of("data:image/png;base64,eA=="))).contains("from-settings");
+    assertThat(gateway.modelFor(true)).isEqualTo("gpt-6.3-astra");
+    assertThat(gateway.describeActiveProvider()).isEqualTo("openai-compatible");
+    assertThat(calls).hasValue(0);
+    verify(settings, never()).completeOverride(anyString());
+  }
+
+  @Test
+  void baselineVisionUsesDeploymentModelInsteadOfLlava() throws Exception {
+    AtomicReference<String> body = new AtomicReference<>();
+    bridgeServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    bridgeServer.createContext("/v1/models", exchange -> writeJson(exchange, 200, "{\"data\":[]}"));
+    bridgeServer.createContext("/v1/chat/completions", exchange -> {
+      body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+      writeJson(exchange, 200, "{\"choices\":[{\"message\":{\"content\":\"baseline-visual\"}}]}");
+    });
+    bridgeServer.start();
+    var gateway = new LlmGateway(new ObjectMapper(), "", "qwen3:14b", "codex-bridge", "", 1,
+        "http://127.0.0.1:" + bridgeServer.getAddress().getPort() + "/v1", AiSystemSettingsService.BASELINE_MODEL, "synthetic-test-key", 5,
+        "", "", "", "", 200000, "", 1, "http://127.0.0.1:9", "llava", "");
+    gateway.initializeMainProvider();
+    assertThat(gateway.generate("Read synthetic image", "llava", java.util.List.of("data:image/png;base64,eA=="))).contains("baseline-visual");
+    var json = new ObjectMapper().readTree(body.get());
+    assertThat(json.path("model").asText()).isEqualTo("gpt-6.3-astra");
+    assertThat(json.path("messages").get(0).path("content").get(1).path("image_url").path("url").asText()).isEqualTo("data:image/png;base64,eA==");
+    assertThat(gateway.modelFor(true)).isEqualTo("gpt-6.3-astra");
   }
 
   private void writeJson(HttpExchange exchange, int status, String body) throws IOException {

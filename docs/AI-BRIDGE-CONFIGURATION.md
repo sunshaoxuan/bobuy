@@ -24,7 +24,7 @@ BOBBUY_AI_SEARCH_BRAVE_ENABLED=false
 
 ## Routing
 
-The ordered task routes and every model identifier live under `bobbuy.ai.bridge-routing.routes` in `backend/src/main/resources/application.yml`. Each entry has independent `timeout` and `retries` values. Change ordering in configuration, not Java. The image-generation slot is present but disabled.
+The task routes live under `bobbuy.ai.bridge-routing.routes` in `backend/src/main/resources/application.yml`. The deployment baseline uses one model, `gpt-6.3-astra`, for vision extraction, text analysis and batch text. A saved admin AI setting replaces that catalogue with its endpoint, model and credential for every active capability. Each entry still has independent `timeout` and `retries` values. Change ordering in configuration, not Java. The image-generation slot is present but disabled, and cart audio transcription stays behind its own approval switches.
 
 `failure-threshold` controls consecutive failures and `cooldown` controls how long an opened model circuit is skipped. HTTP 402/429 responses open the affected model immediately. Invalid structured results count as failures and move to the next model. Exhausting the route returns no AI result so callers retain their retry/manual-review behavior.
 
