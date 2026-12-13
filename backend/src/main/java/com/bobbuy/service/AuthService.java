@@ -8,10 +8,12 @@ import com.bobbuy.security.BobbuyAuthenticatedUser;
 import com.bobbuy.security.JwtTokenService;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -55,6 +57,22 @@ public class AuthService {
         return new LogoutResult(refreshTokenService.revoke(refreshToken));
     }
 
+    @Transactional
+    public PasswordChangeResult changePassword(Authentication authentication, String currentPassword, String newPassword) {
+        User current = currentUserEntity(authentication);
+        User user = userRepository.lockById(current.getId())
+            .filter(User::isEnabled)
+            .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED, "error.auth.user_disabled"));
+        if (!passwordEncoder.matches(currentPassword == null ? "" : currentPassword, user.getPasswordHash())) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED, "error.auth.invalid_credentials");
+        }
+        validatePassword(newPassword);
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.saveAndFlush(user);
+        refreshTokenService.revokeAllForUser(user.getId(), Instant.now());
+        return new PasswordChangeResult(true);
+    }
+
     public UserProfile currentUser(Authentication authentication) {
         User user = resolveUser(authentication)
             .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED, "error.auth.invalid_credentials"));
@@ -76,6 +94,19 @@ public class AuthService {
             return userRepository.findById(Long.parseLong(authentication.getName()));
         } catch (NumberFormatException ex) {
             return Optional.empty();
+        }
+    }
+
+    private User currentUserEntity(Authentication authentication) {
+        User user = resolveUser(authentication)
+            .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED, "error.auth.invalid_credentials"));
+        if (!user.isEnabled()) throw new ApiException(ErrorCode.UNAUTHORIZED, "error.auth.user_disabled");
+        return user;
+    }
+
+    private void validatePassword(String password) {
+        if (password == null || password.length() < 8 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "error.auth.password_policy");
         }
     }
 
@@ -106,6 +137,9 @@ public class AuthService {
     }
 
     public record LogoutResult(boolean revoked) {
+    }
+
+    public record PasswordChangeResult(boolean changed) {
     }
 
     public record UserProfile(Long id, String username, String name, java.util.Set<com.bobbuy.model.Role> roles, String email, boolean emailVerified, boolean platformAdmin) {

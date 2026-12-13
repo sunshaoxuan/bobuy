@@ -9,12 +9,12 @@ import type {SelfProfile} from '../api';
 // Actual select layout and styles are checked separately in the real browser.
 function render(ui:ReactElement){return renderComponent(<StyleProvider container={document.createElement('div')}>{ui}</StyleProvider>);}
 
-const mocks=vi.hoisted(()=>({profile:vi.fn(),save:vi.fn(),me:vi.fn(),session:vi.fn(),id:1,token:'session-a'}));
-vi.mock('../api',()=>({api:{auth:{me:mocks.me}},storefrontApi:{profile:mocks.profile,saveProfile:mocks.save}}));
+const mocks=vi.hoisted(()=>({profile:vi.fn(),save:vi.fn(),changePassword:vi.fn(),me:vi.fn(),session:vi.fn(),id:1,token:'session-a'}));
+vi.mock('../api',()=>({api:{auth:{me:mocks.me,changePassword:mocks.changePassword}},storefrontApi:{profile:mocks.profile,saveProfile:mocks.save}}));
 vi.mock('../authStorage',()=>({getStoredAccessToken:()=>mocks.token,getStoredUser:()=>({id:mocks.id}),getStoredAccessTokenExpiresAt:()=>null,getStoredRefreshTokenExpiresAt:()=>null,storeAuthSession:mocks.session}));
 const account=(id=1):SelfProfile=>({id,username:'user-'+id,name:'Person '+id,email:'user'+id+'@example.com',emailVerified:false,phone:'123',defaultAddress:{city:'Tokyo',addressLine:'Street'},socialAccounts:[{platform:'Line',handle:'person',displayName:'Person',verified:true}]});
-function mount(locale='en-US',id=1){localStorage.setItem('bobbuy_locale',locale);return render(<I18nProvider><AccountProfile key={id} userId={id} verification={(refresh,profile)=><button onClick={()=>void refresh()}>{profile.emailVerified?'Verified test':'Refresh test'}</button>}/></I18nProvider>);}
-beforeEach(()=>{vi.clearAllMocks();localStorage.clear();mocks.id=1;mocks.token='session-a';mocks.profile.mockResolvedValue(account());mocks.me.mockResolvedValue({...account(),roles:['CUSTOMER']});mocks.save.mockResolvedValue(account());});
+function mount(locale='en-US',id=1,onPasswordChanged?:()=>void){localStorage.setItem('bobbuy_locale',locale);return render(<I18nProvider><AccountProfile key={id} userId={id} onPasswordChanged={onPasswordChanged} verification={(refresh,profile)=><button onClick={()=>void refresh()}>{profile.emailVerified?'Verified test':'Refresh test'}</button>}/></I18nProvider>);}
+beforeEach(()=>{vi.clearAllMocks();localStorage.clear();mocks.id=1;mocks.token='session-a';mocks.profile.mockResolvedValue(account());mocks.me.mockResolvedValue({...account(),roles:['CUSTOMER']});mocks.save.mockResolvedValue(account());mocks.changePassword.mockResolvedValue({changed:true});});
 
 it('exposes address and social fields in named regions without opening accordions',async()=>{
  mount();await screen.findByDisplayValue('Person 1');
@@ -107,6 +107,16 @@ it('preserves the edit after a save failure without claiming success',async()=>{
  fireEvent.change(screen.getByDisplayValue('Person 1'),{target:{value:'Retry name'}});fireEvent.submit(document.querySelector('form')!);
  await screen.findByText('Save unavailable');expect(screen.getByDisplayValue('Retry name')).toBeInTheDocument();expect(screen.queryByText('Details saved')).not.toBeInTheDocument();
  expect(mocks.profile).toHaveBeenCalledTimes(1);
+});
+
+it('changes the password and hands the session back to the login flow',async()=>{
+ const signedOut=vi.fn();mount('en-US',1,signedOut);await screen.findByDisplayValue('Person 1');
+ fireEvent.change(screen.getByLabelText('Current password'),{target:{value:'old-password'}});
+ fireEvent.change(screen.getByLabelText('New password'),{target:{value:'new-password'}});
+ fireEvent.change(screen.getByLabelText('Confirm new password'),{target:{value:'new-password'}});
+ fireEvent.submit(screen.getByLabelText('Current password').closest('form')!);
+ await waitFor(()=>expect(mocks.changePassword).toHaveBeenCalledWith({currentPassword:'old-password',newPassword:'new-password'}));
+ expect(signedOut).toHaveBeenCalledTimes(1);
 });
 
 it('ignores an older refresh response when a later refresh already completed',async()=>{

@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
 import java.util.concurrent.TimeUnit;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -21,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -77,6 +79,14 @@ public class AuthController {
         return ApiResponse.success(sessionResult);
     }
 
+    @PatchMapping("/password")
+    public ApiResponse<AuthService.PasswordChangeResult> changePassword(
+        Authentication authentication,
+        @Valid @org.springframework.web.bind.annotation.RequestBody ChangePasswordRequest request
+    ) {
+        return ApiResponse.success(authService.changePassword(authentication, request.currentPassword(), request.newPassword()));
+    }
+
     @PostMapping("/refresh")
     public ApiResponse<AuthService.SessionResult> refresh(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
         String refreshToken = authCookieService.resolveRefreshToken(httpServletRequest);
@@ -127,5 +137,6 @@ public class AuthController {
     }
     public record ForgotPasswordRequest(@NotBlank @Email String email) {}
     public record ResetPasswordRequest(@NotBlank String token, @NotBlank String newPassword) {}
+    public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min = 8, max = 72) String newPassword) {}
 
 }

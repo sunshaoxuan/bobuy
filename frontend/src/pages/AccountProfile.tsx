@@ -2,17 +2,18 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {Alert, Button, Form, Input, Select, Spin} from 'antd';
 import {socialPlatformGroups,socialPlatformValue} from '../socialPlatforms';
 import {api, storefrontApi, type SelfProfile, type SelfProfilePatch} from '../api';
-import {getStoredAccessToken, getStoredAccessTokenExpiresAt, getStoredRefreshTokenExpiresAt, getStoredUser, storeAuthSession} from '../authStorage';
+import {clearAuthSession, getStoredAccessToken, getStoredAccessTokenExpiresAt, getStoredRefreshTokenExpiresAt, getStoredUser, storeAuthSession} from '../authStorage';
 import {useI18n} from '../i18n';
 import {EnvironmentOutlined, TeamOutlined, UserOutlined} from '@ant-design/icons';
 import '../account.css';
 import MemoryControls from '../components/MemoryControls';
 
-export function AccountProfile({userId, verification, showBuyerMemory = false}: {userId:number; verification:(refresh:()=>Promise<void>, profile:SelfProfile)=>React.ReactNode; showBuyerMemory?:boolean}) {
+export function AccountProfile({userId, verification, showBuyerMemory = false, onPasswordChanged}: {userId:number; verification:(refresh:()=>Promise<void>, profile:SelfProfile)=>React.ReactNode; showBuyerMemory?:boolean; onPasswordChanged?:()=>Promise<void>|void}) {
   const {t} = useI18n();
   const [form] = Form.useForm<SelfProfilePatch>();
   const [profile,setProfile] = useState<SelfProfile>();
   const [busy,setBusy] = useState(false), [error,setError] = useState(''), [saved,setSaved] = useState(false);
+  const [passwordBusy,setPasswordBusy] = useState(false), [passwordError,setPasswordError] = useState(''), [passwordSaved,setPasswordSaved] = useState(false);
   const live = useRef(false);
   const refreshSequence = useRef(0);
   const current = useCallback(()=>live.current && !!getStoredAccessToken() && getStoredUser()?.id===userId,[userId]);
@@ -64,6 +65,15 @@ export function AccountProfile({userId, verification, showBuyerMemory = false}: 
     } catch(e) {if(current())setError((e as Error).message);}
     finally {if(current())setBusy(false);}
   }
+  async function changePassword(values:{currentPassword:string;newPassword:string;confirmPassword:string}) {
+    setPasswordBusy(true);setPasswordError('');setPasswordSaved(false);
+    try {
+      await api.auth.changePassword({currentPassword:values.currentPassword,newPassword:values.newPassword});
+      setPasswordSaved(true);
+      if (onPasswordChanged) await onPasswordChanged(); else clearAuthSession();
+    } catch(e) { if(current()) setPasswordError((e as Error).message); }
+    finally { if(current()) setPasswordBusy(false); }
+  }
   return <section className="account-profile" aria-label={t('profile.title')}>
     <header className="profile-heading"><h2>{t('profile.title')}</h2>{profile&&<span>{t('store.username')} · {profile.username}</span>}</header>
     {error&&<Alert type="error" message={error}/>}
@@ -103,7 +113,21 @@ export function AccountProfile({userId, verification, showBuyerMemory = false}: 
         </section>
         <div className="profile-save"><Button type="primary" htmlType="submit" loading={busy}>{t('profile.save')}</Button></div>
       </Form>
-      <div className="profile-verification">{verification(refresh,profile)}{showBuyerMemory && <MemoryControls/>}</div>
+      <div className="profile-verification">
+        {verification(refresh,profile)}
+        <section className="profile-block profile-password" aria-labelledby="profile-password-title">
+          <header className="profile-block-heading"><h3 id="profile-password-title">{t('profile.password_title')}</h3></header>
+          <p className="profile-hint">{t('profile.password_hint')}</p>
+          {passwordError&&<Alert type="error" message={passwordError}/>} {passwordSaved&&<Alert type="success" message={t('profile.password_saved')}/>}
+          <Form layout="vertical" requiredMark={false} onFinish={changePassword} disabled={passwordBusy}>
+            <Form.Item name="currentPassword" label={t('profile.current_password')} rules={[{required:true,message:t('profile.password_required')}]}><Input.Password autoComplete="current-password" /></Form.Item>
+            <Form.Item name="newPassword" label={t('profile.new_password')} rules={[{required:true,min:8,max:72,message:t('profile.password_rule')},{validator:(_,value)=>new TextEncoder().encode(value??'').length<=72?Promise.resolve():Promise.reject(new Error(t('profile.password_rule')))}]}><Input.Password autoComplete="new-password" /></Form.Item>
+            <Form.Item name="confirmPassword" label={t('profile.confirm_password')} dependencies={['newPassword']} rules={[{required:true,message:t('profile.confirm_required')},({getFieldValue})=>({validator:(_,value)=>value===getFieldValue('newPassword')?Promise.resolve():Promise.reject(new Error(t('profile.confirm_required')))})]}><Input.Password autoComplete="new-password" /></Form.Item>
+            <Button type="primary" htmlType="submit" loading={passwordBusy}>{t('profile.password_save')}</Button>
+          </Form>
+        </section>
+        {showBuyerMemory && <MemoryControls/>}
+      </div>
       </div>
     </>}
   </section>;

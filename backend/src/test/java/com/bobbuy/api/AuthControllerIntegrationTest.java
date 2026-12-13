@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -77,6 +78,32 @@ class AuthControllerIntegrationTest {
                 """))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+  }
+
+  @Test
+  void changePasswordRequiresCurrentPasswordAndRevokesRefreshSession() throws Exception {
+    AuthCookies session = loginSession("customer", "customer-pass");
+
+    mockMvc.perform(patch("/api/auth/password")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.accessToken())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"currentPassword":"customer-pass","newPassword":"customer-new-pass"}
+                """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.changed").value(true));
+
+    mockMvc.perform(post("/api/auth/login")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"username":"customer","password":"customer-new-pass"}
+                """))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(post("/api/auth/refresh")
+            .cookie(session.refreshCookie(), session.csrfCookie())
+            .header("X-BOBBUY-CSRF-TOKEN", session.csrfToken()))
+        .andExpect(status().isUnauthorized());
   }
 
   @Test

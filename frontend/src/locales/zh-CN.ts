@@ -1803,3 +1803,4 @@ Object.assign(messages,{"support.title":"消息中心","support.workspace":"客�
 Object.assign(messages,{"memory.updated":"更新于 {date}","memory.unavailable":"记忆服务当前不可用，请稍后重试。","memory.admin_title":"买家记忆管理","memory.admin_hint":"仅平台管理员可按买家 ID 查询和清空记忆。","memory.buyer_id":"买家 ID","memory.search":"查询","memory.admin_clear":"清空买家记忆","memory.admin_confirm":"确认清空买家记忆","memory.admin_type":"请输入 {value} 以确认。"});
 
 Object.assign(messages, {'support.message_read': '已读'});
+Object.assign(messages, {'profile.password_title':'修改密码','profile.password_hint':'密码长度为 8 至 72 个字符。保存新密码后，其他登录会话将退出。','profile.current_password':'当前密码','profile.new_password':'新密码','profile.confirm_password':'确认新密码','profile.password_required':'请输入当前密码','profile.password_rule':'请输入 8 至 72 个字符，且符合安全密码限制','profile.confirm_required':'两次输入的密码不一致','profile.password_save':'修改密码','profile.password_saved':'密码已修改，当前会话已退出，请重新登录。'});

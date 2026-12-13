@@ -1942,3 +1942,4 @@ Object.assign(messages,{"support.title":"訊息中心","support.workspace":"客�
 Object.assign(messages,{"memory.updated":"更新於 {date}","memory.unavailable":"記憶服務目前無法使用，請稍後重試。","memory.admin_title":"買家記憶管理","memory.admin_hint":"僅平台管理員可依買家 ID 查詢和清空記憶。","memory.buyer_id":"買家 ID","memory.search":"查詢","memory.admin_clear":"清空買家記憶","memory.admin_confirm":"確認清空買家記憶","memory.admin_type":"請輸入 {value} 以確認。"});
 
 Object.assign(messages, {'support.message_read': '已讀'});
+Object.assign(messages, {'profile.password_title':'修改密碼','profile.password_hint':'密碼長度為 8 至 72 個字元。儲存新密碼後，其他登入工作階段將登出。','profile.current_password':'目前密碼','profile.new_password':'新密碼','profile.confirm_password':'確認新密碼','profile.password_required':'請輸入目前密碼','profile.password_rule':'請輸入 8 至 72 個字元，並符合安全密碼限制','profile.confirm_required':'兩次輸入的密碼不一致','profile.password_save':'修改密碼','profile.password_saved':'密碼已修改，目前工作階段已登出，請重新登入。'});

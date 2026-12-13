@@ -1399,6 +1399,8 @@ export const api = {
                 includeCsrfToken: true,
                 retryOnUnauthorized: false
             }),
+        changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+            patchJson<{ changed: boolean }, typeof payload>('/api/auth/password', payload),
         me: () =>
             fetchJson<AuthenticatedUser>('/api/auth/me', {
                 id: 0,
