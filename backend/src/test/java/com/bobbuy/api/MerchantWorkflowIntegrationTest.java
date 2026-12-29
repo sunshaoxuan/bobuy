@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:merchant_workflow;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
-@Sql(scripts="/db/migration/V66__merchant_trip_order_workflows.sql")
+@Sql(scripts={"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql"})
 class MerchantWorkflowIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired BobbuyStore store;
@@ -202,6 +202,53 @@ class MerchantWorkflowIntegrationTest {
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("error.order.reassignment_confirm"));
     }
 
+    private static final String PROFILES = "/api/merchant/customer-profiles";
+    private static final String CONTACTS = """
+        {"alias":"Sam","phone":"+81 000-1234","addresses":["North","South"],
+         "socials":[{"platform":"LINE","handle":"blue"},{"platform":"WeChat","handle":"Sam Lee"}]}
+        """;
+
+    @Test void profileLifecycleIsPrivateAndIdempotent() throws Exception {
+        UUID id = UUID.randomUUID();
+        String create = "{\"id\":\"" + id + "\",\"alias\":\" Sam \",\"phone\":\" \"}";
+        long userCount = users.count();
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(merchant(post(PROFILES)).contentType(MediaType.APPLICATION_JSON).content(create))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.phone").doesNotExist())
+                .andExpect(jsonPath("$.data.accountId").doesNotExist());
+        }
+        mvc.perform(merchant(post(PROFILES)).contentType(MediaType.APPLICATION_JSON)
+            .content(create.replace(id.toString(), UUID.randomUUID().toString()))).andExpect(status().isOk());
+        assertThat(users.count()).isEqualTo(userCount);
+        var numbers = db.sql("select profile_number from bb_merchant_customer_profile").query(Long.class).list();
+        assertThat(numbers).hasSize(2).doesNotHaveDuplicates();
+        String number = "C%06d".formatted(db.sql("select profile_number from bb_merchant_customer_profile where id=?")
+            .param(id).query(Long.class).single());
+        String url = PROFILES + "/" + id;
+        mvc.perform(merchant(put(url)).contentType(MediaType.APPLICATION_JSON).content(CONTACTS))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.profileNumber").value(number));
+        mvc.perform(merchant(get(PROFILES))).andExpect(jsonPath("$.data[1].phone").value("+81 000-1234"))
+            .andExpect(jsonPath("$.data[1].addresses[1]").value("South"))
+            .andExpect(jsonPath("$.data[1].socials[0].platform").value("LINE"))
+            .andExpect(jsonPath("$.data[1].socials[1].handle").value("Sam Lee"));
+        for (String bad : new String[]{"{\"alias\":\" \"}", CONTACTS.replace("North"," "),
+                CONTACTS.replace("blue",""), CONTACTS.replace("LINE"," "), CONTACTS.replace("+81","abc")}) {
+            mvc.perform(merchant(put(url)).contentType(MediaType.APPLICATION_JSON).content(bad)).andExpect(status().isBadRequest());
+        }
+        users.saveAndFlush(new User(1002L, "Other merchant", Role.AGENT, 4.0));
+        mvc.perform(auth(get(PROFILES),"AGENT","1002")).andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(auth(put(url),"AGENT","1002").contentType(MediaType.APPLICATION_JSON).content(CONTACTS))
+            .andExpect(status().isForbidden());
+        mvc.perform(auth(post(PROFILES),"AGENT","1002").contentType(MediaType.APPLICATION_JSON).content(create))
+            .andExpect(status().isForbidden());
+        mvc.perform(merchant(put(url)).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"alias\":\"Renamed\",\"phone\":null,\"addresses\":[],\"socials\":[]}"))
+            .andExpect(status().isOk());
+        mvc.perform(merchant(get(PROFILES))).andExpect(jsonPath("$.data[1].profileNumber").value(number))
+            .andExpect(jsonPath("$.data[1].alias").value("Renamed")).andExpect(jsonPath("$.data[1].phone").doesNotExist())
+            .andExpect(jsonPath("$.data[1].addresses").isEmpty()).andExpect(jsonPath("$.data[1].socials").isEmpty());
+    }
+
     @Test void draftRetriesSerializeAndNeverCreatePublicOrdersOrAccounts() throws Exception {
         Trip trip=trip("Draft");
         UUID id=UUID.randomUUID();
@@ -218,7 +265,8 @@ class MerchantWorkflowIntegrationTest {
         assertThat(store.listOrders(trip.getId())).isEmpty();
         mvc.perform(merchant(get(endpoint))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));
         mvc.perform(merchant(get("/api/merchant/customer-profiles")))
-            .andExpect(jsonPath("$.data[0].alias").value("Private synthetic alias"));
+            .andExpect(jsonPath("$.data[0].alias").value("Private synthetic alias"))
+            .andExpect(jsonPath("$.data[0].profileNumber").isNotEmpty());
         mvc.perform(auth(get("/api/merchant/customer-profiles"),"CUSTOMER","1001")).andExpect(status().isForbidden());
         mvc.perform(auth(get("/api/orders"),"CUSTOMER","1001")).andExpect(status().isOk())
             .andExpect(result->assertThat(result.getResponse().getContentAsString()).doesNotContain("Private synthetic alias"));
@@ -244,12 +292,15 @@ class MerchantWorkflowIntegrationTest {
         mvc.perform(merchant(post(endpoint)).contentType(MediaType.APPLICATION_JSON)
             .content("{\"id\":\""+id+"\",\"tripId\":"+trip.getId()+",\"newAlias\":\"Private offline buyer\"}"))
             .andExpect(status().isOk());
+        mvc.perform(merchant(put(PROFILES+"/"+id)).contentType(MediaType.APPLICATION_JSON)
+            .content(CONTACTS.replace("\"Sam\"", "\"Private offline buyer\""))).andExpect(status().isOk());
         String product=store.listProducts().stream().filter(p->Long.valueOf(1000).equals(p.getMerchantId())).findFirst().orElseThrow().getId();
         String payload="{\"productId\":\""+product+"\",\"quantity\":2,\"unitPrice\":9}";
         for (int attempt=0;attempt<2;attempt++) {
             mvc.perform(merchant(post(endpoint+"/"+id+"/submit")).contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalAmount").value(18))
-                .andExpect(jsonPath("$.data.merchantProfileId").doesNotExist());
+                .andExpect(jsonPath("$.data.merchantProfileId").doesNotExist())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).doesNotContain("000-1234","North","Sam Lee"));
         }
         assertThat(store.listOrders(trip.getId())).singleElement().satisfies(order->{
             assertThat(order.getCustomerId()).isNull();
@@ -277,6 +328,8 @@ class MerchantWorkflowIntegrationTest {
         String endpoint="/api/merchant/customer-profiles";
         mvc.perform(merchant(post(endpoint)).contentType(MediaType.APPLICATION_JSON)
             .content("{\"id\":\""+id+"\",\"alias\":\"Link fixture\"}")).andExpect(status().isOk());
+        mvc.perform(merchant(put(endpoint+"/"+id)).contentType(MediaType.APPLICATION_JSON).content(CONTACTS))
+            .andExpect(status().isOk());
         var user=users.findById(1001L).orElseThrow();
         user.setEmailVerifiedAt(java.time.Instant.now());
         users.saveAndFlush(user);
@@ -287,8 +340,32 @@ class MerchantWorkflowIntegrationTest {
         approved.id="1000:1001"; approved.merchantId=1000L; approved.customerId=1001L;
         approved.approvedAt=java.time.Instant.now(); approved.approvedBy=1000L;
         relations.saveAndFlush(approved);
+        user.setEmailVerifiedAt(null);
+        users.saveAndFlush(user);
         mvc.perform(merchant(post(link)).contentType(MediaType.APPLICATION_JSON)
-            .content("{\"accountId\":1001}")).andExpect(status().isOk()).andExpect(jsonPath("$.data.accountId").value(1001));
+            .content("{\"accountId\":1001}")).andExpect(status().isForbidden());
+        user.setEmailVerifiedAt(java.time.Instant.now());
+        users.saveAndFlush(user);
+        mvc.perform(merchant(post(link)).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"accountId\":1001}")).andExpect(status().isOk()).andExpect(jsonPath("$.data.accountId").value(1001))
+            .andExpect(jsonPath("$.data.addresses[0]").value("North"))
+            .andExpect(jsonPath("$.data.socials[1].handle").value("Sam Lee"))
+            .andExpect(jsonPath("$.data.phone").value("+81 000-1234"));
+        var outsider = new User(1003L, "No orders", Role.CUSTOMER, 4.0);
+        outsider.setEmailVerifiedAt(java.time.Instant.now());
+        users.saveAndFlush(outsider);
+        MerchantCustomer stale = new MerchantCustomer();
+        stale.id="1000:1003"; stale.merchantId=1000L; stale.customerId=1003L;
+        stale.approvedAt=java.time.Instant.now(); stale.approvedBy=1000L;
+        relations.saveAndFlush(stale);
+        UUID other = UUID.randomUUID();
+        mvc.perform(merchant(post(endpoint)).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"id\":\""+other+"\",\"alias\":\"Sam\"}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.accountId").doesNotExist());
+        mvc.perform(merchant(post(endpoint+"/"+other+"/link")).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"accountId\":1001}")).andExpect(status().isBadRequest());
+        mvc.perform(merchant(post(endpoint+"/"+other+"/link")).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"accountId\":1003}")).andExpect(status().isForbidden());
         mvc.perform(auth(post(link),"AGENT","1002").contentType(MediaType.APPLICATION_JSON)
             .content("{\"accountId\":1001}")).andExpect(status().isForbidden());
         assertThat(users.findById(1001L).orElseThrow().getName()).isEqualTo(user.getName());

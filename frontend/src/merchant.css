@@ -146,3 +146,16 @@ html[lang=en-US] .accounts-heading>.ant-btn>span { transform:translateX(-2px); }
 /* Keep the two trip dates as one explicit desktop pair; the existing mobile grid
    collapses them without widening the viewport. */
 .trip-form-grid > .trip-area-field { grid-column:1 / -1; }
+
+/* Full names and distinct profile/account numbers in merchant customer pickers. */
+.merchant-content :is(.customer-link .ant-select, .draft-customer).ant-select-single { height: auto; min-height: 44px; }
+.merchant-content :is(.customer-link .ant-select, .draft-customer).ant-select-single .ant-select-selector { border-radius: 8px; }
+.merchant-content :is(.customer-link .ant-select, .draft-customer).ant-select-single .ant-select-selection-item,
+.customer-options .ant-select-item-option-content { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+.customer-options .ant-select-item-option { min-height: 44px; align-items: center; }
+.merchant-content :is(.customer-link .ant-select, .draft-customer).ant-select:focus-within .ant-select-selector {
+  outline: 2px solid #795908;
+  outline-offset: 2px;
+  border-color: #795908;
+  box-shadow: none;
+}

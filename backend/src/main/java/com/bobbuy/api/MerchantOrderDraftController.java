@@ -15,7 +15,6 @@ public class MerchantOrderDraftController {
     private final MerchantOrderDrafts workflow;
 
     public MerchantOrderDraftController(MerchantOrderDrafts workflow) { this.workflow = workflow; }
-    public record ProfileInput(UUID id, String alias) {}
     public record LinkInput(Long accountId) {}
     public record SubmitInput(@NotBlank String productId, @NotNull Integer quantity, @NotNull Double unitPrice) {}
 
@@ -23,8 +22,14 @@ public class MerchantOrderDraftController {
     public ApiResponse<List<MerchantOrderDrafts.Profile>> profiles() { return ApiResponse.success(workflow.profiles()); }
 
     @PostMapping("/customer-profiles")
-    public ApiResponse<MerchantOrderDrafts.Profile> createProfile(@RequestBody ProfileInput input) {
-        return ApiResponse.success(workflow.createProfile(input.id(),input.alias()));
+    public ApiResponse<MerchantOrderDrafts.Profile> createProfile(@RequestBody MerchantOrderDrafts.ProfileInput input) {
+        return ApiResponse.success(workflow.createProfile(input));
+    }
+
+    @PutMapping("/customer-profiles/{id}")
+    public ApiResponse<MerchantOrderDrafts.Profile> updateProfile(@PathVariable UUID id,
+            @RequestBody MerchantOrderDrafts.ProfileInput input) {
+        return ApiResponse.success(workflow.updateProfile(id, input));
     }
 
     @PostMapping("/customer-profiles/{id}/link")

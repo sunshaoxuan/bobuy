@@ -11,7 +11,13 @@ import com.bobbuy.model.DeliveryStatus;
 import com.bobbuy.repository.OrderHeaderRepository;
 import com.bobbuy.repository.UserRepository;
 import com.bobbuy.security.MerchantScope;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Locale;
+import org.springframework.dao.DuplicateKeyException;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -21,17 +27,28 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class MerchantOrderDrafts {
-    public record Profile(UUID id, String alias, Long accountId) {}
+    public record Social(String platform, String handle) {}
+    public record ProfileInput(UUID id, String alias, String phone, List<String> addresses, List<Social> socials) {}
+    public record Profile(UUID id, String alias, Long accountId, String profileNumber,
+                          String phone, List<String> addresses, List<Social> socials) {}
+    private record Contacts(String phone, List<String> addresses, List<Social> socials) {}
+    private static final Contacts EMPTY = new Contacts(null, List.of(), List.of());
+    private static final String PROFILE_SQL = """
+        select id,alias,account_id,profile_number,contact_json
+        from bb_merchant_customer_profile where merchant_id=?
+        """;
     public record Draft(UUID id, long tripId, UUID profileId, Long accountId, boolean bookable, Long orderId) {}
     public record Create(UUID id, Long tripId, UUID profileId, Long accountId, String newAlias) {}
 
     private final JdbcClient db;
+    private final ObjectMapper json;
     private final UserRepository users;
     private final OrderWriteCoordinator writers;
     private final BobbuyStore store;
     private final OrderHeaderRepository orders;
 
-    public MerchantOrderDrafts(JdbcClient db, UserRepository users, OrderWriteCoordinator writers, BobbuyStore store, OrderHeaderRepository orders) {
+    public MerchantOrderDrafts(JdbcClient db, UserRepository users, OrderWriteCoordinator writers, BobbuyStore store, OrderHeaderRepository orders, ObjectMapper json) {
+        this.json = json;
         this.db = db;
         this.users = users;
         this.writers = writers;
@@ -40,8 +57,20 @@ public class MerchantOrderDrafts {
     }
 
     public List<Profile> profiles() {
-        return db.sql("select id,alias,account_id from bb_merchant_customer_profile where merchant_id=? order by created_at,id")
-            .param(owner()).query((row,i) -> new Profile(row.getObject(1, UUID.class), row.getString(2), row.getObject(3, Long.class))).list();
+        return db.sql(PROFILE_SQL + " order by created_at desc,profile_number desc")
+            .param(owner()).query(this::readProfile).list();
+    }
+
+    private Profile readProfile(ResultSet row, int index) throws SQLException {
+        String value = row.getString("contact_json");
+        try {
+            Contacts contacts = value == null ? EMPTY : json.readValue(value, Contacts.class);
+            return new Profile(row.getObject("id", UUID.class), row.getString("alias"),
+                row.getObject("account_id", Long.class), String.format(Locale.ROOT, "C%06d", row.getLong("profile_number")),
+                contacts.phone(), contacts.addresses(), contacts.socials());
+        } catch (JsonProcessingException ex) {
+            throw new SQLException("Invalid merchant profile contacts");
+        }
     }
 
     public List<Draft> drafts() {
@@ -54,10 +83,24 @@ public class MerchantOrderDrafts {
     }
 
     @Transactional
-    public Profile createProfile(UUID id, String alias) {
+    public Profile createProfile(ProfileInput input) {
         long merchant = owner();
         lockMerchant(merchant);
-        return createProfile(merchant,id,alias);
+        return createProfile(merchant, input, false);
+    }
+
+    @Transactional
+    public Profile updateProfile(UUID id, ProfileInput input) {
+        long merchant = owner();
+        lockMerchant(merchant);
+        if (input.id() != null && !id.equals(input.id())) throw invalid();
+        String alias = required(input.alias(), 120);
+        Contacts contacts = contacts(input);
+        int changed = db.sql("""
+            update bb_merchant_customer_profile set alias=?,contact_json=? where merchant_id=? and id=?
+            """).params(alias, encode(contacts), merchant, id).update();
+        if (changed != 1) throw forbidden();
+        return profile(merchant, id);
     }
 
     @Transactional
@@ -66,11 +109,12 @@ public class MerchantOrderDrafts {
         lockMerchant(merchant);
         Profile current = profile(merchant,id);
         requireAccount(merchant,accountId,true);
+        if (!hasOrder(merchant, accountId)) throw forbidden();
         if (Objects.equals(current.accountId(),accountId)) return current;
         if (current.accountId()!=null || db.sql("select count(*) from bb_merchant_customer_profile where merchant_id=? and account_id=?")
                 .params(merchant,accountId).query(Integer.class).single()>0) throw invalid();
         db.sql("update bb_merchant_customer_profile set account_id=? where merchant_id=? and id=?").params(accountId,merchant,id).update();
-        return new Profile(id,current.alias(),accountId);
+        return profile(merchant, id);
     }
 
     @Transactional
@@ -86,7 +130,7 @@ public class MerchantOrderDrafts {
             // A saved draft remains replayable after cancellation; cancelled trips accept no new rows.
             if (drafts().stream().noneMatch(d -> d.id().equals(input.id()))) throw invalid();
         }
-        if (input.newAlias()!=null) createProfile(merchant,profileId,input.newAlias());
+        if (input.newAlias()!=null) createProfile(merchant, new ProfileInput(profileId, input.newAlias(), null, null, null), true);
         else if (profileId!=null) profile(merchant,profileId);
         else requireAccount(merchant,input.accountId(),false);
         var match = drafts().stream().filter(d -> d.id().equals(input.id())).findFirst();
@@ -135,21 +179,63 @@ public class MerchantOrderDrafts {
         return drafts().stream().filter(d -> d.id().equals(id)).findFirst().orElseThrow(this::forbidden);
     }
 
-    private Profile createProfile(long merchant, UUID id, String alias) {
-        if (id==null || alias==null || alias.isBlank() || alias.strip().length()>120) throw invalid();
-        String normalized = alias.strip();
-        Profile existing = profiles().stream().filter(p -> p.id().equals(id)).findFirst().orElse(null);
-        if (existing!=null) {
-            if (!existing.alias().equals(normalized)) throw invalid();
-            return existing;
+    private Profile createProfile(long merchant, ProfileInput input, boolean quickDraft) {
+        UUID id = input.id();
+        if (id == null) throw invalid();
+        String alias = required(input.alias(), 120);
+        Contacts contacts = contacts(input);
+        var existing = findProfile(merchant, id);
+        if (existing.isPresent()) {
+            Profile saved = existing.get();
+            // Draft retries only carry the original alias, even after contact details were added.
+            if (!alias.equals(saved.alias()) || (!quickDraft && !contacts.equals(
+                    new Contacts(saved.phone(), saved.addresses(), saved.socials()))))
+                throw invalid();
+            return saved;
         }
-        db.sql("insert into bb_merchant_customer_profile(id,merchant_id,alias) values (?,?,?)").params(id,merchant,normalized).update();
-        return new Profile(id,normalized,null);
+        try {
+            db.sql("insert into bb_merchant_customer_profile(id,merchant_id,alias,contact_json) values (?,?,?,?)")
+                .params(id, merchant, alias, encode(contacts)).update();
+        } catch (DuplicateKeyException ex) {
+            throw forbidden();
+        }
+        return profile(merchant, id);
+    }
+
+    private String required(String value, int max) {
+        if (value == null || value.isBlank() || value.strip().length() > max
+                || value.codePoints().anyMatch(Character::isISOControl)) throw invalid();
+        return value.strip();
+    }
+
+    private Contacts contacts(ProfileInput input) {
+        String phone = input.phone() == null || input.phone().isBlank() ? null : required(input.phone(), 40);
+        if (phone != null && !phone.matches("[+]?(?=.*[0-9])[0-9 ()-]+")) throw invalid();
+        List<String> addresses = input.addresses() == null ? List.of() : input.addresses();
+        List<Social> socials = input.socials() == null ? List.of() : input.socials();
+        if (addresses.size() > 20 || socials.size() > 20) throw invalid();
+        return new Contacts(phone, addresses.stream().map(address -> required(address, 500)).toList(),
+            socials.stream().map(social -> {
+                if (social == null) throw invalid();
+                return new Social(required(social.platform(), 60), required(social.handle(), 120));
+            }).toList());
+    }
+
+    private String encode(Contacts contacts) {
+        if (contacts.equals(EMPTY)) return null;
+        try {
+            return json.writeValueAsString(contacts);
+        } catch (JsonProcessingException ex) {
+            throw invalid();
+        }
+    }
+
+    private java.util.Optional<Profile> findProfile(long merchant, UUID id) {
+        return db.sql(PROFILE_SQL + " and id=?").params(merchant, id).query(this::readProfile).optional();
     }
 
     private Profile profile(long merchant, UUID id) {
-        return db.sql("select alias,account_id from bb_merchant_customer_profile where merchant_id=? and id=?")
-            .params(merchant,id).query((row,i) -> new Profile(id,row.getString(1),row.getObject(2,Long.class))).optional().orElseThrow(this::forbidden);
+        return findProfile(merchant, id).orElseThrow(this::forbidden);
     }
 
     private void requireAccount(long merchant, Long account, boolean verified) {
@@ -158,8 +244,12 @@ public class MerchantOrderDrafts {
         int approved = db.sql("select count(*) from bb_merchant_customer where merchant_id=? and customer_id=? and approved_at is not null")
             .params(merchant,account).query(Integer.class).single();
         if (approved>0) return;
-        if (verified || db.sql("select count(*) from bb_order_header o join bb_trip t on t.id=o.trip_id where t.agent_id=? and o.customer_id=?")
-                .params(merchant,account).query(Integer.class).single()==0) throw forbidden();
+        if (verified || !hasOrder(merchant, account)) throw forbidden();
+    }
+
+    private boolean hasOrder(long merchant, long account) {
+        return db.sql("select count(*) from bb_order_header o join bb_trip t on t.id=o.trip_id where t.agent_id=? and o.customer_id=?")
+                .params(merchant,account).query(Integer.class).single() > 0;
     }
 
     private void lockMerchant(long merchant) { users.lockById(merchant).orElseThrow(this::forbidden); }
