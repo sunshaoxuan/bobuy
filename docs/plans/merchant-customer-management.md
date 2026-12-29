@@ -73,3 +73,9 @@ V68 为原表增加自增 bigint、唯一索引和可空 contact_json。编号�
 - 最小修改：仅恢复该行的草稿短号，保留档案编号，禁止用档案 UUID 作展示。现有开单用例补入两份同档案、同行程草稿并分别断言短号。
 - 最小重跑：在 frontend 执行 `npm test -- src/pages/__tests__/MerchantCustomers.test.tsx -t 'shows the profile number but submits UUIDs and preserves quick creation in the draft panel'`。复用其余 PASS 和截图，不改共享指南，不运行 CI 套件。
 - 结果：Vitest 1 通过、2 跳过。两行分别显示 119a502a 和 87cab163，均保留 C000025，未显示档案 UUID 前缀。原有选择、提交 UUID 和快速建档断言通过。
+
+### PR #261 · 同步开单测试的英文标签
+
+- 失效证据：PM 反馈候选 `ca38cc9d` 的 [PR checks 52546605214](https://github.com/sunshaoxuan/bobuy/actions/runs/52546605214) 仅前端 Vitest 失败。Orders.test.tsx 仍按 `Internal alias` 查找文本框，MerchantDraftPanel 使用的 `customers.name` 英文为 `Customer name`。
+- 只同步该用例的文本框标签，保留草稿参数与未创建正式订单的断言。复用其余 PASS，仅在 frontend 执行 `npm test -- src/pages/__tests__/Orders.test.tsx -t 'saves a draft from the trip and internal alias without invoking formal order creation'`。
+- 结果：Vitest 指定用例通过，另 4 项跳过。产品代码和共享指南未改动。

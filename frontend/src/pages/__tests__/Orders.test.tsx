@@ -132,7 +132,7 @@ describe('Orders page', () => {
       await within(trip).findByRole('option',{name:/Shanghai/});
       await user.selectOptions(trip,'2000');
       await user.selectOptions(customer,'new');
-      await user.type(panel.getByRole('textbox',{name:'Internal alias'}),'Offline example');
+      await user.type(panel.getByRole('textbox',{name:'Customer name'}),'Offline example');
       await user.click(panel.getByRole('button',{name:'Save draft'}));
       await waitFor(()=>expect(merchantWorkflows.createDraft).toHaveBeenCalledWith({
         id:'00000000-0000-4000-8000-000000000111',tripId:2000,newAlias:'Offline example'
