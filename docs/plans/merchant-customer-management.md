@@ -128,3 +128,23 @@ node scripts/merchant-customers-browser.mjs --list-only
 - 最小验收：复用现有 Vite 与 Playwright 依赖，仅在 2048×1024 合成长日文地址、多数无电话及同名档案，实拍并测量侧栏、左右边距、工具栏与新建/档案/已注册区边缘、列宽、行高、横向溢出及正确编辑后取消。旧 390/1280 和列表单测沿用 #262 PASS，不运行 CI 套件。由本机 PM 跟踪检查与发布。
 
 在 frontend 执行 `npm run dev -- --host 127.0.0.1 --port 5187 --strictPort` 与 `node --input-type=module`（标准输入一次性 Playwright，API 全部本地拦截）。Chromium 156 [实拍原图](../reports/evidence/merchant-customers-wide-2048/list-2048.png)已查看，[计算结果和实际加载模块 SHA-256](../reports/evidence/merchant-customers-wide-2048/measurements.json)通过。7 条合成档案中 6 条无电话。侧栏 232px，列表和注册区 x272–2008，两侧各 40px，新建与工具栏同一右缘。列宽按客户、地址、联系方式、操作依次为 433.5、902.5、250、148px。各行 64px，无横向溢出。同名小林 C000126 的大阪地址正确，编辑宽 1040px，取消恢复 1736px 列表。未运行 Safari 实机或生产验证，已停止本批 Vite。
+
+### PR #263 追加 · 客户档案排序
+
+- 已核对 GitHub PR head、远端和本地均为 merchant-customers-wide-327641c7 的 `1d19b27bcbe512eb83972012a3f8a926cd19ac84`。授权仅在同一分支追加 /admin/customers 档案排序、四语、局部样式、定向用例及证据。保留宽屏修复和注册账号顺序。沿用本计划已附第 8 节条款。不改后端、接口、数据、表单业务、全局样式与公共规范，不另开 PR、合并或发布。
+- 排序按钮紧邻档案标题，初始编号降序使较新编号在前，换字段升序，再点反向。名称和首条地址按当前语言自然排序，空地址始终最后，同值固定按编号升序区分。仅排序档案数组副本，不动地址顺序。选择保留在当前页面，编辑返回仍生效。
+- 最小验证：只运行 MerchantCustomers 新增排序用例，覆盖三字段双向、2/10、同名、首地址和空值、源数组及注册顺序、展开与手动关联对象、编辑和返回。Playwright 拦截 API，实拍合成数据 390、1280、2048，测四语 390 小屏、方向、触控和键盘焦点、无溢出、宽屏对齐。复用其他 PASS，不预跑 CI。
+
+#### 排序验收结果
+
+```sh
+cd frontend
+npm test -- src/pages/__tests__/MerchantCustomers.test.tsx -t 'sorts profiles'
+npm run dev -- --host 127.0.0.1 --port 5187 --strictPort
+# 另一个 frontend 终端使用标准输入一次性 Playwright 脚本
+node --input-type=module
+```
+
+- Vitest 排序用例 2 通过，其他 5 跳过。冻结输入数组，核对三字段双向、同名编号、数字 2 与 10、首条地址及缺失和空白地址。排序后注册顺序不变，展开、关联提交和编辑均指向指定的同名档案，取消后仍为地址降序。
+- Chromium 156 本地合成数据共 7 个排序状态通过。[390 名称升序](../reports/evidence/merchant-customers-sort/name-390.png)、[390 英文](../reports/evidence/merchant-customers-sort/name-en-390.png)、[1280 地址降序键盘焦点](../reports/evidence/merchant-customers-sort/address-1280.png)、[2048 编号降序](../reports/evidence/merchant-customers-sort/number-2048.png)原图已查看。[计算与模块摘要](../reports/evidence/merchant-customers-sort/measurements.json)记录四语 390 触控、1280 Tab/Enter/空格切换和 2048 默认状态。按钮 44px 高，8px 圆角，键盘 2px 焦点环。四语按钮均同排，无横向溢出，英文按钮组在标题下方。桌面行高 64px，2048 表格 x272–2008，注册区、新建与工具栏右缘仍对齐。
+- 排序选择仅保存在当前页面，刷新后回到编号降序。已停用本批 Vite，复用原宽屏表单和其余无关 PASS，未在 Safari 实机或生产复测。

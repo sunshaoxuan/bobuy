@@ -64,13 +64,49 @@
 }
 
 .merchant-customers .section-title, .merchant-customers .customer-editor p { margin: 0; }
-.merchant-customers #customer-profiles { margin: 18px 0 10px; }
-#customer-profiles span {
+.merchant-customers #customer-profiles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 14px 0 10px;
+}
+#customer-profiles-title span {
   margin-inline-start: 8px;
   color: #606069;
   font-size: 14px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+.merchant-customers .customer-sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.merchant-customers .customer-sort .ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 10px;
+  background: white;
+  border: 1px solid var(--admin-border);
+  color: #50504c;
+}
+.merchant-customers .customer-sort .ant-btn .anticon { margin: 0; font-size: 13px; }
+.merchant-customers .customer-sort .ant-btn[aria-pressed="true"] {
+  background: var(--zen-ink);
+  border-color: var(--zen-ink);
+  color: white;
+}
+@media (hover:hover) and (pointer:fine) {
+  .merchant-customers .customer-sort .ant-btn:hover { background: var(--zen-bg); border-color: #606069; }
+  .merchant-customers .customer-sort .ant-btn[aria-pressed="true"]:hover { background: #45454c; }
+}
+.merchant-customers .customer-sort .ant-btn:not(:disabled):active { background: #45454c; color: white; }
+@media (max-width: 767px) {
+  .merchant-customers #customer-profiles { column-gap: 10px; }
+  .merchant-customers .customer-sort .ant-btn { padding-inline: 8px; }
 }
 .customer-table, .customer-accounts {
   width: 100%;

@@ -1,6 +1,9 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Form, Input, Select, Spin, Tag, Tooltip } from 'antd';
-import { CheckOutlined, DownOutlined, EditOutlined, UpOutlined, EnvironmentOutlined, LinkOutlined, MessageOutlined, PhoneOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  ArrowDownOutlined, ArrowUpOutlined, CheckOutlined, DownOutlined, EditOutlined, EnvironmentOutlined,
+  LinkOutlined, MessageOutlined, PhoneOutlined, PlusOutlined, SwapOutlined, UpOutlined
+} from '@ant-design/icons';
 import { storefrontApi, merchantWorkflows, type MerchantCustomer, type MerchantProfile, type MerchantProfileFields } from '../api';
 import { useI18n } from '../i18n';
 import './merchant-customers.css';
@@ -168,10 +171,29 @@ function ProfileRow({ profile, children, actions }: {
   </tbody>;
 }
 
+const sortFields = ['number', 'name', 'address'] as const;
+type ProfileSort = { field: typeof sortFields[number]; ascending: boolean };
+
+function sortProfiles(profiles: MerchantProfile[], locale: string, { field, ascending }: ProfileSort) {
+  const { compare } = new Intl.Collator(locale, { numeric: true });
+  const direction = ascending ? 1 : -1;
+  return [...profiles].sort((a, b) => {
+    // Profile numbers have a common C prefix and a variable-length decimal suffix.
+    const byNumber = compare(a.profileNumber, b.profileNumber);
+    if (field === 'number') return direction * byNumber;
+    const left = field === 'name' ? a.alias : a.addresses[0]?.trim();
+    const right = field === 'name' ? b.alias : b.addresses[0]?.trim();
+    if (!left || !right) return Number(!left) - Number(!right) || byNumber;
+    return direction * compare(left, right) || byNumber;
+  });
+}
+
 export default function MerchantCustomers() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [customers, setCustomers] = useState<MerchantCustomer[]>();
   const [profiles, setProfiles] = useState<MerchantProfile[]>();
+  const [sort, setSort] = useState<ProfileSort>({ field: 'number', ascending: false });
+  const sortedProfiles = useMemo(() => profiles && sortProfiles(profiles, locale, sort), [profiles, locale, sort]);
   const [editor, setEditor] = useState<MerchantProfile | null>();
   const [link, setLink] = useState<{ id: string; account?: number }>();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -209,16 +231,31 @@ export default function MerchantCustomers() {
     {loadFailed && <Alert type="error" message={t('customers.load_failed')} />}
     {error && <Alert type="error" message={t(error)} />}
     {editor !== undefined ? <ProfileEditor profile={editor} onSaved={saved} onCancel={() => setEditor(undefined)} /> : <>
-      <h2 id="customer-profiles">{t('customers.profiles')}{profiles && <span>{profiles.length}</span>}</h2>
-      {!profiles ? !loadFailed && <Spin /> : !profiles.length ? <div className="customer-empty">{t('customers.no_profiles')}</div> :
-        <table className="customer-table" aria-labelledby="customer-profiles">
+      <div id="customer-profiles">
+        <h2 id="customer-profiles-title">{t('customers.profiles')}{profiles && <span>{profiles.length}</span>}</h2>
+        {!!profiles?.length && <div className="customer-sort" role="group" aria-label={t('customers.sort')}>
+          {sortFields.map(field => {
+            const active = sort.field === field;
+            const label = t('customers.sort_' + field);
+            const direction = t(sort.ascending ? 'customers.ascending' : 'customers.descending');
+            return <Button key={field} type="text" aria-pressed={active}
+              aria-label={active ? label + ' · ' + direction : label}
+              onClick={() => setSort({ field, ascending: !active || !sort.ascending })}>
+              <span>{label}</span>
+              {!active ? <SwapOutlined rotate={90} /> : sort.ascending ? <ArrowUpOutlined /> : <ArrowDownOutlined />}
+            </Button>;
+          })}
+        </div>}
+      </div>
+      {!sortedProfiles ? !loadFailed && <Spin /> : !sortedProfiles.length ? <div className="customer-empty">{t('customers.no_profiles')}</div> :
+        <table className="customer-table" aria-labelledby="customer-profiles-title">
           <thead><tr>
             <th scope="col">{t('customers.customer')}</th>
             <th scope="col">{t('customers.address')}</th>
             <th scope="col">{t('customers.contact')}</th>
             <th scope="col">{t('common.actions')}</th>
           </tr></thead>
-          {profiles.map(profile => {
+          {sortedProfiles.map(profile => {
             const context = profile.alias + ' · ' + profile.profileNumber;
             return <ProfileRow key={profile.id} profile={profile} actions={<>
               {!profile.accountId && options.length > 0 && link?.id !== profile.id &&
