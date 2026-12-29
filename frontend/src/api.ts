@@ -1871,7 +1871,13 @@ export type MerchantTripImpact = {
     orders:{id:number;businessId:string;status:string;held:boolean;cancellable:boolean;bound?:boolean;
       lines?:{id:number;name?:string;quantity:number;unitPrice:number}[]}[];
 };
-export type MerchantProfile = {id:string;alias:string;accountId?:number};
+export type MerchantProfileFields = {
+    alias: string;
+    phone: string | null;
+    addresses: string[];
+    socials: {platform: string; handle: string}[];
+};
+export type MerchantProfile = MerchantProfileFields & {id: string; profileNumber: string; accountId?: number | null};
 export type MerchantOrderDraft = {id:string;tripId:number;profileId?:string;accountId?:number;bookable:boolean;orderId?:number};
 export const merchantWorkflows = {
     tripImpact:(id:number)=>storeGet<MerchantTripImpact>(`/api/merchant/trip-cancellations/${id}`),
@@ -1882,7 +1888,8 @@ export const merchantWorkflows = {
     reassignOrder:(order:number,body:{targetTripId:number|null;confirmBound?:boolean;lines?:{lineId:number;quantity:number}[]})=>
         postJson<{orderId:number;newOrderId?:number;fromTripId:number;toTripId:number|null},typeof body>(`/api/merchant/orders/${order}/reassignment`,body),
     profiles:()=>storeGet<MerchantProfile[]>('/api/merchant/customer-profiles'),
-    createProfile:(id:string,alias:string)=>postJson<MerchantProfile,object>('/api/merchant/customer-profiles',{id,alias}),
+    createProfile:(id:string,fields:MerchantProfileFields)=>postJson<MerchantProfile,object>('/api/merchant/customer-profiles',{id,...fields},{notifyOnError:false}),
+    updateProfile:(id:string,fields:MerchantProfileFields)=>putJson<MerchantProfile,MerchantProfileFields>(`/api/merchant/customer-profiles/${id}`,fields,{notifyOnError:false}),
     linkProfile:(id:string,accountId:number)=>postJson<MerchantProfile,object>(`/api/merchant/customer-profiles/${id}/link`,{accountId}),
     drafts:()=>storeGet<MerchantOrderDraft[]>('/api/merchant/order-drafts'),
     createDraft:(body:{id:string;tripId:number;profileId?:string;accountId?:number;newAlias?:string})=>

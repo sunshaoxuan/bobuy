@@ -49,28 +49,32 @@ export default function MerchantDraftPanel({trips,onSubmitted}:{trips:Trip[];onS
   }
   const activeTrips=trips.filter(trip=>trip.status==='PUBLISHED'&&trip.deliveryDate>=new Date().toLocaleDateString('sv-SE'));
   const profile=(draft:MerchantOrderDraft)=>profiles.find(value=>value.id===draft.profileId);
-  const customerName=(draft:MerchantOrderDraft)=>profile(draft)?.alias??accounts.find(value=>value.customerId===draft.accountId)?.name??'';
+  const profileLabel=(person:MerchantProfile)=>`${person.alias} · ${t('customers.profile_number',{id:person.profileNumber})}`;
+  const customerName=(draft:MerchantOrderDraft)=>{
+    const person=profile(draft);
+    return person?profileLabel(person):accounts.find(value=>value.customerId===draft.accountId)?.name??'';
+  };
   return <Card style={{marginBlock:24}} bordered={false} title={t('workflow.drafts')}>
     {error&&!editing&&<Alert type="error" message={t(error)}/>}
     <Form form={form} layout="vertical" disabled={busy} onFinish={create}>
       <Form.Item name="tripId" label={t('orders.trip.select.label')} rules={[{required:true}]}>
         <Select options={activeTrips.map(trip=>({value:trip.id,label:`${trip.deliveryArea} · ${trip.deliveryDate}`}))}/>
       </Form.Item>
-      <Form.Item name="customer" label={t('nav.customers')} rules={[{required:true}]}>
-        <Select options={[
-          ...accounts.map(account=>({value:`account:${account.customerId}`,label:`${account.name} · ${account.customerId}`})),
-          ...profiles.map(person=>({value:`profile:${person.id}`,label:`${person.alias} · ${person.id.slice(0,8)}`})),
+      <Form.Item name="customer" label={t('customers.customer')} rules={[{required:true}]}>
+        <Select className="draft-customer" popupClassName="customer-options" virtual={false} options={[
+          ...accounts.map(account=>({value:`account:${account.customerId}`,label:`${account.name} · ${t('customers.number',{id:account.customerId})}`})),
+          ...profiles.map(person=>({value:`profile:${person.id}`,label:profileLabel(person)})),
           {value:'new',label:t('workflow.new_customer')}
         ]}/>
       </Form.Item>
-      {customer==='new'&&<Form.Item name="alias" label={t('workflow.alias')} rules={[{required:true,whitespace:true}]}>
+      {customer==='new'&&<Form.Item name="alias" label={t('customers.name')} rules={[{required:true,whitespace:true}]}>
         <Input maxLength={120}/>
       </Form.Item>}
       <Button type="primary" htmlType="submit" loading={busy} style={{minHeight:44}}>{t('workflow.save_draft')}</Button>
     </Form>
     <ul>{drafts.filter(draft=>!draft.orderId).map(draft=><li key={draft.id}>
       <Space wrap>
-        <span>{customerName(draft)} · {trips.find(trip=>trip.id===draft.tripId)?.deliveryArea} · {draft.id.slice(0,8)}</span>
+        <span>{customerName(draft)} · {trips.find(trip=>trip.id===draft.tripId)?.deliveryArea}</span>
         {!draft.bookable?<Tag>{t('workflow.trip_unavailable')}</Tag>:
           <Button style={{minHeight:44}} disabled={busy} onClick={()=>void open(draft)}>
             {t('workflow.details')}

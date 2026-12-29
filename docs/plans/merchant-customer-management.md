@@ -1,0 +1,68 @@
+# 客户管理与离线客户档案
+
+云端 bobuy 从 sunshaoxuan/bobuy 的 origin/main（d3f55efcba42fe04597006592d283b87695360c3，与给定基线一致）创建 feat/merchant-customer-management。实施前未发现同任务记录或在跑的测试。只提交非草稿 PR 至 main，检查跟踪、合并、CD 和上线黑盒由本机 PM 负责。
+
+## 授权范围、修改点与最小验证
+
+|修改点|验证|
+|---|---|
+|V68 增量扩展 bb_merchant_customer_profile，数据库生成唯一编号，保留 UUID、订单及账号关联|隔离旧表迁移用例验证存量与旧版插入、唯一性、引用保留|
+|MerchantOrderDrafts 与商家档案接口增加可空电话、地址和社交列表、编辑，复用商家锁及作用域|MerchantWorkflowIntegrationTest 定向方法覆盖无订单建档、同名、重试、增改清空、编号稳定、无效输入、跨店隔离，订单不含联系方式|
+|保留本店订单账号范围、验证邮箱及商家确认后手动一对一关联，注册独立|同类关联方法验证未确认、未验证、越权、重复绑定、资料保留；前端验证可选范围|
+|原入口及标题改客户管理，四语区分档案和注册账号、空态与编号，复用工作台组件；代客开单标签和编号|定向 Vitest 覆盖校验、失败保留、建档、编辑、多条增改移除、清空和重载、两类客户与确认关联、开单选择及快速建档；后端复用快速建档重试方法|
+|改动区域响应式与可访问性，按指南写回实测模式|Playwright 合成数据，390×844、1280×800 关键状态截图与计算样式，四语 390/767 换行、键盘和溢出检查|
+
+不扩展账号、注册、订单流程、历史业务数据、个人地址簿、删除、导入或营销。不接触生产，不发送外部消息。复用云端缓存和项目门禁，失败或输入改变才记录原因并最小重跑。
+
+## 8. 标准验收条款（每个相关 issue 必须附上）
+```text
+功能与美观同时验收，须符合 docs/ui-ux-guidelines.md：
+- 功能按本 issue 需求逐条通过，不改变未授权行为。
+- 视觉与所在页面现有 UI 一致：复用已有 token 与组件，禁止原生未样式化控件，新控件与相邻控件齐高、同圆角档、间距统一。
+- 具备默认 / hover / focus-visible / 选中或激活态；触控目标 ≥ 44px；键盘可操作；有可见标签或 aria-label；对比度足够。
+- 四语文案（含较长的 en-US / ja-JP）在窄屏不溢出、不重叠。
+- PR 附 390px 与 1280px 的改动区域截图（含关键状态）。Playwright 可用则用现有脚本或一次性检查生成。
+- 主移动断点 767px 及 390px 下布局正常换行，无横向溢出。
+- 只运行与本次改动相关的最小测试；PR checks 通过。
+```
+
+## 验证记录
+
+- Maven 离线缓存，定向 5/5 通过（含 V66→V68、旧写入、联系方式不入订单、关联和隔离）。
+- 前端首次 `npm test -- src/pages/__tests__/MerchantCustomers.test.tsx`，档案生命周期通过。另两条涉及 Select，jsdom 的 nwsapi 无法解析 Ant Design 选项样式选择器（SyntaxError）。仅对选择器沿用 Orders.test 的替身，重跑失败的关联和开单两项，真实控件由 Chromium 验证。
+- Vitest 用 `-t 'keeps registered|shows the profile'` 两项通过，连同首次生命周期共 3/3。
+- 首次 Playwright 在 390px 开单选中后同时命中 aria-live 和可见文本，严格定位中断。390px 建档、编辑、关联原图显示非错误态的 Ant 默认红边。改为仅定位选中项，修正输入和选择器焦点色，补录这三个受影响状态与未完成组合。复用已通过的 390px 清空重载截图和测量。
+
+### 实际命令
+
+```sh
+cd backend && JAVA_HOME=/workspace/.bobuy-tools/temurin-17 /workspace/.bobuy-tools/apache-maven-3.6.3/bin/mvn -o -Dmaven.repo.local=/workspace/.bobuy-tools/m2 -Dtest=MerchantProfileMigrationTest,MerchantWorkflowIntegrationTest#profileLifecycleIsPrivateAndIdempotent+draftRetriesSerializeAndNeverCreatePublicOrdersOrAccounts+offlineDraftCanBecomeAFormalOrderWithoutAUserOrPublicAlias+linkingRequiresVerifiedAccountWithCurrentMerchantApproval test
+cd ../frontend
+npm test -- src/pages/__tests__/MerchantCustomers.test.tsx
+npm test -- src/pages/__tests__/MerchantCustomers.test.tsx -t 'keeps registered|shows the profile'
+npm run dev -- --host 127.0.0.1 --port 5187 --strictPort
+# 另一个云端终端，frontend 目录
+node scripts/merchant-customers-browser.mjs
+```
+
+修正后从标准输入执行同一脚本（`node --input-type=module`），运行时读回首轮 390px 的 cleared 记录并跳过该已通过步骤。仓库保留可单次生成完整证据的脚本。未预跑全量或 CI。已停止任务用 Vite，保留共享依赖、测试产物及下列正式证据。
+
+### 浏览器证据
+
+Chromium 156，真实工作台路由和组件，Playwright 拦截 API 使用合成数据。键盘 Enter 建档、Tab 聚焦、方向键和 Enter 选择账号，开单实际选中档案。四语 390/767 的编辑与关联页面及简中 1280 均无横向溢出。24 组状态测量无错误。原图已查看。[计算样式和实际加载的 Vite 模块 SHA-256](../reports/evidence/merchant-customer-management/measurements.json) · [生成脚本](../../frontend/scripts/merchant-customers-browser.mjs)
+
+沿用工作台卡片和 Ant Design 表单，卡片圆角 18px，档案控件圆角 8px、高度至少 44px，聚焦使用 2px 棕色外框。≤767px 每条资料独立成组，字段纵向排列。自动审批因共享文档超出任务范围拒绝追加指南章节，实测模式仅记录于本计划。
+
+|状态|390×844|1280×800|
+|---|---|---|
+|仅名称建档|[390](../reports/evidence/merchant-customer-management/create-390.png)|[1280](../reports/evidence/merchant-customer-management/create-1280.png)|
+|补录电话及两条地址、两条社交账号|[390](../reports/evidence/merchant-customer-management/edit-390.png)|[1280](../reports/evidence/merchant-customer-management/edit-1280.png)|
+|保存重载、档案与注册账号、手动选择|[390](../reports/evidence/merchant-customer-management/profiles-390.png)|[1280](../reports/evidence/merchant-customer-management/profiles-1280.png)|
+|清空选填项后重载|[390](../reports/evidence/merchant-customer-management/cleared-390.png)|[1280](../reports/evidence/merchant-customer-management/cleared-1280.png)|
+|开单选择区域|[390](../reports/evidence/merchant-customer-management/draft-390.png)|[1280](../reports/evidence/merchant-customer-management/draft-1280.png)|
+
+### 兼容性与交接
+
+V68 为原表增加自增 bigint、唯一索引和可空 contact_json。编号显示为 C 加至少六位十进制数字，允许跳号。原 UUID、关联、订单引用保持原值。旧写入省略新增列即可获得编号，回退旧应用保留新列。先迁移和升级后端再使用新前端。迁移为隔离 H2 PostgreSQL 模式执行 SQL，未在真实 PostgreSQL 上测 DDL 锁和耗时。新增 identity 可能重写表并占用排他锁。
+
+地址和社交账号各最多 20 条，电话最多 40 字符，允许数字、空格、括号、短横线及开头的 +。编辑按整份档案保存，未提供并发冲突合并。新联系方式仅在商家档案接口读写。开单继续用 UUID，注册账号不会自动关联。端到端截图使用合成响应，持久化和权限由后端测试验证。GitHub checks 与后续交付由本机 PM 跟踪，云端不合并、不发布。
