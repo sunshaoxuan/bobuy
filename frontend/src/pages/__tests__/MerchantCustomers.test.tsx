@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import MerchantCustomers from '../MerchantCustomers';
 import MerchantDraftPanel from '../../components/MerchantDraftPanel';
@@ -158,6 +158,69 @@ it('keeps registered customers separate and only offers verified, confirmed, unl
   click(/关联账号/);
   await screen.findByText(/已关联 · 账号编号 7/);
   expect(link).toHaveBeenCalledWith(profile.id, 7);
+});
+
+const sortableProfiles = (): MerchantProfile[] => [
+  { ...profile, id: 'ten', profileNumber: 'C10', alias: 'Sam 2', addresses: ['Block 10', 'Block 1'] },
+  { ...profile, id: 'three', profileNumber: 'C3', alias: 'Sam 10', addresses: [] },
+  { ...profile, id: 'two', profileNumber: 'C2', alias: 'Sam 2', addresses: ['Block 2', 'Block 11'] },
+  { ...profile, id: 'four', profileNumber: 'C4', alias: 'Sam 1', addresses: [' ', 'Block 3'] }
+];
+const displayedNumbers = () => screen.getAllByRole('rowheader').map(cell => within(cell).getByText(/^C[0-9]+$/).textContent);
+
+it('sorts profiles in both directions by numeric number, natural name and first address only', async () => {
+  const rows = sortableProfiles();
+  rows.forEach(row => Object.freeze(row.addresses));
+  Object.freeze(rows);
+  vi.mocked(merchantWorkflows.profiles).mockResolvedValue(rows);
+  vi.mocked(storefrontApi.customers).mockResolvedValue([
+    { customerId: 9, name: 'Zoe', emailVerified: true, merchantApproved: true },
+    { customerId: 7, name: 'Amy', emailVerified: true, merchantApproved: true }
+  ]);
+  page();
+  expect(await screen.findByRole('button', { name: /编号.*降序/, pressed: true })).toBeVisible();
+  expect(displayedNumbers()).toEqual(['C10', 'C4', 'C3', 'C2']);
+  click(/^编号/);
+  expect(displayedNumbers()).toEqual(['C2', 'C3', 'C4', 'C10']);
+  click(/^名称/);
+  expect(displayedNumbers()).toEqual(['C4', 'C2', 'C10', 'C3']);
+  click(/^名称/);
+  expect(displayedNumbers()).toEqual(['C3', 'C2', 'C10', 'C4']);
+  click(/^地址/);
+  expect(displayedNumbers()).toEqual(['C2', 'C10', 'C3', 'C4']);
+  click(/^地址/);
+  expect(displayedNumbers()).toEqual(['C10', 'C2', 'C3', 'C4']);
+  expect(screen.getAllByRole('listitem').map(item => within(item).getByRole('heading').textContent)).toEqual(['Zoe', 'Amy']);
+  click(/^编号/);
+  expect(displayedNumbers()).toEqual(['C2', 'C3', 'C4', 'C10']);
+});
+
+it('sorts profiles without losing expanded details, link target or selection on editor return', async () => {
+  const rows = sortableProfiles();
+  vi.mocked(merchantWorkflows.profiles).mockResolvedValue(rows);
+  vi.mocked(storefrontApi.customers).mockResolvedValue([
+    { customerId: 7, name: 'Sam', emailVerified: true, merchantApproved: true }
+  ]);
+  const link = vi.spyOn(merchantWorkflows, 'linkProfile').mockResolvedValue({ ...rows[0], accountId: 7 });
+  page();
+  await screen.findByText('C10');
+  click(/^名称/);
+  click(/展开详情.*C10/);
+  click(/关联账号.*C10/);
+  await choose(/选择已确认的账号/, 'Sam · 账号编号 7');
+  click(/^地址/);
+  const target = screen.getByText('C10').closest('tbody')!;
+  expect(within(target).getByText('Block 1')).toBeVisible();
+  fireEvent.click(within(target).getByRole('button', { name: /^关联账号$/ }));
+  expect(await screen.findByText(/已关联 · 账号编号 7/)).toBeVisible();
+  expect(link).toHaveBeenCalledWith('ten', 7);
+  click(/^地址/);
+  click(/编辑档案.*C10/);
+  expect(screen.getByLabelText(/地址 1/)).toHaveValue('Block 10');
+  expect(screen.getByLabelText(/地址 2/)).toHaveValue('Block 1');
+  click(/取\s*消/);
+  expect(screen.getByRole('button', { name: /地址.*降序/, pressed: true })).toBeVisible();
+  expect(displayedNumbers()).toEqual(['C10', 'C2', 'C3', 'C4']);
 });
 
 it('shows the profile number but submits UUIDs and preserves quick creation in the draft panel', async () => {

@@ -1,0 +1,921 @@
+{
+  "browser": "Chromium 156.0.8078.79",
+  "assets": {
+    "/src/merchant.css": "63554cfabfb5c378f3bd6c1ef22b504610ccbd1fe124f45f4c0e1eb2144661b2",
+    "/src/pages/MerchantCustomers.tsx": "354471b3737e5b101f91609dec6c605bcbdec47beed715ede43a0b9120314358",
+    "/src/pages/merchant-customers.css": "149638b59ee2178766b6e85c97f2c7f120069bf5831bf20bbefe1c31d9a7731a"
+  },
+  "checks": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "field": 1,
+      "dir": "up",
+      "locale": "zh-CN",
+      "buttons": [
+        {
+          "label": "编号",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 110.015625,
+            "right": 174.015625,
+            "top": 152,
+            "bottom": 196,
+            "width": 64,
+            "height": 44
+          },
+          "styles": {
+            "width": "64px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        },
+        {
+          "label": "名称 · 升序",
+          "pressed": "true",
+          "icon": "arrow-up",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 178.015625,
+            "right": 242.015625,
+            "top": 152,
+            "bottom": 196,
+            "width": 64,
+            "height": 44
+          },
+          "styles": {
+            "width": "64px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(45, 41, 38)",
+            "border-width": "1px",
+            "background-color": "rgb(45, 41, 38)",
+            "box-shadow": "none",
+            "outline": "rgb(255, 255, 255) none 3px"
+          }
+        },
+        {
+          "label": "地址",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 246.015625,
+            "right": 310.015625,
+            "top": 152,
+            "bottom": 196,
+            "width": 64,
+            "height": 44
+          },
+          "styles": {
+            "width": "64px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        }
+      ],
+      "heading": {
+        "left": 16,
+        "right": 100.015625,
+        "top": 161.25,
+        "bottom": 186.75,
+        "width": 84.015625,
+        "height": 25.5
+      },
+      "table": {
+        "left": 16,
+        "right": 374,
+        "top": 206,
+        "bottom": 808,
+        "width": 358,
+        "height": 602
+      },
+      "numbers": [
+        "C000124",
+        "C000123",
+        "C000126",
+        "C000127",
+        "C000125"
+      ],
+      "heights": [
+        94,
+        89,
+        94,
+        69,
+        114
+      ],
+      "rightEdges": [
+        374,
+        374,
+        374,
+        374
+      ],
+      "scrollWidth": 390,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "field": 2,
+      "dir": "up",
+      "locale": "zh-CN",
+      "buttons": [
+        {
+          "label": "编号",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 372.015625,
+            "right": 440.015625,
+            "top": 176,
+            "bottom": 220,
+            "width": 68,
+            "height": 44
+          },
+          "styles": {
+            "width": "68px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        },
+        {
+          "label": "名称",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 444.015625,
+            "right": 512.015625,
+            "top": 176,
+            "bottom": 220,
+            "width": 68,
+            "height": 44
+          },
+          "styles": {
+            "width": "68px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        },
+        {
+          "label": "地址 · 升序",
+          "pressed": "true",
+          "icon": "arrow-up",
+          "focus": true,
+          "overflow": false,
+          "rect": {
+            "left": 516.015625,
+            "right": 584.015625,
+            "top": 176,
+            "bottom": 220,
+            "width": 68,
+            "height": 44
+          },
+          "styles": {
+            "width": "68px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(45, 41, 38)",
+            "border-width": "1px",
+            "background-color": "rgb(45, 41, 38)",
+            "box-shadow": "none",
+            "outline": "rgb(121, 89, 8) solid 2px"
+          }
+        }
+      ],
+      "heading": {
+        "left": 272,
+        "right": 356.015625,
+        "top": 185.25,
+        "bottom": 210.75,
+        "width": 84.015625,
+        "height": 25.5
+      },
+      "table": {
+        "left": 272,
+        "right": 1240,
+        "top": 230,
+        "bottom": 588,
+        "width": 968,
+        "height": 358
+      },
+      "numbers": [
+        "C000126",
+        "C000123",
+        "C000124",
+        "C000125",
+        "C000127"
+      ],
+      "heights": [
+        64,
+        64,
+        64,
+        64,
+        64
+      ],
+      "rightEdges": [
+        1240,
+        1240,
+        1240,
+        1240
+      ],
+      "scrollWidth": 1280,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "field": 2,
+      "dir": "down",
+      "locale": "zh-CN",
+      "buttons": [
+        {
+          "label": "编号",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 372.015625,
+            "right": 440.015625,
+            "top": 176,
+            "bottom": 220,
+            "width": 68,
+            "height": 44
+          },
+          "styles": {
+            "width": "68px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        },
+        {
+          "label": "名称",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 444.015625,
+            "right": 512.015625,
+            "top": 176,
+            "bottom": 220,
+            "width": 68,
+            "height": 44
+          },
+          "styles": {
+            "width": "68px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        },
+        {
+          "label": "地址 · 降序",
+          "pressed": "true",
+          "icon": "arrow-down",
+          "focus": true,
+          "overflow": false,
+          "rect": {
+            "left": 516.015625,
+            "right": 584.015625,
+            "top": 176,
+            "bottom": 220,
+            "width": 68,
+            "height": 44
+          },
+          "styles": {
+            "width": "68px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(45, 41, 38)",
+            "border-width": "1px",
+            "background-color": "rgb(45, 41, 38)",
+            "box-shadow": "none",
+            "outline": "rgb(121, 89, 8) solid 2px"
+          }
+        }
+      ],
+      "heading": {
+        "left": 272,
+        "right": 356.015625,
+        "top": 185.25,
+        "bottom": 210.75,
+        "width": 84.015625,
+        "height": 25.5
+      },
+      "table": {
+        "left": 272,
+        "right": 1240,
+        "top": 230,
+        "bottom": 588,
+        "width": 968,
+        "height": 358
+      },
+      "numbers": [
+        "C000125",
+        "C000124",
+        "C000123",
+        "C000126",
+        "C000127"
+      ],
+      "heights": [
+        64,
+        64,
+        64,
+        64,
+        64
+      ],
+      "rightEdges": [
+        1240,
+        1240,
+        1240,
+        1240
+      ],
+      "scrollWidth": 1280,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 2048,
+        "height": 1024
+      },
+      "field": 0,
+      "dir": "down",
+      "locale": "zh-CN",
+      "buttons": [
+        {
+          "label": "编号 · 降序",
+          "pressed": "true",
+          "icon": "arrow-down",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 372.015625,
+            "right": 440.015625,
+            "top": 176,
+            "bottom": 220,
+            "width": 68,
+            "height": 44
+          },
+          "styles": {
+            "width": "68px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(45, 41, 38)",
+            "border-width": "1px",
+            "background-color": "rgb(45, 41, 38)",
+            "box-shadow": "none",
+            "outline": "rgb(255, 255, 255) none 3px"
+          }
+        },
+        {
+          "label": "名称",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 444.015625,
+            "right": 512.015625,
+            "top": 176,
+            "bottom": 220,
+            "width": 68,
+            "height": 44
+          },
+          "styles": {
+            "width": "68px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        },
+        {
+          "label": "地址",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 516.015625,
+            "right": 584.015625,
+            "top": 176,
+            "bottom": 220,
+            "width": 68,
+            "height": 44
+          },
+          "styles": {
+            "width": "68px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        }
+      ],
+      "heading": {
+        "left": 272,
+        "right": 356.015625,
+        "top": 185.25,
+        "bottom": 210.75,
+        "width": 84.015625,
+        "height": 25.5
+      },
+      "table": {
+        "left": 272,
+        "right": 2008,
+        "top": 230,
+        "bottom": 588,
+        "width": 1736,
+        "height": 358
+      },
+      "numbers": [
+        "C000127",
+        "C000126",
+        "C000125",
+        "C000124",
+        "C000123"
+      ],
+      "heights": [
+        64,
+        64,
+        64,
+        64,
+        64
+      ],
+      "rightEdges": [
+        2008,
+        2008,
+        2008,
+        2008
+      ],
+      "scrollWidth": 2048,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "field": 1,
+      "dir": "up",
+      "locale": "en-US",
+      "buttons": [
+        {
+          "label": "Number",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 16,
+            "right": 101.796875,
+            "top": 185.5,
+            "bottom": 229.5,
+            "width": 85.796875,
+            "height": 44
+          },
+          "styles": {
+            "width": "85.7969px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        },
+        {
+          "label": "Name · Ascending",
+          "pressed": "true",
+          "icon": "arrow-up",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 105.796875,
+            "right": 179.15625,
+            "top": 185.5,
+            "bottom": 229.5,
+            "width": 73.359375,
+            "height": 44
+          },
+          "styles": {
+            "width": "73.3594px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(45, 41, 38)",
+            "border-width": "1px",
+            "background-color": "rgb(45, 41, 38)",
+            "box-shadow": "none",
+            "outline": "rgb(255, 255, 255) none 3px"
+          }
+        },
+        {
+          "label": "Address",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 183.15625,
+            "right": 270.515625,
+            "top": 185.5,
+            "bottom": 229.5,
+            "width": 87.359375,
+            "height": 44
+          },
+          "styles": {
+            "width": "87.3594px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        }
+      ],
+      "heading": {
+        "left": 16,
+        "right": 174.53125,
+        "top": 152,
+        "bottom": 177.5,
+        "width": 158.53125,
+        "height": 25.5
+      },
+      "table": {
+        "left": 16,
+        "right": 374,
+        "top": 239.5,
+        "bottom": 841.5,
+        "width": 358,
+        "height": 602
+      },
+      "numbers": [
+        "C000127",
+        "C000125",
+        "C000123",
+        "C000126",
+        "C000124"
+      ],
+      "heights": [
+        69,
+        114,
+        89,
+        94,
+        94
+      ],
+      "rightEdges": [
+        374,
+        374,
+        374,
+        374
+      ],
+      "scrollWidth": 390,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "field": 1,
+      "dir": "up",
+      "locale": "ja-JP",
+      "buttons": [
+        {
+          "label": "番号",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 127.015625,
+            "right": 191.015625,
+            "top": 152,
+            "bottom": 196,
+            "width": 64,
+            "height": 44
+          },
+          "styles": {
+            "width": "64px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        },
+        {
+          "label": "名前 · 昇順",
+          "pressed": "true",
+          "icon": "arrow-up",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 195.015625,
+            "right": 259.015625,
+            "top": 152,
+            "bottom": 196,
+            "width": 64,
+            "height": 44
+          },
+          "styles": {
+            "width": "64px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(45, 41, 38)",
+            "border-width": "1px",
+            "background-color": "rgb(45, 41, 38)",
+            "box-shadow": "none",
+            "outline": "rgb(255, 255, 255) none 3px"
+          }
+        },
+        {
+          "label": "住所",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 263.015625,
+            "right": 327.015625,
+            "top": 152,
+            "bottom": 196,
+            "width": 64,
+            "height": 44
+          },
+          "styles": {
+            "width": "64px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        }
+      ],
+      "heading": {
+        "left": 16,
+        "right": 117.015625,
+        "top": 161.25,
+        "bottom": 186.75,
+        "width": 101.015625,
+        "height": 25.5
+      },
+      "table": {
+        "left": 16,
+        "right": 374,
+        "top": 206,
+        "bottom": 808,
+        "width": 358,
+        "height": 602
+      },
+      "numbers": [
+        "C000127",
+        "C000125",
+        "C000124",
+        "C000123",
+        "C000126"
+      ],
+      "heights": [
+        69,
+        114,
+        94,
+        89,
+        94
+      ],
+      "rightEdges": [
+        374,
+        374,
+        374,
+        374
+      ],
+      "scrollWidth": 390,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "field": 1,
+      "dir": "up",
+      "locale": "zh-TW",
+      "buttons": [
+        {
+          "label": "編號",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 110.015625,
+            "right": 174.015625,
+            "top": 152,
+            "bottom": 196,
+            "width": 64,
+            "height": 44
+          },
+          "styles": {
+            "width": "64px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        },
+        {
+          "label": "名稱 · 升冪",
+          "pressed": "true",
+          "icon": "arrow-up",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 178.015625,
+            "right": 242.015625,
+            "top": 152,
+            "bottom": 196,
+            "width": 64,
+            "height": 44
+          },
+          "styles": {
+            "width": "64px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(45, 41, 38)",
+            "border-width": "1px",
+            "background-color": "rgb(45, 41, 38)",
+            "box-shadow": "none",
+            "outline": "rgb(255, 255, 255) none 3px"
+          }
+        },
+        {
+          "label": "地址",
+          "pressed": "false",
+          "icon": "swap",
+          "focus": false,
+          "overflow": false,
+          "rect": {
+            "left": 246.015625,
+            "right": 310.015625,
+            "top": 152,
+            "bottom": 196,
+            "width": 64,
+            "height": 44
+          },
+          "styles": {
+            "width": "64px",
+            "height": "44px",
+            "min-width": "44px",
+            "min-height": "44px",
+            "border-radius": "8px",
+            "border-color": "rgb(232, 232, 225)",
+            "border-width": "1px",
+            "background-color": "rgb(255, 255, 255)",
+            "box-shadow": "none",
+            "outline": "rgb(80, 80, 76) none 3px"
+          }
+        }
+      ],
+      "heading": {
+        "left": 16,
+        "right": 100.015625,
+        "top": 161.25,
+        "bottom": 186.75,
+        "width": 84.015625,
+        "height": 25.5
+      },
+      "table": {
+        "left": 16,
+        "right": 374,
+        "top": 206,
+        "bottom": 808,
+        "width": 358,
+        "height": 602
+      },
+      "numbers": [
+        "C000123",
+        "C000126",
+        "C000124",
+        "C000127",
+        "C000125"
+      ],
+      "heights": [
+        89,
+        94,
+        94,
+        69,
+        114
+      ],
+      "rightEdges": [
+        374,
+        374,
+        374,
+        374
+      ],
+      "scrollWidth": 390,
+      "failures": []
+    }
+  ],
+  "errors": []
+}

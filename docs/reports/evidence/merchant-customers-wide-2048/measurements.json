@@ -1,0 +1,269 @@
+{
+  "viewport": {
+    "width": 2048,
+    "height": 1024
+  },
+  "browser": "Chromium 156.0.8078.79",
+  "assets": {
+    "/src/merchant.css": "63554cfabfb5c378f3bd6c1ef22b504610ccbd1fe124f45f4c0e1eb2144661b2",
+    "/src/pages/MerchantCustomers.tsx": "b8a8d47b24419f094d37491ee53bac77082c5f7e9d26759f938423c477852273",
+    "/src/pages/merchant-customers.css": "875afcf77e02b846ad7346f7f7ab85761f63e90c55e1bd3d82ad0c40b6f8f847"
+  },
+  "emptyPhones": 6,
+  "errors": [],
+  "layout": {
+    "bounds": {
+      "sidebar": {
+        "left": 0,
+        "right": 232,
+        "width": 232,
+        "height": 1024
+      },
+      "tools": {
+        "left": 1712.984375,
+        "right": 2008,
+        "width": 295.015625,
+        "height": 44
+      },
+      "content": {
+        "left": 232,
+        "right": 2048,
+        "width": 1816,
+        "height": 937.390625
+      },
+      "list": {
+        "left": 272,
+        "right": 2008,
+        "width": 1736,
+        "height": 865.390625
+      },
+      "create": {
+        "left": 1898,
+        "right": 2008,
+        "width": 110,
+        "height": 44
+      },
+      "table": {
+        "left": 272,
+        "right": 2008,
+        "width": 1736,
+        "height": 486
+      },
+      "registered": {
+        "left": 272,
+        "right": 2008,
+        "width": 1736,
+        "height": 194
+      },
+      "avatar": {
+        "left": 289,
+        "right": 329,
+        "width": 40,
+        "height": 40
+      },
+      "icon": {
+        "left": 1919,
+        "right": 1951,
+        "width": 32,
+        "height": 32
+      },
+      "row": {
+        "left": 273,
+        "right": 2007,
+        "width": 1734,
+        "height": 64
+      }
+    },
+    "gutters": [
+      40,
+      40
+    ],
+    "columns": [
+      {
+        "label": "客户",
+        "left": 273,
+        "right": 706.5,
+        "width": 433.5,
+        "height": 36
+      },
+      {
+        "label": "地址",
+        "left": 706.5,
+        "right": 1609,
+        "width": 902.5,
+        "height": 36
+      },
+      {
+        "label": "联系方式",
+        "left": 1609,
+        "right": 1859,
+        "width": 250,
+        "height": 36
+      },
+      {
+        "label": "操作",
+        "left": 1859,
+        "right": 2007,
+        "width": 148,
+        "height": 36
+      }
+    ],
+    "rowHeights": [
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64
+    ],
+    "styles": {
+      "sidebar": {
+        "width": "232px",
+        "height": "1024px",
+        "min-width": "auto",
+        "min-height": "auto",
+        "max-width": "none",
+        "border-radius": "0px",
+        "border-color": "rgb(41, 41, 37) rgb(232, 232, 225) rgb(41, 41, 37) rgb(41, 41, 37)",
+        "border-width": "0px 1px 0px 0px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "tools": {
+        "width": "295.016px",
+        "height": "44px",
+        "min-width": "auto",
+        "min-height": "auto",
+        "max-width": "none",
+        "border-radius": "0px",
+        "border-color": "rgb(41, 41, 37)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      },
+      "content": {
+        "width": "1816px",
+        "height": "937.391px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "max-width": "none",
+        "border-radius": "0px",
+        "border-color": "rgb(41, 41, 37)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      },
+      "list": {
+        "width": "1736px",
+        "height": "865.391px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "max-width": "none",
+        "border-radius": "0px",
+        "border-color": "rgb(45, 41, 38)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      },
+      "create": {
+        "width": "110px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "max-width": "100%",
+        "border-radius": "8px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "table": {
+        "width": "1736px",
+        "height": "486px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "max-width": "none",
+        "border-radius": "18px",
+        "border-color": "rgb(232, 232, 225)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "registered": {
+        "width": "1736px",
+        "height": "194px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "max-width": "none",
+        "border-radius": "18px",
+        "border-color": "rgb(232, 232, 225)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "avatar": {
+        "width": "40px",
+        "height": "40px",
+        "min-width": "auto",
+        "min-height": "auto",
+        "max-width": "none",
+        "border-radius": "50%",
+        "border-color": "rgb(66, 91, 84)",
+        "border-width": "0px",
+        "background-color": "rgb(230, 239, 235)",
+        "box-shadow": "none"
+      },
+      "icon": {
+        "width": "32px",
+        "height": "32px",
+        "min-width": "32px",
+        "min-height": "32px",
+        "max-width": "100%",
+        "border-radius": "50%",
+        "border-color": "rgb(80, 80, 76)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      },
+      "row": {
+        "width": "1734px",
+        "height": "64px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "max-width": "none",
+        "border-radius": "0px",
+        "border-color": "rgb(232, 232, 225)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "scrollWidth": 2048,
+    "overflow": []
+  },
+  "editor": {
+    "heading": "编辑档案\n档案编号 C000126",
+    "width": 1040,
+    "contentMax": "1640px",
+    "alias": "小林",
+    "address": "大阪府大阪市北区中之島二丁目 8 番 12 号 なかのしまレジデンス南棟 702 号室 西側エントランス",
+    "scrollWidth": 2048
+  },
+  "cancel": {
+    "table": {
+      "left": 272,
+      "right": 2008,
+      "width": 1736,
+      "height": 486
+    },
+    "registered": {
+      "left": 272,
+      "right": 2008,
+      "width": 1736,
+      "height": 194
+    },
+    "scrollWidth": 2048
+  },
+  "status": "PASS"
+}
