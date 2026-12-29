@@ -215,3 +215,14 @@
 @media (max-width: 359px) {
   .customer-avatar { display: none; }
 }
+
+/* 232px sidebar + 2 × 40px gutters + 1040px list. Editors have no profiles heading. */
+@media (min-width: 1353px) {
+  .merchant-content:has(.merchant-customers > #customer-profiles),
+  .merchant-customers:has(> #customer-profiles) {
+    max-width: none;
+  }
+
+  /* Keep contact near its previous maximum so names and addresses get the extra space. */
+  .merchant-customers .customer-table thead th:nth-child(3) { width: 250px; }
+}

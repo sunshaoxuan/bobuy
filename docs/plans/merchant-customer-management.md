@@ -120,3 +120,11 @@ node scripts/merchant-customers-browser.mjs --list-only
 - Vitest 4 通过、开单 1 跳过。Chromium 156 在本地真实路由拦截 API，首轮提交命中 C000126 对应的 UUID 和所选 701，编辑也进入 C000126，已检查取消、键盘提示、触摸及单条长地址读全。桌面按上节限定通过 `python3 - <<'PY' | node --input-type=module - --list-only` 从标准输入执行脚本，仅保留三档桌面列表、展开和选中账号后的测量，合入 24 条有效移动记录，不重跑已通过的提交。合计 33 组状态无溢出或热区重叠。
 - 1280、1024、768 均为 232px 侧栏、40px 头像、64px 行高，含表头四条共 294px。桌面图标正圆 32px，手机 44px。已查看[1280 默认](../reports/evidence/merchant-customers-compact/list-1280.png)和[展开](../reports/evidence/merchant-customers-compact/expanded-1280.png)、[1024 默认](../reports/evidence/merchant-customers-compact/list-1024.png)和[展开](../reports/evidence/merchant-customers-compact/expanded-1024.png)、[768 默认](../reports/evidence/merchant-customers-compact/list-768.png)、[390 默认](../reports/evidence/merchant-customers-compact/list-390.png)和[展开](../reports/evidence/merchant-customers-compact/expanded-390.png)。手机按 390×844 视口截全页。
 - [计算结果](../reports/evidence/merchant-customers-compact/measurements.json)中 mobileAssets 和 assets 分别来自首轮和桌面补测时加载的 Vite 模块。实拍后仅给展开规则加档案行作用域，保持该行样式，并将新增表格测量限定于 --list-only，复用上述 PASS。已停本批 Vite。未测试真实持久化或生产，未运行开单、后端及全量检查。由本机 PM 跟踪 PR checks、合并、发布及生产验收。
+
+### #262 后续 · 2048px 客户列表宽屏对齐
+
+- 本批授权基于远端 main `327641c757a18c01b3fa43568bb80e68b702870d`，单独分支与非草稿 PR。沿用本计划已附的第 8 节标准验收条款。仅修改 /admin/customers 列表的宽屏局部 CSS、此记录与新证据。不改全局、公共规范、其他页面、表单、组件行为或接口，不操作生产。
+- 反馈为 2048px Safari 右侧留白 648px。仅当 232px 侧栏与两侧 40px 内边距之外可用宽度超过 1040px，且存在列表标题时，解除档案区与所在 merchant-content 的上限（基础 1600px，后续样式为 1640px）。保持工具栏对齐、客户名与地址优先分配可用宽度、操作列紧凑，表单继续沿用原宽度。
+- 最小验收：复用现有 Vite 与 Playwright 依赖，仅在 2048×1024 合成长日文地址、多数无电话及同名档案，实拍并测量侧栏、左右边距、工具栏与新建/档案/已注册区边缘、列宽、行高、横向溢出及正确编辑后取消。旧 390/1280 和列表单测沿用 #262 PASS，不运行 CI 套件。由本机 PM 跟踪检查与发布。
+
+在 frontend 执行 `npm run dev -- --host 127.0.0.1 --port 5187 --strictPort` 与 `node --input-type=module`（标准输入一次性 Playwright，API 全部本地拦截）。Chromium 156 [实拍原图](../reports/evidence/merchant-customers-wide-2048/list-2048.png)已查看，[计算结果和实际加载模块 SHA-256](../reports/evidence/merchant-customers-wide-2048/measurements.json)通过。7 条合成档案中 6 条无电话。侧栏 232px，列表和注册区 x272–2008，两侧各 40px，新建与工具栏同一右缘。列宽按客户、地址、联系方式、操作依次为 433.5、902.5、250、148px。各行 64px，无横向溢出。同名小林 C000126 的大阪地址正确，编辑宽 1040px，取消恢复 1736px 列表。未运行 Safari 实机或生产验证，已停止本批 Vite。
