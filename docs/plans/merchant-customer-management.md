@@ -66,3 +66,10 @@ Chromium 156，真实工作台路由和组件，Playwright 拦截 API 使用合�
 V68 为原表增加自增 bigint、唯一索引和可空 contact_json。编号显示为 C 加至少六位十进制数字，允许跳号。原 UUID、关联、订单引用保持原值。旧写入省略新增列即可获得编号，回退旧应用保留新列。先迁移和升级后端再使用新前端。迁移为隔离 H2 PostgreSQL 模式执行 SQL，未在真实 PostgreSQL 上测 DDL 锁和耗时。新增 identity 可能重写表并占用排他锁。
 
 地址和社交账号各最多 20 条，电话最多 40 字符，允许数字、空格、括号、短横线及开头的 +。编辑按整份档案保存，未提供并发冲突合并。新联系方式仅在商家档案接口读写。开单继续用 UUID，注册账号不会自动关联。端到端截图使用合成响应，持久化和权限由后端测试验证。GitHub checks 与后续交付由本机 PM 跟踪，云端不合并、不发布。
+
+### PR #261 · PM 回归修复
+
+- 失效证据：候选 `3f52d207` 的 MerchantDraftPanel 未提交草稿行移除了基线中的 `draft.id.slice(0,8)`。同一档案 C000025 同一行程 East 的两份草稿都显示为「Sam · 档案编号 C000025 · East」。原用例返回空草稿列表，未覆盖此差异。
+- 最小修改：仅恢复该行的草稿短号，保留档案编号，禁止用档案 UUID 作展示。现有开单用例补入两份同档案、同行程草稿并分别断言短号。
+- 最小重跑：在 frontend 执行 `npm test -- src/pages/__tests__/MerchantCustomers.test.tsx -t 'shows the profile number but submits UUIDs and preserves quick creation in the draft panel'`。复用其余 PASS 和截图，不改共享指南，不运行 CI 套件。
+- 结果：Vitest 1 通过、2 跳过。两行分别显示 119a502a 和 87cab163，均保留 C000025，未显示档案 UUID 前缀。原有选择、提交 UUID 和快速建档断言通过。

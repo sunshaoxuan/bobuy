@@ -128,12 +128,17 @@ it('keeps registered customers separate and only offers verified, confirmed, unl
 
 it('shows the profile number but submits UUIDs and preserves quick creation in the draft panel', async () => {
   vi.mocked(merchantWorkflows.profiles).mockResolvedValue([profile]);
-  vi.spyOn(merchantWorkflows, 'drafts').mockResolvedValue([]);
+  vi.spyOn(merchantWorkflows, 'drafts').mockResolvedValue([
+    { id: '119a502a-7029-408c-8d7f-af68468f54a0', tripId: 1, profileId: profile.id, bookable: true },
+    { id: '87cab163-9016-4bee-95fc-99b37ed28c37', tripId: 1, profileId: profile.id, bookable: true }
+  ]);
   const create = vi.spyOn(merchantWorkflows, 'createDraft').mockResolvedValue({ id: 'draft', tripId: 1, bookable: true });
   const trip = { id: 1, status: 'PUBLISHED', deliveryArea: 'East', deliveryDate: '2099-01-01' } as Trip;
   render(<I18nProvider><MerchantDraftPanel trips={[trip]} onSubmitted={vi.fn()} /></I18nProvider>);
   await choose(/选择行程/, 'East · 2099-01-01');
   await choose(/^客户$/, 'Sam · 档案编号 C000025');
+  expect(screen.getByText('Sam · 档案编号 C000025 · East · 119a502a')).toBeVisible();
+  expect(screen.getByText('Sam · 档案编号 C000025 · East · 87cab163')).toBeVisible();
   expect(screen.queryByText(/8b16cbfd/)).toBeNull();
   click(/保存草稿/);
   await waitFor(() => expect(create).toHaveBeenCalledWith({ id: expect.any(String), tripId: 1, profileId: profile.id }));
