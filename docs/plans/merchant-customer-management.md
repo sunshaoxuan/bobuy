@@ -79,3 +79,44 @@ V68 为原表增加自增 bigint、唯一索引和可空 contact_json。编号�
 - 失效证据：PM 反馈候选 `ca38cc9d` 的 [PR checks 52546605214](https://github.com/sunshaoxuan/bobuy/actions/runs/52546605214) 仅前端 Vitest 失败。Orders.test.tsx 仍按 `Internal alias` 查找文本框，MerchantDraftPanel 使用的 `customers.name` 英文为 `Customer name`。
 - 只同步该用例的文本框标签，保留草稿参数与未创建正式订单的断言。复用其余 PASS，仅在 frontend 执行 `npm test -- src/pages/__tests__/Orders.test.tsx -t 'saves a draft from the trip and internal alias without invoking formal order creation'`。
 - 结果：Vitest 指定用例通过，另 4 项跳过。产品代码和共享指南未改动。
+
+## 客户列表密度改版 · main 9087bc2038102ae67363f03d163e9d919a5bae45
+
+本机 PM 授权云端单人修改前端 /admin/customers 列表、直接相关局部样式、四语、用例与新路径证据，提交推送并创建面向 main 的非草稿 PR。保留表单业务、接口与数据，不涉及后端、开单、公共样式与规范、其他页面、生产或新增业务入口。检查跟踪、合并、发布和生产验收由本机 PM 接手。
+
+|修改点|最小验证|
+|---|---|
+|标题与新建同排，提示移入新建态，实际数量，档案语义表格、手机小卡、注册分区|MerchantCustomers 列表用例核对空态、错误、数量、身份和状态。合成同名异号、无电话日文地址、长地址、多地址和多社交资料，用原 Playwright 脚本 --list-only 拍摄 1280×800、1024×800、390×844 默认及展开态，查看原图，核对 §7.1/§9 尺寸和四行密度。|
+|精简、展开收起、四语提示与上下文操作|同文件定向验证多值读全、保存回显、取消、确认及手选账号关联。浏览器检查键盘和触控、编辑及关联对象、四语 390/767、带 232px 侧栏的 768px 窄桌面及溢出遮挡。|
+|证据和交接|新目录 docs/reports/evidence/merchant-customers-compact，保留旧证据，复用无关 PASS。排除开单用例，不预跑全套 CI。|
+
+## 8. 标准验收条款（每个相关 issue 必须附上）
+```text
+功能与美观同时验收，须符合 docs/ui-ux-guidelines.md：
+- 功能按本 issue 需求逐条通过，不改变未授权行为。
+- 视觉与所在页面现有 UI 一致：复用已有 token 与组件，禁止原生未样式化控件，新控件与相邻控件齐高、同圆角档、间距统一。
+- 具备默认 / hover / focus-visible / 选中或激活态；触控目标 ≥ 44px；键盘可操作；有可见标签或 aria-label；对比度足够。
+- 四语文案（含较长的 en-US / ja-JP）在窄屏不溢出、不重叠。
+- PR 附 390px 与 1280px 的改动区域截图（含关键状态）。Playwright 可用则用现有脚本或一次性检查生成。
+- 主移动断点 767px 及 390px 下布局正常换行，无横向溢出。
+- 只运行与本次改动相关的最小测试；PR checks 通过。
+```
+
+### 列表实拍修正范围
+
+- 首轮四语 390/767 共 24 组状态通过。1280 与 1024 默认表高 294px，但 1024 首列使用 max() 在固定表格未按预期分配，短地址尾号换行、关联号省略。768 的编号折行使行高达 75px。仅调整 768–1099 桌面分列，给窄桌面编号保留宽度。
+- 桌面图标的透明热区延伸 2–4px 导致旧检查按按钮和工具组 scrollWidth 报空字符串，数量与图标及所在操作组一致。改为测量热区相对单元格边界和相邻按钮的实际位置。仅补测 1280/1024/768 的三个失败状态，复用移动端记录、1280 原图、已通过的编辑和关联提交断言、Vitest 结果。
+
+### 本批结果与交接
+
+```sh
+cd frontend
+npm test -- src/pages/__tests__/MerchantCustomers.test.tsx -t 'validates, retains|shows compact profiles|shows a profile load error|keeps registered'
+npm run dev -- --host 127.0.0.1 --port 5187 --strictPort
+# 另一个 frontend 终端
+node scripts/merchant-customers-browser.mjs --list-only
+```
+
+- Vitest 4 通过、开单 1 跳过。Chromium 156 在本地真实路由拦截 API，首轮提交命中 C000126 对应的 UUID 和所选 701，编辑也进入 C000126，已检查取消、键盘提示、触摸及单条长地址读全。桌面按上节限定通过 `python3 - <<'PY' | node --input-type=module - --list-only` 从标准输入执行脚本，仅保留三档桌面列表、展开和选中账号后的测量，合入 24 条有效移动记录，不重跑已通过的提交。合计 33 组状态无溢出或热区重叠。
+- 1280、1024、768 均为 232px 侧栏、40px 头像、64px 行高，含表头四条共 294px。桌面图标正圆 32px，手机 44px。已查看[1280 默认](../reports/evidence/merchant-customers-compact/list-1280.png)和[展开](../reports/evidence/merchant-customers-compact/expanded-1280.png)、[1024 默认](../reports/evidence/merchant-customers-compact/list-1024.png)和[展开](../reports/evidence/merchant-customers-compact/expanded-1024.png)、[768 默认](../reports/evidence/merchant-customers-compact/list-768.png)、[390 默认](../reports/evidence/merchant-customers-compact/list-390.png)和[展开](../reports/evidence/merchant-customers-compact/expanded-390.png)。手机按 390×844 视口截全页。
+- [计算结果](../reports/evidence/merchant-customers-compact/measurements.json)中 mobileAssets 和 assets 分别来自首轮和桌面补测时加载的 Vite 模块。实拍后仅给展开规则加档案行作用域，保持该行样式，并将新增表格测量限定于 --list-only，复用上述 PASS。已停本批 Vite。未测试真实持久化或生产，未运行开单、后端及全量检查。由本机 PM 跟踪 PR checks、合并、发布及生产验收。

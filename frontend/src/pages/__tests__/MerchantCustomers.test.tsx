@@ -60,7 +60,7 @@ it('validates, retains failed input and reuses the creation ID, then edits and c
   expect(await screen.findByText(/操作未完成/)).toBeVisible();
   expect(screen.getByLabelText(/客户名称/)).toHaveValue(' Sam ');
   click(/保存档案/);
-  await screen.findByText('档案编号 C000025');
+  await screen.findByText('C000025');
   expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
   expect(create).toHaveBeenCalledWith(expect.any(String), { alias: 'Sam', phone: null, addresses: [], socials: [] });
   click(/编辑档案/);
@@ -82,7 +82,10 @@ it('validates, retains failed input and reuses the creation ID, then edits and c
   await screen.findByText('Mia');
   first.unmount();
   const second = page();
-  expect(await screen.findByText('WeChat · Sam Lee')).toBeVisible();
+  await screen.findByText('C000025');
+  expect(screen.queryByText('South')).toBeNull();
+  click(/展开详情.*Mia.*C000025/);
+  expect(screen.getByText('WeChat · Sam Lee')).toBeVisible();
   expect(screen.getByText('South')).toBeVisible();
   click(/编辑档案/);
   expect(screen.getByLabelText(/地址 1/)).toHaveValue('North');
@@ -99,9 +102,40 @@ it('validates, retains failed input and reuses the creation ID, then edits and c
   expect(update).toHaveBeenLastCalledWith(profile.id, { alias: 'Mia', phone: null, addresses: [], socials: [] });
   second.unmount();
   page();
-  await screen.findByText('档案编号 C000025');
+  await screen.findByText('C000025');
   expect(screen.queryByText(/West|South|green|Sam Lee|81 000/)).toBeNull();
 }, 15000);
+
+it('shows compact profiles and targets the selected number when names coincide', async () => {
+  vi.mocked(merchantWorkflows.profiles).mockResolvedValue([profile, {
+    ...profile, id: 'second', profileNumber: 'C000032', addresses: ['東京都江東区', '大阪市']
+  }]);
+  page();
+  expect(await screen.findByRole('table', { name: /客户档案.*2/ })).toBeVisible();
+  expect(screen.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['客户', '地址', '联系方式', '操作']);
+  expect(screen.queryByText(/只填名称/)).toBeNull();
+  const toggle = screen.getByRole('button', { name: /展开详情.*Sam.*C000032/ });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
+  expect(screen.getByText('大阪市')).toBeVisible();
+  click(/收起详情.*C000032/);
+  expect(screen.queryByText('大阪市')).toBeNull();
+  click(/编辑档案.*Sam.*C000032/);
+  expect(screen.getByLabelText(/地址 2/)).toHaveValue('大阪市');
+  click(/取\s*消/);
+  expect(screen.getByText('C000025')).toBeVisible();
+  click(/新建档案/);
+  expect(screen.getByText(/只填名称/)).toBeVisible();
+});
+
+it('shows a profile load error without masking the registered section', async () => {
+  vi.mocked(merchantWorkflows.profiles).mockRejectedValue(new Error('offline'));
+  page();
+  expect(await screen.findByText(/加载失败/)).toBeVisible();
+  expect(screen.getByRole('button', { name: /新建档案/ })).toBeDisabled();
+  expect(screen.queryByText('暂无客户档案')).toBeNull();
+  expect(screen.getByText('暂无在本店下过单的注册客户')).toBeVisible();
+});
 
 it('keeps registered customers separate and only offers verified, confirmed, unlinked accounts', async () => {
   vi.mocked(merchantWorkflows.profiles).mockResolvedValue([profile, { ...profile, id: 'other', profileNumber: 'C000030', accountId: 9 }]);

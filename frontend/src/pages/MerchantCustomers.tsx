@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Form, Input, Select, Spin, Tag } from 'antd';
-import { CheckOutlined, EditOutlined, EnvironmentOutlined, LinkOutlined, MessageOutlined, PhoneOutlined, PlusOutlined } from '@ant-design/icons';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Alert, Button, Form, Input, Select, Spin, Tag, Tooltip } from 'antd';
+import { CheckOutlined, DownOutlined, EditOutlined, UpOutlined, EnvironmentOutlined, LinkOutlined, MessageOutlined, PhoneOutlined, PlusOutlined } from '@ant-design/icons';
 import { storefrontApi, merchantWorkflows, type MerchantCustomer, type MerchantProfile, type MerchantProfileFields } from '../api';
 import { useI18n } from '../i18n';
 import './merchant-customers.css';
@@ -44,6 +44,7 @@ function ProfileEditor({ profile, onSaved, onCancel }: {
       <h2>{t(profile ? 'customers.edit' : 'customers.new')}</h2>
       {profile && <span>{t('customers.profile_number', { id: profile.profileNumber })}</span>}
     </div>
+    {!profile && <p>{t('customers.hint')}</p>}
     <div className="customer-fields">
       <Form.Item name="alias" label={t('customers.name')} rules={[{ ...required, message: t('customers.name_required') }]}>
         <Input autoFocus maxLength={120} />
@@ -83,6 +84,90 @@ function ProfileEditor({ profile, onSaved, onCancel }: {
   </Form>;
 }
 
+function RowAction({ label, context, icon, disabled, onClick, expanded }: {
+  label: string; context: string; icon: ReactNode; disabled?: boolean; onClick: () => void; expanded?: boolean;
+}) {
+  return <Tooltip title={label} trigger={['hover', 'focus']}>
+    <Button type="text" className="customer-icon" icon={icon} aria-label={label + ' · ' + context}
+      aria-expanded={expanded} disabled={disabled} onClick={onClick} />
+  </Tooltip>;
+}
+
+function ProfileRow({ profile, children, actions }: {
+  profile: MerchantProfile; children: ReactNode; actions: ReactNode;
+}) {
+  const { t } = useI18n();
+  const row = useRef<HTMLTableRowElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [clipped, setClipped] = useState<string[]>([]);
+  const { alias, profileNumber, addresses, phone, socials, accountId } = profile;
+  const linked = accountId != null ? t('customers.linked') + ' · ' + t('customers.number', { id: accountId }) : '';
+  const contacts = [
+    ...(linked ? [{ icon: <LinkOutlined />, text: linked }] : []),
+    ...(phone ? [{ icon: <PhoneOutlined />, text: phone }] : []),
+    ...socials.map(s => ({ icon: <MessageOutlined />, text: s.platform + ' · ' + s.handle }))
+  ];
+  const contactLimit = phone || linked ? 2 : 1;
+  const more = addresses.length > 1 || contacts.length > contactLimit;
+
+  // A single value can also need disclosure, depending on the available column width.
+  useEffect(() => {
+    if (expanded || !row.current) return;
+    const previews = Array.from(row.current.querySelectorAll<HTMLElement>('.customer-preview'));
+    const measure = () => setClipped(previews.filter(el =>
+      el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth
+    ).map(el => el.innerText));
+    const observer = new ResizeObserver(measure);
+    previews.forEach(el => observer.observe(el));
+    measure();
+    return () => observer.disconnect();
+  }, [expanded, profile, linked]);
+
+  function preview(value: string) {
+    const truncated = !expanded && clipped.includes(value);
+    return <Tooltip title={truncated ? value : null} trigger={['hover', 'focus']}>
+      <span className="customer-preview" tabIndex={truncated ? 0 : undefined}>{value}</span>
+    </Tooltip>;
+  }
+
+  return <tbody className="customer-profile">
+    <tr ref={row} className={expanded ? 'is-expanded' : undefined}>
+      <th scope="row">
+        <div className="customer-identity">
+          <span className="customer-avatar" aria-hidden="true">{Array.from(alias)[0]}</span>
+          <div>
+            <strong>{preview(alias)}</strong>
+            <span className="customer-number" aria-label={t('customers.profile_number', { id: profileNumber })}>{profileNumber}</span>
+          </div>
+        </div>
+      </th>
+      <td className="customer-address">
+        {(expanded ? addresses : addresses.slice(0, 1)).map((address, i) =>
+          <div className="customer-detail" key={i}>
+            <EnvironmentOutlined />{preview(address)}
+            {!expanded && addresses.length > 1 && <small>+{addresses.length - 1}</small>}
+          </div>)}
+      </td>
+      <td className="customer-contact">
+        {(expanded ? contacts : contacts.slice(0, contactLimit)).map(({ icon, text }, i) =>
+          <div className="customer-detail" key={i}>
+            {icon}{preview(text)}
+            {!expanded && i === contactLimit - 1 && contacts.length > contactLimit && <small>+{contacts.length - contactLimit}</small>}
+          </div>)}
+      </td>
+      <td className="customer-tools">
+        <div className="customer-actions">
+          {(more || clipped.length > 0 || expanded) && <RowAction label={t(expanded ? 'customers.collapse' : 'customers.expand')}
+            context={alias + ' · ' + profileNumber} icon={expanded ? <UpOutlined /> : <DownOutlined />}
+            expanded={expanded} onClick={() => setExpanded(!expanded)} />}
+          {actions}
+        </div>
+      </td>
+    </tr>
+    {children && <tr><td colSpan={4}>{children}</td></tr>}
+  </tbody>;
+}
+
 export default function MerchantCustomers() {
   const { t } = useI18n();
   const [customers, setCustomers] = useState<MerchantCustomer[]>();
@@ -116,57 +201,59 @@ export default function MerchantCustomers() {
   const options = customers?.filter(c => c.emailVerified && c.merchantApproved && !linked.has(c.customerId))
     .map(c => ({ value: c.customerId, label: c.name + ' · ' + t('customers.number', { id: c.customerId }) })) ?? [];
   return <section className="merchant-customers">
-    <h1 className="section-title">{t('nav.customers')}</h1>
-    <p>{t('customers.hint')}</p>
+    <div className="customer-bar">
+      <h1 className="section-title">{t('nav.customers')}</h1>
+      {editor === undefined && <Button type="primary" icon={<PlusOutlined />} disabled={busy || !profiles}
+        onClick={() => setEditor(null)}>{t('customers.new')}</Button>}
+    </div>
     {loadFailed && <Alert type="error" message={t('customers.load_failed')} />}
     {error && <Alert type="error" message={t(error)} />}
     {editor !== undefined ? <ProfileEditor profile={editor} onSaved={saved} onCancel={() => setEditor(undefined)} /> : <>
-      <div className="customer-bar">
-        <h2>{t('customers.profiles')}</h2>
-        <Button type="primary" icon={<PlusOutlined />} disabled={busy || !profiles} onClick={() => setEditor(null)}>{t('customers.new')}</Button>
-      </div>
+      <h2 id="customer-profiles">{t('customers.profiles')}{profiles && <span>{profiles.length}</span>}</h2>
       {!profiles ? !loadFailed && <Spin /> : !profiles.length ? <div className="customer-empty">{t('customers.no_profiles')}</div> :
-        profiles.map(profile => <article key={profile.id}>
-          <div className="customer-bar">
-            <div>
-              <h3>{profile.alias}</h3>
-              <span>{t('customers.profile_number', { id: profile.profileNumber })}</span>
-            </div>
-            <div className="customer-actions">
-              {profile.accountId ? <span><LinkOutlined /> {t('customers.linked')} · {t('customers.number', { id: profile.accountId })}</span> :
-                options.length > 0 && link?.id !== profile.id &&
-                <Button disabled={busy} onClick={() => setLink({ id: profile.id })}>{t('customers.link')}</Button>}
-              <Button icon={<EditOutlined />} disabled={busy} onClick={() => setEditor(profile)}>{t('customers.edit')}</Button>
-            </div>
-          </div>
-          {profile.phone && <div className="customer-detail"><PhoneOutlined />{profile.phone}</div>}
-          {profile.addresses.map((address, i) => <div key={i} className="customer-detail"><EnvironmentOutlined />{address}</div>)}
-          {profile.socials.map((s, i) => <div key={i} className="customer-detail"><MessageOutlined />{s.platform} · {s.handle}</div>)}
-          {link?.id === profile.id && <div className="customer-actions customer-link">
-            <Select aria-label={t('customers.choose')} placeholder={t('customers.choose')} options={options}
-              popupClassName="customer-options" virtual={false} disabled={busy} value={link.account}
-              onChange={account => setLink({ id: profile.id, account })} />
-            <Button disabled={busy} onClick={() => setLink(undefined)}>{t('customers.cancel')}</Button>
-            {link.account != null && <Button type="primary" loading={busy} onClick={() => {
-              const account = link.account;
-              if (account != null) void act(async () => saved(await merchantWorkflows.linkProfile(profile.id, account)));
-            }}>{t('customers.link')}</Button>}
-          </div>}
-        </article>)}
+        <table className="customer-table" aria-labelledby="customer-profiles">
+          <thead><tr>
+            <th scope="col">{t('customers.customer')}</th>
+            <th scope="col">{t('customers.address')}</th>
+            <th scope="col">{t('customers.contact')}</th>
+            <th scope="col">{t('common.actions')}</th>
+          </tr></thead>
+          {profiles.map(profile => {
+            const context = profile.alias + ' · ' + profile.profileNumber;
+            return <ProfileRow key={profile.id} profile={profile} actions={<>
+              {!profile.accountId && options.length > 0 && link?.id !== profile.id &&
+                <RowAction label={t('customers.link')} context={context} icon={<LinkOutlined />}
+                  disabled={busy} onClick={() => setLink({ id: profile.id })} />}
+              <RowAction label={t('customers.edit')} context={context} icon={<EditOutlined />}
+                disabled={busy} onClick={() => setEditor(profile)} />
+            </>}>
+              {link?.id === profile.id && <div className="customer-actions customer-link">
+                <Select aria-label={t('customers.choose')} placeholder={t('customers.choose')} options={options}
+                  popupClassName="customer-options" virtual={false} disabled={busy} value={link.account}
+                  onChange={account => setLink({ id: profile.id, account })} />
+                <Button disabled={busy} onClick={() => setLink(undefined)}>{t('customers.cancel')}</Button>
+                {link.account != null && <Button type="primary" loading={busy} onClick={() => {
+                  const account = link.account;
+                  if (account != null) void act(async () => saved(await merchantWorkflows.linkProfile(profile.id, account)));
+                }}>{t('customers.link')}</Button>}
+              </div>}
+            </ProfileRow>;
+          })}
+        </table>}
       <h2 className="registered-heading">{t('customers.registered')}</h2>
       <p>{t('customers.scope')}</p>
       {!customers ? !loadFailed && <Spin /> : !customers.length ? <div className="customer-empty">{t('customers.empty')}</div> :
-        customers.map(c => <article className="customer-bar" key={c.customerId}>
-          <div><h3>{c.name}</h3><span>{t('customers.number', { id: c.customerId })}</span></div>
+        <ul className="customer-accounts">{customers.map(c => <li className="customer-bar" key={c.customerId}>
+          <div><h3>{c.name}</h3><span className="customer-number">{t('customers.number', { id: c.customerId })}</span></div>
           <div className="customer-actions">
             <Tag>{t(c.emailVerified ? 'store.verified' : 'customers.unverified')}</Tag>
             {c.merchantApproved ? <Tag>{t('customers.approved')}</Tag> :
-              <Button icon={<CheckOutlined />} disabled={busy} onClick={() => void act(async () => {
+              <Button icon={<CheckOutlined />} aria-label={t('customers.approve') + ' · ' + c.name + ' · ' + c.customerId} disabled={busy} onClick={() => void act(async () => {
                 await storefrontApi.approve(c.customerId);
                 setCustomers(customers.map(row => row.customerId === c.customerId ? { ...row, merchantApproved: true } : row));
               })}>{t('customers.approve')}</Button>}
           </div>
-        </article>)}
+        </li>)}</ul>}
     </>}
   </section>;
 }
