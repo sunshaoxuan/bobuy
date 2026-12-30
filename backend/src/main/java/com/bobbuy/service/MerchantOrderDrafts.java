@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MerchantOrderDrafts {
     public record Social(String platform, String handle) {}
-    public record ProfileInput(UUID id, String alias, String phone, List<String> addresses, List<Social> socials) {}
+    public record ProfileInput(UUID id, String alias, String phone, List<String> addresses, List<Social> socials, Profile previous) {}
     public record Profile(UUID id, String alias, Long accountId, String profileNumber,
                           String phone, List<String> addresses, List<Social> socials) {}
     private record Contacts(String phone, List<String> addresses, List<Social> socials) {}
@@ -93,6 +93,7 @@ public class MerchantOrderDrafts {
     public Profile updateProfile(UUID id, ProfileInput input) {
         long merchant = owner();
         lockMerchant(merchant);
+        if (input.previous() != null && !profile(merchant, id).equals(input.previous())) throw invalid();
         if (input.id() != null && !id.equals(input.id())) throw invalid();
         String alias = required(input.alias(), 120);
         Contacts contacts = contacts(input);
@@ -130,7 +131,7 @@ public class MerchantOrderDrafts {
             // A saved draft remains replayable after cancellation; cancelled trips accept no new rows.
             if (drafts().stream().noneMatch(d -> d.id().equals(input.id()))) throw invalid();
         }
-        if (input.newAlias()!=null) createProfile(merchant, new ProfileInput(profileId, input.newAlias(), null, null, null), true);
+        if (input.newAlias()!=null) createProfile(merchant, new ProfileInput(profileId, input.newAlias(), null, null, null, null), true);
         else if (profileId!=null) profile(merchant,profileId);
         else requireAccount(merchant,input.accountId(),false);
         var match = drafts().stream().filter(d -> d.id().equals(input.id())).findFirst();
@@ -148,6 +149,10 @@ public class MerchantOrderDrafts {
 
     @Transactional
     public OrderHeader submit(UUID id, String productId, int quantity, double unitPrice) {
+        return submit(id, productId, quantity, unitPrice, false);
+    }
+
+    OrderHeader submit(UUID id, String productId, int quantity, double unitPrice, boolean tripEntry) {
         long merchant = owner();
         Draft initial = draft(id);
         var trip = writers.trip(initial.tripId());
@@ -163,8 +168,14 @@ public class MerchantOrderDrafts {
         var product = store.getProduct(productId).filter(p -> Objects.equals(p.getMerchantId(),merchant)).orElseThrow(this::forbidden);
         String name = product.getName().getOrDefault("ja-JP",product.getName().values().stream().findFirst().orElse(productId));
         OrderLine line = new OrderLine(productId,name,null,quantity,unitPrice);
+        if (tripEntry && product.getSale()!=null) line.setSpec(product.getSale().unit());
         OrderProductSnapshot.capture(line,product);
         OrderHeader header = new OrderHeader("draft-"+id,account,trip.getId());
+        if (tripEntry) {
+            if (orders.findByBusinessId(header.getBusinessId()).isPresent()) throw invalid();
+            header.setCurrency(product.getCurrency());
+            line.setCurrency(product.getCurrency());
+        }
         header.setMerchantProfileId(current.profileId());
         header.setStatus(OrderStatus.NEW);
         header.setPaymentStatus(PaymentStatus.UNPAID);

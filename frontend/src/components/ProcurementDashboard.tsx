@@ -56,7 +56,7 @@ type ReconcileDetailRow = {
   purchasedQuantity: number;
 };
 
-export default function ProcurementDashboard() {
+export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }) {
   const { t } = useI18n();
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md !== true;
@@ -142,6 +142,12 @@ export default function ProcurementDashboard() {
 
   useEffect(() => {
     let cancelled = false;
+    if (fixedTrip) {
+      setTrips([fixedTrip]);
+      setSelectedTripId(fixedTrip.id);
+      void refreshTripData(fixedTrip.id);
+      return;
+    }
     api.trips().then((result) => {
       if (cancelled) {
         return;
@@ -156,7 +162,7 @@ export default function ProcurementDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [refreshTripData]);
+  }, [refreshTripData, fixedTrip]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -514,7 +520,7 @@ export default function ProcurementDashboard() {
       <Breadcrumb items={[{ title: t('nav.dashboard') }, { title: t('nav.procurement') }]} />
       <Card className="procurement-glass-card">
         <Space direction="vertical" style={{ width: '100%' }} size={12}>
-          <Text strong>{t('procurement.trip_selector')}</Text>
+          {!fixedTrip && <><Text strong>{t('procurement.trip_selector')}</Text>
           <Select
             data-testid="procurement-trip-select"
             value={selectedTripId}
@@ -528,7 +534,7 @@ export default function ProcurementDashboard() {
               setSelectedTripId(tripId);
               refreshTripData(tripId);
             }}
-          />
+          /></>}
           <Space wrap>
             <Button onClick={() => exportSettlement('csv')}>{t('procurement.export_csv')}</Button>
             <Button onClick={() => exportSettlement('pdf')}>{t('procurement.export_pdf')}</Button>

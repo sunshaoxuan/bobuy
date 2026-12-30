@@ -123,8 +123,9 @@ it('keeps direct newsletter URLs available while the newsletter navigation flag 
 });
 function selected(path:string){
  const mobile=document.querySelector('.browse-mobile-shortcuts a[aria-current="page"]');
- if(path.startsWith('/products'))expect(mobile).toHaveAttribute('href',path);
- else expect(mobile).toBeNull();
+ expect(mobile).toBeNull();
+ expect(document.querySelector('.browse-mobile-shortcuts a[href="/cart?node=1"]')).toBeInTheDocument();
+ if(path.startsWith('/products')) expect(document.querySelector('.browse-mobile-shortcuts a[href^="/products"]')).toBeNull();
 }
 it.each(['/products','/recommendations','/trips'])('keeps identity, node scope and cart while opening hidden-selector navigation on %s',async path=>{
  const cart={tripId:11,requestId:crypto.randomUUID(),items:{p:2},currency:'JPY',quotes:{p:{price:10,currency:'JPY',revision:1,token:'existing'}}};

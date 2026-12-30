@@ -583,7 +583,7 @@ export default function ChatWidget({ orderId, tripId, senderId, recipientId }: C
 
   return (
     <>
-      <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 1000 }} onClick={() => setOpen(true)}>
+      <div style={{ position: 'fixed', bottom: 'var(--chat-bottom, 24px)', right: 24, zIndex: 1000 }} onClick={() => setOpen(true)}>
         <Badge count={unreadCount}>
           <Button
             type="primary"

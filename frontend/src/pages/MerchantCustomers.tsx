@@ -8,7 +8,8 @@ import { storefrontApi, merchantWorkflows, type MerchantCustomer, type MerchantP
 import { useI18n } from '../i18n';
 import './merchant-customers.css';
 
-function ProfileEditor({ profile, onSaved, onCancel }: {
+export function ProfileEditor({ profile, onSaved, onCancel, checkRevision }: {
+  checkRevision?: boolean;
   profile: MerchantProfile | null;
   onSaved: (saved: MerchantProfile) => void;
   onCancel: () => void;
@@ -28,7 +29,7 @@ function ProfileEditor({ profile, onSaved, onCancel }: {
     setFailed(false);
     try {
       if (profile) {
-        onSaved(await merchantWorkflows.updateProfile(profile.id, fields));
+        onSaved(await (checkRevision ? merchantWorkflows.updateProfile(profile.id, fields, profile) : merchantWorkflows.updateProfile(profile.id, fields)));
       } else {
         const key = JSON.stringify(fields);
         if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
