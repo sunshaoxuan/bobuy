@@ -462,7 +462,10 @@ public class BobbuyStore {
     }
 
     public List<Trip> listTrips() {
+        // Customer billing history remains available independently of merchant visibility.
+        boolean history = com.bobbuy.security.MerchantScope.customerView();
         return tripRepository.findAll().stream()
+                .filter(t -> history || !t.isDeleted())
                 .filter(t -> com.bobbuy.security.MerchantScope.visible(t.getAgentId()))
                 .filter(t -> isTripVisibleToCustomer(t.getId()))
                 .peek(this::refreshTripDynamicLoad)
@@ -507,12 +510,41 @@ public class BobbuyStore {
         });
     }
 
+    private Long tripMerchant() {
+        Long merchant = com.bobbuy.security.MerchantScope.current();
+        if (merchant == null) throw new ApiException(ErrorCode.FORBIDDEN, "error.merchant.trip_scope");
+        return merchant;
+    }
+
+    public List<Trip> deletedTrips() {
+        return tripRepository.findByAgentIdAndDeletedAtIsNotNull(tripMerchant());
+    }
+
     @Transactional
-    public boolean deleteTrip(Long id) {
-        if (getTrip(id).isEmpty()) return false;
-        var trip = orderWriters.trip(id);
-        com.bobbuy.security.MerchantScope.require(trip.getAgentId());
-        throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.use_cancellation");
+    public void deleteTrip(Long id) {
+        changeTripVisibility(id, true);
+    }
+
+    @Transactional
+    public void restoreTrip(Long id) {
+        changeTripVisibility(id, false);
+    }
+
+    private void changeTripVisibility(Long id, boolean delete) {
+        Long merchant = tripMerchant();
+        Trip trip = orderWriters.trip(id);
+        if (!merchant.equals(trip.getAgentId())) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "error.merchant.trip_scope");
+        }
+        if (!trip.isSettlementFrozen()) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.use_cancellation");
+        }
+        if (trip.isDeleted() == delete) return;
+        if (delete && orderWriters.orders(id).stream().anyMatch(order -> order.isHeld()
+                || (order.getStatus() != OrderStatus.CANCELLED && order.getStatus() != OrderStatus.SETTLED))) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.pending_orders");
+        }
+        trip.setDeletedAt(delete ? LocalDateTime.now() : null);
     }
 
     public List<Product> listProducts() {

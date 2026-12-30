@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface TripRepository extends JpaRepository<Trip, Long> {
+    java.util.List<Trip> findByAgentIdAndDeletedAtIsNotNull(Long agentId);
+
     Optional<Trip> findTopByOrderByIdDesc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

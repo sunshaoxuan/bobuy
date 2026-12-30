@@ -133,7 +133,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PATCH, "/api/mobile/products/**").hasRole("AGENT")
                 .requestMatchers("/api/mobile/**").hasRole("AGENT")
                 .requestMatchers("/api/ai/**").hasRole("AGENT")
-                .requestMatchers(HttpMethod.GET, "/api/trips/*/procurement-list").hasRole("AGENT")
+                .requestMatchers(HttpMethod.GET, "/api/trips/deleted", "/api/trips/*/procurement-list").hasRole("AGENT")
                 .requestMatchers("/api/financial/audit/**").hasRole("AGENT")
                 .requestMatchers(HttpMethod.POST, "/api/trips/**").hasRole("AGENT")
                 .requestMatchers(HttpMethod.PUT, "/api/trips/**").hasRole("AGENT")

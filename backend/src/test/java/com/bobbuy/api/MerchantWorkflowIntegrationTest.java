@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:merchant_workflow;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 @Sql(scripts={"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
-    "/db/migration/V69__trip_customers.sql"})
+    "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql"})
 class MerchantWorkflowIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired BobbuyStore store;
@@ -56,6 +56,7 @@ class MerchantWorkflowIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"))
             .andExpect(jsonPath("$.data.cancelledBy").value(1000));
         assertThat(store.getOrder(fresh.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        mvc.perform(merchant(delete("/api/trips/"+source.getId()))).andExpect(status().isBadRequest());
         assertThat(store.getOrder(bought.getId()).orElseThrow().isHeld()).isTrue();
         assertThat(store.getOrder(bought.getId()).orElseThrow().getTotalAmount()).isEqualTo(10);
         assertThat(store.getOrder(settled.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.SETTLED);
@@ -278,14 +279,50 @@ class MerchantWorkflowIntegrationTest {
     }
 
     @Test void cancelledTripRejectsNewDraftAndRetainsItself() throws Exception {
-        Trip trip=trip("Empty");
+        Trip trip=store.createTrip(new Trip(null,1000L,"Empty",LocalDate.now().minusDays(7),TripStatus.PUBLISHED,null));
+        String url="/api/trips/"+trip.getId();
+        mvc.perform(merchant(delete(url))).andExpect(status().isBadRequest());
+        mvc.perform(merchant(get("/api/merchant/trip-cancellations/"+trip.getId())))
+            .andExpect(jsonPath("$.data.orders").isEmpty());
+        assertThat(store.getTrip(trip.getId()).orElseThrow().getStatus()).isEqualTo(TripStatus.PUBLISHED);
         mvc.perform(merchant(post("/api/merchant/trip-cancellations/"+trip.getId()))
             .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Cancelled\"}")).andExpect(status().isOk());
-        mvc.perform(merchant(delete("/api/trips/"+trip.getId()))).andExpect(status().isBadRequest());
+        mvc.perform(auth(delete(url),"CUSTOMER","1001")).andExpect(status().isForbidden());
+        mvc.perform(auth(delete(url),"AGENT","1002")).andExpect(status().isForbidden());
+        mvc.perform(merchant(delete(url))).andExpect(status().isOk());
+        mvc.perform(merchant(get("/api/trips"))).andExpect(jsonPath("$.data[*].id",
+            org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(trip.getId().intValue()))));
+        mvc.perform(merchant(get("/api/trips/deleted"))).andExpect(jsonPath("$.data[0].id").value(trip.getId()));
+        mvc.perform(auth(get("/api/trips/deleted"),"AGENT","1002")).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(auth(get("/api/trips/deleted"),"CUSTOMER","1001")).andExpect(status().isForbidden());
+        mvc.perform(auth(post(url+"/restore"),"AGENT","1002")).andExpect(status().isForbidden());
+        mvc.perform(merchant(get(url))).andExpect(jsonPath("$.data.status").value("CANCELLED"));
         mvc.perform(merchant(post("/api/merchant/order-drafts")).contentType(MediaType.APPLICATION_JSON)
             .content("{\"id\":\""+UUID.randomUUID()+"\",\"tripId\":"+trip.getId()+",\"newAlias\":\"Blocked\"}"))
             .andExpect(status().isBadRequest());
-        assertThat(store.getTrip(trip.getId())).isPresent();
+        mvc.perform(merchant(post(url+"/restore"))).andExpect(status().isOk());
+        mvc.perform(merchant(get("/api/trips/deleted"))).andExpect(jsonPath("$.data").isEmpty());
+        assertThat(store.listTrips()).anyMatch(t -> t.getId().equals(trip.getId()) && t.getStatus()==TripStatus.CANCELLED);
+    }
+
+    @Test void deletionPreservesTerminalHistoryAndBlocksPendingOrders() throws Exception {
+        for (String state : new String[]{"COMPLETED","SETTLED"}) {
+            Trip trip=trip(state);
+            var settled=order(trip,"history-"+state,OrderStatus.SETTLED);
+            db.sql("update bb_trip set status=? where id=?").params(state,trip.getId()).update();
+            mvc.perform(merchant(delete("/api/trips/"+trip.getId()))).andExpect(status().isOk());
+            var saved=store.getOrder(settled.getId()).orElseThrow();
+            assertThat(saved.getTripId()).isEqualTo(trip.getId());
+            assertThat(saved.getCustomerId()).isEqualTo(1001L);
+            assertThat(saved.getStatus()).isEqualTo(OrderStatus.SETTLED);
+            assertThat(saved.getTotalAmount()).isEqualTo(10);
+            assertThat(store.getTrip(trip.getId()).orElseThrow().getStatus().name()).isEqualTo(state);
+        }
+        Trip pending=trip("Outstanding");
+        order(pending,"unsettled",OrderStatus.DELIVERED);
+        db.sql("update bb_trip set status='COMPLETED' where id=?").param(pending.getId()).update();
+        mvc.perform(merchant(delete("/api/trips/"+pending.getId()))).andExpect(status().isBadRequest());
+        assertThat(store.getTrip(pending.getId()).orElseThrow().isDeleted()).isFalse();
     }
 
     @Test void offlineDraftCanBecomeAFormalOrderWithoutAUserOrPublicAlias() throws Exception {

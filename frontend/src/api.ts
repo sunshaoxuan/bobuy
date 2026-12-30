@@ -1444,6 +1444,12 @@ export const api = {
             })
     },
     metrics: () => fetchJson<Metrics>('/api/metrics', fallback.metrics),
+    deletedTrips: () => storeGet<Trip[]>('/api/trips/deleted'),
+    deleteTrip: async (id: number) => {
+        const response = await authorizedFetch(`/api/trips/${id}`, {method:'DELETE'});
+        if (!response.ok) throw new Error(await parseErrorMessage(response));
+    },
+    restoreTrip: (id: number) => postJson<void, object>(`/api/trips/${id}/restore`, {}, {notifyOnError:false}),
     trips: () => fetchJson<Trip[]>('/api/trips', fallback.trips),
     orders: (tripId?: number) =>
         fetchJson<Order[]>(

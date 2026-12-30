@@ -87,7 +87,7 @@ export default function ClientChat() {
 }
 
 function resolveInitialTripId(trips: Trip[], orders: Order[]) {
-  return orders[0]?.tripId ?? trips[0]?.id;
+  return trips.find(trip => trip.id === orders[0]?.tripId)?.id ?? trips[0]?.id;
 }
 
 function resolveInitialOrderId(orders: Order[], tripId?: number) {

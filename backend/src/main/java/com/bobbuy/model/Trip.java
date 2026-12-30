@@ -39,6 +39,13 @@ public class Trip {
   private TripStatus status;
 
   private LocalDateTime statusUpdatedAt;
+  private LocalDateTime deletedAt;
+
+  @com.fasterxml.jackson.annotation.JsonIgnore
+  public boolean isDeleted() { return deletedAt != null; }
+
+  public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
+
   @com.fasterxml.jackson.annotation.JsonIgnore
   private LocalDateTime cancelledAt;
   @com.fasterxml.jackson.annotation.JsonIgnore
