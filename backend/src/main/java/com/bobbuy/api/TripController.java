@@ -37,6 +37,17 @@ public class TripController {
     return ApiResponse.success(trips, new ApiMeta(trips.size()));
   }
 
+  @GetMapping("/deleted")
+  public ApiResponse<List<Trip>> deleted() {
+    return ApiResponse.success(store.deletedTrips());
+  }
+
+  @PostMapping("/{id}/restore")
+  public ApiResponse<Void> restore(@PathVariable Long id) {
+    store.restoreTrip(id);
+    return ApiResponse.success(null);
+  }
+
   @GetMapping("/{id}")
   public ResponseEntity<ApiResponse<Trip>> get(@PathVariable Long id) {
     Trip trip = store.getTrip(id)
@@ -72,9 +83,7 @@ public class TripController {
 
   @DeleteMapping("/{id}")
   public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
-    if (store.deleteTrip(id)) {
-      return ResponseEntity.ok(ApiResponse.success(null));
-    }
-    throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.trip.not_found");
+    store.deleteTrip(id);
+    return ResponseEntity.ok(ApiResponse.success(null));
   }
 }

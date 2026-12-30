@@ -1,0 +1,46 @@
+.trip-list-heading, .trip-list-tools, .trip-row-actions, .mobile-trip .trip-row {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+}
+.trip-list-tools {justify-content:space-between;margin-bottom:12px}
+.mobile-trip .trip-list-tools h2 {margin:0}
+.mobile-trip .trip-row {padding:12px;margin:0 0 12px}
+.mobile-trip .trip-row > :first-child {flex:1 1 220px;min-width:0;text-align:left;justify-content:flex-start}
+.mobile-trip .trip-row > .ant-btn span {white-space:normal;overflow-wrap:anywhere}
+.trip-row-actions {max-width:100%}
+.trip-row-actions .ant-btn, .trip-confirm .ant-btn, .trip-confirm .ant-modal-close,
+.trip-confirm .ant-select-single, .ant-btn.trip-trash-filter {
+  min-height:44px;min-width:44px;height:auto;border-radius:8px;box-shadow:none;white-space:normal
+}
+.trip-confirm .ant-modal-content {overflow-wrap:anywhere}
+.trip-confirm summary {min-height:44px;cursor:pointer}
+.trip-confirm .ant-select-single .ant-select-selection-item {white-space:normal;line-height:1.5}
+.trip-confirm .ant-space-item {min-width:0;max-width:100%}
+.ant-btn.trip-trash-filter {background:#f3f3f3;color:var(--zen-ink);border:0}
+.ant-btn.trip-trash-filter[aria-pressed=true], .ant-btn.trip-trash-filter:active {background:#252529;color:white}
+.trip-row-actions button:focus-visible, .trip-confirm button:focus-visible,
+button.trip-trash-filter:focus-visible {outline:2px solid #795908;outline-offset:2px}
+@media (hover:hover) and (pointer:fine) {
+  .ant-btn.trip-trash-filter:not(:disabled):hover {background:#45454c;color:white}
+}
+@media (max-width:767px) {
+  .regional-trips-table .ant-table-content table {min-width:0!important;width:100%!important}
+  .regional-trips-table :is(colgroup,thead,.ant-table-measure-row) {display:none}
+  .regional-trips-table .ant-table-row {display:flex;flex-wrap:wrap;padding:12px 0;gap:8px;border-bottom:var(--zen-line)}
+  .regional-trips-table .ant-table-row > .ant-table-cell {padding:0;border:0;max-width:100%;overflow-wrap:anywhere}
+  .regional-trips-table .ant-table-row > td:is(:first-child,:last-child) {width:100%}
+  .regional-trips-table td[data-label]::before {content:attr(data-label) ' · '}
+  .regional-trips-table .trip-deleted-area {display:block}
+}
+.merchant-content .trip-list-heading .trip-trash-filter > span {color:inherit;font-size:inherit}
+.trip-row-actions .ant-btn-dangerous:not(:disabled) {color:#b42318;border-color:#b42318}
+.trip-confirm .ant-btn-primary.ant-btn-dangerous:not(:disabled) {background:#b42318}
+@media (hover:hover) and (pointer:fine) {
+  .trip-row-actions .ant-btn-dangerous:not(:disabled):hover {background:#fff2f0;color:#a42823;border-color:#a42823}
+  .trip-confirm .ant-btn-primary.ant-btn-dangerous:not(:disabled):hover {background:#a42823}
+}
+.trip-row-actions .ant-btn-dangerous:not(:disabled):active,
+.trip-confirm .ant-btn-primary.ant-btn-dangerous:not(:disabled):active {background:#252529;border-color:#252529;color:white}
+.trip-confirm .ant-select-single .ant-select-selector {min-height:44px;align-items:center;border-radius:8px}
+@media (min-width:1200px) {
+  .regional-trips-table colgroup col:last-child {width:332px!important}
+}

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, InputNumber, Modal, Select, Spin, Tag, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
-import { api, merchantWorkflows, tripCustomers, type MerchantProfile,
-  type OrderLine, type Trip, type TripChoice, type TripEntry, type TripView } from '../api';
+import { merchantWorkflows, tripCustomers, type MerchantProfile,
+  type OrderLine, type TripChoice, type TripEntry, type TripView } from '../api';
 import { localizedContent, useI18n } from '../i18n';
 import { usePollingTask } from '../hooks/usePollingTask';
 import ProcurementDashboard from '../components/ProcurementDashboard';
 import { ProfileEditor } from './MerchantCustomers';
 import { tripGroups, type Person } from './tripGroups';
+import { useTripList } from '../components/useTripList';
 import './mobile-trip.css';
 
 const tabs = ['trips','clients','people','items','manage'] as const;
@@ -20,36 +21,35 @@ const transitions:Record<string,string[]> = {
 export default function MobileTrip() {
   const { t } = useI18n();
   const [params,setParams] = useSearchParams();
-  const [trips,setTrips] = useState<Trip[]>();
-  const [failed,setFailed] = useState(false);
+  const { trips, deleted, loading, failed, filter, dialogs, actions } = useTripList();
   const id = Number(params.get('trip'));
-  const tab = tabs.find(key => key===params.get('view')) ?? 'people';
+  const trip = deleted ? undefined : trips.find(row => row.id===id);
+  const tab = trip ? tabs.find(key => key===params.get('view')) ?? 'people' : 'trips';
   const select = (trip:number, view:Tab) => setParams({trip:String(trip),view});
-  const load = () => {
-    setFailed(false);
-    api.trips().then(setTrips).catch(() => setFailed(true));
-  };
-  useEffect(load,[]);
   useEffect(() => {
-    if (!id && trips?.length) {
-      const first = trips.find(row => row.status==='IN_PROGRESS') ?? trips.find(row => row.status==='PUBLISHED') ?? trips[0];
-      setParams({trip:String(first.id),view:'trips'},{replace:true});
-    }
-  },[trips,id,setParams]);
-  if (failed) return <Button onClick={load}>{t('tripNav.retry')}</Button>;
-  if (!trips) return <Spin/>;
-  if (!trips.length) return <Button href="/admin/trips">{t('trips.form.create')}</Button>;
-  const trip = trips.find(row => row.id===id);
+    if (deleted || loading || failed || trip) return;
+    const first = trips.find(row => row.status==='IN_PROGRESS') ?? trips.find(row => row.status==='PUBLISHED') ?? trips[0];
+    if (first) setParams({trip:String(first.id),view:'trips'},{replace:true});
+    else if (params.has('trip')) setParams({view:'trips'},{replace:true});
+  },[trips,trip,deleted,loading,failed,params,setParams]);
   return <section className="mobile-trip">
+    {dialogs}
     <nav aria-label={t('nav.procurement')}>
       {tabs.map(key => <Button key={key} disabled={!trip && key!=='trips'} aria-pressed={tab===key}
-        onClick={() => { select(id,key); window.scrollTo(0,0); }}>{t('tripNav.'+key)}</Button>)}
+        onClick={() => { if (trip) select(id,key); window.scrollTo(0,0); }}>{t('tripNav.'+key)}</Button>)}
     </nav>
     {tab==='trips' || !trip ? <>
-      <h2>{t('procurement.trip_selector')}</h2>
-      {trips.map(row => <Button block key={row.id} onClick={() => select(row.id,'people')}>
-        #{row.id} · {row.deliveryArea} · {row.deliveryDate} · {t('enum.trip_status.'+row.status)}
-      </Button>)}
+      <div className="trip-list-tools"><h2>{t('procurement.trip_selector')}</h2>{filter}</div>
+      {loading && <Spin/>}
+      {!loading && !failed && !trips.length && (deleted ? <p>{t('table.empty')}</p> :
+        <Button href="/admin/trips">{t('trips.form.create')}</Button>)}
+      {trips.map(row => {
+        const text = `#${row.id} · ${row.deliveryArea} · ${row.deliveryDate} · ${t('enum.trip_status.'+row.status)}`;
+        return <article className="trip-row" key={row.id}>
+          {deleted ? <strong>{text}</strong> : <Button onClick={() => select(row.id,'people')}>{text}</Button>}
+          <div className="trip-row-actions">{actions(row)}</div>
+        </article>;
+      })}
     </> : <>
       <h2>#{id} · {trip.deliveryArea} · {trip.deliveryDate}</h2>
       {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip}/></div> :

@@ -29,11 +29,11 @@ export default function TripCancellationPanel({trip,trips,onDismiss,onChanged}:{
   const today=new Date().toISOString().slice(0,10);
   const candidates=trips.filter(other=>other.id!==trip.id&&other.status==='PUBLISHED'&&other.deliveryDate>=today)
     .map(other=>({id:other.id,label:`${other.deliveryArea} · ${other.deliveryDate}`}));
-  return <Modal open title={t(cancelled?'workflow.cancellation_record':'workflow.cancel_trip')} footer={null} onCancel={onDismiss} width={680}>
+  return <Modal open wrapClassName="trip-confirm" title={t(cancelled?'workflow.cancellation_record':'workflow.cancel_trip')} footer={null} onCancel={()=>{if(!busy)onDismiss();}} width={680}>
     {error&&<Alert type="error" message={t(error)}/>}
     {!impact&&!error&&<Spin/>}
     {impact&&<Space direction="vertical" style={{display:'flex'}} size="middle">
-      <div>{trip.deliveryArea} · {trip.deliveryDate}</div>
+      <div>#{trip.id} · {trip.deliveryArea} · {trip.deliveryDate}</div>
       <div>{t('workflow.affected_orders')} <strong>{impact.orders.length}</strong></div>
       <Space wrap>{[...counts].map(([status,count])=><Tag key={status}>{t(`enum.order_status.${status}`)} · {count}</Tag>)}</Space>
       {cancelled&&<div>{impact.reason} · {impact.cancelledAt} · {impact.cancelledBy}</div>}
@@ -50,13 +50,13 @@ export default function TripCancellationPanel({trip,trips,onDismiss,onChanged}:{
           </Space>
         </li>)}</ul>
       </details>}
-      {!cancelled&&<Form layout="vertical" onFinish={(values:{reason:string;action?:'HOLD'|'CANCEL_ELIGIBLE'})=>
+      {['PUBLISHED','IN_PROGRESS'].includes(impact.status)&&<Form layout="vertical" onFinish={(values:{reason:string;action?:'HOLD'|'CANCEL_ELIGIBLE'})=>
         void write(()=>merchantWorkflows.cancelTrip(trip.id,values))}>
-        <Form.Item label={t('workflow.reason')} name="reason" rules={[{required:true,whitespace:true}]}>
+        <Form.Item label={t('workflow.reason')} name="reason" rules={[{required:true,whitespace:true,message:t('workflow.reason')}]}>
           <Input.TextArea maxLength={500}/>
         </Form.Item>
         {impact.orders.some(order=>order.status!=='SETTLED'&&order.status!=='CANCELLED')&&
-          <Form.Item label={t('workflow.order_action')} name="action" rules={[{required:true}]}>
+          <Form.Item label={t('workflow.order_action')} name="action" rules={[{required:true,message:t('workflow.order_action')}]}>
             <Select options={[{value:'HOLD',label:t('workflow.hold')},{value:'CANCEL_ELIGIBLE',label:t('workflow.cancel_eligible')}]}/>
           </Form.Item>}
         <Button type="primary" danger htmlType="submit" loading={busy} style={{minHeight:44}}>{t('workflow.cancel_trip')}</Button>

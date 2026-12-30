@@ -1444,6 +1444,12 @@ export const api = {
             })
     },
     metrics: () => fetchJson<Metrics>('/api/metrics', fallback.metrics),
+    deletedTrips: () => storeGet<Trip[]>('/api/trips/deleted'),
+    deleteTrip: async (id: number) => {
+        const response = await authorizedFetch(`/api/trips/${id}`, {method:'DELETE'});
+        if (!response.ok) throw new Error(await parseErrorMessage(response));
+    },
+    restoreTrip: (id: number) => postJson<void, object>(`/api/trips/${id}/restore`, {}, {notifyOnError:false}),
     trips: () => fetchJson<Trip[]>('/api/trips', fallback.trips),
     orders: (tripId?: number) =>
         fetchJson<Order[]>(
@@ -1467,7 +1473,9 @@ export const api = {
     saveAiSettings: (settings:{revision:number;endpoint:string;model:string;apiKey:string}) => putJson<AiSettingsView,typeof settings>('/api/admin/settings/ai',settings,{notifyOnError:false}),
     restoreAiSettings: (revision:number) => postJson<AiSettingsView,{revision:number}>('/api/admin/settings/ai/restore',{revision},{notifyOnError:false}),
     customerTrips: () => fetchJson<Trip[]>('/api/customer/trips', []),
-    customerOrders: (tripId: number) => fetchJson<Order[]>(`/api/customer/orders?tripId=${tripId}`, []),
+    customerOrders: (tripId?: number) => fetchJson<Order[]>(
+        tripId === undefined ? '/api/customer/orders' : `/api/customer/orders?tripId=${tripId}`, []
+    ),
     customerUnassignedOrders: () => fetchJson<Order[]>('/api/customer/orders?unassigned=true', []),
     customerAmendment: (orderId:number) => customerAmendmentRequest(orderId),
     amendOwnOrder: (orderId:number,input:CustomerAmendmentInput) => customerAmendmentRequest(orderId,input),

@@ -1,0 +1,1284 @@
+{
+  "viteModuleSha256": {
+    "pages/MobileTrip.tsx": "8d627cd71277847f0081521ae1d27a4f03bc80e55bde0cfdca9386c515b50289",
+    "pages/Trips.tsx": "f169dd19772757c92763fdd0971e3d5c01f1386c34df9897618b9432b7084efd",
+    "components/useTripList.tsx": "4390c6d662f86b22e737a3bbc2272e61736d716adc1ceba2e382c40ac57ce27b",
+    "components/TripCancellationPanel.tsx": "e9b848efa1c9bfe62fc4e9f93c749c608f25513bdf8fcda590c2c4e0c4570280",
+    "components/trip-list.css": "9f91a60dc059928ed04b453d571b14c126a0af89694fa54cc83a0e0dd31f6c6c",
+    "api.ts": "3e69489b743cc4ddb1533c2df5d40ce7ae899429cc7211f46c7759191c778ef6"
+  },
+  "results": {
+    "1280-en-US-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "1280-ja-JP-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "1280-zh-CN-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "1280-zh-TW-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "390-en-US-procurement": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "390-en-US-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "390-ja-JP-procurement": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "390-ja-JP-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "390-zh-CN-procurement": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "390-zh-CN-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "390-zh-TW-procurement": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "390-zh-TW-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "767-en-US-procurement": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "767-en-US-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "767-ja-JP-procurement": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "767-ja-JP-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "767-zh-CN-procurement": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "767-zh-CN-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    },
+    "767-zh-TW-procurement": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "767-zh-TW-trips": {
+      "states": [
+        "active",
+        "close",
+        "ended",
+        "delete",
+        "deleted",
+        "restore"
+      ],
+      "maxPageOverflow": 0,
+      "minButtonHeight": 44.0,
+      "minButtonWidth": 44.0,
+      "navTop": []
+    }
+  },
+  "sampleStyles": {
+    "1280-en-US-trips": {
+      "active": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "Deleted",
+            "overflow": 0,
+            "width": "78.2656px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "",
+            "overflow": 0,
+            "width": "44px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(180, 35, 24)",
+            "text": "Cancel trip",
+            "overflow": 0,
+            "width": "98.9219px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(180, 35, 24)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "close": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgba(0, 0, 0, 0.45)",
+            "text": "",
+            "overflow": 0,
+            "width": "44px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0.45)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "Cancel trip",
+            "overflow": 0,
+            "width": "98.9219px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(180, 35, 24)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "ended": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "Deleted",
+            "overflow": 0,
+            "width": "78.2656px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "text": "",
+            "overflow": 0,
+            "width": "44px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0.04)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "Cancellation record",
+            "overflow": 0,
+            "width": "152.625px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(180, 35, 24)",
+            "text": "Delete",
+            "overflow": 0,
+            "width": "72.4688px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(180, 35, 24)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "delete": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "Cancel",
+            "overflow": 0,
+            "width": "75.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "Delete",
+            "overflow": 0,
+            "width": "72.4688px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(180, 35, 24)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "deleted": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "Deleted",
+            "overflow": 0,
+            "width": "78.2656px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(230, 97, 87)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(69, 69, 76)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "Restore",
+            "overflow": 0,
+            "width": "81.0312px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "restore": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "Cancel",
+            "overflow": 0,
+            "width": "75.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "Restore",
+            "overflow": 0,
+            "width": "81.0312px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(217, 54, 48)",
+            "boxShadow": "none"
+          }
+        ]
+      }
+    },
+    "390-zh-CN-procurement": {
+      "active": {
+        "overflow": 0,
+        "nav": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "buttons": [
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "行 程",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(255, 255, 255)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(37, 37, 41)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "客 户",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "按 人",
+            "overflow": 0,
+            "width": "71.6094px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "按 品",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "管 理",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "已删除",
+            "overflow": 0,
+            "width": "72px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(180, 35, 24)",
+            "text": "取消行程",
+            "overflow": 0,
+            "width": "88px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(180, 35, 24)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "close": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgba(0, 0, 0, 0.45)",
+            "text": "",
+            "overflow": 0,
+            "width": "44px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0.45)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "取消行程",
+            "overflow": 0,
+            "width": "88px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(180, 35, 24)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "ended": {
+        "overflow": 0,
+        "nav": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "buttons": [
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "行 程",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(255, 255, 255)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(37, 37, 41)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "客 户",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "按 人",
+            "overflow": 0,
+            "width": "71.6094px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "按 品",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "管 理",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "已删除",
+            "overflow": 0,
+            "width": "72px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "取消记录",
+            "overflow": 0,
+            "width": "88px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(180, 35, 24)",
+            "text": "删 除",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(180, 35, 24)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "delete": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "取 消",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "删 除",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(180, 35, 24)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "deleted": {
+        "overflow": 0,
+        "nav": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "buttons": [
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "行 程",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(255, 255, 255)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(37, 37, 41)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "客 户",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "按 人",
+            "overflow": 0,
+            "width": "71.6094px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "按 品",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "管 理",
+            "overflow": 0,
+            "width": "71.5938px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "已删除",
+            "overflow": 0,
+            "width": "72px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(230, 97, 87)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(69, 69, 76)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "恢 复",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "restore": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "text": "取 消",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "text": "恢 复",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(217, 54, 48)",
+            "boxShadow": "none"
+          }
+        ]
+      }
+    },
+    "767-ja-JP-trips": {
+      "active": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "削除済み",
+            "overflow": 0,
+            "width": "86px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "",
+            "overflow": 0,
+            "width": "44px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(180, 35, 24)",
+            "text": "行程を取り消す",
+            "overflow": 0,
+            "width": "130px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(180, 35, 24)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "close": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgba(0, 0, 0, 0.45)",
+            "text": "",
+            "overflow": 0,
+            "width": "44px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0.45)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "行程を取り消す",
+            "overflow": 0,
+            "width": "130px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(180, 35, 24)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "ended": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgb(45, 41, 38)",
+            "text": "削除済み",
+            "overflow": 0,
+            "width": "86px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(45, 41, 38)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(243, 243, 243)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "text": "",
+            "overflow": 0,
+            "width": "44px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0.04)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "取消記録",
+            "overflow": 0,
+            "width": "88px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(180, 35, 24)",
+            "text": "削 除",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(180, 35, 24)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "delete": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "キャンセル",
+            "overflow": 0,
+            "width": "102px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "削 除",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(180, 35, 24)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "deleted": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "削除済み",
+            "overflow": 0,
+            "width": "86px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(255, 255, 255)",
+            "borderWidth": "0px",
+            "backgroundColor": "rgb(37, 37, 41)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "復 元",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          }
+        ]
+      },
+      "restore": {
+        "overflow": 0,
+        "nav": [],
+        "buttons": [
+          {
+            "color": "rgba(0, 0, 0, 0.88)",
+            "text": "キャンセル",
+            "overflow": 0,
+            "width": "102px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgb(217, 217, 217)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "boxShadow": "none"
+          },
+          {
+            "color": "rgb(255, 255, 255)",
+            "text": "復 元",
+            "overflow": 0,
+            "width": "63.1406px",
+            "height": "44px",
+            "minWidth": "44px",
+            "minHeight": "44px",
+            "borderRadius": "8px",
+            "borderColor": "rgba(0, 0, 0, 0)",
+            "borderWidth": "1px",
+            "backgroundColor": "rgb(217, 54, 48)",
+            "boxShadow": "none"
+          }
+        ]
+      }
+    }
+  }
+}
