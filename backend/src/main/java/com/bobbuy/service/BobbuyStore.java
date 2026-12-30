@@ -843,6 +843,18 @@ public class BobbuyStore {
         }
     }
 
+    // Called only with the trip and original header locked. Preserve checkout and line snapshots.
+    OrderHeader saveTripLines(OrderHeader order, OrderLine addition) {
+        ensureOrderLinesMutable(order.getTripId());
+        if (addition != null) {
+            addition.setId(nextOrderIdentity());
+            order.addLine(addition);
+        }
+        recalculateTotal(order);
+        order.setStatusUpdatedAt(LocalDateTime.now());
+        return saveOrderAndRefresh(order);
+    }
+
     private void recalculateTotal(OrderHeader header) {
         double total = header.getLines().stream()
                 .mapToDouble(l -> l.getUnitPrice() * l.getQuantity())

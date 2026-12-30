@@ -4,6 +4,7 @@ import com.bobbuy.model.*;
 import com.bobbuy.security.RoleInjectionFilter;
 import com.bobbuy.service.BobbuyStore;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:merchant_workflow;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
-@Sql(scripts={"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql"})
+@Sql(scripts={"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
+    "/db/migration/V69__trip_customers.sql"})
 class MerchantWorkflowIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired BobbuyStore store;
@@ -35,6 +37,7 @@ class MerchantWorkflowIntegrationTest {
 
     @BeforeEach void seed() {
         db.sql("delete from bb_merchant_order_draft").update();
+        db.sql("delete from bb_trip_customer").update();
         db.sql("delete from bb_merchant_customer_profile").update();
         store.seed();
     }
@@ -397,6 +400,137 @@ class MerchantWorkflowIntegrationTest {
                 .query(Integer.class).single()).isEqualTo(created==200?1:0);
             assertThat(store.getTrip(trip.getId()).orElseThrow().bookableOn(LocalDate.now())).isFalse();
         } finally {executor.shutdownNow();}
+    }
+
+    @Test
+    void tripCustomers() throws Exception {
+        Trip trip = trip("Mobile");
+        String base = "/api/merchant/trips/"+trip.getId()+"/customers";
+        String other = "/api/merchant/trips/"+trip("Other").getId()+"/customers";
+        UUID profile = UUID.randomUUID();
+        write(PROFILES, Map.of("id",profile,"alias","A"),200);
+        mvc.perform(auth(get(base),"CUSTOMER","1001")).andExpect(status().isForbidden());
+        mvc.perform(auth(get(base),"AGENT","1002")).andExpect(status().isForbidden());
+        write(base+"/join/"+UUID.randomUUID(), Map.of(),403);
+        for (int i=0;i<2;i++) write(base+"/join/"+profile, Map.of(),200);
+        mvc.perform(merchant(get(base))).andExpect(status().isOk()).andExpect(jsonPath("$.data.members.length()").value(1))
+            .andExpect(jsonPath("$.data.entries.length()").value(0));
+        String product = store.listProducts().stream().filter(p -> Long.valueOf(1000).equals(p.getMerchantId())).findFirst().orElseThrow().getId();
+        var item = Map.of("productId",product,"quantity",2,"unitPrice",10);
+        var create = Map.of("requestId",UUID.randomUUID(),"profileId",profile,"item",item);
+        for (int i=0;i<2;i++) write(base+"/orders",create,200);
+        var placed = headers.findByTripId(trip.getId());
+        assertThat(placed).hasSize(1);
+        var order = placed.get(0);
+        String suffix = "/orders/"+order.getId();
+        var add = Map.of("profileId",profile,"revision",order.getOrderRevision(),"addition",item);
+        write(other+suffix,add,403);
+        write(base+suffix,Map.of("profileId",UUID.randomUUID(),"revision",order.getOrderRevision(),"addition",item),403);
+        write(base+suffix,add,200);
+        write(base+suffix,add,409);
+        order = headers.findById(order.getId()).orElseThrow();
+        assertThat(order.getLines()).hasSize(2);
+        write(base+suffix,Map.of("profileId",profile,"revision",order.getOrderRevision(),"lineId",order.getLines().get(0).getId(),"quantity",1),200);
+        order = headers.findById(order.getId()).orElseThrow();
+        assertThat(order.getTotalAmount()).isEqualTo(30);
+        write(base+suffix,Map.of("profileId",profile,"revision",order.getOrderRevision(),"lineId",order.getLines().get(1).getId(),"quantity",0),200);
+        order = headers.findById(order.getId()).orElseThrow();
+        assertThat(order.getTotalAmount()).isEqualTo(10);
+        write(base+suffix,Map.of("profileId",profile,"revision",order.getOrderRevision(),"status","DELIVERED"),400);
+        write(base+suffix,Map.of("profileId",profile,"revision",order.getOrderRevision(),"status","CANCELLED"),200);
+        order = headers.findById(order.getId()).orElseThrow();
+        write(base+suffix,Map.of("profileId",profile,"revision",order.getOrderRevision(),"addition",item),400);
+    }
+
+    @Test
+    void tripInputAndAccountScope() throws Exception {
+        Trip source = trip("Account");
+        var order = order(source,"mobile-account",OrderStatus.NEW);
+        String base = "/api/merchant/trips/"+source.getId()+"/customers";
+        mvc.perform(merchant(get(base))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.accounts['1001']").value(users.findById(1001L).orElseThrow().getName()))
+            .andExpect(jsonPath("$.data.accounts['1002']").doesNotExist());
+        write(base+"/orders/"+order.getId(), Map.of("customerId",1001,
+            "revision",order.getOrderRevision(),"lineId",order.getLines().get(0).getId()),400);
+        write(base+"/orders",Map.of("accountId",1001,"requestId",UUID.randomUUID(),
+            "item",Map.of("productId","synthetic","quantity",2)),400);
+        assertThat(headers.findByTripId(source.getId())).hasSize(1);
+    }
+
+    @Test
+    void activeTripOrder() throws Exception {
+        Trip trip = trip("Active");
+        String base = "/api/merchant/trips/"+trip.getId()+"/customers";
+        UUID profile = UUID.randomUUID();
+        write(PROFILES, Map.of("id",profile,"alias","Active client"),200);
+        UUID draft = UUID.randomUUID();
+        String generic = "/api/merchant/order-drafts";
+        write(generic, Map.of("id",draft,"tripId",trip.getId(),"profileId",profile),200);
+        order(trip,"already-buying",OrderStatus.PURCHASED);
+        assertThat(store.getTrip(trip.getId()).orElseThrow().bookableOn(LocalDate.now())).isFalse();
+        mvc.perform(merchant(get(base))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.trip.status").value("IN_PROGRESS"))
+            .andExpect(jsonPath("$.data.bookable").value(true));
+        String product = store.listProducts().stream().filter(p -> Long.valueOf(1000).equals(p.getMerchantId()))
+            .findFirst().orElseThrow().getId();
+        var item = Map.of("productId",product,"quantity",2,"unitPrice",10);
+        var create = Map.of("requestId",UUID.randomUUID(),"profileId",profile,"item",item);
+        write(generic, Map.of("id",UUID.randomUUID(),"tripId",trip.getId(),"profileId",profile),400);
+        write(generic+"/"+draft+"/submit",item,400);
+        write(base+"/orders",create,403);
+        write(base+"/join/"+profile,Map.of(),200);
+        for (String role : new String[]{"CUSTOMER","AGENT"}) {
+            mvc.perform(auth(post(base+"/orders"),role,role.equals("CUSTOMER")?"1001":"1002")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(create)))
+                .andExpect(status().isForbidden());
+        }
+        write(base+"/orders",Map.of("requestId",draft,"profileId",profile,"item",item),400);
+        write(base+"/orders",Map.of("requestId",UUID.randomUUID(),"profileId",profile,
+            "item",Map.of("productId","missing","quantity",1,"unitPrice",10)),403);
+        assertThat(headers.findByTripId(trip.getId())).hasSize(1);
+        for (int i=0;i<2;i++) write(base+"/orders",create,200);
+        assertThat(headers.findByTripId(trip.getId())).hasSize(2)
+            .filteredOn(o -> profile.equals(o.getMerchantProfileId())).singleElement().satisfies(o -> {
+                assertThat(o.getLines().get(0).getSkuId()).isEqualTo(product);
+                assertThat(o.getTotalAmount()).isEqualTo(20);
+            });
+        Trip expired = store.createTrip(new Trip(null,1000L,"Expired",LocalDate.now().minusDays(1),TripStatus.PUBLISHED,null));
+        String old = "/api/merchant/trips/"+expired.getId()+"/customers";
+        write(old+"/join/"+profile,Map.of(),200);
+        write(old+"/orders",Map.of("requestId",UUID.randomUUID(),"profileId",profile,"item",item),400);
+    }
+
+    @Test
+    void terminalTrips() throws Exception {
+        UUID profile = UUID.randomUUID();
+        write(PROFILES,Map.of("id",profile,"alias","Closed"),200);
+        String product = store.listProducts().stream().filter(p -> Long.valueOf(1000).equals(p.getMerchantId()))
+            .findFirst().orElseThrow().getId();
+        var item = Map.of("productId",product,"quantity",1,"unitPrice",10);
+        for (TripStatus state : new TripStatus[]{TripStatus.CANCELLED,TripStatus.COMPLETED,TripStatus.SETTLED}) {
+            Trip trip = trip(state.name());
+            String base = "/api/merchant/trips/"+trip.getId()+"/customers";
+            write(base+"/join/"+profile,Map.of(),200);
+            var fresh = order(trip,"new-"+state,OrderStatus.NEW);
+            var delivered = order(trip,"delivered-"+state,OrderStatus.DELIVERED);
+            db.sql("update bb_trip set status=? where id=?").params(state.name(),trip.getId()).update();
+            mvc.perform(merchant(get(base))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookable").value(false))
+                .andExpect(jsonPath("$.data.entries[*].editable").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is(false))));
+            write(base+"/join/"+profile,Map.of(),400);
+            write(base+"/orders",Map.of("requestId",UUID.randomUUID(),"profileId",profile,"item",item),400);
+            write(base+"/orders/"+fresh.getId(),Map.of("customerId",1001,"revision",fresh.getOrderRevision(),"addition",item),400);
+            if (state==TripStatus.COMPLETED) {
+                write(base+"/orders/"+delivered.getId(),Map.of("customerId",1001,
+                    "revision",delivered.getOrderRevision(),"status","SETTLED"),200);
+            }
+        }
+    }
+
+    private void write(String path, Object body, int code) throws Exception {
+        mvc.perform(merchant(post(path)).contentType(MediaType.APPLICATION_JSON)
+            .content(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(body))).andExpect(status().is(code));
     }
 
     private Trip trip(String name) {

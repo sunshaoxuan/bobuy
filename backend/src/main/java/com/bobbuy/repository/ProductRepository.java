@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, String> {
+    java.util.List<Product> findByMerchantId(Long merchantId);
     // Same owned, published association used by the reference-only public catalog.
     // Snapshot validity is checked with RecommendationPublication.visible in the service.
     @org.springframework.data.jpa.repository.Query("select i from RecommendationItem i, RecommendationPost post, Product p where i.productId=p.id and i.postId=post.id and post.published=true and post.merchantId=p.merchantId and i.productId in :ids and i.publicationState='PUBLISHED'")

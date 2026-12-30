@@ -1889,7 +1889,7 @@ export const merchantWorkflows = {
         postJson<{orderId:number;newOrderId?:number;fromTripId:number;toTripId:number|null},typeof body>(`/api/merchant/orders/${order}/reassignment`,body),
     profiles:()=>storeGet<MerchantProfile[]>('/api/merchant/customer-profiles'),
     createProfile:(id:string,fields:MerchantProfileFields)=>postJson<MerchantProfile,object>('/api/merchant/customer-profiles',{id,...fields},{notifyOnError:false}),
-    updateProfile:(id:string,fields:MerchantProfileFields)=>putJson<MerchantProfile,MerchantProfileFields>(`/api/merchant/customer-profiles/${id}`,fields,{notifyOnError:false}),
+    updateProfile:(id:string,fields:MerchantProfileFields,previous?:MerchantProfile)=>putJson<MerchantProfile,object>(`/api/merchant/customer-profiles/${id}`,{...fields,previous},{notifyOnError:false}),
     linkProfile:(id:string,accountId:number)=>postJson<MerchantProfile,object>(`/api/merchant/customer-profiles/${id}/link`,{accountId}),
     drafts:()=>storeGet<MerchantOrderDraft[]>('/api/merchant/order-drafts'),
     createDraft:(body:{id:string;tripId:number;profileId?:string;accountId?:number;newAlias?:string})=>
@@ -1897,3 +1897,24 @@ export const merchantWorkflows = {
     submitDraft:(id:string,body:{productId:string;quantity:number;unitPrice:number})=>
         postJson<Order,typeof body>(`/api/merchant/order-drafts/${id}/submit`,body)
 };
+
+export type TripEntry = {order: Order; profileId?: string | null; editable: boolean};
+export type TripView = {
+    trip: Trip; bookable: boolean; members: string[]; entries: TripEntry[];
+    accounts?: Record<number,string>;
+    categories: Record<string,{id:string; name:Record<string,string>}>;
+};
+export type TripChoice = {
+    id:string; name:Record<string,string>; number?:string; unit?:string; currency:string; price:number;
+};
+export function tripCustomers(id:number) {
+    const path = `/api/merchant/trips/${id}/customers`;
+    return {
+        view: () => storeGet<TripView>(path),
+        products: () => storeGet<TripChoice[]>(path+'/products'),
+        join: (profile:string) => postJson<void,object>(path+'/join/'+profile,{}),
+        create: (body:object) => postJson<void,object>(path+'/orders',body),
+        change: ({order,profileId}:TripEntry, body:object) =>
+            postJson<void,object>(path+'/orders/'+order.id,{...body,profileId,customerId:order.customerId,revision:order.orderRevision})
+    };
+}

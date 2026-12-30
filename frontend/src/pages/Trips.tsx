@@ -39,7 +39,7 @@ export default function Trips() {
   };
 
   const columns: ColumnsType<Trip> = [
-    { title: t('trips.table.delivery_area'), dataIndex: 'deliveryArea', render: (area: string) => <Tooltip title={area} trigger={['hover', 'focus']}><span tabIndex={0} className="trip-area">{area}</span></Tooltip> },
+    { title: t('trips.table.delivery_area'), dataIndex: 'deliveryArea', render: (area: string, trip) => <><a className="trip-mobile-open" href={`/admin/procurement?trip=${trip.id}`}>{area} · {t('nav.procurement')}</a><Tooltip title={area} trigger={['hover', 'focus']}><span tabIndex={0} className="trip-area">{area}</span></Tooltip></> },
     { title: t('trips.table.delivery_date'), dataIndex: 'deliveryDate', width: 150 },
     { title: t('trips.table.execution_date'), dataIndex: 'executionDate', width: 150 },
     { title: t('trips.table.status'), dataIndex: 'status', width: 150,

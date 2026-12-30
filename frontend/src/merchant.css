@@ -159,3 +159,9 @@ html[lang=en-US] .accounts-heading>.ant-btn>span { transform:translateX(-2px); }
   border-color: #795908;
   box-shadow: none;
 }
+
+.trip-mobile-open {display:none}
+@media (max-width:767px) {
+  .regional-trips-table .trip-area {display:none}
+  .regional-trips-table .trip-mobile-open {display:flex;align-items:center;min-height:44px;color:var(--zen-ink);text-decoration:underline;overflow-wrap:anywhere}
+}

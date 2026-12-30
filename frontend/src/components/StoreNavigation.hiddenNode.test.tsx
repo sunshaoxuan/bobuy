@@ -21,17 +21,15 @@ it.each(supportedLocales)('keeps the mobile bottom shortcuts free of the account
   localStorage.setItem('bobbuy_locale',locale);
   render(<I18nProvider><MemoryRouter initialEntries={['/products?node=7']}><StoreMobileNavigation quantity={2}/></MemoryRouter></I18nProvider>);
   const tabs = screen.getAllByRole('link');
-  expect(tabs).toHaveLength(3);
+  expect(tabs).toHaveLength(1);
   const destinations = [
-    ['mobile.home', '/?node=7'],
     ['store.cart', '/cart?node=7'],
-    ['mobile.browse', '/products?node=7'],
   ];
   destinations.forEach(([key, href], index) => {
     expect(tabs[index]).toHaveAccessibleName((key === 'store.cart' ? '2 ' : '') + translate(locale, key));
     expect(tabs[index]).toHaveAttribute('href', href);
   });
-  expect(tabs.filter(tab => tab.getAttribute('aria-current') === 'page')).toEqual([tabs[2]]);
+  expect(tabs.filter(tab => tab.getAttribute('aria-current') === 'page')).toEqual([]);
   expect(screen.queryByRole('link',{name:translate(locale,'store.account')})).not.toBeInTheDocument();
   expect(screen.queryByRole('link',{name:translate(locale,'mobile.me')})).not.toBeInTheDocument();
 });

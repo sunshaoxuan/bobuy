@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MerchantOrderDrafts {
     public record Social(String platform, String handle) {}
-    public record ProfileInput(UUID id, String alias, String phone, List<String> addresses, List<Social> socials) {}
+    public record ProfileInput(UUID id, String alias, String phone, List<String> addresses, List<Social> socials, Profile previous) {}
     public record Profile(UUID id, String alias, Long accountId, String profileNumber,
                           String phone, List<String> addresses, List<Social> socials) {}
     private record Contacts(String phone, List<String> addresses, List<Social> socials) {}
@@ -93,6 +93,7 @@ public class MerchantOrderDrafts {
     public Profile updateProfile(UUID id, ProfileInput input) {
         long merchant = owner();
         lockMerchant(merchant);
+        if (input.previous() != null && !profile(merchant, id).equals(input.previous())) throw invalid();
         if (input.id() != null && !id.equals(input.id())) throw invalid();
         String alias = required(input.alias(), 120);
         Contacts contacts = contacts(input);
@@ -119,6 +120,16 @@ public class MerchantOrderDrafts {
 
     @Transactional
     public Draft create(Create input) {
+        return create(input, false);
+    }
+
+    // Only TripCustomers can opt into active procurement, never a request field.
+    Draft createForTrip(Create input) {
+        if (input.newAlias()!=null) throw invalid();
+        return create(input, true);
+    }
+
+    private Draft create(Create input, boolean tripEntry) {
         long merchant = owner();
         if (input.id()==null || input.tripId()==null || (input.profileId()!=null?1:0)+(input.accountId()!=null?1:0)+(input.newAlias()!=null?1:0)!=1)
             throw invalid();
@@ -130,24 +141,33 @@ public class MerchantOrderDrafts {
             // A saved draft remains replayable after cancellation; cancelled trips accept no new rows.
             if (drafts().stream().noneMatch(d -> d.id().equals(input.id()))) throw invalid();
         }
-        if (input.newAlias()!=null) createProfile(merchant, new ProfileInput(profileId, input.newAlias(), null, null, null), true);
+        if (input.newAlias()!=null) createProfile(merchant, new ProfileInput(profileId, input.newAlias(), null, null, null, null), true);
         else if (profileId!=null) profile(merchant,profileId);
         else requireAccount(merchant,input.accountId(),false);
         var match = drafts().stream().filter(d -> d.id().equals(input.id())).findFirst();
         if (match.isPresent()) {
             Draft saved = match.get();
+            if (tripEntry && saved.orderId()==null) throw invalid();
             if (!Objects.equals(saved.tripId(), input.tripId()) || !Objects.equals(saved.profileId(),profileId)
                     || !Objects.equals(saved.accountId(),input.accountId())) throw invalid();
             return saved;
         }
-        if (!trip.bookableOn(LocalDate.now())) throw invalid();
+        if (!canSubmit(trip,tripEntry)) throw invalid();
         db.sql("insert into bb_merchant_order_draft(id,merchant_id,trip_id,profile_id,account_id) values (?,?,?,?,?)")
             .params(input.id(),merchant,input.tripId(),profileId,input.accountId()).update();
         return new Draft(input.id(),input.tripId(),profileId,input.accountId(),true,null);
     }
 
+    private boolean canSubmit(com.bobbuy.model.Trip trip, boolean tripEntry) {
+        return tripEntry ? TripCustomers.canPlaceOrder(trip) : trip.bookableOn(LocalDate.now());
+    }
+
     @Transactional
     public OrderHeader submit(UUID id, String productId, int quantity, double unitPrice) {
+        return submit(id, productId, quantity, unitPrice, false);
+    }
+
+    OrderHeader submit(UUID id, String productId, int quantity, double unitPrice, boolean tripEntry) {
         long merchant = owner();
         Draft initial = draft(id);
         var trip = writers.trip(initial.tripId());
@@ -155,7 +175,7 @@ public class MerchantOrderDrafts {
         lockMerchant(merchant);
         Draft current = draft(id);
         if (current.orderId()!=null) return orders.findById(current.orderId()).orElseThrow(this::invalid);
-        if (!trip.bookableOn(LocalDate.now()) || quantity<1 || quantity>99 || !Double.isFinite(unitPrice) || unitPrice<0)
+        if (!canSubmit(trip,tripEntry) || quantity<1 || quantity>99 || !Double.isFinite(unitPrice) || unitPrice<0)
             throw invalid();
         Long account = current.profileId()==null ? current.accountId() : profile(merchant,current.profileId()).accountId();
         if (account!=null) requireAccount(merchant,account,current.profileId()!=null);
@@ -163,8 +183,14 @@ public class MerchantOrderDrafts {
         var product = store.getProduct(productId).filter(p -> Objects.equals(p.getMerchantId(),merchant)).orElseThrow(this::forbidden);
         String name = product.getName().getOrDefault("ja-JP",product.getName().values().stream().findFirst().orElse(productId));
         OrderLine line = new OrderLine(productId,name,null,quantity,unitPrice);
+        if (tripEntry && product.getSale()!=null) line.setSpec(product.getSale().unit());
         OrderProductSnapshot.capture(line,product);
         OrderHeader header = new OrderHeader("draft-"+id,account,trip.getId());
+        if (tripEntry) {
+            if (orders.findByBusinessId(header.getBusinessId()).isPresent()) throw invalid();
+            header.setCurrency(product.getCurrency());
+            line.setCurrency(product.getCurrency());
+        }
         header.setMerchantProfileId(current.profileId());
         header.setStatus(OrderStatus.NEW);
         header.setPaymentStatus(PaymentStatus.UNPAID);
