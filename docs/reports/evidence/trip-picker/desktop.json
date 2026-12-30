@@ -1,0 +1,43 @@
+{
+  "width": 1280,
+  "scroll": 1280,
+  ".merchant-header": {
+    "x": 232,
+    "y": 0,
+    "width": "1048px",
+    "height": "82px",
+    "min-width": "0px",
+    "min-height": "0px",
+    "border-radius": "0px",
+    "border-color": "rgb(41, 41, 37) rgb(41, 41, 37) rgb(232, 232, 225)",
+    "border-width": "0px 0px 1px",
+    "background-color": "rgba(255, 255, 255, 0.85)",
+    "box-shadow": "none"
+  },
+  ".merchant-content": {
+    "x": 232,
+    "y": 82,
+    "width": "1048px",
+    "height": "3789.38px",
+    "min-width": "0px",
+    "min-height": "0px",
+    "border-radius": "0px",
+    "border-color": "rgb(41, 41, 37)",
+    "border-width": "0px",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "box-shadow": "none"
+  },
+  ".merchant-content button": {
+    "x": 297,
+    "y": 271,
+    "width": "88.0938px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "999px",
+    "border-color": "rgb(217, 217, 217)",
+    "border-width": "1px",
+    "background-color": "rgb(255, 255, 255)",
+    "box-shadow": "none"
+  }
+}

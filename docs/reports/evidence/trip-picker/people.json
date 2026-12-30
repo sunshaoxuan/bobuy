@@ -1,0 +1,43 @@
+{
+  "width": 390,
+  "scroll": 390,
+  ".mobile-trip > nav button[aria-pressed=true]": {
+    "x": 159.1875,
+    "y": 792,
+    "width": "71.6094px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgb(255, 255, 255)",
+    "border-width": "0px",
+    "background-color": "rgb(37, 37, 41)",
+    "box-shadow": "none"
+  },
+  ".mobile-trip article": {
+    "x": 16,
+    "y": 164.6875,
+    "width": "358px",
+    "height": "74px",
+    "min-width": "0px",
+    "min-height": "0px",
+    "border-radius": "16px",
+    "border-color": "rgba(0, 0, 0, 0.08)",
+    "border-width": "1px",
+    "background-color": "rgb(255, 255, 255)",
+    "box-shadow": "none"
+  },
+  ".trip-order button": {
+    "x": 33,
+    "y": 437.078125,
+    "width": "91.1406px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgb(217, 217, 217)",
+    "border-width": "1px",
+    "background-color": "rgb(255, 255, 255)",
+    "box-shadow": "none"
+  }
+}

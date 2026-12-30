@@ -1,0 +1,93 @@
+[
+  {
+    "width": 320,
+    "scroll": 320,
+    "caption": "加入行程",
+    "button": 94,
+    "height": 44,
+    "search": 186,
+    "fieldHeight": 44,
+    "gap": 8,
+    "spare": 55.999847412109375,
+    "clipped": false,
+    "state": "empty"
+  },
+  {
+    "width": 390,
+    "scroll": 390,
+    "caption": "正在加入…",
+    "button": 100,
+    "height": 44,
+    "search": 250,
+    "fieldHeight": 44,
+    "gap": 8,
+    "spare": 119.99984741210938,
+    "clipped": false,
+    "state": "joining"
+  },
+  {
+    "width": 320,
+    "scroll": 320,
+    "caption": "正在加入…",
+    "button": 94,
+    "height": 44,
+    "search": 186,
+    "fieldHeight": 44,
+    "gap": 8,
+    "spare": 55.999847412109375,
+    "clipped": false,
+    "state": "joining"
+  },
+  {
+    "width": 767,
+    "scroll": 767,
+    "caption": "正在加入…",
+    "button": 100,
+    "height": 44,
+    "search": 627,
+    "fieldHeight": 44,
+    "gap": 8,
+    "spare": 496.9998474121094,
+    "clipped": false,
+    "state": "joining"
+  },
+  {
+    "width": 320,
+    "scroll": 320,
+    "caption": "重试 1 人",
+    "button": 94,
+    "height": 44,
+    "search": 186,
+    "fieldHeight": 44,
+    "gap": 8,
+    "spare": 55.999847412109375,
+    "clipped": false,
+    "state": "retry"
+  },
+  {
+    "width": 390,
+    "scroll": 390,
+    "caption": "重试 1 人",
+    "button": 100,
+    "height": 44,
+    "search": 250,
+    "fieldHeight": 44,
+    "gap": 8,
+    "spare": 119.99984741210938,
+    "clipped": false,
+    "state": "retry"
+  },
+  {
+    "width": 767,
+    "scroll": 767,
+    "caption": "重试 1 人",
+    "button": 100,
+    "height": 44,
+    "search": 627,
+    "fieldHeight": 44,
+    "gap": 8,
+    "spare": 496.9998474121094,
+    "clipped": false,
+    "state": "retry"
+  }
+]

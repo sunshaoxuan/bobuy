@@ -1,0 +1,43 @@
+{
+  "width": 767,
+  "scroll": 767,
+  ".picker-modal .ant-input": {
+    "x": 141.5,
+    "y": 191.25,
+    "width": "484px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgb(217, 217, 217)",
+    "border-width": "1px",
+    "background-color": "rgb(255, 255, 255)",
+    "box-shadow": "none"
+  },
+  ".picker-modal .ant-btn-primary": {
+    "x": 509.5,
+    "y": 636.25,
+    "width": "116px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgba(0, 0, 0, 0)",
+    "border-width": "1px",
+    "background-color": "rgb(37, 37, 41)",
+    "box-shadow": "none"
+  },
+  ".picker-modal .customer-entry .ant-btn": {
+    "x": 525.5,
+    "y": 427.25,
+    "width": "88px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgb(217, 217, 217)",
+    "border-width": "1px",
+    "background-color": "rgb(255, 255, 255)",
+    "box-shadow": "none"
+  }
+}
