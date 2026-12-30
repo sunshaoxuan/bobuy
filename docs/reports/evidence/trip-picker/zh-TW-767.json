@@ -1,0 +1,82 @@
+{
+  "width": 767,
+  "scroll": 767,
+  ".picker-tools .ant-input-affix-wrapper": {
+    "x": 16,
+    "y": 160.9375,
+    "width": "640.953px",
+    "height": "44px",
+    "min-width": "0px",
+    "min-height": "auto",
+    "border-radius": "8px",
+    "border-color": "rgb(217, 217, 217)",
+    "border-width": "1px",
+    "background-color": "rgb(255, 255, 255)",
+    "box-shadow": "none"
+  },
+  ".picker-tools button": {
+    "x": 664.953125,
+    "y": 160.9375,
+    "width": "86.0469px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgba(0, 0, 0, 0)",
+    "border-width": "1px",
+    "background-color": "rgb(230, 229, 223)",
+    "box-shadow": "none"
+  },
+  ".picker-row label": {
+    "x": 17,
+    "y": 217.9375,
+    "width": "683px",
+    "height": "60px",
+    "min-width": "0px",
+    "min-height": "auto",
+    "border-radius": "0px",
+    "border-color": "rgb(45, 41, 38)",
+    "border-width": "0px",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "box-shadow": "none"
+  },
+  ".picker-row button": {
+    "x": 700,
+    "y": 225.9375,
+    "width": "44px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgba(0, 0, 0, 0)",
+    "border-width": "1px",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "box-shadow": "none"
+  },
+  ".picker-check": {
+    "x": 31,
+    "y": 236.9375,
+    "width": "22px",
+    "height": "22px",
+    "min-width": "auto",
+    "min-height": "auto",
+    "border-radius": "6px",
+    "border-color": "rgb(136, 133, 128)",
+    "border-width": "1px",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "box-shadow": "none"
+  },
+  ".mobile-trip > nav button": {
+    "x": 8,
+    "y": 748,
+    "width": "147px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgb(45, 41, 38)",
+    "border-width": "0px",
+    "background-color": "rgb(243, 243, 243)",
+    "box-shadow": "none"
+  }
+}

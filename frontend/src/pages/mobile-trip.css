@@ -27,3 +27,78 @@
   .mobile-trip > nav .ant-btn:not(:disabled):hover,.trip-edit .ant-btn-primary:not(:disabled):hover {color:white;background:#45454c}
   .mobile-trip summary:hover {background:#f3f3f3}
 }
+
+.merchant-shell:has(.trip-picker) {background:var(--zen-bg)}
+.merchant-content:has(.trip-picker) {padding-top:12px}
+.picker-title,.picker-trip,.picker-tools,.picker-row,.picker-row label {
+  display:flex;align-items:center;gap:8px
+}
+.picker-title {justify-content:space-between;flex-wrap:wrap}
+.trip-picker .picker-title h2 {margin:0;font-weight:650;font-size:24px;letter-spacing:-.02em}
+.picker-title small {font-size:16px;color:#65635e;font-weight:500}
+.trip-picker .picker-title button {padding-inline:8px;color:var(--zen-ink)}
+.picker-trip {flex-wrap:wrap;font-size:13px;color:#65635e;gap:4px 10px}
+.picker-trip strong {font-size:14px;color:var(--zen-ink)}
+.picker-trip span:last-child {margin-left:auto;border-radius:8px;background:#eeeee9;padding:4px 8px}
+.picker-tools {position:sticky;top:70px;z-index:5;background:var(--zen-bg);padding:12px 0}
+.trip-picker .picker-tools .ant-input-affix-wrapper {
+  min-width:0;height:44px;border-radius:8px;box-shadow:none;gap:4px;color:#65635e
+}
+.trip-picker .picker-tools input.ant-input {min-width:0;min-height:0;font-size:16px}
+.picker-tools input::placeholder {color:#6b6966}
+.trip-picker .picker-tools button {flex:none;padding:0 14px}
+.trip-picker .picker-tools button:disabled {background:#e6e5df;color:#62615c;border-color:transparent}
+.trip-picker .picker-tools button[aria-busy=true] {cursor:progress}
+.picker-list {background:white;border:var(--zen-line);border-radius:16px;overflow:clip}
+.picker-list p {padding:16px;text-align:center}
+.picker-row {padding-right:6px;gap:0;scroll-margin-block:140px 84px}
+.picker-row + .picker-row {border-top:var(--zen-line)}
+.picker-row label {position:relative;min-width:0;flex:1;gap:12px;padding:10px 6px 10px 14px;cursor:pointer}
+.picker-row input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:inherit;margin:0;scroll-margin-block:140px 84px}
+.picker-row label:has(:disabled) {cursor:default}
+.picker-check {display:grid;place-items:center;width:22px;height:22px;flex:none;border:1.5px solid #888580;border-radius:6px;font-size:14px}
+.picker-name {min-width:0;flex:1}
+.picker-name strong,.picker-name small {display:block;line-height:22px;font-size:16px}
+.picker-name small {font-size:13px;line-height:18px;color:#65635e;font-variant-numeric:tabular-nums}
+.trip-picker .picker-row button {width:44px;flex:none;color:#65635e;scroll-margin-block:140px 84px}
+.picker-row[data-selected=true] {background:#f0efe9}
+.picker-row[data-selected=true] .picker-check {color:white;background:var(--zen-ink);border-color:var(--zen-ink)}
+.picker-row[data-joined=true] {color:#65635e}
+.picker-row[data-joined=true] .picker-check {border-color:transparent;background:#eeeee9}
+.picker-member {font-size:12px;font-weight:500}
+.picker-row label:has(:focus-visible),.trip-picker .picker-tools .ant-input-affix-wrapper:focus-within {
+  outline:2px solid #795908;outline-offset:-2px
+}
+.picker-row label:has(:enabled):active {background:#e6e5df}
+@media (hover:hover) and (pointer:fine) {
+  .picker-row label:has(:enabled):hover {background:var(--zen-bg)}
+}
+.picker-modal .ant-modal-content {padding:0;border-radius:18px;overflow:hidden}
+.picker-modal.merchant-customers .customer-editor {
+  margin:0;padding:18px;max-height:calc(100dvh - 150px - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain
+}
+.picker-modal .customer-editor :is(.ant-input,.ant-btn) {
+  min-height:44px;min-width:44px;height:auto;white-space:normal;border-radius:8px;box-shadow:none
+}
+.picker-modal .customer-editor .ant-input {font-size:16px}
+.picker-modal .customer-entry,.picker-modal .customer-fields {flex-direction:column;gap:8px}
+.picker-modal .customer-entry > .ant-btn {margin:0;align-self:flex-end}
+.picker-modal .customer-editor .ant-form-item {flex:auto;width:100%}
+.picker-modal .customer-actions {flex-wrap:wrap}
+@media (max-height:500px) {
+  .picker-modal.merchant-customers .customer-editor {max-height:90dvh}
+}
+.picker-modal .customer-editor .ant-btn-primary {background:#252529;color:white}
+.picker-modal.merchant-customers .customer-editor input.ant-input:focus,.picker-modal .customer-editor .ant-btn-default:focus-visible {
+  border-color:var(--zen-ink)
+}
+@media (hover:hover) and (pointer:fine) {
+  .picker-modal .customer-editor .ant-btn-primary:not(:disabled):hover {background:#45454c}
+  .picker-modal .customer-editor :is(.ant-input,.ant-btn-default):not(:disabled):hover {
+    border-color:var(--zen-ink);color:var(--zen-ink)
+  }
+}
+.picker-modal .customer-editor .ant-btn-primary:not(:disabled):active {background:var(--zen-ink)}
+@media (hover:none) {
+  .picker-modal .customer-editor .ant-input:not(:focus):not(.ant-input-status-error):hover {border-color:#d9d9d9}
+}

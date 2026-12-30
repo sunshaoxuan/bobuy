@@ -6,7 +6,7 @@ import { merchantWorkflows, tripCustomers, type MerchantProfile,
 import { localizedContent, useI18n } from '../i18n';
 import { usePollingTask } from '../hooks/usePollingTask';
 import ProcurementDashboard from '../components/ProcurementDashboard';
-import { ProfileEditor } from './MerchantCustomers';
+import TripClientPicker from './TripClientPicker';
 import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
 import './mobile-trip.css';
@@ -51,7 +51,7 @@ export default function MobileTrip() {
         </article>;
       })}
     </> : <>
-      <h2>#{id} · {trip.deliveryArea} · {trip.deliveryDate}</h2>
+      {tab!=='clients' && <h2>#{id} · {trip.deliveryArea} · {trip.deliveryDate}</h2>}
       {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip}/></div> :
         <Workspace key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
@@ -65,10 +65,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   const {t,locale} = useI18n();
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [offline,setOffline] = useState(!navigator.onLine);
-  const [editing,setEditing] = useState<MerchantProfile|null>();
   const [edit,setEdit] = useState<Edit>();
-  const [joining,setJoining] = useState(false);
-  const [error,setError] = useState(false);
   const request = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++request.current;
@@ -78,13 +75,14 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
       ]);
       if (current===request.current) {
         setSnapshot({view,profiles});
-        setOffline(false);
+        setOffline(!navigator.onLine);
+        return {view,profiles};
       }
     } catch {
       if (current===request.current) setOffline(true);
     }
   },[id]);
-  usePollingTask(refresh,{enabled:true,intervalMs:15000});
+  usePollingTask(async () => { await refresh(); },{enabled:true,intervalMs:15000});
   useEffect(() => {
     const lost = () => { request.current++; setOffline(true); };
     window.addEventListener('offline',lost);
@@ -95,18 +93,8 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     };
   },[refresh]);
   const saved = async () => {
-    setError(false);
     await refresh();
     message.success(t('tripNav.saved'));
-  };
-  const join = async (profile:string) => {
-    setJoining(true);
-    try {
-      await tripCustomers(id).join(profile);
-      await saved();
-      switchTo('people');
-    } catch { setError(true); }
-    finally { setJoining(false); }
   };
   const warning = offline && <Alert type="warning" message={t('tripNav.offline')}
     action={<Button onClick={refresh}>{t('tripNav.retry')}</Button>}/>;
@@ -121,24 +109,10 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   ].filter(Boolean).join(' · ');
   const quantity = (n:number,unit?:string) => n+' '+(unit || t('tripNav.units'));
   return <div className="merchant-customers">
-    <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>
+    {tab!=='clients' && <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>}
     {warning}
-    {error && <Alert type="error" message={t('tripNav.failure')}/>}
-    {tab==='clients' && (editing!==undefined ?
-      <ProfileEditor profile={editing} checkRevision onCancel={() => setEditing(undefined)}
-        onSaved={() => {setEditing(undefined); void saved();}}/> :
-      <>
-        <Button type="primary" onClick={() => setEditing(null)}>{t('customers.new')}</Button>
-        {profiles.map(profile => <article key={profile.id}>
-          <h3>{profile.alias} · {profile.profileNumber}</h3>
-          <div className="trip-actions">
-            <Button onClick={() => setEditing(profile)}>{t('customers.edit')}</Button>
-            {view.members.includes(profile.id) ? <Tag>{t('tripNav.joined')}</Tag> :
-              active && <Button type="primary" disabled={joining || offline}
-                onClick={() => join(profile.id)}>{t('tripNav.join')}</Button>}
-          </div>
-        </article>)}
-      </>)}
+    {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
+      refresh={refresh} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>
@@ -176,7 +150,9 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
         {Array.from(item.customers,([person,n]) => <p key={person.key}>{person.name} · {quantity(n,item.unit)}</p>)}
       </details>)}
     </article>)}
-    {((tab==='people' && !people.size) || (tab==='items' && !categories.size)) &&
+    {tab==='people' && !people.size && active &&
+      <div className="trip-actions"><Button type="primary" onClick={() => switchTo('clients')}>{t('tripNav.choose')}</Button></div>}
+    {tab==='items' && !categories.size &&
       <Button onClick={() => switchTo(people.size?'people':'clients')}>{t(people.size?'tripNav.people':'tripNav.clients')}</Button>}
     {edit && (active || edit.status) && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
       close={() => setEdit(undefined)} saved={saved}/>}
