@@ -1,6 +1,7 @@
 import type { MerchantProfile, OrderLine, TripEntry, TripView } from '../api';
 
-export type Person = { key:string; name:string; profileId?:string; accountId?:number; orders:TripEntry[] };
+type OrderCustomer = {profileId:string} | {accountId:number};
+export type Person = { key:string; name:string; createAs?:OrderCustomer; orders:TripEntry[] };
 type ProductGroup = { line:OrderLine; unit:string; total:number; customers:Map<Person,number> };
 type CategoryGroup = { name:Record<string,string>; totals:Map<string,number>; items:Map<string,ProductGroup> };
 
@@ -11,23 +12,27 @@ export function tripGroups(view:TripView, profiles:MerchantProfile[]) {
   for (const profile of profiles) {
     if (profile.accountId != null) linked.set(profile.accountId, profile.id);
     if (view.members.includes(profile.id)) {
-      people.set(profile.id,{key:profile.id,name:profile.alias+' · '+profile.profileNumber,profileId:profile.id,orders:[]});
+      people.set(profile.id,{key:profile.id,name:profile.alias+' · '+profile.profileNumber,createAs:{profileId:profile.id},orders:[]});
     }
   }
   for (const entry of view.entries) {
     const {order} = entry;
     if (order.tripId !== view.trip.id || order.held) continue;
     const accountId = order.customerId ?? undefined;
-    const profileId = entry.profileId ?? (accountId != null ? linked.get(accountId) : undefined);
-    const key = profileId ?? (accountId != null ? 'user-'+accountId : 'order-'+order.id);
-    const profile = profiles.find(p => p.id === profileId);
+    const displayProfileId = entry.profileId ?? (accountId != null ? linked.get(accountId) : undefined);
+    const key = displayProfileId ?? (accountId != null ? 'user-'+accountId : 'order-'+order.id);
+    const profile = profiles.find(p => p.id === displayProfileId);
     const account = accountId == null ? undefined : view.accounts?.[accountId];
     if (!people.has(key)) people.set(key,{
-      key, profileId, accountId, orders:[],
+      key, orders:[],
       name:profile ? profile.alias+' · '+profile.profileNumber :
         accountId != null ? [account, '#'+accountId].filter(Boolean).join(' · ') : '#'+order.id
     });
     const person = people.get(key)!;
+    // A link groups orders for display. Only membership or a real profile order
+    // can take precedence over an account order, regardless of row order.
+    if (entry.profileId) person.createAs = {profileId:entry.profileId};
+    else if (accountId != null) person.createAs ??= {accountId};
     person.orders.push(entry);
     if (order.status === 'CANCELLED') continue;
     for (const [index,line] of order.lines.entries()) {

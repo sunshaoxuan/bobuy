@@ -28,3 +28,25 @@ it('keeps trip membership and order history while summing only active quantities
   view.entries[1].order.lines[0].quantity = 1;
   expect([...groups().categories.get('tea')!.items.values()][0].total).toBe(3);
 });
+
+it('separates a linked profile display key from the trip order customer in either row order', () => {
+  const profile = {id:'p',profileNumber:'C1',alias:'A',phone:null,addresses:[],socials:[],accountId:7};
+  const account = {editable:true,order:{id:1,customerId:7,tripId:2,status:'NEW',businessId:'account',totalAmount:0,lines:[]}};
+  const direct = {editable:true,profileId:'p',order:{...account.order,id:2,businessId:'profile',customerId:null}};
+  const group = (entries:TripView['entries'],members:string[] = []) => {
+    const {people} = tripGroups({
+      trip:{id:2,agentId:1,status:'IN_PROGRESS',deliveryArea:'A',deliveryDate:'',executionDate:''},
+      entries,members,bookable:true,categories:{}
+    },[profile]);
+    expect(people.size).toBe(1);
+    return people.get('p')!;
+  };
+  expect(group([account]).createAs).toEqual({accountId:7});
+  expect(group([account],['p']).createAs).toEqual({profileId:'p'});
+  for (const entries of [[account,direct],[direct,account]]) {
+    const person = group(entries);
+    expect(person.createAs).toEqual({profileId:'p'});
+    expect(person.orders).toEqual(entries);
+    expect(person.orders.find(e => e.order.id===1)?.profileId).toBeUndefined();
+  }
+});

@@ -46,3 +46,12 @@ Playwright 管理页切回按人时，ant-breadcrumb 拦截点击，实拍另见
 - Java 17 + H2，MerchantWorkflowIntegrationTest#activeTripOrder+terminalTrips 共 2 例通过。专用接口在持有行程锁时复核状态。普通客户的 Trip.bookableOn 未改，通用草稿仍按原条件创建和提交，拒绝用未提交的通用草稿 ID 代建。已完成行程 DELIVERED → SETTLED 的原有合法操作通过。
 - Vitest 仅运行 RecommendationFromProduct.test.tsx 中 prevents double submission and retries the exact body after an uncertain response，1 例通过。没有修改商品推荐业务。
 - Playwright 390 × 844，独立 Spring 测试实例和合成数据。行程 1000000 的已采购订单 1000001 使行程进入进行中。新建采购客户丙，[加入后无单](../reports/evidence/mobile-trip-20261230/active-joined-390.png)，[代建 3 件](../reports/evidence/mobile-trip-20261230/active-create-390.png)，[保存后仅一笔新单 1000006](../reports/evidence/mobile-trip-20261230/active-order-390.png)，改为 1 件后[按品展开得 2+1=3](../reports/evidence/mobile-trip-20261230/active-items-390.png)。行程 1000003 已完成，客户页无加入入口，[按人无代建及改行按钮](../reports/evidence/mobile-trip-20261230/completed-390.png)。五个状态均无页面横向溢出，计算样式同目录。未重复执行原场景，后续 CI 由 PM 跟踪。
+
+## PRRT_kwDOQ44gus7KUWTn 关联账号代建（基于 28d2d238）
+- 账号单可通过商家档案关联归组。原实现误将展示键当作档案代建身份，并用分组存在性代替加入记录，未加入且没有档案单时提交返回 403。
+- 仅修复前端代建身份和加入提示。展示仍合组，明确加入或已存在档案单时优先用档案，否则仅用实际账号单的账号。客户页依据 members 显示加入状态。不得自动加入或失败后换身份重试，不修改服务端权限。
+- 最小验证为 Vitest 定向检验推导关联、混合顺序、已加入以及原单身份，再用 390px Playwright + Spring/H2 关联已验证且本商家已批准的真实测试账号。验证无成员时档案代建被拒、账号代建经 requireAccount 成功，手动加入后以档案代建，留存截图和请求结果。复用其他视口和无关流程的既有证据。
+
+### 关联账号验证结果
+- Vitest 仅执行 tripGroups.test.ts 的 separates a linked profile 用例，通过。覆盖未加入、已加入、账号单与档案单正反顺序及订单身份保持。三个改动 TS/TSX 文件定向类型诊断通过。
+- Chromium 390×844，独立 Spring/H2 合成数据。通过商家接口关联已验证和批准的账号 1001，行程 1000000 已有账号单 1000001。未加入时直接用档案请求返回 403，页面仅传 accountId 成功创建 1000003，回读无档案 ID 且成员仍为空。[客户页仍可明确加入](../reports/evidence/mobile-trip-20261230/linked-join-390.png)。加入后原两单保留，页面仅传 profileId 成功创建 1000005，回读仍归账号 1001。[三单合组](../reports/evidence/mobile-trip-20261230/linked-orders-390.png) · [请求和回读结果](../reports/evidence/mobile-trip-20261230/linked-identity.json)。两次写入均为 HTTP 200，未修改 MerchantOrderDrafts.requireAccount 或任何后端授权条件。

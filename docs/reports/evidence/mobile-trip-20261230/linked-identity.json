@@ -1,0 +1,42 @@
+{
+  "trip": 1000000,
+  "accountId": 1001,
+  "profileId": "b27263b9-68e4-4fd5-80a6-110fa1597ec3",
+  "unjoinedProfileStatus": 403,
+  "writes": [
+    {
+      "body": {
+        "requestId": "b2022800-ed88-4b12-9773-ffad7b3add31",
+        "accountId": 1001,
+        "item": {
+          "productId": "prd-1000",
+          "unitPrice": 32.5,
+          "quantity": 3
+        }
+      },
+      "httpStatus": 200,
+      "orderId": 1000003,
+      "customerId": 1001,
+      "profileId": null,
+      "members": []
+    },
+    {
+      "body": {
+        "requestId": "705cabfd-5f20-435e-8efb-c7c4e39b341b",
+        "profileId": "b27263b9-68e4-4fd5-80a6-110fa1597ec3",
+        "item": {
+          "productId": "prd-1000",
+          "unitPrice": 32.5,
+          "quantity": 1
+        }
+      },
+      "httpStatus": 200,
+      "orderId": 1000005,
+      "customerId": 1001,
+      "profileId": "b27263b9-68e4-4fd5-80a6-110fa1597ec3",
+      "members": [
+        "b27263b9-68e4-4fd5-80a6-110fa1597ec3"
+      ]
+    }
+  ]
+}

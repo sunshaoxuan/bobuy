@@ -133,7 +133,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
           <h3>{profile.alias} · {profile.profileNumber}</h3>
           <div className="trip-actions">
             <Button onClick={() => setEditing(profile)}>{t('customers.edit')}</Button>
-            {people.has(profile.id) ? <Tag>{t('tripNav.joined')}</Tag> :
+            {view.members.includes(profile.id) ? <Tag>{t('tripNav.joined')}</Tag> :
               active && <Button type="primary" disabled={joining || offline}
                 onClick={() => join(profile.id)}>{t('tripNav.join')}</Button>}
           </div>
@@ -142,7 +142,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>
-        {active && view.bookable && (person.profileId || person.accountId) &&
+        {active && view.bookable && person.createAs &&
           <Button type="primary" disabled={offline} onClick={() => setEdit({person})}>{t('tripNav.create')}</Button>}
       </div>
       {person.orders.map(entry => {
@@ -205,7 +205,8 @@ function OrderEditor({id,edit,description,close,saved}:{
       const api = tripCustomers(id);
       if (entry) await api.change(entry,status ? {status} : line ?
         {lineId:line.id,quantity:remove?0:values.quantity} : {addition:values});
-      else await api.create({requestId,profileId:person.profileId,accountId:person.profileId?null:person.accountId,item:values});
+      else if (person.createAs) await api.create({requestId,...person.createAs,item:values});
+      else throw new Error(t('tripNav.failure'));
       await saved();
       close();
     } catch { setFailed(true); }
