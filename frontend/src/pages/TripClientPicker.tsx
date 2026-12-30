@@ -19,6 +19,7 @@ function openForClients({trip}: TripView) {
 export default function TripClientPicker({view, profiles, offline, refresh, onJoined}: Props) {
   const {t} = useI18n();
   const [editing, setEditing] = useState<MerchantProfile | null>();
+  const [savingProfile, setSavingProfile] = useState(false);
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -128,9 +129,10 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
       })}
     </div>
     {editing !== undefined && <Modal open centered footer={null} closable={false}
+      maskClosable={!savingProfile} keyboard={!savingProfile}
       aria-label={t(editing ? 'customers.edit' : 'customers.new')} className="picker-modal merchant-customers"
       onCancel={() => setEditing(undefined)}>
-      <ProfileEditor profile={editing} checkRevision onCancel={() => setEditing(undefined)}
+      <ProfileEditor profile={editing} checkRevision onSavingChange={setSavingProfile} onCancel={() => setEditing(undefined)}
         onSaved={profile => {
           if (!mounted.current) return;
           setEditing(undefined);

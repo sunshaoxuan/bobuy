@@ -62,3 +62,9 @@ Playwright 并行打开本地 Vite 时中文与交互入口 5 秒导航超时，
 - 定向 Vitest 使用 `node_modules/.bin/vitest run src/pages/__tests__/MobileTripPolling.test.tsx src/pages/__tests__/TripClientPicker.test.tsx -t 'protects both|skips concurrent'`。两条通过，未选中的离开行程用例复用前版。前后核对分别通过 visibilitychange 触发与 15 秒计时器相同的轮询回调，确认未抢占、只写一次、转按人、晚到旧读取不覆盖。补 scrollTo 断言后单独重跑 skips concurrent 通过。
 - Chromium 合成 15 人，选 5 人，搜索 C-102 隐藏第 15 位 C-1035。滚到底提交，C-1035 返回 409。搜索清空、滚动归零、首行仅该项勾选，重试只发该 ID 后进入按人。四个中文完整视口见 [未选](../reports/evidence/trip-picker/zh-CN-390.png)、[已选](../reports/evidence/trip-picker/selected.png)、[正在加入](../reports/evidence/trip-picker/joining.png)、[部分失败](../reports/evidence/trip-picker/retry.png)。[加载样式](../reports/evidence/trip-picker/joining.json) 和 [重试样式](../reports/evidence/trip-picker/retry.json) 均为搜索 250×44、按钮 100×44、间距 8、圆角 8、无阴影。
 - 四语 320、390、767px 相关状态均通过，搜索占位及按钮文字未越界。320px 时搜索 186×44、按钮 94×44。各语言操作区见同目录 *-actions.json，简中未选与已选另见此前同轮的 zh-CN-*.json 及 selected.json。未重复运行无关场景或跟踪 CI。
+
+## PRRT_kwDOQ44gus7KVvv4 慢保存
+
+基于 a151fe5，仅将档案保存中状态传给行程客户弹窗。最小验证为慢建档时遮罩、Esc、取消均不能关闭，成功仅创建一次，慢编辑失败后保留输入、可继续修改和取消，未提交时仍可遮罩或 Esc 关闭。无样式、接口或其他流程变化，复用既有布局证据。
+首次用例未计入 plus 图标的可访问名称，并在 Ant 弹窗入场动画准备时检查可见性。改为匹配名称末尾并等入场完成，仅重跑两条 slow profile。
+在 frontend 执行 `node_modules/.bin/vitest run src/pages/__tests__/TripClientPicker.test.tsx -t "slow profile"`，慢建档成功、慢编辑失败两条通过，另外两条无关用例未运行。

@@ -8,7 +8,8 @@ import { storefrontApi, merchantWorkflows, type MerchantCustomer, type MerchantP
 import { useI18n } from '../i18n';
 import './merchant-customers.css';
 
-export function ProfileEditor({ profile, onSaved, onCancel, checkRevision }: {
+export function ProfileEditor({ profile, onSaved, onCancel, checkRevision, onSavingChange }: {
+  onSavingChange?: (saving: boolean) => void;
   checkRevision?: boolean;
   profile: MerchantProfile | null;
   onSaved: (saved: MerchantProfile) => void;
@@ -26,6 +27,7 @@ export function ProfileEditor({ profile, onSaved, onCancel, checkRevision }: {
       socials: values.socials.map(({ platform, handle }) => ({ platform: platform.trim(), handle: handle.trim() }))
     };
     setBusy(true);
+    onSavingChange?.(true);
     setFailed(false);
     try {
       if (profile) {
@@ -39,6 +41,7 @@ export function ProfileEditor({ profile, onSaved, onCancel, checkRevision }: {
       setFailed(true);
     } finally {
       setBusy(false);
+      onSavingChange?.(false);
     }
   }
   return <Form<MerchantProfileFields> className="customer-editor" layout="vertical" disabled={busy}
