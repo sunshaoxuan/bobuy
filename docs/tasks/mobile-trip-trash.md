@@ -32,3 +32,13 @@
 - H2 PostgreSQL 模式独立旧表执行 V70，写入标记后再次执行并按旧字段插入。原 COMPLETED 仍隐藏，新增 PUBLISHED 可见。旧应用不识别标记，回退时可能重新显示。上线需先应用 V70。未连接生产、真实 PostgreSQL 或旧应用进程。
 - Vitest 运行 MobileTripVisibility.test.tsx 两例及 Trips.test.tsx 的 disables editing frozen deliveries，3 通过，4 个非目标用例被名称过滤。对 Trips、MobileTrip、ClientChat 和新增测试入口执行 tsc --noEmit，退出 0。聊天选择器仅在候选中匹配订单行程，避免从历史订单重新选回隐藏项。独立客户历史及账单继续走客户查询。
 - [实拍和计算值](../reports/evidence/mobile-trip-trash/)使用本地 Vite 和 Chromium，Playwright 拦截 API。390×844、767×844 两个入口和 1280×800 行程管理，各覆盖简中、繁中、英文、日文。20 组均通过。操作含 Esc 退出关闭预览、填写原因确认关闭、键盘打开删除确认、取消、确认、刷新与恢复，手机另检查最后一项和失效链接。含订单用例只在明确指定 HOLD 后提交，英文长选项 44px，无横向溢出。手机底栏五按钮同一行。未做真机、全量或前后端联调。CI、审查与上线归本机 PM。
+
+## PR #265 复审 PRRT_kwDOQ44gus7KVGcE
+fa543f80 的聊天候选仍来自商家日常列表，已删除与可见行程并存时，前者的订单对话无法选择。仅将 ClientChat 的两个读取切换至现有客户历史接口，保留原先一次读取本人订单、按行程筛选的交互及其他调用方传 tripId 的行为。不改服务端权限或商家筛选。
+
+最小补验使用合成数据。一个前端用例检查两类行程并存时能从可见行程切到历史行程、选中指定订单对话及实际请求路径。一个 MockMvc 用例检查客户可读自己的两类行程和订单、其他客户隔离、商家日常列表仍隐藏删除项。复用原有样式与操作证据，不重跑无关验证。
+
+首轮聊天用例在 jsdom 的 nwsapi 解析 Ant Select 样式选择器时报 SyntaxError。沿用 ClientTripScope.test.tsx 的 Select 替身触发真实页面 onChange，只重跑该聊天用例，保留实际 API 路径和传入 ChatWidget 的订单编号断言。
+
+- Vitest `src/pages/ClientChat.test.tsx` 1/1 通过。模拟网络返回，仅请求 /api/customer/trips 与 /api/customer/orders。可见订单 11 → 历史订单 21 → 指定历史订单 22，验证 ChatWidget 入参，不发送消息。
+- H2 + MockMvc `MerchantWorkflowIntegrationTest#customerChatKeepsOwnDeletedTripAlongsideVisibleTrip` 1/1 通过，0 失败、错误或跳过。商家列表仍保留 2000 且排除软删除项，客户 1001 两种行程及对应订单都能读取，客户 1002 两个列表为空，仅商家角色请求客户接口均为 403。

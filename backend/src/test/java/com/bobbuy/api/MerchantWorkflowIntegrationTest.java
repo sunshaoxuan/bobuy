@@ -305,6 +305,28 @@ class MerchantWorkflowIntegrationTest {
         assertThat(store.listTrips()).anyMatch(t -> t.getId().equals(trip.getId()) && t.getStatus()==TripStatus.CANCELLED);
     }
 
+    @Test void customerChatKeepsOwnDeletedTripAlongsideVisibleTrip() throws Exception {
+        // The seed supplies visible trip 2000 and order 3000 for customer 1001.
+        Trip history = trip("Chat history");
+        var settled = order(history, "chat-history", OrderStatus.SETTLED);
+        db.sql("update bb_trip set status='SETTLED' where id=?").param(history.getId()).update();
+        mvc.perform(merchant(delete("/api/trips/"+history.getId()))).andExpect(status().isOk());
+
+        int hiddenId = history.getId().intValue();
+        mvc.perform(merchant(get("/api/trips"))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[*].id", org.hamcrest.Matchers.hasItem(2000)))
+            .andExpect(jsonPath("$.data[*].id", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(hiddenId))));
+        mvc.perform(auth(get("/api/customer/trips"),"CUSTOMER","1001")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[*].id", org.hamcrest.Matchers.hasItems(2000, hiddenId)));
+        mvc.perform(auth(get("/api/customer/orders"),"CUSTOMER","1001")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[*].id", org.hamcrest.Matchers.hasItems(3000, settled.getId().intValue())));
+        for (String path : new String[]{"/api/customer/trips", "/api/customer/orders"}) {
+            mvc.perform(auth(get(path),"CUSTOMER","1002")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+            mvc.perform(merchant(get(path))).andExpect(status().isForbidden());
+        }
+    }
+
     @Test void deletionPreservesTerminalHistoryAndBlocksPendingOrders() throws Exception {
         for (String state : new String[]{"COMPLETED","SETTLED"}) {
             Trip trip=trip(state);

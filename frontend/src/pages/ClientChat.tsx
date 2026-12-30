@@ -19,7 +19,7 @@ export default function ClientChat() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.trips(), api.orders()]).then(([tripList, orderList]) => {
+    Promise.all([api.customerTrips(), api.customerOrders()]).then(([tripList, orderList]) => {
       if (cancelled) {
         return;
       }

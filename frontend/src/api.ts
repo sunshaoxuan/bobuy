@@ -1473,7 +1473,9 @@ export const api = {
     saveAiSettings: (settings:{revision:number;endpoint:string;model:string;apiKey:string}) => putJson<AiSettingsView,typeof settings>('/api/admin/settings/ai',settings,{notifyOnError:false}),
     restoreAiSettings: (revision:number) => postJson<AiSettingsView,{revision:number}>('/api/admin/settings/ai/restore',{revision},{notifyOnError:false}),
     customerTrips: () => fetchJson<Trip[]>('/api/customer/trips', []),
-    customerOrders: (tripId: number) => fetchJson<Order[]>(`/api/customer/orders?tripId=${tripId}`, []),
+    customerOrders: (tripId?: number) => fetchJson<Order[]>(
+        tripId === undefined ? '/api/customer/orders' : `/api/customer/orders?tripId=${tripId}`, []
+    ),
     customerUnassignedOrders: () => fetchJson<Order[]>('/api/customer/orders?unassigned=true', []),
     customerAmendment: (orderId:number) => customerAmendmentRequest(orderId),
     amendOwnOrder: (orderId:number,input:CustomerAmendmentInput) => customerAmendmentRequest(orderId,input),
