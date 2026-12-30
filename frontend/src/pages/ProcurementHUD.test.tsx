@@ -9,6 +9,7 @@ vi.mock('antd', async () => {
     const antd = await vi.importActual<typeof import('antd')>('antd');
     return {
         ...antd,
+        Grid: { ...antd.Grid, useBreakpoint: () => ({ md: true }) },
         Table: ({ dataSource = [] }: any) => <div>{dataSource.map((item: any) => item.businessId ?? item.category ?? '').join(' ')}</div>,
         Select: ({ options = [], onChange, value }: any) => (
             <select

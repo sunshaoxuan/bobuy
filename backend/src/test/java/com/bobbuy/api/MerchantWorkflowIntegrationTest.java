@@ -23,7 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:merchant_workflow;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
-@Sql(scripts={"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql"})
+@Sql(scripts={"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
+    "/db/migration/V69__trip_customers.sql"})
 class MerchantWorkflowIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired BobbuyStore store;
@@ -36,6 +37,7 @@ class MerchantWorkflowIntegrationTest {
 
     @BeforeEach void seed() {
         db.sql("delete from bb_merchant_order_draft").update();
+        db.sql("delete from bb_trip_customer").update();
         db.sql("delete from bb_merchant_customer_profile").update();
         store.seed();
     }
@@ -401,8 +403,6 @@ class MerchantWorkflowIntegrationTest {
     }
 
     @Test
-    @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
-    @Sql("/db/migration/V69__trip_customers.sql")
     void tripCustomers() throws Exception {
         Trip trip = trip("Mobile");
         String base = "/api/merchant/trips/"+trip.getId()+"/customers";
@@ -443,8 +443,6 @@ class MerchantWorkflowIntegrationTest {
     }
 
     @Test
-    @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
-    @Sql("/db/migration/V69__trip_customers.sql")
     void tripInputAndAccountScope() throws Exception {
         Trip source = trip("Account");
         var order = order(source,"mobile-account",OrderStatus.NEW);
