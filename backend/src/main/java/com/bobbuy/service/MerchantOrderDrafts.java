@@ -120,6 +120,16 @@ public class MerchantOrderDrafts {
 
     @Transactional
     public Draft create(Create input) {
+        return create(input, false);
+    }
+
+    // Only TripCustomers can opt into active procurement, never a request field.
+    Draft createForTrip(Create input) {
+        if (input.newAlias()!=null) throw invalid();
+        return create(input, true);
+    }
+
+    private Draft create(Create input, boolean tripEntry) {
         long merchant = owner();
         if (input.id()==null || input.tripId()==null || (input.profileId()!=null?1:0)+(input.accountId()!=null?1:0)+(input.newAlias()!=null?1:0)!=1)
             throw invalid();
@@ -137,14 +147,19 @@ public class MerchantOrderDrafts {
         var match = drafts().stream().filter(d -> d.id().equals(input.id())).findFirst();
         if (match.isPresent()) {
             Draft saved = match.get();
+            if (tripEntry && saved.orderId()==null) throw invalid();
             if (!Objects.equals(saved.tripId(), input.tripId()) || !Objects.equals(saved.profileId(),profileId)
                     || !Objects.equals(saved.accountId(),input.accountId())) throw invalid();
             return saved;
         }
-        if (!trip.bookableOn(LocalDate.now())) throw invalid();
+        if (!canSubmit(trip,tripEntry)) throw invalid();
         db.sql("insert into bb_merchant_order_draft(id,merchant_id,trip_id,profile_id,account_id) values (?,?,?,?,?)")
             .params(input.id(),merchant,input.tripId(),profileId,input.accountId()).update();
         return new Draft(input.id(),input.tripId(),profileId,input.accountId(),true,null);
+    }
+
+    private boolean canSubmit(com.bobbuy.model.Trip trip, boolean tripEntry) {
+        return tripEntry ? TripCustomers.canPlaceOrder(trip) : trip.bookableOn(LocalDate.now());
     }
 
     @Transactional
@@ -160,7 +175,7 @@ public class MerchantOrderDrafts {
         lockMerchant(merchant);
         Draft current = draft(id);
         if (current.orderId()!=null) return orders.findById(current.orderId()).orElseThrow(this::invalid);
-        if (!trip.bookableOn(LocalDate.now()) || quantity<1 || quantity>99 || !Double.isFinite(unitPrice) || unitPrice<0)
+        if (!canSubmit(trip,tripEntry) || quantity<1 || quantity>99 || !Double.isFinite(unitPrice) || unitPrice<0)
             throw invalid();
         Long account = current.profileId()==null ? current.accountId() : profile(merchant,current.profileId()).accountId();
         if (account!=null) requireAccount(merchant,account,current.profileId()!=null);

@@ -36,7 +36,10 @@ it('adds a pending eighth item without withdrawing the seven already public',asy
 });
 it('prevents double submission and retries the exact body after an uncertain response',async()=>{
  mocks.fromProduct.mockRejectedValueOnce(new TypeError('Response lost')).mockResolvedValueOnce(detail);await selected();fireEvent.click(reviewChoice());const button=submitChoice();fireEvent.click(button);fireEvent.click(button);
- expect(mocks.fromProduct).toHaveBeenCalledTimes(1);await screen.findByText('Response lost');fireEvent.click(submitChoice());await waitFor(()=>expect(mocks.fromProduct).toHaveBeenCalledTimes(2));expect(mocks.fromProduct.mock.calls[1]).toEqual(mocks.fromProduct.mock.calls[0]);
+ expect(mocks.fromProduct).toHaveBeenCalledTimes(1);await screen.findByText('Response lost');
+ // Ant Design can still include its loading icon in the accessible name after the error appears.
+ const retry = await screen.findByRole('button',{name:translate('en-US','catalog.from_product_add')});
+ fireEvent.click(retry);await waitFor(()=>expect(mocks.fromProduct).toHaveBeenCalledTimes(2));expect(mocks.fromProduct.mock.calls[1]).toEqual(mocks.fromProduct.mock.calls[0]);
 });
 it('keeps offer text on version conflict and rebinds the current product only after explicit reload',async()=>{
  mocks.fromProduct.mockRejectedValueOnce(Object.assign(new Error('Product changed'),{status:409}));const view=await selected();

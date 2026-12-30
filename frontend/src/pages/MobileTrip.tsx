@@ -112,6 +112,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     action={<Button onClick={refresh}>{t('tripNav.retry')}</Button>}/>;
   if (!snapshot) return warning || <Spin/>;
   const {view,profiles} = snapshot;
+  const active = !view.trip.settlementFrozen && ['PUBLISHED','IN_PROGRESS'].includes(view.trip.status);
   const {people,categories} = tripGroups(view,profiles);
   const describe = (line:OrderLine) => [
     localizedContent(line.names ?? {},locale) || line.itemName, line.itemNumber || line.skuId,
@@ -120,6 +121,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   ].filter(Boolean).join(' · ');
   const quantity = (n:number,unit?:string) => n+' '+(unit || t('tripNav.units'));
   return <div className="merchant-customers">
+    <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>
     {warning}
     {error && <Alert type="error" message={t('tripNav.failure')}/>}
     {tab==='clients' && (editing!==undefined ?
@@ -132,7 +134,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
           <div className="trip-actions">
             <Button onClick={() => setEditing(profile)}>{t('customers.edit')}</Button>
             {people.has(profile.id) ? <Tag>{t('tripNav.joined')}</Tag> :
-              !view.trip.settlementFrozen && <Button type="primary" disabled={joining || offline}
+              active && <Button type="primary" disabled={joining || offline}
                 onClick={() => join(profile.id)}>{t('tripNav.join')}</Button>}
           </div>
         </article>)}
@@ -140,11 +142,12 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>
-        {view.bookable && (person.profileId || person.accountId) &&
+        {active && view.bookable && (person.profileId || person.accountId) &&
           <Button type="primary" disabled={offline} onClick={() => setEdit({person})}>{t('tripNav.create')}</Button>}
       </div>
       {person.orders.map(entry => {
-        const {order,editable} = entry;
+        const {order} = entry;
+        const editable = active && entry.editable;
         const next = order.held || view.trip.status==='CANCELLED' ? [] :
           (transitions[order.status] ?? []).filter(status => !view.trip.settlementFrozen || status==='SETTLED');
         return <section key={order.id} className="trip-order">
@@ -175,7 +178,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     </article>)}
     {((tab==='people' && !people.size) || (tab==='items' && !categories.size)) &&
       <Button onClick={() => switchTo(people.size?'people':'clients')}>{t(people.size?'tripNav.people':'tripNav.clients')}</Button>}
-    {edit && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
+    {edit && (active || edit.status) && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
       close={() => setEdit(undefined)} saved={saved}/>}
   </div>;
 }

@@ -56,11 +56,20 @@ public class TripCustomers {
             .params(trip.getAgentId(), trip.getId()).query(UUID.class).list();
     }
 
+    private static boolean active(Trip trip) {
+        return !trip.isSettlementFrozen() &&
+            (trip.getStatus()==TripStatus.PUBLISHED || trip.getStatus()==TripStatus.IN_PROGRESS);
+    }
+
+    static boolean canPlaceOrder(Trip trip) {
+        return active(trip) && (trip.getStatus()==TripStatus.IN_PROGRESS || trip.bookableOn(LocalDate.now()));
+    }
+
     @Transactional
     public void join(long id, UUID profileId) {
         Trip trip = owned(id, true);
+        if (!active(trip)) throw invalid();
         if (members(trip).contains(profileId)) return;
-        if (trip.isSettlementFrozen()) throw invalid();
         if (db.sql("""
             insert into bb_trip_customer(trip_id,merchant_id,profile_id)
             select ?,merchant_id,id from bb_merchant_customer_profile where merchant_id=? and id=?
@@ -68,7 +77,7 @@ public class TripCustomers {
     }
 
     private boolean editable(Trip trip, OrderHeader order) {
-        return !trip.isSettlementFrozen() && !order.isHeld()
+        return active(trip) && !order.isHeld()
             && (order.getStatus()==OrderStatus.NEW || order.getStatus()==OrderStatus.CONFIRMED)
             && order.getLines().stream().noneMatch(l -> l.getPurchasedQuantity()>0 || l.isPickingConfirmed())
             && !reassignment.bound(order);
@@ -93,7 +102,7 @@ public class TripCustomers {
         var ids = entries.stream().map(e -> e.order().getCustomerId()).filter(Objects::nonNull).distinct().toList();
         Map<Long,String> accounts = new HashMap<>();
         users.findAllById(ids).forEach(user -> accounts.put(user.getId(),user.getName()));
-        return new View(trip,trip.bookableOn(LocalDate.now()),members(trip),entries,categories,accounts);
+        return new View(trip,canPlaceOrder(trip),members(trip),entries,categories,accounts);
     }
 
     public List<Choice> choices(long id) {
@@ -113,15 +122,16 @@ public class TripCustomers {
     @Transactional
     public void create(long id, Create input) {
         Trip trip = owned(id,true);
+        if (!canPlaceOrder(trip)) throw invalid();
         if (input.requestId()==null || (input.profileId()==null)==(input.accountId()==null)) throw invalid();
         boolean joined = input.profileId()!=null && members(trip).contains(input.profileId());
         if (!joined && store.listOrders(id).stream().noneMatch(o -> input.profileId()!=null
                 ? input.profileId().equals(o.getMerchantProfileId()) : input.accountId().equals(o.getCustomerId())))
             throw forbidden();
-        var draft = drafts.create(new MerchantOrderDrafts.Create(input.requestId(),id,input.profileId(),input.accountId(),null));
-        if (draft.orderId()!=null) return;
+        var draft = drafts.createForTrip(new MerchantOrderDrafts.Create(input.requestId(),id,input.profileId(),input.accountId(),null));
         Item item = input.item();
         product(trip,item);
+        if (draft.orderId()!=null) return;
         drafts.submit(draft.id(),item.productId(),item.quantity(),item.unitPrice(),true);
     }
 
