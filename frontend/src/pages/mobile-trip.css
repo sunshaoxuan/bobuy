@@ -46,7 +46,11 @@
 }
 .trip-picker .picker-tools input.ant-input {min-width:0;min-height:0;font-size:16px}
 .picker-tools input::placeholder {color:#6b6966}
-.trip-picker .picker-tools button {flex:none;padding:0 14px}
+.trip-picker .picker-tools button {flex:none;min-width:100px;padding:0 10px}
+.trip-picker > .ant-alert {margin-bottom:8px}
+@media (max-width:375px) {
+  .trip-picker .picker-tools button {min-width:94px;padding-inline:6px}
+}
 .trip-picker .picker-tools button:disabled {background:#e6e5df;color:#62615c;border-color:transparent}
 .trip-picker .picker-tools button[aria-busy=true] {cursor:progress}
 .picker-list {background:white;border:var(--zen-line);border-radius:16px;overflow:clip}

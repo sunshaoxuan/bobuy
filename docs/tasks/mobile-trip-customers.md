@@ -37,10 +37,28 @@ Playwright 并行打开本地 Vite 时中文与交互入口 5 秒导航超时，
 
 |完整视口|计算样式|关键实测|
 |---|---|---|
-|[未选](../reports/evidence/trip-picker/zh-CN-390.png)|[JSON](../reports/evidence/trip-picker/zh-CN-390.json)|搜索 263.95×44，确认 86.05×44，间距 8，圆角 8，标签 306×60，编辑 44×44|
+|[未选](../reports/evidence/trip-picker/zh-CN-390.png)|[JSON](../reports/evidence/trip-picker/zh-CN-390.json)|搜索 250×44，确认 100×44，间距 8，圆角 8，标签 306×60，编辑 44×44|
 |[多选](../reports/evidence/trip-picker/selected.png)|[JSON](../reports/evidence/trip-picker/selected.json)|选中行 #f0efe9，选框 #2d2926，主按钮 #252529，无阴影|
 |[编辑](../reports/evidence/trip-picker/edit.png)|[JSON](../reports/evidence/trip-picker/zh-CN-390-edit.json)|输入 338×44，保存 88×44，圆角 8，无阴影|
 |[按人](../reports/evidence/trip-picker/people.png)|[JSON](../reports/evidence/trip-picker/people.json)|激活导航 71.61×44，圆角 8|
 |[桌面对照](../reports/evidence/trip-picker/desktop.png)|[JSON](../reports/evidence/trip-picker/desktop.json)|1280×800 仍为桌面采购执行，未挂载移动选择器|
 
 限制为合成接口和 Chromium 视口，未连接生产、未验证真机软键盘或刘海安全区。离线选择限当前打开的选择器，切行程或整页重载不保存。已发出的 join 可能在离开后完成，仍限定原行程。未执行全量测试。CI、审查、合并和发布由本机 PM 处理。
+
+## PR #266 PM 复查
+
+基于 68b3324 原分支。读取 GitHub reviewThreads 时没有未解决评论，自动审查摘要仍在运行。仅以下输入变化需要补测，复用前版其余证据。
+
+- 未选禁用「加入行程」，选后带人数，处理中明确加入中。四语 320、390、767 仅测搜索和动作布局、状态与中文实拍。
+- 15 秒轮询可能使提交前后读取过期，定向模拟延迟和乱序响应，验证仍写一次、旧数据不覆盖、成功转按人。
+- 部分失败被过滤或位于长名单末尾，验证失败项、提示与重试直接可见，重试只写失败项。
+轮询与重试定向用例通过，但 jsdom 报 scrollTo 未实现。为重试用例补滚动断言，仅重跑该条。
+390 加载态宽度切换后 100ms 的组合尺寸断言失败，拆分输出各项几何并等待样式稳定，仅补中文加载/重试及其余语言缺项。
+加载按钮 100×44、搜索 250×44、间距 8，外层 scrollWidth 含点击波纹。改测实际文案 Range 是否越界。中文 320 尺寸在过渡期间采样，补稳定值。
+
+### 修正及证据
+
+- 提交前后的读取持有当前请求序号，轮询与在线恢复在此期间跳过读取，之前发起的晚响应仍由序号拦截。离线事件使在途读取失效。未选复用四语加入行程，处理中按钮禁用并显示正在加入，失败后清空查询、回到顶部、失败项置顶并显示带人数的重试。
+- 定向 Vitest 使用 `node_modules/.bin/vitest run src/pages/__tests__/MobileTripPolling.test.tsx src/pages/__tests__/TripClientPicker.test.tsx -t 'protects both|skips concurrent'`。两条通过，未选中的离开行程用例复用前版。前后核对分别通过 visibilitychange 触发与 15 秒计时器相同的轮询回调，确认未抢占、只写一次、转按人、晚到旧读取不覆盖。补 scrollTo 断言后单独重跑 skips concurrent 通过。
+- Chromium 合成 15 人，选 5 人，搜索 C-102 隐藏第 15 位 C-1035。滚到底提交，C-1035 返回 409。搜索清空、滚动归零、首行仅该项勾选，重试只发该 ID 后进入按人。四个中文完整视口见 [未选](../reports/evidence/trip-picker/zh-CN-390.png)、[已选](../reports/evidence/trip-picker/selected.png)、[正在加入](../reports/evidence/trip-picker/joining.png)、[部分失败](../reports/evidence/trip-picker/retry.png)。[加载样式](../reports/evidence/trip-picker/joining.json) 和 [重试样式](../reports/evidence/trip-picker/retry.json) 均为搜索 250×44、按钮 100×44、间距 8、圆角 8、无阴影。
+- 四语 320、390、767px 相关状态均通过，搜索占位及按钮文字未越界。320px 时搜索 186×44、按钮 94×44。各语言操作区见同目录 *-actions.json，简中未选与已选另见此前同轮的 zh-CN-*.json 及 selected.json。未重复运行无关场景或跟踪 CI。

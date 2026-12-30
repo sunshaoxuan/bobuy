@@ -4,7 +4,7 @@
   ".picker-tools .ant-input-affix-wrapper": {
     "x": 16,
     "y": 160.9375,
-    "width": "256.219px",
+    "width": "250px",
     "height": "44px",
     "min-width": "0px",
     "min-height": "auto",
@@ -15,11 +15,11 @@
     "box-shadow": "none"
   },
   ".picker-tools button": {
-    "x": 280.21875,
+    "x": 274,
     "y": 160.9375,
-    "width": "93.7812px",
+    "width": "100px",
     "height": "44px",
-    "min-width": "44px",
+    "min-width": "100px",
     "min-height": "44px",
     "border-radius": "8px",
     "border-color": "rgba(0, 0, 0, 0)",

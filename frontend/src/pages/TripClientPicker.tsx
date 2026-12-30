@@ -29,7 +29,13 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
   const members = new Set(view.members);
   const selected = new Set(selection.filter(id => !members.has(id)));
   const term = query.trim().toLowerCase();
-  const visible = profiles.filter(p => [p.alias, p.profileNumber].some(value => value.toLowerCase().includes(term)));
+  const matches = profiles.filter(p => [p.alias, p.profileNumber].some(value => value.toLowerCase().includes(term)));
+
+  const visible = failed
+    ? [...matches.filter(p => selected.has(p.id)), ...matches.filter(p => !selected.has(p.id))]
+    : matches;
+  const action = busy ? t('tripNav.joining') : !selected.size ? t('tripNav.join')
+    : t(failed ? 'tripNav.retryBatch' : 'tripNav.batch', {count: selected.size});
 
   useEffect(() => {
     mounted.current = true;
@@ -44,7 +50,6 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
     if (running.current || offline || !active || !selected.size) return;
     running.current = true;
     setBusy(true);
-    setFailed(false);
     try {
       // Reconcile uncertain writes (e.g. lost responses) before every retry.
       const latest = await refresh();
@@ -71,7 +76,10 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
       result?.view.members.forEach(id => pending.delete(id));
       setSelection([...pending]);
       setFailed(pending.size > 0);
-      if (!pending.size && result) onJoined();
+      if (pending.size) {
+        setQuery('');
+        window.scrollTo(0, 0);
+      } else if (result) onJoined();
     } finally {
       running.current = false;
       setBusy(false);
@@ -93,9 +101,9 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
       <Input type="search" prefix={<SearchOutlined/>} aria-label={t('tripNav.search')}
         placeholder={t('tripNav.search')} value={query} onChange={e => setQuery(e.target.value)}/>
       {active && <Button type="primary" disabled={!selected.size || offline || busy}
-        onClick={submit} aria-busy={busy}>{t('tripNav.batch', {count: selected.size})}</Button>}
+        onClick={submit} aria-busy={busy}>{action}</Button>}
     </div>
-    {failed && selected.size > 0 && <Alert type="warning" message={t('tripNav.partial')}/>}
+    {failed && !busy && selected.size > 0 && <Alert type="warning" message={t('tripNav.partial')}/>}
     <div className="picker-list">
       {!visible.length && <p>{t('table.empty')}</p>}
       {visible.map(profile => {

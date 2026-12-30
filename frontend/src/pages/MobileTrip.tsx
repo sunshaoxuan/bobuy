@@ -67,8 +67,12 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   const [offline,setOffline] = useState(!navigator.onLine);
   const [edit,setEdit] = useState<Edit>();
   const request = useRef(0);
-  const refresh = useCallback(async () => {
+  const foreground = useRef(0);
+  const refresh = useCallback(async (priority = false) => {
+    // A background read must never invalidate a submission's membership check.
+    if (!priority && foreground.current) return;
     const current = ++request.current;
+    if (priority) foreground.current = current;
     try {
       const [view,profiles] = await Promise.all([
         tripCustomers(id).view(),merchantWorkflows.profiles()
@@ -80,16 +84,19 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
       }
     } catch {
       if (current===request.current) setOffline(true);
+    } finally {
+      if (foreground.current === current) foreground.current = 0;
     }
   },[id]);
   usePollingTask(async () => { await refresh(); },{enabled:true,intervalMs:15000});
   useEffect(() => {
-    const lost = () => { request.current++; setOffline(true); };
+    const lost = () => { request.current++; foreground.current = 0; setOffline(true); };
+    const reconnect = () => { void refresh(); };
     window.addEventListener('offline',lost);
-    window.addEventListener('online',refresh);
+    window.addEventListener('online',reconnect);
     return () => {
       window.removeEventListener('offline',lost);
-      window.removeEventListener('online',refresh);
+      window.removeEventListener('online',reconnect);
     };
   },[refresh]);
   const saved = async () => {
@@ -97,7 +104,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     message.success(t('tripNav.saved'));
   };
   const warning = offline && <Alert type="warning" message={t('tripNav.offline')}
-    action={<Button onClick={refresh}>{t('tripNav.retry')}</Button>}/>;
+    action={<Button onClick={() => void refresh()}>{t('tripNav.retry')}</Button>}/>;
   if (!snapshot) return warning || <Spin/>;
   const {view,profiles} = snapshot;
   const active = !view.trip.settlementFrozen && ['PUBLISHED','IN_PROGRESS'].includes(view.trip.status);
@@ -112,7 +119,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     {tab!=='clients' && <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>}
     {warning}
     {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
-      refresh={refresh} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
+      refresh={() => refresh(true)} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>

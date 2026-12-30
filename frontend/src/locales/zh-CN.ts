@@ -10,6 +10,8 @@ const messages: Dictionary = {
   "tripNav.join": "加入行程",
   "tripNav.choose": "选择客户",
   "tripNav.search": "姓名或编号",
+  "tripNav.joining": "正在加入…",
+  "tripNav.retryBatch": "重试 {count} 人",
   "tripNav.batch": "加入 {count} 人",
   "tripNav.partial": "部分客户未加入，请重试。",
   "tripNav.joined": "已加入",
