@@ -40,7 +40,33 @@ public class ProductPhotoIntakeService {
         var j=jobs.findOwned(id,owner).filter(x->x.privatePhotoSha256()!=null).orElseThrow(()->new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"onboarding.not_found"));
         if(suppliers.findById(j.supplierId()).filter(s->Long.valueOf(owner).equals(s.getMerchantId())).isEmpty())throw new ApiException(ErrorCode.FORBIDDEN,"onboarding.supplier_not_found");return j;
     }
-    private boolean eligible(Product p,CostcoOnboardingJob j){return p.getCatalogData()!=null&&j.supplierId().equals(p.getCatalogData().supplierId())&&j.market().equals(p.getAttributes().get("sourceMarket"));}
+    private boolean eligible(Product p,CostcoOnboardingJob j){return eligible(p,j.supplierId(),j.market());}
+    private boolean eligible(Product p,String supplier,String market){
+        return p.getCatalogData()!=null && supplier.equals(p.getCatalogData().supplierId())
+                && market.equals(p.getAttributes().get("sourceMarket"));
+    }
+
+    long lockPhotoOwner(String supplier){
+        long id=owner();
+        users.lockById(id).filter(u->u.isEnabled()&&u.getRoles().contains(Role.AGENT))
+                .orElseThrow(()->new ApiException(ErrorCode.FORBIDDEN,"error.auth.forbidden"));
+        if(suppliers.findById(supplier).filter(s->Long.valueOf(id).equals(s.getMerchantId())).isEmpty())
+            throw new ApiException(ErrorCode.FORBIDDEN,"onboarding.supplier_not_found");
+        return id;
+    }
+
+    // Never infer NEW from a supplier/market mismatch or a hidden tombstone.
+    Optional<Product> lockLabelProduct(String supplier,String market,String item){
+        long id=owner();
+        var rows=products.findAllByMerchantIdAndItemNumber(id,item);
+        if(products.deletedCodeCount(id,item)>0 || rows.size()>1)throw conflict();
+        if(rows.isEmpty())return Optional.empty();
+        var p=rows.get(0);
+        entities.refresh(p,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if(p.isDeleted() || !Long.valueOf(id).equals(p.getMerchantId()) || !item.equals(p.getItemNumber())
+                || !eligible(p,supplier,market))throw conflict();
+        return Optional.of(p);
+    }
     private List<Product> candidates(CostcoOnboardingJob j,String item){return products.findAllByMerchantIdAndItemNumber(j.merchantId(),item).stream().filter(p->p.getCatalogData()==null||p.getCatalogData().supplierId()==null||p.getAttributes().get("sourceMarket")==null||eligible(p,j)).toList();}
     private String json(Object value){try{return mapper.writeValueAsString(value);}catch(Exception e){throw new IllegalStateException(e);}}
     private Observation parse(String value){try{return mapper.readValue(value,Observation.class);}catch(Exception e){throw new IllegalStateException(e);}}
