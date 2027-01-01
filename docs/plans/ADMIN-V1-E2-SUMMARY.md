@@ -1,0 +1,22 @@
+# E2 采购统计与未结明细
+
+基线 502018e9ff0283b5eb9c23b0dd6c655e62f21185，独立分支 codex-admin-v1-e2-summary。按设计 §4.3、§5 #7 #10、§6、§7 只读接入现有分配、小票和 V86 账单。保留商家授权，行程或客户范围在同一读快照返回汇总与来源明细。跨行程无归属的费用、收款不摊派，余额按客户取最新。候选按 #307 Candidates 契约，缺可信资格一律关闭。无写入、迁移、顾客商城、钱包、二期、合并或生产操作。
+
+最小验证为合成 H2 采购与客户账单定向测试，覆盖跨次结转、未结、收款去重、反查、未知、隔离、资格缺失及候选响应。CI 与上线由 PM 负责。停用时关闭专用查询开关，保留所有业务记录和原出账接口。
+
+首轮 3 项中候选和跨次部分查询通过。结转用例按下标 1 取第二张单，实际 Statements.list 按版本倒序，读到第一张的 0。改按 ID 核对。补齐未买、留单、未出账分配和实付反查，涉及摘要公共投影，定向运行 summary 开头用例，含新增小票和冲正。
+
+## 接口与金额解释
+
+两个 GET 共用独立开关 `bobbuy.procurement.summary.enabled=true`，默认不注册。未更改 V86 写接口开关。均使用当前 AGENT 和 MerchantWorkScope，响应为 ApiResponse.success，禁止缓存。服务以只读 REPEATABLE_READ 读取，不调用物流、附件、分成、识别或资格写锁。
+
+* `/api/merchant/statements/{profile}/candidates` 对应 #307 的 Candidates。按档案跨行程，每个当前分配一行，orderId、allocationId、name、purchaseDate（东京日期）、finalYen、eligible。未确认或非整日元返回空金额。可选 reason 省略，使用手机端四语禁选提示。已出账、冻结实物和无资格行保留禁选。未来由 CandidateProof 提供当前计价、准入、收据、拣货和交付的只读核验，写入仍由原 StatementEligibility.lock 独立复核。当前未提供生产适配，所有行禁选。
+* `/api/merchant/procurement/summary?tripIds=1,2&profileId=UUID` 至少指定一类范围，同时指定取交集。响应保留 tripIds、profileId、merchantId、asOf。recordings 按状态和币种汇总 lines，known 仅加已知行，pendingLines 为待核行。drafts 单列。quantities 按单位，不明单位只列行。shortage 为明确缺货，pendingRequests 为目前待买的逐件请购，行程仅纳入有来源单的请购。reserved 取当前留货，delivered 缺逐件交付证据为空。
+* purchases 按购买批次原行程归属，各实物一次。客户过滤只取当前分配或专属留货，按 V82 已确认份额净额统计。纯行程取 tickets 已对平票头，含 personal 私人部分，不叠加实物净额。storePaid 按币种，缺票或未对平保留待核，不以原成本冒充实付。
+* statements 是 V86 日元账单范围。按 bills 的 shares、fees、payments 反查，ledgerId 唯一，occurredAt 供实际到账日期分组，退款和冲正保留 originalLedgerId。应收见每单 due，旧欠 debtAdded、抵扣 creditUsed 只作解释，商品和费用只入账一次。unsettled 为当前有未收的账单 ID，历史已结转单未收归零。客户跨次查询只取一次最新余额，余款和负债分别返回。行程不展示客户全局余额。跨次账单只选部分行程时标 CROSS_TRIP，保留所选商品额，费用、收款与未收汇总为空。ordersWithoutStatement 和 unbilledAllocations 供核对未出账范围，未认领旧流水不并入 V86。
+
+## 定向实测
+
+backend 下 Maven 3.9.9 离线执行 `mvn -o -Dtest='StatementsTest#summary*' test`，H2 PostgreSQL 模式 4/4 通过，无跳过。首次断言修正后按 ID 验得第二次带入旧欠 400，合计商品 1000、费用 100、实收 1100，退回 50 后净收 1050、未收 50、期末负 50。跨次合账单查一趟仅归商品 500，两趟合看实收 1000。小票 400 含私人 20，客户已核实付 380。未核票为空，缺交付资格禁选。验证了无身份、未知档案和行程拒绝，以及响应封装和东京日期。
+
+未测真实 PostgreSQL、线上账号、真实 D3/F2 资格、整页联调和大行程性能。现有明细按订单行、实物和账单分别读取，未做批量性能承诺。未新增迁移或写入接口。交 PM 跟踪 CI 和发布。
