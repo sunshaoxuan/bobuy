@@ -1,3 +1,6 @@
+-- Flyway runs this migration in one PostgreSQL transaction. Do not change the session default.
+SET LOCAL lock_timeout = '3s';
+
 -- Unknown placement amounts must survive round trips. Leave existing rows and defaults intact.
 alter table bb_order_header alter column total_amount drop not null;
 

@@ -29,12 +29,15 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:b2_submit;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
 @AutoConfigureMockMvc
+// H2 has no transaction-local PostgreSQL settings. Execute every schema statement.
+@SqlConfig(commentPrefixes = {"--", "SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
@@ -166,6 +169,13 @@ class MerchantDraftSubmissionIntegrationTest {
                     u.unit().revision(),u.piece().grams(),null)).toList();
             return new MerchantPriceRevisions.Supply(units,0,null);
         });
+    }
+
+    @Test void v87H2Schema() {
+        assertThat(db.sql("select is_nullable from information_schema.columns where table_name='BB_ORDER_HEADER' and column_name='TOTAL_AMOUNT'")
+                .query(String.class).single()).isEqualTo("YES");
+        assertThat(db.sql("select count(*) from information_schema.tables where table_name='BB_DRAFT_ORDER_GIFT'")
+                .query(Integer.class).single()).isOne();
     }
 
     @Test void tripPricing() throws Exception {

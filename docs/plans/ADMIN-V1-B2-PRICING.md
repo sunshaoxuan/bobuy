@@ -41,3 +41,15 @@ Hibernate validate 使用项目实体、存储映射和 PostgreSQL 驱动。旧�
 * CustomerOrderAmendmentService.preview 读归属后调用 view，末尾 BigDecimal.valueOf(order.getTotalAmount()) 会对关联账号的空总额拆箱。启用前应在预览前拒绝不兼容版本或返回明确的未完整只读状态。本批未改商城。
 * StorefrontService.result 的 CheckoutResult.total 为 double，入口只查 WEB 前缀订单或本次商城新单，未见 multi 前缀进入该分支。保持入口隔离。SupportService.message 用 getString 读取可空文本，无数值拆箱。OrderHeaderRepository.sumTotalAmount 未见调用，聚合会忽略空值且全空回零，不能作完整应收。
 * 以上仅为直接总额读取的代码审查，未执行商城或统计用例。准入保持关闭。迁移锁等待需独立限时，旧应用不可在已产生 NULL 后直接回退。
+
+## PM 回派三项直接保护
+
+前述 18.6 实例默认 lock_timeout=0，H2 不接受 SET LOCAL。仅为 V87 在 PostgreSQL 迁移事务内加锁时限，保留 H2 执行和全局配置。旧 GMV 自动拆箱和改单预览 BigDecimal.valueOf 遇空金额均可能失败。仅保护 calculateGmv 和 preview，验证未知金额明确拒绝、旧零价与正常金额，核对 V87 锁冲突和事务结束后恢复、H2 兼容。排除商城前端、其他计价写方、全库及生产。
+
+V87 增加 SET LOCAL lock_timeout = '3s'，取项目发布脚本已有的 3 秒上限。无需前述人工设置。H2 仅在本测试的 Spring SQL 装载器中过滤该 PostgreSQL 专用行，执行全部表结构语句，不改共享配置。原始脚本面向 PostgreSQL，须按 Flyway 事务执行。
+
+临时回环 PostgreSQL 18.6，项目 Flyway 11.14.1，以最小合成订单头、快照主键表和版本 86 基线仅运行 V87。默认 lock_timeout=0，另一事务持 SELECT 锁时 3196ms 返回 55P03，NOT NULL 仍在、无赠送表、无 V87 历史。解锁后 Flyway 成功执行一条迁移，旧金额 125 不变。另在同一 JDBC 连接事务内回读 3s，提交后恢复 0。无生产访问。
+
+GMV 合同仅支持数字，任一可见订单总额未知则整次指标请求返回 HTTP 400 INVALID_STATUS 和四语 error.metrics.gmv_incomplete 提示，不发布部分总额。预览先鉴权再沿用 requireLegacyOrder 拦截新版计价，另拒绝没有版本证据但总额为空的订单。已知零价与正价旧单沿用原结果。
+
+仅运行 GmvAmountTest、CustomerOrderAmendmentServiceTest#previewRejectsUnknownOrVersionedTotalsAfterOwnershipCheck 和 previewKeepsLegacyZeroAndPricedTotals、MerchantDraftSubmissionIntegrationTest#v87H2Schema，4/4 通过，无跳过。PostgreSQL 临时实例已停止并移除。未测试全量、真实请求或生产。准入仍关闭。
