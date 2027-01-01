@@ -69,6 +69,10 @@ public class RecommendationProductIntake {
   var detail=p.getMediaGallery().isEmpty()?recommendations.get(postId,false):recommendations.fromProduct(postId,p.getId(),p.getRecordVersion(),input.facts(),input.version(),true);
   return new Result(p.getId(),p.getRecordVersion(),false,detail);
  }
+ MediaGalleryItem persistFront(long owner,RecommendationImageValidator.Image image){
+  MerchantScope.require(owner);
+  return persist(owner,image,"urn:bobuy:user-upload:"+image.hash(),"USER_PROVIDED","商品正面");
+ }
  private MediaGalleryItem persist(Long owner,RecommendationImageValidator.Image image,String source,String type,String label){
   var blob=images.findByMerchantIdAndImageHash(owner,image.hash()).map(existing->{if(!"PUBLIC".equals(existing.accessScope))throw invalid();return binaries.reuse(existing,image.content());}).orElseGet(()->{var row=new RecommendationImage();row.id=UUID.randomUUID().toString();row.merchantId=owner;row.imageHash=image.hash();row.contentType=image.contentType();row.content=image.content();return binaries.persist(row);});
   var media=new MediaGalleryItem("/api/storefront/recommendation-images/"+blob.id,MediaType.IMAGE,Map.of("ja-JP",label),true,source,type.equals("USER_PROVIDED")?"user-upload":java.net.URI.create(source).getHost(),type);media.setSha256(image.hash());return media;
