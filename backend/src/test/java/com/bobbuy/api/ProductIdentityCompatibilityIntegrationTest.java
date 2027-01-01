@@ -1,6 +1,7 @@
 package com.bobbuy.api;
 
 import com.bobbuy.model.*;
+import com.bobbuy.test.ContextTestDatabase;
 import com.bobbuy.repository.*;
 import com.bobbuy.service.*;
 import com.bobbuy.security.JwtTokenService;
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest @AutoConfigureMockMvc
 class ProductIdentityCompatibilityIntegrationTest {
+ @Autowired org.springframework.core.env.Environment environment;
  @Autowired MockMvc mvc;@Autowired ObjectMapper json;@Autowired BobbuyStore store;@Autowired JwtTokenService tokens;
  @Autowired ProductRepository products;@Autowired UserRepository users;@Autowired OrderHeaderRepository orders;
  @Autowired ProductCatalogRecoveryRepository recoveries;@Autowired RecommendationItemRepository items;@Autowired RecommendationPostRepository posts;@Autowired JdbcTemplate jdbc;
@@ -28,7 +30,7 @@ class ProductIdentityCompatibilityIntegrationTest {
  String token,id;Long postId,itemId;boolean isolatedDatasourceValidated;
  void requireIsolatedTestDatasource() throws Exception {
   String url;try(var connection=jdbc.getDataSource().getConnection()){url=connection.getMetaData().getURL();}
-  boolean memory=url.matches("jdbc:h2:mem:bobbuy(?:;.*)?");
+  boolean memory=ContextTestDatabase.isTestMemoryUrl(url,environment);
   boolean ciPostgres="jdbc:postgresql://127.0.0.1:5432/bobbuy".equals(url)
       && "true".equals(System.getenv("GITHUB_ACTIONS")) && "true".equals(System.getenv("BOBBUY_ISOLATED_CI_POSTGRES"));
   assertThat(memory || ciPostgres).as("Only the existing H2 memory test DB or explicitly isolated hosted CI PostgreSQL is permitted").isTrue();
