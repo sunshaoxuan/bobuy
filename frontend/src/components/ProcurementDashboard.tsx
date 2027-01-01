@@ -1,7 +1,8 @@
 import '../pages/adminEntry.css';
+import type { OpenSettlement } from '../procurementSummary/api';
 import OrderAmounts from './OrderAmounts';
 import {OrderProductIdentity,type OrderIdentity} from './OrderProductIdentity';
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Component, lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   Alert,
   Breadcrumb,
@@ -58,7 +59,18 @@ type ReconcileDetailRow = {
   purchasedQuantity: number;
 };
 
-export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }) {
+const SummaryPanel = lazy(() => import('../procurementSummary/Panel'));
+class SummaryBoundary extends Component<{children:ReactNode; message:string}> {
+  state = {failed:false};
+  static getDerivedStateFromError() { return {failed:true}; }
+  render() {
+    return this.state.failed ? <Alert type="warning" message={this.props.message}/> : this.props.children;
+  }
+}
+
+type SummaryProps = { summaryTrips?: Trip[]; onSettlement?: OpenSettlement };
+
+export default function ProcurementDashboard({ fixedTrip, summaryTrips, onSettlement }: { fixedTrip?: Trip } & SummaryProps) {
   const { t } = useI18n();
   const [trips, setTrips] = useState<Trip[]>();
   const [failed, setFailed] = useState(false);
@@ -73,7 +85,7 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
     return () => { current = false; };
   }, [fixedTrip, retry]);
   const trip = fixedTrip ?? trips?.find(item => item.id === selected) ?? trips?.[0];
-  if (trip) return <TripDashboard key={trip.id} selectedTrip={trip} trips={fixedTrip ? undefined : trips} select={setSelected} />;
+  if (trip) return <TripDashboard key={trip.id} selectedTrip={trip} summaryTrips={summaryTrips} onSettlement={onSettlement} trips={fixedTrip ? undefined : trips} select={setSelected} />;
   if (failed) return <Alert className="admin-read" type="error" message={t('adminA.failed')}
     action={<Button onClick={() => setRetry(n => n + 1)}>{t('tripNav.retry')}</Button>} />;
   return <p>{t(trips ? 'adminA.noTrip' : 'browse.loading')}</p>;
@@ -88,7 +100,7 @@ const sources = () => ({
 type Source = keyof ReturnType<typeof sources>;
 type ReadState = Partial<Record<Source, 'ready' | 'failed'>>;
 
-function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; trips?: Trip[]; select: (id: number) => void }) {
+function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement }: SummaryProps & { selectedTrip: Trip; trips?: Trip[]; select: (id: number) => void }) {
   const { t } = useI18n();
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md !== true;
@@ -573,6 +585,11 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
         </Space>
       </Card>
 
+      {import.meta.env.VITE_PROCUREMENT_SUMMARY === 'true' && <SummaryBoundary message={t('adminA.failed')}>
+        <Suspense fallback={null}>
+          <SummaryPanel trip={selectedTrip} trips={summaryTrips ?? trips} onSettlement={onSettlement}/>
+        </Suspense>
+      </SummaryBoundary>}
       <Card title={t('adminA.summary')} className="procurement-glass-card">
         {reads.orders === 'ready' ? <OrderAmounts orders={orders} /> : unavailable('orders')}
       </Card>
