@@ -923,11 +923,13 @@ public class BobbuyStore {
         normalizeLinePurchasedQuantities(order.getLines());
         order.setId(id);
         order.retainProductIdentitiesFrom(existing);
-        lineReferences.checkReplacement(order);
         for (OrderLine line : order.getLines()) {
             if (line.getId() == null) {
                 line.setId(nextOrderIdentity());
             }
+        }
+        lineReferences.checkReplacement(order);
+        for (OrderLine line : order.getLines()) {
             line.setHeaderId(id);
         }
         order.setStatusUpdatedAt(LocalDateTime.now());

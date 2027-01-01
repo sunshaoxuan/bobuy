@@ -20,3 +20,9 @@
 ## 本机结果
 
 2027-01-02 00:58 JST，backend 下 Maven 3.9.9 执行 `mvn -o -B -ntp -Dtest=OrderLineReferencesIntegrationTest test`。6 通过，失败、错误、跳过均为 0，Surefire 21.58 秒。独立 H2 PostgreSQL 模式以 V72 替换测试自动建表后重放脚本，覆盖复合主键、订单外键、空表、身份归属、重复登记与冲突、缺失和重复 ID、冻结取消、有效集合失配、改量增删、两次拆分与事务回滚。未验证真实 PostgreSQL 并发、A3 组合迁移、生产环境或后续业务入口。
+
+## PR #274 回派
+
+已登记订单经 BobbuyStore.updateOrder 新增无 ID 行时，checkReplacement 先于 nextOrderIdentity 导致合法请求失败。只调整此处顺序，保留覆盖 headerId 前的归属校验。仅运行新增的 replacementAssignsIdsBeforeValidation，覆盖新增并回读来源、重复 ID 和复用停用 ID 拒绝。registerDraft 未改，历史缺失 ID 拒绝沿用 0160a15c 的 malformedJsonAndUnknownOwnerFailClosed 结果。
+
+2027-01-02 01:11 JST 在 backend 执行 `mvn -o -B -ntp '-Dtest=OrderLineReferencesIntegrationTest#replacementAssignsIdsBeforeValidation' test`，1 通过，0 失败、错误或跳过。新增行和引用持久化成功，原行草稿来源保留，非法替换回滚后新增行引用仍有效。

@@ -112,6 +112,38 @@ class OrderLineReferencesIntegrationTest {
         })).hasMessageContaining("customer_scope");
     }
 
+    @Test void replacementAssignsIdsBeforeValidation() {
+        var order = order();
+        var draft = UUID.randomUUID();
+        register(order,draft);
+        long id = order.getId();
+        var replacement = orders.findById(id).orElseThrow();
+        replacement.setExpectedOrderRevision(replacement.getOrderRevision());
+        var removed = replacement.getLines().remove(1);
+        var added = new OrderLine("third","Third",null,1,20);
+        replacement.addLine(added);
+        assertThat(added.getId()).isNull();
+        store.updateOrder(id,replacement).orElseThrow();
+
+        var saved = orders.findById(id).orElseThrow();
+        assertThat(saved.getLines()).hasSize(2);
+        var first = saved.getLines().get(0);
+        var third = saved.getLines().get(1);
+        assertThat(third.getId()).isPositive().isNotEqualTo(removed.getId());
+        assertThat(third.getHeaderId()).isEqualTo(id);
+        var ref = active(id,third.getId());
+        assertThat(ref.origin()).isEqualTo(new OrderLineRef.Key(id,third.getId()));
+        assertThat(ref.draftId()).isNull();
+        assertThat(active(id,first.getId()).draftId()).isEqualTo(draft);
+
+        saved.setExpectedOrderRevision(saved.getOrderRevision());
+        third.setId(first.getId());
+        assertThatThrownBy(() -> store.updateOrder(id,saved)).hasMessageContaining("重复订单行 ID");
+        third.setId(removed.getId());
+        assertThatThrownBy(() -> store.updateOrder(id,saved)).hasMessageContaining("不可复用已停用行 ID");
+        assertThat(active(id,ref.id().lineId())).isEqualTo(ref);
+    }
+
     @Test void editsAndFailureRollBackTogether() {
         var order = order();
         long id = order.getId(), first = order.getLines().get(0).getId(), second = order.getLines().get(1).getId();
