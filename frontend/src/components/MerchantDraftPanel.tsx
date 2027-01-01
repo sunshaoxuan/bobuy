@@ -1,14 +1,18 @@
 import {Alert,Button,Card,Form,Input,InputNumber,Modal,Select,Space,Tag} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import {merchantWorkflows,storefrontApi,type MerchantCustomer,type MerchantOrderDraft,type MerchantProfile,type Trip} from '../api';
+import MultiDraftEditor from './MultiDraftEditor';
+import {multiLabels} from './multiDraftLabels';
 import {MerchantProductField} from './MerchantProductPicker';
 import {useI18n} from '../i18n';
 
 type CreateFields={tripId:number;customer:string;alias?:string};
 type Details={productId:string;quantity:number;unitPrice:number};
 
-export default function MerchantDraftPanel({trips,onSubmitted}:{trips:Trip[];onSubmitted:(id:number)=>void}) {
-  const {t}=useI18n();
+export default function MerchantDraftPanel({trips,onSubmitted,selectedTripId}:{trips:Trip[];selectedTripId?:number|null;onSubmitted:(id:number)=>void}) {
+  const {t,locale}=useI18n();
+  const l=multiLabels[locale];
+  const [multi,setMulti]=useState<'new'|'browse'>();
   const [form]=Form.useForm<CreateFields>();
   const customer=Form.useWatch('customer',form);
   const [profiles,setProfiles]=useState<MerchantProfile[]>([]);
@@ -51,6 +55,14 @@ export default function MerchantDraftPanel({trips,onSubmitted}:{trips:Trip[];onS
     return person?profileLabel(person):accounts.find(value=>value.customerId===draft.accountId)?.name??'';
   };
   return <Card style={{marginBlock:24}} bordered={false} title={t('workflow.drafts')}>
+    <div className="md-bar md-entry">
+      <Button type="primary" onClick={()=>setMulti('new')}>{l.start}</Button>
+      <Button onClick={()=>setMulti('browse')}>{l.list}</Button>
+    </div>
+    {multi && <MultiDraftEditor profiles={profiles} trips={trips} browse={multi==='browse'} close={()=>setMulti(undefined)}
+      profileId={customer?.startsWith('profile:')?customer.slice(8):profiles.find(p=>customer==='account:'+p.accountId)?.id}
+      tripId={form.getFieldValue('tripId')??(selectedTripId && selectedTripId>0?selectedTripId:null)}/>}
+    <h3>{l.legacy}</h3>
     {error&&!editing&&<Alert type="error" message={t(error)}/>}
     <Form form={form} layout="vertical" disabled={busy} onFinish={create}>
       <Form.Item name="tripId" label={t('orders.trip.select.label')} rules={[{required:true}]}>
