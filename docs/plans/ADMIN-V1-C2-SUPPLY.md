@@ -1,0 +1,21 @@
+# C2 实物证据接入
+
+用户授权本机独立工作树 28e1，sunshaoxuan/bobuy，origin/main 3d0bcb7aaec62fc39836987dd9ac320d5ef578bc，codex-admin-v1-c2-supply。按设计 §3、4、6、7。PM 独占 CI、合并及发布。
+
+* V79 EvidenceProvider 复用 V77 allocations，独立汇总已确认缺货。逐件保留分配、实物版本和包重，验证部分分配、多件同次缺货、全部缺货及跨商家拒绝。
+* 只读参考 #291 的 ADMIN-V1-D2-RECEIPTS.md。定义服务端已核净额接口，无实现或未核返回未知，原始成本不入售价。验证迟到票、手价保护、逐份确认、过期拒绝与同单隔离。
+* 仅运行 MerchantPriceSupplyTest，使用合成 B2、D1 及真实 V79，票据端为模拟输入。排除 MerchantPurchases 修改、D2 实现、其他分支、前端、二期、生产准入和真实数据。无需 V85。
+* 停用先暂停依赖新证据的确认和出账，保留 V77、V79 与回执。已生成修订须保留兼容证据读取，禁止切回旧结算或用原始成本填补实付。
+
+## D3、E 与 D2 交接
+
+* 商家上下文调用 MerchantPriceRevisions.prices(orderId)。按 item.target().allocationId() 定位份额，item.evidence().unit().stockUnitId() 对应 D1 实物和称重包 ID。grams 为实际净重。未分配预览没有 target，缺货另计。knownAmount 含暂估、已出账金额，禁止直接收款。
+* 先锁订单再锁目标实物。使用当前 target 调用 revise(op, new Edit(target, null, false, reason)) 保存默认值或传人工单价，重读目标后 confirm(op, target, reason)。D3 取售价确认状态与 needsRefresh，履约复核独立。E 逐份核对 billable() 和其他结算条件，同事务 bill(op, target, statementRef)。不要将整单 amountComplete 设为逐份出账前提。
+* target.evidenceVersion 为不透明版本，V77 实物 revision 乘二，已收到不可变核票结果再加一。首次补票使旧目标失效，未核时未知，保留 B 和手价。D3 取库存版本应读 D1 的 Selection，不能直接复用计价证据版本。
+* #291 合入后由适配器实现 MerchantPriceSupply.ReceiptNet.verified(stockUnitId)，从授权的 MerchantReceipts.verified 逐字段映射 receiptId、lineId、revision、purchaseLineId、stockUnitId、currency、net。未核返回 Optional.empty()。票据引用保留票、行和核对版本，净额已扣折扣。零净额、来源不符或精度不合法只挂起对应件，receiptIssue 为 RECEIPT_REVIEW，不能按赠送自动确认。未引入新的商家报价来源。
+
+## 定向结果
+
+2027-01-02 04:57:53 JST，backend Maven 3.9.9 离线执行 `mvn -o -B -ntp -Dtest=MerchantPriceSupplyTest test`，4/4 通过，无跳过。合成订单走真实 B2 和 D1 服务。两件分配加一件缺货剩一件待买，原成本 400 未当实付，三件预计 2940。全缺货为零。318 和 407 克逐包手价确认共 3625。手价 1200 补票 980 后差额为负 220，旧版本拒绝。零净额挂起，同单另一份 700 可确认并调用 bill。跨商家查询拒绝。
+
+仅 H2 PostgreSQL 模式，B2 仅按件准入，测试夹具将 V74 模式改为称重。模拟 D2，未验证真实 PostgreSQL 锁、D2、D3、E 账单落库或生产。

@@ -1,0 +1,205 @@
+package com.bobbuy.service;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.when;
+
+import com.bobbuy.api.response.ApiException;
+import com.bobbuy.model.*;
+import com.bobbuy.service.MerchantPurchases.*;
+import com.bobbuy.repository.OrderHeaderRepository;
+import com.bobbuy.repository.ProductRepository;
+import com.bobbuy.service.MerchantDraftSubmission.Input;
+import com.bobbuy.service.MerchantMultiDrafts.*;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.jdbc.Sql;
+
+@SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
+    "spring.datasource.url=jdbc:h2:mem:c2_supply;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+    "bobbuy.seed.force-reset-on-invoke=false"})
+@Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
+      "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
+      "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
+      "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
+      "/db/migration/V77__merchant_purchase.sql","/db/migration/V79__merchant_price_revision.sql"})
+class MerchantPriceSupplyTest {
+    @Autowired MerchantDraftSubmission submit;
+    @Autowired MerchantMultiDrafts drafts;
+    @Autowired BobbuyStore store;
+    @Autowired ProductRepository products;
+    @Autowired OrderHeaderRepository orders;
+    @Autowired JdbcClient db;
+    @MockBean MerchantDraftSubmission.PieceAdmission admission;
+
+    private final UUID profile = UUID.randomUUID();
+    private final UUID fragment = UUID.randomUUID();
+    private final UUID extra = UUID.randomUUID();
+    private final Input input = new Input(1, Map.of(extra,"greeting"));
+    private Product product;
+    private Long trip;
+
+    @BeforeEach void seed() {
+        store.seed();
+        db.sql("insert into bb_merchant_customer_profile(id,merchant_id,alias) values (?,1000,'Synthetic')")
+            .param(profile).update();
+        trip = store.createTrip(new Trip(null,1000L,"B2",LocalDate.now().plusDays(2),TripStatus.PUBLISHED,null)).getId();
+        product = products.findByMerchantId(1000L).get(0);
+        product.setCartEnabled(true);
+        product.setVisibilityStatus(ProductVisibility.PUBLIC);
+        product.setOrderMethod(OrderMethod.PRE_ORDER);
+        product.setCurrency("JPY");
+        product.setCatalogData(new ProductCatalogData(Map.of("ja-JP","large"),null,"box",List.of(),null,null,null,null));
+        product.setSale(new ProductSale(BigDecimal.valueOf(980),"JPY","box",null,null,1L,1000L,Instant.now(),true));
+        products.saveAndFlush(product);
+        login(1000);
+        when(admission.allowed(eq(1000L),argThat(d -> d != null && profile.equals(d.profileId())
+            && trip.equals(d.tripId()) && d.content().lines().stream().allMatch(l -> product.getId().equals(l.productId())))))
+            .thenReturn(true);
+    }
+
+    private void login(long id) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                Long.toString(id), null, List.of(new SimpleGrantedAuthority("ROLE_AGENT"))));
+    }
+
+    @AfterEach void clear() { SecurityContextHolder.clearContext(); }
+
+    private Line line(int quantity, Pricing pricing, String spec) {
+        return new Line(UUID.randomUUID(),List.of(fragment),product.getId(),spec,quantity,"box",pricing,
+            pricing == Pricing.MANUAL ? BigDecimal.valueOf(1200) : null,Match.MATCHED);
+    }
+
+    @Autowired MerchantPurchases purchases;
+    @MockBean MerchantPurchases.Admission gate;
+
+    private Item item(Mode mode) {
+        return new Item(product.getId(),"large","box","JPY",mode);
+    }
+    private Purchase purchase(Long tripId, int count) {
+        return new Purchase(tripId,Instant.parse("2027-01-01T03:00:00Z"),List.of(
+            new PurchaseLine(item(Mode.PIECE), Collections.nCopies(count,new Piece(BigDecimal.valueOf(400),null)))));
+    }
+    private long submitOrder() {
+        var content = new Content(Source.PASTE,"JPY",
+            List.of(new Fragment(fragment,"four boxes"),new Fragment(extra,"hi")),
+            List.of(line(4,Pricing.DEFAULT,"large")));
+        var id = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+        return submit.submit(UUID.randomUUID(),id,input).orderId();
+    }
+    private List<Demand> confirm(long id) {
+        var order = orders.findById(id).orElseThrow();
+        order.setStatus(OrderStatus.CONFIRMED);
+        orders.saveAndFlush(order);
+        when(gate.allowed(1000,trip)).thenReturn(true);
+        return purchases.demand(trip).get(0).households();
+    }
+
+    @Autowired MerchantPriceRevisions prices;
+    @MockBean MerchantPriceSupply.ReceiptNet receipts;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+
+    private MerchantPriceRevisions.Item item(long order, UUID stock) {
+        return prices.prices(order).items().stream().filter(i -> i.target() != null
+                && i.evidence().unit().stockUnitId().equals(stock)).findFirst().orElseThrow();
+    }
+
+    private void revise(MerchantPriceRevisions.Target target, Integer rate) {
+        prices.revise(UUID.randomUUID(),new MerchantPriceRevisions.Edit(target,
+                rate == null ? null : BigDecimal.valueOf(rate),false,"review"));
+    }
+
+    private void receipt(UUID stock, int amount) {
+        var line = purchases.stock(stock).purchaseLineId();
+        when(receipts.verified(stock)).thenReturn(Optional.of(new MerchantPriceSupply.Verified(
+                UUID.randomUUID(),UUID.randomUUID(),1,line,stock,"JPY",BigDecimal.valueOf(amount).setScale(8))));
+    }
+
+    @Test void partialAllocationAndShortage() {
+        long order = submitOrder();
+        var target = confirm(order).get(0).target();
+        var units = purchases.buy(UUID.randomUUID(),purchase(trip,2)).units();
+        var decision = purchases.apply(UUID.randomUUID(),new Change(target,units,1,"sold out"));
+        var result = prices.prices(order);
+        assertThat(result.shortageCount()).isOne();
+        assertThat(result.items()).hasSize(3);
+        assertThat(result.estimatedCount()).isEqualTo(3);
+        assertThat(result.knownAmount()).isEqualByComparingTo("2940");
+        assertThat(result.amountComplete()).isFalse();
+        assertThat(result.items().stream().filter(i -> i.target()!=null).map(i -> i.target().allocationId()))
+                .containsExactlyInAnyOrderElementsOf(decision.allocations().values());
+        assertThat(result.items()).allMatch(i -> i.evidence().detail().finalPrice().source()
+                == MerchantSharePricing.Source.ORDER_SNAPSHOT);
+        login(2000);
+        assertThatThrownBy(() -> prices.prices(order)).isInstanceOf(ApiException.class);
+    }
+
+    @Test void fullShortage() {
+        long order = submitOrder();
+        var target = confirm(order).get(0).target();
+        purchases.apply(UUID.randomUUID(),new Change(target,List.of(),4,"sold out"));
+        var result = prices.prices(order);
+        assertThat(result.items()).isEmpty();
+        assertThat(result.knownAmount()).isEqualByComparingTo("0");
+        assertThat(result.amountComplete()).isTrue();
+    }
+
+    @Test void weightAndConfirmation() {
+        long order = submitOrder();
+        // Synthetic V74 weighted placement until B2 admits this mode.
+        db.sql("update bb_draft_order_snapshot set price_mode='PER_100G' where order_id=?").param(order).update();
+        var target = confirm(order).get(0).target();
+        var batch = purchases.buy(UUID.randomUUID(),new Purchase(trip,Instant.now(),List.of(
+                new PurchaseLine(item(Mode.PER_100G), List.of(new Piece(null,BigDecimal.valueOf(318)),
+                        new Piece(null,BigDecimal.valueOf(407)))))));
+        purchases.apply(UUID.randomUUID(),new Change(target,batch.units(),2,"sold out"));
+        for (var unit : batch.units()) {
+            var id = unit.stockUnitId();
+            revise(item(order,id).target(),500);
+            prices.confirm(UUID.randomUUID(),item(order,id).target(),"weight checked");
+        }
+        var summary = prices.prices(order);
+        assertThat(summary.items()).allMatch(MerchantPriceRevisions.Item::billable);
+        assertThat(summary.knownAmount()).isEqualByComparingTo("3625");
+        assertThat(summary.amountComplete()).isTrue();
+    }
+
+    @Test void lateReceiptAndIsolatedReview() {
+        long order = submitOrder();
+        var target = confirm(order).get(0).target();
+        var units = purchases.buy(UUID.randomUUID(),purchase(trip,3)).units();
+        purchases.apply(UUID.randomUUID(),new Change(target,units,1,"sold out"));
+        var manual = units.get(0).stockUnitId();
+        var automatic = units.get(1).stockUnitId();
+        var review = units.get(2).stockUnitId();
+        revise(item(order,manual).target(),1200);
+        var before = item(order,manual).target();
+        receipt(manual,980);
+        receipt(automatic,700);
+        receipt(review,0);
+        assertThatThrownBy(() -> revise(before,null)).hasMessage("Stale target");
+        revise(item(order,manual).target(),null);
+        var protectedPrice = item(order,manual).evidence().detail();
+        assertThat(protectedPrice.finalPrice().amount()).isEqualByComparingTo("1200");
+        assertThat(protectedPrice.difference()).isEqualByComparingTo("-220");
+        assertThat(item(order,review).evidence().unit().receiptIssue()).isEqualTo("RECEIPT_REVIEW");
+        assertThatThrownBy(() -> revise(item(order,review).target(),null)).hasMessage("RECEIPT_REVIEW");
+        revise(item(order,automatic).target(),null);
+        prices.confirm(UUID.randomUUID(),item(order,automatic).target(),"verified");
+        var ready = item(order,automatic);
+        assertThat(ready.billable()).isTrue();
+        assertThat(ready.evidence().detail().finalPrice().amount()).isEqualByComparingTo("700");
+        tx.executeWithoutResult(t -> prices.bill(UUID.randomUUID(),ready.target(),"statement"));
+        assertThat(item(order,automatic).billable()).isFalse();
+        assertThat(item(order,automatic).evidence().detail().statementRef()).isEqualTo("statement");
+    }
+}
