@@ -91,6 +91,11 @@ public class MerchantPicking {
         return new Board(List.copyOf(rows));
     }
 
+    boolean removable(long owner, long trip, Demand demand, Stock stock) {
+        return admission.isPresent() && admission.get().allowed(owner,trip)
+                && portion(owner,trip,demand,stock,false).portion().state()==State.READY;
+    }
+
     private record Review(long revision, UUID stock, long stockRevision, BigDecimal grams, boolean picked) {
         boolean matches(Stock s) {
             return stock.equals(s.unit().stockUnitId()) && stockRevision == s.unit().revision()

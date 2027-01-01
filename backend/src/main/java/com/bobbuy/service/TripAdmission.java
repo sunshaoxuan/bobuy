@@ -197,6 +197,11 @@ public class TripAdmission {
                 """).params(trip,merchant).update();
     }
 
+    // Advisory reads must not acquire the purchase writer's trip lock.
+    boolean stockAccessAllowed(long merchant, long trip) {
+        return allowed(merchant, trip);
+    }
+
     private ApiException forbidden() {
         return new ApiException(ErrorCode.FORBIDDEN, "error.merchant.trip_scope");
     }

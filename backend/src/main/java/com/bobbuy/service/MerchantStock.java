@@ -180,7 +180,7 @@ public class MerchantStock {
         return hold(key,stock,previous,change.profileId(),request==null ? null : request.requestUnitId(),"ASSIGN",change.reason());
     }
 
-    private UUID profile(Stock stock) {
+    UUID profile(Stock stock) {
         return db.sql("select reserved_profile_id from bb_stock_unit where id=?").param(stock.unit().stockUnitId())
                 .query(UUID.class).optional().orElse(null);
     }

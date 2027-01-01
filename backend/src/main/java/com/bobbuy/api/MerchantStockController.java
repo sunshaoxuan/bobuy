@@ -18,7 +18,16 @@ public class MerchantStockController {
 
     private final MerchantStockEntry entry;
 
-    public MerchantStockController(MerchantStock stock, StockDispositions dispositions, MerchantStockEntry entry) {
+    private final MerchantStockAccess access;
+
+    @GetMapping("/trips/{tripId}/access")
+    public ApiResponse<MerchantStockAccess.Snapshot> access(@PathVariable long tripId) {
+        return ApiResponse.success(access.snapshot(tripId));
+    }
+
+    public MerchantStockController(MerchantStock stock, StockDispositions dispositions, MerchantStockEntry entry,
+                                   MerchantStockAccess access) {
+        this.access=access;
         this.entry=entry;
         this.stock=stock;
         this.dispositions=dispositions;

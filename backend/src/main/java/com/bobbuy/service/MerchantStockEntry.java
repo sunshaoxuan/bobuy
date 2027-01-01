@@ -43,12 +43,14 @@ public class MerchantStockEntry {
     private final ProductSaleService sales;
     private final Optional<MerchantPurchases.Admission> admission;
     private final JdbcClient db;
+    private final TripAdmission trips;
 
     public MerchantStockEntry(MerchantOperations operations, MerchantWorkScope scope, MerchantPurchases purchases,
             MerchantStock stock, StockOrderAdapters adapters, MerchantMultiDrafts drafts,
             MerchantDraftSubmission submit, BobbuyStore store, OrderWriteCoordinator writers,
             ProductRepository products, ProductSaleService sales, Optional<MerchantPurchases.Admission> admission,
-            JdbcClient db) {
+            JdbcClient db, TripAdmission trips) {
+        this.trips=trips;
         this.operations=operations;
         this.scope=scope;
         this.purchases=purchases;
@@ -78,9 +80,14 @@ public class MerchantStockEntry {
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Preview preview(SelectionInput input) {
+        return plan(input,false);
+    }
+
+    private Preview plan(SelectionInput input, boolean locked) {
         var ids=ids(input);
         long merchant=scope.readPlacement(input.tripId()).merchantId();
-        require(admission.isPresent() && admission.get().allowed(merchant,input.tripId()),"STOCK_ORDER_DISABLED");
+        require(locked ? admission.isPresent() && admission.get().allowed(merchant,input.tripId())
+                : trips.stockAccessAllowed(merchant,input.tripId()),"STOCK_ORDER_DISABLED");
         require(db.sql("select 1 from bb_trip_customer where trip_id=? and merchant_id=? and profile_id=?")
                 .params(input.tripId(),merchant,input.profileId()).query(Integer.class).optional().isPresent(),"ENTRY_MEMBER");
         var available=purchases.availableFor(input.profileId(),ids);
@@ -140,7 +147,7 @@ public class MerchantStockEntry {
         writers.trips(trips);
         trips.forEach(writers::requireWritableFlow);
         scope.lockForPlacement(input.tripId());
-        var plan=preview(input);
+        var plan=plan(input,true);
         require(plan.equals(expected),"ENTRY_CHANGED");
         var groups=new LinkedHashMap<Target,List<Selection>>();
         var additions=new LinkedHashMap<Item,List<Row>>();

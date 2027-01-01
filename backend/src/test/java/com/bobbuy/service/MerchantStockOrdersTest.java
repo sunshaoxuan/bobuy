@@ -47,7 +47,7 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V75__merchant_request_units.sql","/db/migration/V77__merchant_purchase.sql",
       "/db/migration/V79__merchant_price_revision.sql","/db/migration/V82__merchant_receipts.sql",
       "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql",
-      "/db/migration/V86__customer_statements.sql","/db/migration/V87__draft_pricing.sql",
+      "/db/migration/V85__merchant_trip_admission.sql","/db/migration/V86__customer_statements.sql","/db/migration/V87__draft_pricing.sql",
       "/db/migration/V88__order_amendment.sql","/db/migration/V89__merchant_self_delivery.sql",
       "/db/migration/V90__stock_dispositions.sql"})
 class MerchantStockOrdersTest {
@@ -437,6 +437,7 @@ class MerchantStockOrdersTest {
     }
 
     @Test void entryMixedNoOrderAndLastHold() throws Exception {
+        activate();
         var other=join();
         when(gate.allowed(1000,trip)).thenReturn(true);
         when(pricing.allows(eq(1000L),any(),any())).thenReturn(true);
@@ -471,6 +472,7 @@ class MerchantStockOrdersTest {
     }
 
     @Test void entryMatchThenSupplement() {
+        activate();
         join();
         var t=single(Pricing.DEFAULT);
         var units=receive(3);
@@ -488,6 +490,7 @@ class MerchantStockOrdersTest {
     }
 
     @Test void entryRace() throws Exception {
+        activate();
         var other=join();
         when(gate.allowed(1000,trip)).thenReturn(true);
         var units=receive(1);
@@ -516,6 +519,7 @@ class MerchantStockOrdersTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.EnumSource(value=Pricing.class,names={"GIFT","PENDING"})
     void entrySpecialNeeds(Pricing type) {
+        activate();
         join();
         single(type);
         var input=new SelectionInput(trip,profile,receive(1));
@@ -527,6 +531,7 @@ class MerchantStockOrdersTest {
     @Autowired com.fasterxml.jackson.databind.ObjectMapper json;
 
     @Test void entryHttp() throws Exception {
+        activate();
         join();
         single(Pricing.DEFAULT);
         var selected=new SelectionInput(trip,profile,receive(2));
@@ -547,5 +552,79 @@ class MerchantStockOrdersTest {
         assertThat(json.readTree(receipt.getContentAsByteArray()).get("data"))
                 .isEqualTo(json.readTree(confirmed.getContentAsByteArray()).get("data"));
         assertThat(orders.findByTripId(trip)).hasSize(2);
+    }
+
+    @Autowired MerchantStockAccess access;
+    @MockBean TripAdmission.SyntheticPermit permit;
+
+    private void activate() {
+        when(permit.includes(1000,trip)).thenReturn(true);
+        db.sql("insert into bb_merchant_trip_admission(trip_id,merchant_id,mode,activated_at) values (?,1000,'ACTIVE',current_timestamp)")
+                .param(trip).update();
+    }
+
+    @Test void stockAccessHttp() throws Exception {
+        var other=join();
+        String path="/api/merchant/stock/trips/"+trip+"/access";
+        assertThat(access.snapshot(trip).entryProfiles()).isEmpty();
+        activate();
+        var added=add(target());
+        var t=added.decision().target();
+        var unit=added.units().get(0);
+        var source=new OrderLineRef.Key(t.orderId(),t.lineId());
+        tx.executeWithoutResult(status -> requests.insert(1000,UUID.randomUUID(),
+                new MerchantRequests.Create(profile,product.getId(),"box",1,"prior",monday,null),monday,source));
+        var response=mvc.perform(get(path).header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+                .header(RoleInjectionFilter.USER_HEADER,"1000")).andExpect(status().isOk()).andReturn().getResponse();
+        var data=json.readValue(json.readTree(response.getContentAsByteArray()).get("data").toString(),
+                MerchantStockAccess.Snapshot.class);
+        assertThat(data.owner()).isEqualTo("1000");
+        assertThat(data.tripId()).isEqualTo(trip);
+        assertThat(data.entryProfiles()).containsExactlyInAnyOrder(profile,other);
+        var row=data.lines().stream().filter(l -> l.target().equals(t)).findFirst().orElseThrow();
+        assertThat(row.withdrawable()).isEqualTo(added.decision().balance().pending()-1);
+        assertThat(row.profileId()).isEqualTo(profile);
+        assertThat(row.units()).singleElement().satisfies(u -> {
+            assertThat(u.entry().stock().unit()).isEqualTo(unit);
+            assertThat(u.entry().stock().allocationId()).isEqualTo(added.decision().allocations().get(unit.stockUnitId()));
+            assertThat(u.actions()).containsExactlyInAnyOrder("KEEP_FOR_CUSTOMER","PUBLIC","RETURN_STORE");
+        });
+        mvc.perform(get(path).header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+                .header(RoleInjectionFilter.USER_HEADER,"1002")).andExpect(status().isForbidden());
+    }
+
+    @Test void stockAccessStop() {
+        activate();
+        join();
+        add(target());
+        var selection=new SelectionInput(trip,profile,receive(1));
+        var plan=entry.preview(selection);
+        db.sql("update bb_merchant_trip_admission set mode='READ_ONLY',stopped_at=current_timestamp where trip_id=?")
+                .param(trip).update();
+        var snapshot=access.snapshot(trip);
+        assertThat(snapshot.entryProfiles()).isEmpty();
+        assertThat(snapshot.lines()).isEmpty();
+        assertThatThrownBy(() -> entry.preview(selection)).hasMessage("STOCK_ORDER_DISABLED");
+        assertThatThrownBy(() -> entry.confirm(key,plan)).isInstanceOf(com.bobbuy.api.response.ApiException.class);
+    }
+
+    @Test void stockAccessTransferAndProtection() {
+        activate();
+        var other=join();
+        var added=stock.move(key,move(target(),receive(1),Action.ADD));
+        var source=added.decision().target();
+        profile=other;
+        var dest=target();
+        var row=access.snapshot(trip).lines().stream().filter(l -> l.target().equals(source)).findFirst().orElseThrow();
+        assertThat(row.destinations()).contains(new MerchantStockAccess.Destination(other,dest));
+        assertThat(row.units().get(0).actions()).contains("RETURN_PUBLIC","TRANSFER");
+        var token=picking.board(trip).rows().stream().flatMap(r -> r.portions().stream()).findFirst().orElseThrow().token();
+        var picked=picking.review(UUID.randomUUID(),new MerchantPicking.Change(token,true)).token();
+        assertThat(access.snapshot(trip).lines().stream().flatMap(l -> l.units().stream()))
+                .singleElement().satisfies(u -> assertThat(u.actions()).isEmpty());
+        work.record(UUID.randomUUID(),new DeliveryWork.Attempt(trip,List.of(new DeliveryWork.Unit(picked,0,null)),
+                Outcome.PICKUP,null));
+        assertThat(access.snapshot(trip).lines().stream().flatMap(l -> l.units().stream()))
+                .singleElement().satisfies(u -> assertThat(u.actions()).containsExactly("CORRECTION"));
     }
 }

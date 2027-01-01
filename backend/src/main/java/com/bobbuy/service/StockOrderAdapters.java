@@ -56,15 +56,18 @@ public class StockOrderAdapters implements MerchantStockOrders.Amendments, Merch
         if (order.getStatus()!=OrderStatus.CONFIRMED || !Objects.equals(order.getOrderRevision(),revision))
             throw new Conflict("STOCK_ORDER_CHANGED");
         var state=orders.state(orderId);
-        if (db.sql("""
+        if (!ordinary(orderId)) throw new Conflict("STOCK_PRICE_REVIEW");
+        return state;
+    }
+
+    boolean ordinary(long orderId) {
+        return db.sql("""
             select 1 from bb_draft_order_snapshot s join bb_order_line_ref r
               on r.order_id=s.order_id and r.line_id=s.line_id
             where s.order_id=? and not r.inactive and ((s.snapshot_rate is null and s.manual_rate is null)
               or exists (select 1 from bb_draft_order_gift g where g.order_id=s.order_id and g.line_id=s.line_id))
             limit 1
-            """).param(orderId).query(Integer.class).optional().isPresent())
-            throw new Conflict("STOCK_PRICE_REVIEW");
-        return state;
+            """).param(orderId).query(Integer.class).optional().isEmpty();
     }
 
     @Override public void removeUnbought(UUID key, RequestLineBridge.Withdraw input) {

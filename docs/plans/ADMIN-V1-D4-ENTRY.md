@@ -20,3 +20,17 @@
 首轮 MerchantStockOrdersTest 选择 entry*、protectLastAndSpecial、pickUndoReleaseAndPricing、cancellation、transferConflictRollsBackRequestAndAllocation，共 11/11 通过。核对发现同品未完成待价或赠送行被过滤后可能被视为无需求，重复新建付费行。让该类未满足行阻断同品超出部分。仅补运行 entrySpecialNeeds 和入口 HTTP 的 entryHttp，验证同品拒绝、可用待买抵扣、预览不写、一次确认与回执。
 
 2027-01-02 08:16 JST，Maven 离线 H2 PostgreSQL 模式补测 3/3，累计 14 个不同用例通过，零失败、错误或跳过。MockMvc 检查预览不建单、一次确认和回执一致。拒绝非成员、过期选择、跨客户专属件和篡改预览。按原订单与行 ID 顺序匹配，兼容性按商品、规格、销售单位、币种及计价模式。每次 1 至 99 件。超出普通待买且遇到同品待价或赠送时返回 STOCK_PRICE_REVIEW。预览失效返回 ENTRY_CHANGED 或 ENTRY_STALE。计价和准入用合成证据，未验证 PostgreSQL 锁、生产或实际抽屉。git diff --cached --check 通过。
+
+## #296 宿主授权快照
+
+同步 b55e7ae6。限商家端只读 GET /api/merchant/stock/trips/{tripId}/access，按 StockAccess 返回登录商家、行程成员含无单、有效订单行和分配版本、可用动作、目标与可移请购量。沿用 TripAdmission 准入，停用返回空集合，越权拒绝。快照不替代写时锁和复核。仅新增并执行 MerchantStockOrdersTest#stockAccess*，覆盖字段和归属、停用、跨商家、可移数量、保护和更正。停用沿用行程开关，无迁移。
+
+#308 的 purchaseAdmission 对行程使用 FOR UPDATE，PostgreSQL 只读事务无法使用。快照与 entry/preview 复用 TripAdmission.allowed 的无锁检查，确认仍走写方准入。预览的准入输入改变，追加 entry* 直接用例，使用 V85 和合成许可；不合入 #308 候选。
+
+首轮 9 例均在合成准入记录处因 H2 ACTIVATED_AT 非空失败。夹具改为和真实激活相同的显式 current_timestamp，仅重跑上述 9 例。
+
+接口按 ApiResponse.data 返回 {tripId, owner, entryProfiles, lines}。owner 为当前 AGENT 的十进制字符串。可下单时 entryProfiles 为已加入本行程的本商家档案 UUID，独立于订单。lines 每项 {tripId, profileId, target, withdrawable, units, destinations}。target 为 {orderId, lineId, orderRevision, revision}，revision 来自 D1。withdrawable 从确认有效行的当前数量扣有效分配、缺货和未抵减的 B4 占用。destinations 为同品同规格单位币种与计价模式且尚有待买的其他成员 {profileId, target}。
+
+units 每项 {entry, actions}，entry 沿用 D4 Entry，保留 stock.allocationId 和 stock.unit.{stockUnitId, revision}。复核未撤、D3 无准入、赠送或待价保护时不提供普通处置。交付、自取或已出账实物仅 CORRECTION。普通件可 KEEP_FOR_CUSTOMER、PUBLIC、RETURN_STORE，公用来源可 RETURN_PUBLIC，有其他目标可 TRANSFER。任何动作均须经写端重新校验。跨商家拒绝，停用或未获准时 entryProfiles 与 lines 均为空。#308 仅对照源代码，未并入候选。未提供生产 D3 准入。
+
+2027-01-02 JST，离线 Maven MerchantStockOrdersTest#stockAccess*+entry* 9/9 通过，零错误、失败、跳过，Surefire 32.95 秒。MockMvc 检查字段、版本、无单客户、额外占用与异商家 403。停用撤权且拒绝旧预览确认。验证同品转交、复核、自取只准更正。使用 H2 PostgreSQL 模式、真实 V85 行及合成许可、D3 准入与价格证据。未验证真实 PG、浏览器或生产。
