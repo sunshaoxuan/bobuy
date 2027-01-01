@@ -26,6 +26,8 @@ public class MerchantPreview {
     private static final Pattern AMOUNT = Pattern.compile(
         "([0-9]+|[零一二两三四五六七八九十]+)\\s*(盒|箱|瓶|袋|包|个|份|件|套|罐|支|桶|提|杯|块|斤|公斤|千克|克|kg|g)");
     private static final Pattern SWAP = Pattern.compile("换成|换为");
+    private static final Pattern COMMAND = Pattern.compile(
+        "(改为总共|改成一共|帮我拿|给我拿|再加|加购|再来|也来|少要|减少|减掉|一共|总共|改成|改为|改共|只要|拿|要|加|减|来)$");
     private final MerchantPreviewSource sources;
     private final MerchantProductLookup lookup;
     private final LlmGateway ai;
@@ -96,23 +98,53 @@ public class MerchantPreview {
         boolean found = amount.find();
         Integer quantity = found ? number(amount.group(1)) : null;
         String unit = found ? amount.group(2) : null;
-        String name = found ? target.substring(0,amount.start()) + target.substring(amount.end()) : target;
-        name = name.replaceAll("帮我|给我|再加|加购|再来|少要|减少|减掉|一共|总共|改成|改为|改共|只要|也来|取消|不要了","")
-            .replaceAll("^(要|加|减|拿|来|把)|[拿要加减来共了吧的]$","").strip();
-        String action = swap.length > 1 ? "SWAP" : text.matches(".*(取消|不要了).*") ? "CANCEL"
-            : text.matches(".*(一共|总共|改成|改为|改共|只要).*") ? "SET"
-            : text.matches(".*(减|少要).*") ? "REMOVE" : "ADD";
+        // Parse a command immediately before the amount. Never remove words inside a product label.
+        String label = (found ? target.substring(0,amount.start()) : target).strip();
+        String tail = found ? target.substring(amount.end()).strip() : "";
+        String name = label;
+        String action = "ADD";
+        boolean conflict = false;
+        var command = COMMAND.matcher(label);
+        if (found && command.find()) {
+            name = label.substring(0,command.start()).strip();
+            action = switch (command.group()) {
+                case "减", "减少", "减掉", "少要" -> "REMOVE";
+                case "改为总共", "改成一共", "一共", "总共", "改成", "改为", "改共", "只要" -> "SET";
+                default -> "ADD";
+            };
+            conflict = COMMAND.matcher(name).find();
+        } else if (!found && (label.startsWith("取消") || label.endsWith("不要了"))) {
+            action = "CANCEL";
+            name = label.replaceFirst("^取消|不要了$","").strip();
+        }
+        if (!tail.matches("[了吧的]?")) {
+            if (name.isEmpty() && action.equals("ADD")) name = tail;
+            else conflict = true;
+        }
+        if (swap.length > 1) {
+            conflict |= !action.equals("ADD");
+            action = "SWAP";
+        }
+        // B1 also matches substrings. A literal product hit makes a competing command unsafe.
+        String literal = swap.length > 1 ? text.substring(0,text.length()-target.length()) + label : label;
+        var literalPage = !literal.equals(name) && !name.isEmpty() && literal.length() <= 100 && !literal.isEmpty()
+            ? lookup.search(literal,0,8,currency,null) : null;
+        if (literalPage != null && literalPage.total() > 0) {
+            name = literal;
+            conflict = true;
+        }
         var names = hints.stream().filter(target::contains).toList();
         String prior = swap.length > 1 ? basket.identify(swap[0].replaceFirst("^把","").strip()) : null;
         String implicit = name.isEmpty() && swap.length == 1 ? basket.identify("") : null;
-        var page = name.isEmpty() && implicit == null || name.length() > 100
+        var page = literalPage != null && literalPage.total() > 0 ? literalPage
+            : name.isEmpty() && implicit == null || name.length() > 100
             ? new MerchantProductLookup.Page(List.of(),0,false) : lookup.search(name,0,8,currency,implicit);
         // AI may suggest a search term, but dropping qualifiers requires review.
         boolean suggested = page.total() == 0 && names.size() == 1 && !name.equals(names.get(0));
         if (suggested) page = lookup.search(names.get(0),0,8,currency,null);
         Choice choice = page.total() == 1 ? page.items().get(0) : null;
         String review = null;
-        if (swap.length > 2 || names.size() > 1 || found && amount.find()
+        if (conflict || swap.length > 2 || names.size() > 1 || found && amount.find()
                 || text.matches(".*(或者|还是|不要[^了]|[?？]|[0-9]\\.[0-9]).*")) review = "INTENT";
         else if (suggested && choice != null) review = "SPEC";
         else if (choice == null) review = page.total() > 1 ? "SPEC" : name.isEmpty() ? "REFERENCE" : "UNMATCHED";

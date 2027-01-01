@@ -51,6 +51,7 @@ class MerchantPreviewTest {
         line.setId(23L);
         line.setPurchasedQuantity(1);
         order.addLine(line);
+        when(lookup.search(anyString(),eq(0),eq(8),eq("JPY"),isNull())).thenReturn(new Page(List.of(),0,false));
         var cherries = new Page(List.of(product("a","车厘子","盒")),1,false);
         when(lookup.search("车厘子",0,8,"JPY",null)).thenReturn(cherries);
         when(lookup.search("",0,8,"JPY","a")).thenReturn(cherries);
@@ -61,6 +62,36 @@ class MerchantPreviewTest {
 
     private MerchantPreview.Result amend(String text) {
         return service.preview(new Request(profile,7L,8L,text,null));
+    }
+
+    @Test void productNameIsNotARemovalCommand() {
+        var milk = new OrderLine("milk","减脂牛奶",null,4,300);
+        milk.setId(24L);
+        order.addLine(milk);
+        var page = new Page(List.of(product("milk","减脂牛奶","盒")),1,false);
+        when(lookup.search("减脂牛奶",0,8,"JPY",null)).thenReturn(page);
+        when(lookup.search("脂牛奶",0,8,"JPY",null)).thenReturn(page);
+        var add = amend("减脂牛奶两盒").fragments().get(0);
+        assertThat(add.query()).isEqualTo("减脂牛奶");
+        assertThat(add.action()).isEqualTo("ADD");
+        assertThat(add.changes().get(0).after()).isEqualTo(6);
+        var remove = amend("减脂牛奶减两盒").fragments().get(0);
+        assertThat(remove.query()).isEqualTo("减脂牛奶");
+        assertThat(remove.action()).isEqualTo("REMOVE");
+        assertThat(remove.changes().get(0).after()).isEqualTo(2);
+        var unclear = amend("减脂牛奶再加减两盒").fragments().get(0);
+        assertThat(unclear.review()).isEqualTo("INTENT");
+        assertThat(unclear.changes()).isEmpty();
+        assertThat(milk.getQuantity()).isEqualTo(4);
+    }
+
+    @Test void conflictingLiteralLabelNeedsReview() {
+        when(lookup.search("苹果减",0,8,"JPY",null)).thenReturn(
+            new Page(List.of(product("other","苹果减","盒")),1,false));
+        var fragment = amend("苹果减两盒").fragments().get(0);
+        assertThat(fragment.review()).isEqualTo("INTENT");
+        assertThat(fragment.productId()).isNull();
+        assertThat(fragment.changes()).isEmpty();
     }
 
     @Test void changesAgainstOriginal() {

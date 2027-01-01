@@ -27,3 +27,9 @@
 * 例「改共一盒」在原订 2 已购 1 的单行上，片段返回 action SET，quantity 1，unit 盒，changes 中为 `{"productId":"a","lineId":23,"original":2,"purchased":1,"before":2,"after":1,"deltaFromOriginal":-1,"remaining":0}`。before 为前段累计值，差量相对订单原版本。换品同时给出原品清零和新品增加，已购冲突则两边都不应用。预览无写回执，迟到结果不得覆盖手改。
 
 2027-01-02 01:29 JST，在 backend 使用 Maven 3.9.9 `mvn -o -B -ntp -Dtest=MerchantPreviewTest test`，6 项通过，无失败、错误或跳过。H2 PostgreSQL 模式合成消息与档案，模拟订单仓库、K、聊天授权服务、B1 和 AI。覆盖上列范围，未实测外部模型、真实 PostgreSQL、HTTP 安全链或线上数据。无前端及生产操作。
+
+## #276 评审修复
+
+29c05cd9 将「减脂牛奶两盒」误读为减量。仅修正商品名与动作解析边界，指令紧邻数量才可减量，名称和动作冲突待核。增加原有 4 盒普通加购、明确减量、歧义及含动作字的商品名验证。保留上次 6 项记录，解析变化影响已有动作与数量用例，仅运行 MerchantPreviewTest 中涉及解析的方法，复用未变的权限拒绝用例。
+
+2027-01-02 01:41 JST，MerchantPreviewTest 排除 rejectWrongScopeBeforeAi，7/7 通过。原订 4 盒时「减脂牛奶两盒」预览为 6 盒，「减脂牛奶减两盒」为 2 盒。冲突指令及完整名称与指令重叠均返回 INTENT，无差异。目录使用合成候选模拟同一商品的子串命中。git diff --check 通过。
