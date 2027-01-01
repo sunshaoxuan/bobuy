@@ -5,7 +5,10 @@ import { useI18n } from '../i18n';
 
 const { Title, Text } = Typography;
 
-export default function PickingMaster() {
+export default function PickingMaster({ scope }: {
+  scope?: { trip: Trip; choices: Trip[]; select: (id: number) => void };
+}) {
+  const fixedTrip = scope?.trip;
   const { t } = useI18n();
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md !== true;
@@ -32,7 +35,7 @@ export default function PickingMaster() {
     const bootstrap = async () => {
       setLoading(true);
       try {
-        const tripList = await api.trips();
+        const tripList = fixedTrip ? [fixedTrip] : await api.trips();
         if (cancelled) {
           return;
         }
@@ -57,7 +60,7 @@ export default function PickingMaster() {
     return () => {
       cancelled = true;
     };
-  }, [loadTripData]);
+  }, [loadTripData, fixedTrip]);
 
   const selectedTrip = useMemo(() => trips.find((trip) => trip.id === activeTripId), [activeTripId, trips]);
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
@@ -130,12 +133,13 @@ export default function PickingMaster() {
               data-testid="picking-trip-select"
               value={activeTripId}
               placeholder={t('procurement.trip_selector')}
-              options={trips.map((trip) => ({
+              options={(scope?.choices ?? trips).map((trip) => ({
                 value: trip.id,
                 label: `${trip.id} · ${trip.deliveryArea} · ${trip.deliveryDate}`
               }))}
               style={{ minWidth: isMobile ? '100%' : 220, width: isMobile ? '100%' : undefined }}
               onChange={(tripId) => {
+                if (scope) return scope.select(tripId);
                 setActiveTripId(tripId);
                 void loadTripData(tripId);
               }}

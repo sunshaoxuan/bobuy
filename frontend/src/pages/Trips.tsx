@@ -2,6 +2,7 @@ import { Button, DatePicker, Form, Input, Space, Table, Tag, Tooltip, message } 
 import { CloseOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
+import MobileWorkNav, { workTarget } from './MobileWorkNav';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { api, Trip } from '../api';
@@ -49,7 +50,7 @@ export default function Trips() {
       <div className="trip-links">
         <Link to={{ pathname: `/admin/trips/${trip.id}`, search: params.toString() }}>#{trip.id} · {area}</Link>
         {!trip.settlementFrozen && ['PUBLISHED', 'IN_PROGRESS'].includes(trip.status) &&
-          <a className="trip-mobile-open" href={`/admin/procurement?trip=${trip.id}`}>{t('nav.procurement')}</a>}
+          <Link className="trip-mobile-open" to={workTarget(params, 'buy', trip)}>{t('nav.procurement')}</Link>}
       </div> },
     { title: t('trips.table.delivery_date'), dataIndex: 'deliveryDate', width: 150, onCell: () => ({ 'data-label': t('trips.table.delivery_date'), className: 'trip-date' }) },
     { title: t('trips.table.execution_date'), dataIndex: 'executionDate', width: 150, onCell: () => ({ 'data-label': t('trips.table.execution_date'), className: 'trip-date' }) },
@@ -111,5 +112,6 @@ export default function Trips() {
           } }}
         locale={{ emptyText: t('table.empty') }} scroll={{ x: 710 }} />
     </section>
+    {!deleted && trips.length > 0 && <MobileWorkNav active="work" />}
   </div>;
 }

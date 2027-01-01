@@ -1,3 +1,4 @@
+import MobileWorkNav, { editableTrip } from './MobileWorkNav';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { LeftOutlined } from '@ant-design/icons';
@@ -127,7 +128,7 @@ export default function TripDetail() {
   const { t } = useI18n();
   const section = sections.find(key => key === params.get('section')) ?? 'orders';
   const list = new URLSearchParams(params);
-  list.delete('section');
+  for (const key of ['section', 'trip', 'view', 'nextStep']) list.delete(key);
   const target = (id: number, key: Section) => {
     const search = new URLSearchParams(list);
     search.set('section', key);
@@ -153,12 +154,18 @@ export default function TripDetail() {
               aria-current={section === key ? 'page' : undefined}>
               {t(key === 'orders' ? 'nav.orders' : 'tripDetail.' + key)}
             </Link>)}
+            {editableTrip(trip) && <Link className="work-manage"
+              to={{ pathname: '/admin/procurement', search: new URLSearchParams([...list.entries(), ['trip', String(trip.id)], ['view', 'manage']]).toString() }}>
+              {t('tripNav.manage')}
+            </Link>}
           </nav>
           <section key={section} className="trip-results">
             <PanelBoundary fallback={<p role="alert">{t('adminA.failed')}</p>}>
               <TripSection section={section} id={trip.id} />
             </PanelBoundary>
           </section>
+          <MobileWorkNav trip={trip} active={section === 'delivery' ? 'ship' : editableTrip(trip) ? 'work'
+            : section === 'deficit' ? 'buy' : section === 'picking' ? 'pick' : section === 'orders' ? 'entry' : 'work'} />
         </>;
       }}</VisibleTrip>
   </div>;

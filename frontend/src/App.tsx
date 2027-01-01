@@ -21,7 +21,7 @@ const Trips = lazy(() => import('./pages/Trips'));
 const Orders = lazy(() => import('./pages/Orders'));
 const OrderDesk = lazy(() => import('./pages/OrderDesk'));
 const ProcurementHUD = lazy(() => import('./pages/ProcurementHUD'));
-const PickingMaster = lazy(() => import('./pages/PickingMaster'));
+const PickingMaster = lazy(() => import('./pages/PickingRoute'));
 const ProductArchive = lazy(() => import('./pages/ProductArchive'));
 const ProductMarkers = lazy(() => import('./pages/ProductMarkers'));
 const Recommendations = lazy(() => import('./pages/Recommendations'));

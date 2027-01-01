@@ -26,12 +26,13 @@ beforeEach(() => {
   localStorage.setItem('bobbuy_locale', 'en-US');
   vi.clearAllMocks();
 });
-it('repairs an expired link using only visible trips and keeps pending orders accessible on refusal', async () => {
+it('rejects an expired link without picking a replacement and keeps pending orders accessible on refusal', async () => {
   vi.mocked(api.trips).mockResolvedValue([trip]);
   vi.mocked(api.deleteTrip).mockRejectedValue(new Error('Settle outstanding orders first'));
   const user = userEvent.setup();
   show();
-  await screen.findByText('?trip=72&view=trips');
+  await screen.findByText('Trip unavailable or access denied');
+  expect(screen.getByText('?trip=71&view=people')).toBeVisible();
   expect(tripCustomers).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name:'Cancel trip' })).toBeNull();
   await user.click(screen.getByRole('button', { name:'Delete' }));
@@ -47,7 +48,7 @@ it('keeps restore accessible with no daily trips and never opens a deleted works
   vi.mocked(api.deletedTrips).mockResolvedValue([{...trip,id:71,status:'SETTLED'}]);
   const user = userEvent.setup();
   show();
-  await screen.findByText('?view=trips');
+  await screen.findByText('Trip unavailable or access denied');
   await user.click(screen.getByRole('button', {name:'Deleted'}));
   await screen.findByRole('button', {name:'Restore'});
   expect(screen.queryByRole('button', {name:/Synthetic/})).toBeNull();

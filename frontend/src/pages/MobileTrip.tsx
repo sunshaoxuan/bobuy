@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, InputNumber, Modal, Spin, Tag, message } from 'antd';
-import { useSearchParams } from 'react-router-dom';
+import MobileWorkNav, { editableTrip, requestedStep, workTarget } from './MobileWorkNav';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { merchantWorkflows, tripCustomers, type MerchantProfile,
   type OrderLine, type TripEntry, type TripView } from '../api';
 import { localizedContent, useI18n } from '../i18n';
@@ -22,23 +23,27 @@ const transitions:Record<string,string[]> = {
 export default function MobileTrip() {
   const { t } = useI18n();
   const [params,setParams] = useSearchParams();
+  const navigate = useNavigate();
   const { trips, deleted, loading, failed, filter, dialogs, actions } = useTripList();
-  const id = Number(params.get('trip'));
-  const trip = deleted ? undefined : trips.find(row => row.id===id);
-  const tab = trip ? tabs.find(key => key===params.get('view')) ?? 'people' : 'trips';
-  const select = (trip:number, view:Tab) => setParams({trip:String(trip),view});
-  useEffect(() => {
-    if (deleted || loading || failed || trip) return;
-    const first = trips.find(row => row.status==='IN_PROGRESS') ?? trips.find(row => row.status==='PUBLISHED') ?? trips[0];
-    if (first) setParams({trip:String(first.id),view:'trips'},{replace:true});
-    else if (params.has('trip')) setParams({view:'trips'},{replace:true});
-  },[trips,trip,deleted,loading,failed,params,setParams]);
+  const raw = params.get('trip');
+  const id = Number(raw);
+  const trip = deleted || String(id) !== raw || !Number.isSafeInteger(id) || id <= 0
+    ? undefined : trips.find(row => row.id === id);
+  const tab = trip ? tabs.find(key => key === params.get('view')) ?? 'people' : 'trips';
+  const select = (trip: number, view: Tab) => {
+    const next = new URLSearchParams(params);
+    next.set('trip', String(trip));
+    next.set('view', view);
+    setParams(next);
+  };
+  const step = requestedStep(params);
+  if (trip && tab !== 'trips' && !editableTrip(trip)) {
+    return <Navigate replace to={workTarget(params, tab === 'items' ? 'buy' : 'work', trip)} />;
+  }
   return <section className="mobile-trip">
     {dialogs}
-    <nav aria-label={t('nav.procurement')}>
-      {tabs.map(key => <Button key={key} disabled={!trip && key!=='trips'} aria-pressed={tab===key}
-        onClick={() => { if (trip) select(id,key); window.scrollTo(0,0); }}>{t('tripNav.'+key)}</Button>)}
-    </nav>
+    {!loading && !failed && !deleted && raw !== null && !trip &&
+      <Alert type="error" message={t('tripDetail.denied')} />}
     {tab==='trips' || !trip ? <>
       <div className="trip-list-tools"><h2>{t('procurement.trip_selector')}</h2>{filter}</div>
       {loading && <Spin/>}
@@ -47,7 +52,7 @@ export default function MobileTrip() {
       {trips.map(row => {
         const text = `#${row.id} · ${row.deliveryArea} · ${row.deliveryDate} · ${t('enum.trip_status.'+row.status)}`;
         return <article className="trip-row" key={row.id}>
-          {deleted ? <strong>{text}</strong> : <Button onClick={() => select(row.id,'people')}>{text}</Button>}
+          {deleted ? <strong>{text}</strong> : <Button onClick={() => navigate(workTarget(params, step, row))}>{text}</Button>}
           <div className="trip-row-actions">{actions(row)}</div>
         </article>;
       })}
@@ -56,6 +61,9 @@ export default function MobileTrip() {
       {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip}/></div> :
         <Workspace key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
+    {trip ? <MobileWorkNav trip={trip}
+      active={tab === 'items' ? 'buy' : tab === 'manage' || tab === 'trips' ? 'work' : 'entry'} /> :
+      !deleted && trips.length > 0 && <MobileWorkNav active={step} />}
   </section>;
 }
 
@@ -121,6 +129,8 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     {warning}
     {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
       refresh={() => refresh(true)} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
+    {tab==='people' && active && people.size > 0 &&
+      <div className="trip-actions"><Button onClick={() => switchTo('clients')}>{t('tripNav.choose')}</Button></div>}
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>
