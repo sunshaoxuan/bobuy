@@ -35,16 +35,31 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
   },[tripId,currency,lines.map(row=>row.productId).join('|')]);
 
   async function choose(p:ProductChoice,line?:Line) {
-    if (line?.pricing==='MANUAL' && line.unitPrice!=null) {
-      const confirmed=await modal.confirm({title:labels.manual,rootClassName:'md-submit',
-        content:localizedContent(p.name,locale)+' · '+currency+' '+line.unitPrice+' / '+(p.unit||l.review),
-        okText:labels.keep,cancelText:t('common.cancel')});
-      if (!confirmed) return;
+    const catalogUnit=p.unit?.trim()?p.unit:undefined;
+    const checkUnit=!!line?.productId && !catalogUnit;
+    const manual=line?.pricing==='MANUAL' && line.unitPrice!=null;
+    let unit=catalogUnit??line?.unit??'';
+    if (line && (checkUnit || manual)) {
+      const prompt=modal.confirm({
+        title:checkUnit?labels.checkUnit:labels.manual,className:'md-submit',
+        content:<div className="md-stack">
+          <strong>{localizedContent(p.name,locale)} · × {line.quantity} {catalogUnit}</strong>
+          {checkUnit && <Input aria-label={t('pricing.unit')} placeholder={t('pricing.unit')}
+            defaultValue={unit} onChange={event=>{
+              unit=event.target.value.trim();
+              prompt.update({okButtonProps:{disabled:!unit}});
+            }}/>}
+          {manual && <span>{checkUnit && labels.manual} {currency} {line.unitPrice}</span>}
+        </div>,
+        okButtonProps:{disabled:checkUnit && !unit.trim()},
+        okText:manual?labels.keep:labels.confirmUnit,cancelText:t('common.cancel')
+      });
+      if (!await prompt) return;
     }
     setProducts(prev=>({...prev,[p.id]:p}));
     const next:Line={
       draftLineId:crypto.randomUUID(),fragmentIds:[],quantity:1,pricing:p.price==null?'PENDING':'DEFAULT',
-      unitPrice:null,...line,productId:p.id,match:'MATCHED',unit:p.unit??'',
+      unitPrice:null,...line,productId:p.id,match:'MATCHED',unit,
       spec:localizedContent(p.specification??{},locale)||null
     };
     onChange({...content,lines:line?lines.map(row=>row===line?next:row):[...lines,next]});
@@ -59,8 +74,9 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
     {lines.map((row,index)=>{
       const item=row.productId?products[row.productId]:undefined;
       const spec=localizedContent(item?.specification??{},locale);
+      const catalogUnit=item?.unit?.trim()?item.unit:undefined;
       const mismatch=item && (!row.spec?.trim() || !Object.values(item.specification??{}).includes(row.spec) ||
-        row.unit!==item.unit);
+        (catalogUnit && row.unit!==catalogUnit));
       const original=fragments.filter(f=>row.fragmentIds.includes(f.fragmentId)).map(f=>f.text).join(' · ');
       const name=item?localizedContent(item.name,locale):row.productId||original||row.spec||l.review;
       const patch=(fields:Partial<Line>)=>onChange({...content,lines:lines.map(r=>r===row?{...row,...fields}:r)});
@@ -72,14 +88,15 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
           <InputNumber aria-label={t('orders.form.quantity.label')} disabled={disabled} min={1} max={99}
             value={row.quantity||null} onChange={v=>patch({quantity:v??0})}/>
         </MerchantProductRow>
+        {!readonly && item && !catalogUnit && row.unit.trim() && <small>{labels.inputUnit}</small>}
         {!readonly && mismatch && <div className="md-stack">
           <span>{labels.spec}</span>
-          {spec.trim() && item.unit && <Button disabled={disabled}
-            onClick={()=>patch({spec,unit:item.unit!})}>{labels.correct} · {spec} · {item.unit}</Button>}
+          {spec.trim() && <Button disabled={disabled}
+            onClick={()=>patch({spec,unit:catalogUnit??row.unit})}>{[labels.correct,spec,catalogUnit].filter(Boolean).join(' · ')}</Button>}
         </div>}
         {row.match!=='MATCHED' && <strong>{l.review}</strong>}
         <div className="md-fields">
-          {(!row.unit || !item?.unit) && <Input placeholder={t('pricing.unit')} aria-label={t('pricing.unit')}
+          {(!row.unit || !catalogUnit) && <Input placeholder={t('pricing.unit')} aria-label={t('pricing.unit')}
             value={row.unit} disabled={disabled} onChange={e=>patch({unit:e.target.value})}/>}
           <Select aria-label={t('orders.form.unit_price.label')} disabled={disabled} value={row.pricing}
             options={[{value:'DEFAULT',label:l.auto},{value:'PENDING',label:l.pending},{value:'MANUAL',label:l.manual}]}

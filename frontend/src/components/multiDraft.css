@@ -50,3 +50,5 @@
 @media (hover:hover) and (pointer:fine) {
   .md-submit .ant-btn-primary:not(:disabled):hover {background:#45454c}
 }
+.md-submit .md-stack input.ant-input {min-height:44px;border-radius:8px;font-size:16px;box-shadow:none}
+.md-submit .md-stack input.ant-input:focus-visible {outline:2px solid #795908;outline-offset:2px}
