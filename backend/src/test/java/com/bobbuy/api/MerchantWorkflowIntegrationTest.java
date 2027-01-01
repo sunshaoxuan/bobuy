@@ -475,6 +475,11 @@ class MerchantWorkflowIntegrationTest {
         mvc.perform(merchant(get(base))).andExpect(status().isOk()).andExpect(jsonPath("$.data.members.length()").value(1))
             .andExpect(jsonPath("$.data.entries.length()").value(0));
         String product = store.listProducts().stream().filter(p -> Long.valueOf(1000).equals(p.getMerchantId())).findFirst().orElseThrow().getId();
+        mvc.perform(auth(get(base+"/product-lookup"),"AGENT","1002")).andExpect(status().isForbidden());
+        mvc.perform(merchant(get(base+"/product-lookup").param("productId",product)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value(product));
+        mvc.perform(merchant(get(base+"/products"))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[*].id").value(org.hamcrest.Matchers.hasItem(product)));
         var item = Map.of("productId",product,"quantity",2,"unitPrice",10);
         var create = Map.of("requestId",UUID.randomUUID(),"profileId",profile,"item",item);
         for (int i=0;i<2;i++) write(base+"/orders",create,200);

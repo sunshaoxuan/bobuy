@@ -31,9 +31,12 @@ public class TripCustomers {
     private final OrderReassignment reassignment;
     private final ProductRepository products;
     private final UserRepository users;
+    private final MerchantProductLookup lookup;
 
     public TripCustomers(JdbcClient db, BobbuyStore store, OrderWriteCoordinator writers,
-                         MerchantOrderDrafts drafts, OrderReassignment reassignment, ProductRepository products, UserRepository users) {
+                         MerchantOrderDrafts drafts, OrderReassignment reassignment, ProductRepository products, UserRepository users,
+                         MerchantProductLookup lookup) {
+        this.lookup = lookup;
         this.db = db;
         this.store = store;
         this.writers = writers;
@@ -106,17 +109,22 @@ public class TripCustomers {
     }
 
     public List<Choice> choices(long id) {
-        Trip trip = owned(id,false);
-        return products.findByMerchantId(trip.getAgentId()).stream().filter(p -> !p.isDeleted())
+        owned(id,false);
+        return lookup.catalog().stream()
             .map(p -> new Choice(p.getId(),p.getName(),p.getItemNumber(),p.getSale()==null?null:p.getSale().unit(),
                 p.getCurrency(),p.getBasePrice())).toList();
+    }
+
+    public MerchantProductLookup.Page search(long id, String q, int page, int size, String currency, String productId) {
+        owned(id,false);
+        return lookup.search(q,page,size,currency,productId);
     }
 
     private Product product(Trip trip, Item item) {
         if (item==null || item.productId()==null || item.quantity()<1 || item.quantity()>99
                 || item.unitPrice()==null || !Double.isFinite(item.unitPrice()) || item.unitPrice()<0) throw invalid();
         return products.lockById(item.productId())
-            .filter(p -> !p.isDeleted() && trip.getAgentId().equals(p.getMerchantId())).orElseThrow(this::forbidden);
+            .filter(p -> MerchantProductLookup.enabled(p) && trip.getAgentId().equals(p.getMerchantId())).orElseThrow(this::forbidden);
     }
 
     @Transactional

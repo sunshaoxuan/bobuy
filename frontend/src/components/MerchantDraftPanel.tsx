@@ -1,19 +1,21 @@
 import {Alert,Button,Card,Form,Input,InputNumber,Modal,Select,Space,Tag} from 'antd';
 import {useEffect,useRef,useState} from 'react';
-import {api,merchantWorkflows,storefrontApi,type MerchantCustomer,type MerchantOrderDraft,type MerchantProfile,type MobileProductResponse,type Trip} from '../api';
-import {localizedContent,useI18n} from '../i18n';
+import {merchantWorkflows,storefrontApi,type MerchantCustomer,type MerchantOrderDraft,type MerchantProfile,type Trip} from '../api';
+import {MerchantProductField} from './MerchantProductPicker';
+import {useI18n} from '../i18n';
 
 type CreateFields={tripId:number;customer:string;alias?:string};
 type Details={productId:string;quantity:number;unitPrice:number};
 
 export default function MerchantDraftPanel({trips,onSubmitted}:{trips:Trip[];onSubmitted:(id:number)=>void}) {
-  const {t,locale}=useI18n();
+  const {t}=useI18n();
   const [form]=Form.useForm<CreateFields>();
   const customer=Form.useWatch('customer',form);
   const [profiles,setProfiles]=useState<MerchantProfile[]>([]);
   const [accounts,setAccounts]=useState<MerchantCustomer[]>([]);
   const [drafts,setDrafts]=useState<MerchantOrderDraft[]>([]);
-  const [products,setProducts]=useState<MobileProductResponse[]>([]);
+  const [details]=Form.useForm<Details>();
+  const count=Form.useWatch('quantity',details);
   const [editing,setEditing]=useState<MerchantOrderDraft>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -31,12 +33,6 @@ export default function MerchantDraftPanel({trips,onSubmitted}:{trips:Trip[];onS
     if(request.current?.key!==key)request.current={key,id:crypto.randomUUID()};
     setBusy(true);setError('');
     try {await merchantWorkflows.createDraft({...payload,id:request.current.id});request.current=undefined;form.resetFields();await load();}
-    catch(reason){setError((reason as Error).message);}
-    finally{setBusy(false);}
-  }
-  async function open(draft:MerchantOrderDraft) {
-    setBusy(true);setError('');
-    try {setProducts(await api.products());setEditing(draft);}
     catch(reason){setError((reason as Error).message);}
     finally{setBusy(false);}
   }
@@ -76,16 +72,16 @@ export default function MerchantDraftPanel({trips,onSubmitted}:{trips:Trip[];onS
       <Space wrap>
         <span>{customerName(draft)} · {trips.find(trip=>trip.id===draft.tripId)?.deliveryArea} · {draft.id.slice(0,8)}</span>
         {!draft.bookable?<Tag>{t('workflow.trip_unavailable')}</Tag>:
-          <Button style={{minHeight:44}} disabled={busy} onClick={()=>void open(draft)}>
+          <Button style={{minHeight:44}} disabled={busy} onClick={()=>{setError('');setEditing(draft);}}>
             {t('workflow.details')}
           </Button>}
       </Space>
     </li>)}</ul>
     {editing&&<Modal open title={t('workflow.details')} footer={null} onCancel={()=>{setError('');setEditing(undefined);}}>
       {error&&<Alert type="error" message={t(error)}/>}
-      <Form layout="vertical" onFinish={submit} disabled={busy}>
+      <Form form={details} preserve={false} layout="vertical" onFinish={submit} disabled={busy}>
         <Form.Item name="productId" label={t('orders.form.item_name.label')} rules={[{required:true}]}>
-          <Select options={products.map(({product})=>({value:product.id,label:localizedContent(product.name,locale)}))}/>
+          <MerchantProductField tripId={editing.tripId} quantity={count}/>
         </Form.Item>
         <Form.Item name="quantity" label={t('orders.form.quantity.label')} rules={[{required:true}]}>
           <InputNumber min={1} max={99} precision={0}/>
