@@ -27,3 +27,23 @@
 首轮 Maven 离线 MerchantStockOrdersTest 7/7 与 MerchantStockTest#withdrawExcludesAllocatedAndShortage 1/1 通过。检查 C2 load 发现 EvidenceProvider 缺失会回退空清单，移回不能从空清单推断当前供货完整。补生产适配器缺失保护，并核对当前行 C2 份额与 D1 实配数。仅复验变动的进出价格分支，补目标失败整笔回滚和 V79 真出账冻结例。
 
 2027-01-02 06:30 JST 第二轮 pickUndoReleaseAndPricing、transferConflictRollsBackRequestAndAllocation、billedRevisionBlocksRelease 3/3 通过，累计十个不同用例通过。git diff --cached --check 通过。H2 PostgreSQL 模式下真实 B2 订单、D1、D3、B4、C2 与 V90。测试替身提供未合入的订单减量、配送和账单查询、准入及 C2 供货映射，不能证明 V88 差量投影、真实跨服务冻结、末行取消或真实 PostgreSQL。原票查询验证未匹配为空，未实测已匹配票据。未发布。
+
+## #305 回派 V88 与 V86
+
+已合入 origin/main 11df2df0，含 #301、#298、V85、V87。范围为替换订单减量与出账替身，额外占用排除已经 V88 扣过的请购，显式选择目标订单、版本和报价后才允许通过 V88 新增交付行。验证无匹配选入、同号重试、末行、赠送、待价、实际减量与出账冻结，仅运行改用真实适配的 MerchantStockOrdersTest。沿用 D4 原停用策略，缺少 #303 配送证据禁止写入。
+
+### 最新接入约定
+
+上方初版未接入清单以本节为准。StockOrderAdapters 通过 MerchantAmendments.state、amend、removeUnbought 走统一写方，V88 的 after_qty 已含本次差量，D4 不再改 JSON 或 V74。V75 来源请购按 WITHDRAW 事件、操作号、原行和件序号核对 V88 已扣区间，只将未抵扣的有效来源件计入额外占用。V86 按商家、stock_id 查询 bb_statement_share 并保留 V79 BILLED 保护。
+
+POST /api/merchant/stock/move 原有 target 方式不变。仅在操作员明确选定已确认的新型订单并确认新交付行时，省略 target，传 deliveryLine。两字段必须二选一。示例中的实物来自已有库存，不能重发 /receive。
+
+```json
+{"tripId":21,"profileId":"00000000-0000-4000-8000-000000000001","action":"ADD","deliveryLine":{"orderId":31,"orderRevision":2,"price":980},"units":[{"stockUnitId":"00000000-0000-4000-8000-000000000002","revision":1}],"reason":"已确认用现货增加交付行"}
+```
+
+价格为本次确认的目录日元单价，实物身份决定商品、规格和销售单位，数量取所选件数。仅支持 V88 可写计件单，最多 99 件。相同订单有匹配待买量时返回 STOCK_SELECT_EXISTING_LINE；目标字段缺失或冲突拒绝。末行清空交整单取消，赠送和待价不得按普通付费行增减。缺 #303 Delivery 时订单准入关闭，独立囤货入口不受影响。
+
+首次合并后 13 项均在合成草稿提交时返回 DRAFT_SUBMISSION_DISABLED。移除旧减量替身时误删相邻测试准入设定。恢复仅限当前合成商家、行程和商品的测试授权，不动生产准入。仅重跑未进入订单流程的 MerchantStockOrdersTest。
+
+2027-01-02 07:30 JST，backend Maven 3.9.9 离线执行 `-Dtest=MerchantStockOrdersTest test`，13/13 通过，零跳过，Surefire 32.93 秒。独立 H2 PostgreSQL 模式执行 V86、V87（跳过 PG 专用 SET LOCAL）、V88 实际建表与 V90。真实 B2、V88 减量及追加、D1 和 C2 当前数量、B4、D3、V86 表查询，V86 用合成账单份额，未执行 E 正式出账。#303 仍未接，测试提供配送、准入及供货证据。未验证真实 PostgreSQL 或生产。git diff --cached --check 通过。

@@ -92,7 +92,7 @@ public class MerchantStockController {
     }
 
     @ExceptionHandler({MerchantPurchases.Conflict.class,MerchantRequests.Conflict.class,
-            MerchantPicking.Conflict.class,MerchantPriceRevisions.Conflict.class})
+            MerchantPicking.Conflict.class,MerchantPriceRevisions.Conflict.class,MerchantAmendments.Conflict.class})
     ResponseEntity<ApiError> conflict(RuntimeException conflict) {
         return ResponseEntity.status(409).body(new ApiError("STOCK_CONFLICT",conflict.getMessage()));
     }

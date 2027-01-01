@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation=Propagation.MANDATORY)
 public class MerchantStockOrders implements OrderPort {
     public interface Amendments {
-        Target createDeliveryLine(Move move);
+        Target createDeliveryLine(UUID key, Move move);
         int additionalReserved(Key source);
         void removeUnbought(UUID operationId, Withdraw input);
     }
@@ -51,13 +51,13 @@ public class MerchantStockOrders implements OrderPort {
 
     void admit(Long tripId) {
         long owner=scope.merchant().merchantId();
-        if (tripId==null || !admission.orElseThrow(MerchantStockOrders::disabled).allowed(owner,tripId))
+        if (delivery.isEmpty() || tripId==null || !admission.orElseThrow(MerchantStockOrders::disabled).allowed(owner,tripId))
             throw disabled();
     }
 
-    @Override public Target createDeliveryLine(Move move) {
+    @Override public Target createDeliveryLine(UUID key, Move move) {
         admit(move.tripId());
-        return amendments.orElseThrow(MerchantStockOrders::disabled).createDeliveryLine(move);
+        return amendments.orElseThrow(MerchantStockOrders::disabled).createDeliveryLine(key,move);
     }
 
     @Override public int additionalReserved(Key source) {
@@ -87,6 +87,12 @@ public class MerchantStockOrders implements OrderPort {
     @Override public Protection protection(Stock stock, Target target, Action action) {
         var order=scope.order(target.orderId());
         admit(order.tripId());
+        if (action==Action.ADD && db.sql("""
+            select 1 from bb_draft_order_snapshot s where s.order_id=? and s.line_id=?
+            and ((s.manual_rate is null and s.snapshot_rate is null)
+                or exists (select 1 from bb_draft_order_gift g where g.order_id=s.order_id and g.line_id=s.line_id))
+            """).params(target.orderId(),target.lineId()).query(Integer.class).optional().isPresent())
+            throw new Conflict("STOCK_PRICE_REVIEW");
         if (frozen(stock)) throw new Conflict("STOCK_CORRECTION_REQUIRED " + stock.unit().stockUnitId());
         if (action!=Action.ADD) {
             long review=db.sql("""
