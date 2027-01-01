@@ -73,6 +73,7 @@ public class ProductSaleService {
   var currency=enabled(input.currency());
   if(input.amount()==null||input.amount().signum()<=0||input.amount().compareTo(new BigDecimal("1000000000"))>0
    ||input.amount().stripTrailingZeros().scale()>currency.fractionDigits||input.unit()==null||input.unit().isBlank())throw invalid("sale.invalid");
+  MerchantProductPricing.requireSaleUnit(product,input.unit());
   if(input.validFrom()!=null&&input.validThrough()!=null&&input.validFrom().isAfter(input.validThrough()))throw invalid("sale.invalid");
   if(input.enabled()&&input.validThrough()!=null&&input.validThrough().isBefore(today()))throw invalid("sale.expired");
   if(input.reason()==null||input.reason().isBlank()||input.reason().length()>1000)throw invalid("pricing.reason_required");
