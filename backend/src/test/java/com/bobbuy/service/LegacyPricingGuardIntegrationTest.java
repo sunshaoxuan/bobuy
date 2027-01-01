@@ -73,6 +73,24 @@ class LegacyPricingGuardIntegrationTest {
         assertThatThrownBy(action::run).isInstanceOf(ApiException.class).hasMessage("error.order.versioned_pricing");
     }
 
+    @Test
+    @Sql(value="/db/migration/V79__merchant_price_revision.sql", executionPhase=Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
+    void pendingRevisionWithoutTripConversionStillBlocksLegacyPayment() {
+        db.sql("""
+                insert into bb_merchant_price_revision(order_id,line_id,allocation_id,revision,merchant_id,
+                    operation_id,actor_id,action,reason,currency,minor_digits,state,evidence_json)
+                values (?,?,?,1,1000,?,1000,'REFRESH','fixture','JPY',0,'PENDING','{}')
+                """).params(id,line,UUID.randomUUID(),UUID.randomUUID()).update();
+        store.updateOrderStatus(id,OrderStatus.CONFIRMED);
+        var payment = new CustomerPaymentRecordRequest();
+        payment.setBusinessId(current.getBusinessId());
+        payment.setAmount(20);
+        payment.setPaymentMethod("CASH");
+        blocked(() -> hud.recordOfflinePayment(trip,payment,null));
+        blocked(() -> hud.finalizeTripSettlement(trip));
+    }
+
     @Test void replacementMergeSplitAndQuantityCannotChangeStoredOrder() {
         current.setPaymentStatus(PaymentStatus.PAID);
         current.getLines().get(0).setUnitPrice(1);
