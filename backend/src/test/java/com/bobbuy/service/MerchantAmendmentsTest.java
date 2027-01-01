@@ -20,6 +20,7 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -170,6 +171,54 @@ class MerchantAmendmentsTest {
             .query(Integer.class).single()).isEqualTo(2);
         assertThatThrownBy(() -> amendments.amend(UUID.randomUUID(),quantity(amendments.state(id),0)))
             .hasMessage("D4_DISPOSITION_REQUIRED");
+    }
+
+    private void confirmText(long id, String text) {
+        var request = new MerchantPreview.Request(profile,trip,id,text,null);
+        UUID event = preview.registerPaste(UUID.randomUUID(),request);
+        var result = preview.preview(new MerchantPreview.Request(profile,trip,id,text,null,event));
+        confirmation.confirm(UUID.randomUUID(),new MerchantPreviewConfirmation.Input(true,result));
+    }
+
+    @Test void localizedConversationProducts() {
+        long first = submitOrder();
+        confirm(first);
+        long second = submitOrder();
+        confirm(second);
+        var other = products.findByMerchantId(1000L).stream().filter(p -> !p.getId().equals(product.getId()))
+            .findFirst().orElseThrow();
+        other.setName(Map.of("zh-CN","合成蓝莓"));
+        other.setCartEnabled(true);
+        other.setVisibilityStatus(ProductVisibility.PUBLIC);
+        other.setOrderMethod(OrderMethod.PRE_ORDER);
+        other.setCurrency("JPY");
+        other.setSale(product.getSale());
+        other.setCatalogData(new ProductCatalogData(Map.of("ja-JP","2個","zh-CN","2件","en-US","2 pieces"),
+            null,"盒",List.of(),null,null,null,null));
+        products.saveAndFlush(other);
+        var original = LocaleContextHolder.getLocaleContext();
+        try {
+            LocaleContextHolder.setLocale(Locale.JAPAN);
+            confirmText(first,"合成蓝莓两盒");
+            assertThat(amendments.state(first).rows()).filteredOn(r -> r.productId().equals(other.getId()))
+                .extracting(MerchantAmendments.Row::spec).containsExactly("2個");
+            LocaleContextHolder.setLocale(Locale.FRANCE);
+            confirmText(second,"合成草莓换成合成蓝莓一盒");
+            assertThat(amendments.state(second).rows()).extracting(MerchantAmendments.Row::spec)
+                .containsExactly("2件");
+            var before = amendments.state(second);
+            product = products.findById(product.getId()).orElseThrow();
+            product.setCatalogData(new ProductCatalogData(Map.of("zh-CN"," "),null,"盒",List.of(),null,null,null,null));
+            product = products.saveAndFlush(product);
+            assertThatThrownBy(() -> confirmText(second,"合成草莓一盒")).hasMessage("SPEC_REQUIRED");
+            product.setName(other.getName());
+            product.setCatalogData(new ProductCatalogData(Map.of("zh-CN","4件"),null,"盒",List.of(),null,null,null,null));
+            products.saveAndFlush(product);
+            assertThatThrownBy(() -> confirmText(second,"合成蓝莓两盒")).hasMessage("FRAGMENT_REVIEW");
+            assertThat(amendments.state(second)).isEqualTo(before);
+        } finally {
+            LocaleContextHolder.setLocaleContext(original);
+        }
     }
 
     @Test void manualSwapAndReplay() {

@@ -42,12 +42,14 @@ public class MerchantAmendments {
     private final OrderLineReferences refs;
     private final ProductRepository products;
     private final ProductSaleService sales;
+    private final LocalizedJsonbReaderService localized;
     private final EntityManager em;
     private final JdbcClient db;
 
     public MerchantAmendments(MerchantWorkScope scope, OrderWriteCoordinator writers, MerchantOperations operations,
         Optional<MerchantPurchases.Admission> gate, OrderLineReferences refs, ProductRepository products,
-        ProductSaleService sales, EntityManager em, JdbcClient db) {
+        ProductSaleService sales, LocalizedJsonbReaderService localized, EntityManager em, JdbcClient db) {
+        this.localized=localized;
         this.scope=scope;
         this.writers=writers;
         this.operations=operations;
@@ -126,9 +128,12 @@ public class MerchantAmendments {
             else {
                 var label = labels.get(c.productId());
                 require(label!=null && label.specification()!=null,"SPEC_REQUIRED");
-                var specs = label.specification().values().stream().filter(s -> s!=null && !s.isBlank()).distinct().toList();
-                require(specs.size()==1,"SPEC_REQUIRED");
-                edits.add(new Edit(null,c.after(),c.productId(),specs.get(0),label.price()));
+                // One resolved SKU has a map of translations, not a list of variants.
+                var translations = new TreeMap<>(label.specification());
+                translations.values().removeIf(value -> value==null || value.isBlank());
+                String spec = localized.read(translations);
+                require(spec!=null,"SPEC_REQUIRED");
+                edits.add(new Edit(null,c.after(),c.productId(),spec,label.price()));
             }
         }
         return write(key,new Input(result.amendment(),edits,"商家确认对话差异"),"PREVIEW");

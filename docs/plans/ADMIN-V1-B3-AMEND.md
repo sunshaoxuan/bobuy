@@ -25,3 +25,11 @@ D4 的 OrderPort.removeUnbought 在 bridge.withdraw 已持有锁的 A3 事务内
 兼容范围为主线已有的按件有效价订单。V87 候选的未知单价、赠送与称重混合订单未验证，金额依据不足返回 PRICE_REVIEW，不代填零。订单头只刷新行单价合计兼容值，不代表应收、已付、结清或 C2 实付。C2 证据由独立提供方维护。#300 通过 MerchantPurchases.Admission 在已锁行程上判定，未注入时禁写。V88 依赖 V74 外键，应用必须在迁移完成后上线。旧写保护不降级。V88 记录操作号、商家、人员、渠道、改前改后版本、数量、已分配和缺货、分配版本和价格记录数、原因和时间。
 
 2027-01-02 05:31 JST，backend Maven 3.9.9 `mvn -o -B -ntp -Dtest=MerchantAmendmentsTest test`，4/4 通过，加复用 5 项共 9 个不同用例。隔离 H2 PostgreSQL 模式实际建表和重复执行 V88，真实 B2 提交、D1 实购分配、V79 修订和确认、V80 人工确认及回读、D1 需求与 C2 份额刷新。准入、C2 EvidenceProvider 和模型为模拟，冻结实物状态为测试夹具。原订 2 改 1 后仍为原行、原分配、原价史、原片段、冻结件不变，待买 0。跨商家客户、停用、旧版本、并发单胜、重复及异载、换品、B2 重放、移回请购和冻结行程均通过。git diff --check 通过。未验证实际 PostgreSQL、其他候选组合、手机或生产。无生产操作。
+
+## #301 规格本地化评审
+
+57df3695 把同一商品 ja-JP「2個」、zh-CN「2件」、en-US「2 pieces」计为三个规格，唯一匹配的对话新增和换入错误返回 SPEC_REQUIRED。仅改 fromPreview 的规格选择，复用商家商品档案的 LocalizedJsonbReaderService，忽略空白，保留候选歧义及锁内目录校验。仅新增并运行 MerchantAmendmentsTest#localizedConversationProducts，验证请求语言、回退、空规格及同名多商品不落单，其他已通过用例复用。
+
+首轮日语加购和缺译换品断言已通过。随后第 211 行准备空规格时用到 seed 保存前的旧版 Product，触发乐观锁异常，负例未执行。仅修正该用例的商品夹具，重新读取当前版本并接收保存返回值，重跑同一方法。
+
+2027-01-02 05:43 JST，Maven 离线 MerchantAmendmentsTest#localizedConversationProducts 1/1 通过。日语加购写入「2個」，缺法语时换品回退「2件」，空白规格 SPEC_REQUIRED、同名不同商品 FRAGMENT_REVIEW 均未改订单。git diff --check 通过。
