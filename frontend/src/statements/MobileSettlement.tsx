@@ -136,6 +136,28 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
     finally { if (run === sequence.current) setBusy(false); }
   }
 
+  function clearRecovery(op: Pending) {
+    const stored = localStorage.getItem(key);
+    if (stored && JSON.parse(stored).operation === op.operation) localStorage.removeItem(key);
+  }
+
+  function restoreRejected(body: Pending['body']) {
+    const draft = 'draft' in body ? body.draft : undefined;
+    const paid = 'payment' in body ? body.payment : body.draft.payment;
+    setStatement('statementId' in body ? body.statementId : undefined);
+    setChosen(draft?.items.map(item => item.allocationId) ?? []);
+    setService(draft?.serviceOverride ?? null);
+    setFreight(draft?.freightOverrides ?? {});
+    setApply(draft?.applyYen?.toString() ?? '');
+    setExpanded(draft?.applyYen != null);
+    setLater(!paid);
+    setMethod(paid?.method ?? 'CASH');
+    setTender(paid?.tenderYen.toString() ?? '');
+    setGiveChange(!!paid?.changeYen);
+    setChange(paid?.changeYen.toString() ?? '');
+    invalidate();
+  }
+
   async function send(op: Pending, lookup: boolean) {
     if (sending.current || op.body.profile !== profileId || !/^[a-f0-9-]{36}$/i.test(op.operation)) return;
     sending.current = true;
@@ -150,8 +172,8 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
       if (result.profile !== profileId || result.operationId !== op.operation || !result.statementId
           || ('statementId' in op.body && result.statementId !== op.body.statementId)
           || !Number.isSafeInteger(result.balance.yen)) throw Error();
-      localStorage.removeItem(key);
       if (run !== sequence.current) return;
+      clearRecovery(op);
       setPending(undefined);
       setReceipt(result);
       setStatement(result.statementId);
@@ -163,10 +185,9 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
       if (run !== sequence.current) return;
       if (lookup && err instanceof Failure && err.status===404 && err.code==='RESOURCE_NOT_FOUND') setRetry(true);
       if (!lookup && err instanceof Failure && [400,409].includes(err.status)) {
-        localStorage.removeItem(key);
-        if ('statementId' in op.body) setStatement(op.body.statementId);
+        restoreRejected(op.body);
+        clearRecovery(op);
         setPending(undefined);
-        invalidate();
         setError(err.status===409 ? 'stale' : 'fail');
       }
     } finally {
