@@ -503,6 +503,7 @@ public class BobbuyStore {
                 .filter(trip -> isTripVisibleToCustomer(trip.getId()))
                 .map(trip -> {
             if (trip.isSettlementFrozen()) throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
+            orderWriters.requireWritableFlow(id);
             trip.setDeliveryArea(input.getDeliveryArea().trim());
             trip.setDeliveryDate(input.getDeliveryDate());
             // Old clients omit this field; omission must not couple an already saved date back to delivery.
@@ -541,6 +542,7 @@ public class BobbuyStore {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.use_cancellation");
         }
         if (trip.isDeleted() == delete) return;
+        orderWriters.requireWritableFlow(id);
         if (delete && orderWriters.orders(id).stream().anyMatch(order -> order.isHeld()
                 || (order.getStatus() != OrderStatus.CANCELLED && order.getStatus() != OrderStatus.SETTLED))) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.pending_orders");
@@ -791,6 +793,8 @@ public class BobbuyStore {
             requireOwnedTrip(headerInput.getTripId());
             orderHeaderRepository.findByBusinessId(headerInput.getBusinessId()).ifPresent(o -> requireOwnedTrip(o.getTripId()));
         }
+        if (insertOnly) orderWriters.requireWritableFlow(headerInput.getTripId());
+        else orderWriters.requireLegacyFlow(headerInput.getTripId());
         if (headerInput.getPaymentStatus() == null) {
             headerInput.setPaymentStatus(PaymentStatus.UNPAID);
         }
@@ -814,11 +818,14 @@ public class BobbuyStore {
                 line.setId(nextOrderIdentity());
                 line.setHeaderId(headerInput.getId());
             }
-            recalculateTotal(headerInput);
+            if (insertOnly && headerInput.getLines().stream().anyMatch(line -> line.getUnitPrice() == null))
+                headerInput.markAmountIncomplete();
+            else recalculateTotal(headerInput);
             return saveOrderAndRefresh(headerInput);
         }
 
         OrderHeader existing = existingOptional.orElseThrow();
+        orderWriters.requireLegacyOrder(existing);
         ensureOrderLinesMutable(existing.getTripId());
         if (existing.getLines() == null) {
             existing.setLines(new ArrayList<>());
@@ -851,8 +858,10 @@ public class BobbuyStore {
         com.bobbuy.security.MerchantScope.require(trip.getAgentId());
         com.bobbuy.security.MerchantScope.require(product.getMerchantId());
 
+        orderWriters.requireLegacyFlow(tripId);
         Optional<OrderHeader> existing = orderHeaderRepository.findByBusinessIdAndTripIdForUpdate(request.getBusinessId(), tripId);
         existing = existing.map(o -> orderWriters.order(o.getId()));
+        existing.ifPresent(orderWriters::requireLegacyOrder);
 
         String itemName = product.getName().getOrDefault("zh-CN", 
             product.getName().isEmpty() ? "Unknown Item" : product.getName().values().iterator().next());
@@ -916,7 +925,9 @@ public class BobbuyStore {
         OrderHeader existing = orderWriters.order(id);
         if (!java.util.Objects.equals(previousTripId,existing.getTripId()))
             throw new org.springframework.orm.ObjectOptimisticLockingFailureException(OrderHeader.class,id);
+        orderWriters.requireLegacyOrder(existing);
         getTrip(order.getTripId()).orElseThrow(() -> new ApiException(ErrorCode.FORBIDDEN, "无权操作此行程"));
+        orderWriters.requireLegacyFlow(order.getTripId());
         ensureOrderLinesMutable(existing.getTripId());
         ensureOrderLinesMutable(order.getTripId());
         if (existing.getCustomerId()!=null && !java.util.Objects.equals(order.getExpectedOrderRevision(),existing.getOrderRevision()))
@@ -963,6 +974,7 @@ public class BobbuyStore {
             return false;
         }
         removed = Optional.of(orderWriters.existing(id));
+        orderWriters.requireLegacyOrder(removed.orElseThrow());
         ensureOrderLinesMutable(removed.orElseThrow().getTripId());
         lineReferences.checkDeletion(id);
         detachDraftOrder(id);
@@ -1018,7 +1030,11 @@ public class BobbuyStore {
     }
 
     public double calculateGmv() {
-        return listOrders().stream().mapToDouble(OrderHeader::getTotalAmount).sum();
+        return listOrders().stream().mapToDouble(order -> {
+            Double amount = order.getTotalAmount();
+            if (amount == null) throw new ApiException(ErrorCode.INVALID_STATUS, "error.metrics.gmv_incomplete");
+            return amount;
+        }).sum();
     }
 
     public Map<OrderStatus, Integer> orderStatusCounts() {
@@ -1048,6 +1064,8 @@ public class BobbuyStore {
                 throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
             }
         }
+        if (nextStatus != OrderStatus.CONFIRMED) orderWriters.requireLegacyOrder(order);
+        else orderWriters.requireWritableFlow(order.getTripId());
         String previousStatus = order.getStatus().name();
         order.setStatus(nextStatus);
         if (nextStatus == OrderStatus.DELIVERED) order.setDeliveryStatus(com.bobbuy.model.DeliveryStatus.DELIVERED);

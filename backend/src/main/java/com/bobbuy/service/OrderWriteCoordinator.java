@@ -21,9 +21,49 @@ public class OrderWriteCoordinator {
     private final TripRepository trips;
     private final OrderHeaderRepository orders;
     private final EntityManager entities;
+    @org.springframework.beans.factory.annotation.Autowired private TripAdmission admission;
+
+    void requireLegacyFlow(Long tripId) { admission.requireLegacy(tripId); }
+    void requireWritableFlow(Long tripId) { admission.requireWritable(tripId); }
     public OrderWriteCoordinator(TripRepository trips, OrderHeaderRepository orders, EntityManager entities) {
         this.trips = trips; this.orders = orders; this.entities = entities;
     }
+    // Only legacy writers call these after authorization and the existing trip/order locks.
+    // Never put this check in order(): reference registration and new writers share that lock.
+    void requireLegacyOrder(OrderHeader order) {
+        requireLegacyFlow(order.getTripId());
+        requireLegacyPricing(List.of(order.getId()));
+    }
+
+    void requireLegacyTrip(long tripId) {
+        requireLegacyFlow(tripId);
+        requireLegacyPricing(entities.createQuery(
+                "select o.id from OrderHeader o where o.tripId = :trip", Long.class)
+                .setParameter("trip", tripId).getResultList());
+    }
+
+    private void requireLegacyPricing(List<Long> ids) {
+        if (ids.isEmpty()) return;
+        // V72 alone is also used by legacy orders. V74 requires a V72 parent.
+        // Retain inactive references and follow split roots even after reassignment.
+        var referenced = entities.createQuery(
+                "select distinct r.id.orderId from OrderLineRef r where r.id.orderId in :ids", Long.class)
+                .setParameter("ids", ids).getResultList();
+        if (referenced.isEmpty()) return;
+        var protectedOrders = entities.createNativeQuery("""
+                select 1 from bb_order_line_ref r
+                where r.order_id in (:ids) and (
+                    exists (select 1 from bb_draft_order_snapshot s
+                            where s.order_id = r.order_id or
+                                  (s.order_id = r.origin_order_id and s.line_id = r.origin_line_id))
+                    or exists (select 1 from bb_merchant_multi_draft d
+                               where d.state = 'SUBMITTED' and d.order_id in (r.order_id, r.origin_order_id)))
+                """).setParameter("ids", referenced).setMaxResults(1).getResultList();
+        if (!protectedOrders.isEmpty()) {
+            throw new ApiException(ErrorCode.INVALID_STATUS, "error.order.versioned_pricing");
+        }
+    }
+
     public Trip trip(Long id) {
         return tripIfPresent(id).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"error.trip.not_found"));
     }

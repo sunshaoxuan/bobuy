@@ -34,6 +34,7 @@ public class TripWorkflowService {
         ? TripStatus.COMPLETED
         : active.stream().anyMatch(this::started) ? TripStatus.IN_PROGRESS : TripStatus.PUBLISHED;
     if (trip.getStatus() == next) return;
+    if (next == TripStatus.COMPLETED) orderWriters.requireLegacyTrip(tripId);
     String previous = trip.getStatus().name();
     trip.setStatus(next);
     trip.setStatusUpdatedAt(LocalDateTime.now());
