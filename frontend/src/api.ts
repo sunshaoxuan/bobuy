@@ -250,7 +250,9 @@ export const photoQuickPublishApi={
  retryImage:(batch:string,item:string,revision:number)=>postJson<QuickPublishBatch,object>(`/api/photo-quick-publish/${encodeURIComponent(batch)}/items/${encodeURIComponent(item)}/image-retry?revision=${revision}`,{})
 };
 
+export type ProductBasis={mode:'PIECE'|'PER_100G';unit:string;referenceCost:number|string|null;currency:string;revision:number};
 export type MobileProductResponse = {
+        merchantBasis?:ProductBasis|null;
         categoryPath?:string;
         currentRegular?:ProductSale|null;
         product: {
@@ -632,6 +634,7 @@ export type WalletTransaction = {
 };
 
 export type ProductPatch = Partial<{
+    merchantBasis:ProductBasis;
     cartEnabled: boolean;
     name: Record<string, string | null>;
     description: Record<string, string | null>;
@@ -1208,7 +1211,7 @@ export type ServiceOffer = {sourceUrl:string|null;sourceText:string|null;provide
 export type RecommendationDetail = { post: RecommendationSummary; body: string; items: RecommendationItem[];articleSourceLocale?:string|null;articleSourceHash?:string;articleTranslations?:Record<string,ArticleText>;serviceOffer?:ServiceOffer|null };
 const recommendationBase = '/api/merchant/recommendations';
 export type CatalogMedia={url:string;type:string;title:Record<string,string>;visible:boolean;sha256?:string|null;sourceUrl?:string|null;sourceDomain?:string|null;sourceType?:string|null};
-export type CatalogInput={productId:string;version:number;name:Record<string,string>;description:Record<string,string>;itemNumber?:string|null;brand?:string|null;managementNote?:string|null;specification:Record<string,string>;model?:string|null;packaging?:string|null;categoryIds:string[];supplierId?:string|null;defaultImageSourceUrl?:string|null;gallery:CatalogMedia[];translationsReviewed:boolean};
+export type CatalogInput={merchantBasis?:ProductBasis;productId:string;version:number;name:Record<string,string>;description:Record<string,string>;itemNumber?:string|null;brand?:string|null;managementNote?:string|null;specification:Record<string,string>;model?:string|null;packaging?:string|null;categoryIds:string[];supplierId?:string|null;defaultImageSourceUrl?:string|null;gallery:CatalogMedia[];translationsReviewed:boolean};
 export type CatalogProposal={value:CatalogInput;changes:string[];warnings:string[];translationOnly?:boolean};
 export type PriceChangeView={documentId:number;documentNumber:string;type:'PROMOTION'|'TEMPORARY'|'PERMANENT';state:string;startsAt?:string|null;endsAt?:string|null;amount:number|null;beforeAmount:number|null;effectiveAmount:number|null;promotion:boolean};
 export type PriceAdjustmentLine={id?:number;productId:string|null;amount:number|null;beforeAmount:number|null;unit:string|null;referenceItemId?:number|null};
@@ -1532,6 +1535,7 @@ export const api = {
             ...suggestion,
             mediaGallery: suggestion.mediaGallery?.map(media => ({...media, type: media.type?.toUpperCase()}))
         }),
+    productBasisOptions:()=>storeGet<Record<string,number>>('/api/mobile/products/pricing-options'),
     product: (id:string) => storeGet<MobileProductResponse>('/api/mobile/products/'+encodeURIComponent(id)),
     products: () => fetchJson<MobileProductResponse[]>('/api/mobile/products', fallback.products),
     createProduct: (input: ProductPatch & {requestId:string;specification?:Record<string,string>;categoryNodeId?:string|null}) =>

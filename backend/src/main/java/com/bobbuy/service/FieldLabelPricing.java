@@ -72,6 +72,10 @@ class FieldLabelPricing {
         }else if(p.getVisibilityStatus()!=ProductVisibility.PUBLIC)return pending("PRODUCT_OR_VERSION");
         if(!"JPY".equals(f.currency()) || !"INCLUDED".equals(f.tax()) || !"ALL".equals(f.scope())
                 || !"NONE".equals(f.conditions()))return pending("CONDITIONS");
+        var master=p.getMerchantBasis();
+        if(master!=null && (!master.unit().equals(f.unit())
+                || !(master.mode()==MerchantProductBasis.Mode.PIECE?"EACH":"PER_100G").equals(f.basis())))
+            return pending("UNIT");
         var sale=p.getSale();
         if(!unitMatches(f) || c.expectedUnit()!=null && !c.expectedUnit().equals(f.unit())
                 || sale!=null && (!f.unit().equals(sale.unit()) || !"JPY".equals(sale.currency()))
