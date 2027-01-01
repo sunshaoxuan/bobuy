@@ -1,0 +1,22 @@
+create table if not exists bb_order_amendment (
+    id uuid primary key,
+    merchant_id bigint not null,
+    actor_id bigint not null,
+    operation_id uuid not null,
+    channel varchar(16) not null check (channel in ('MANUAL','PREVIEW','WITHDRAW')),
+    order_id bigint not null,
+    line_id bigint not null,
+    before_revision bigint not null,
+    after_revision bigint not null check (after_revision > before_revision),
+    before_qty integer not null check (before_qty between 0 and 99),
+    after_qty integer not null check (after_qty between 0 and 99 and after_qty <> before_qty),
+    allocated integer not null check (allocated between 0 and after_qty),
+    shortage integer not null check (shortage between 0 and after_qty - allocated),
+    purchase_revision bigint not null,
+    price_count bigint not null,
+    reason varchar(500) not null,
+    recorded_at timestamp with time zone not null,
+    foreign key (order_id,line_id) references bb_draft_order_snapshot(order_id,line_id),
+    unique(order_id,line_id,after_revision),
+    unique(merchant_id,channel,operation_id,order_id,line_id)
+);

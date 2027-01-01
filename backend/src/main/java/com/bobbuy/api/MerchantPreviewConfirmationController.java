@@ -54,4 +54,9 @@ public class MerchantPreviewConfirmationController {
     ResponseEntity<Void> malformed() {
         return ResponseEntity.badRequest().build();
     }
+
+    @ExceptionHandler(com.bobbuy.service.MerchantAmendments.Conflict.class)
+    ResponseEntity<?> amendmentConflict(com.bobbuy.service.MerchantAmendments.Conflict conflict) {
+        return ResponseEntity.status(409).body(Map.of("code",conflict.getMessage()));
+    }
 }
