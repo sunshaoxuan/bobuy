@@ -132,10 +132,11 @@ public class OrderHeader {
 
     @jakarta.persistence.PostLoad @jakarta.persistence.PostPersist @jakarta.persistence.PostUpdate
     public void hydrateProductIdentities(){
-        if(productIdentities==null)productIdentities=new java.util.HashMap<>();
+        // Assigning an empty map on load dirties legacy NULL rows on the next flush.
+        var snapshots = productIdentities == null ? java.util.Map.<String, OrderLineIdentity>of() : productIdentities;
         if(lines!=null)for(var line:lines)if(line!=null){
             line.observeIdentity(this,null);
-            var snapshot=productIdentities.get(String.valueOf(line.getId()));if(snapshot!=null)snapshot.apply(line);
+            var snapshot=snapshots.get(String.valueOf(line.getId()));if(snapshot!=null)snapshot.apply(line);
             observeIdentity(line);
         }
     }

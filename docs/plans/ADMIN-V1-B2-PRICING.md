@@ -24,3 +24,20 @@
 * D4 只读参考 67fdca84 MerchantStock.OrderPort。后续 createDeliveryLine 在外层事务创建有效订单行，登记 V72 与 V74 后返回 D1 Target。protection 核验复核、交付、出账和冻结。refresh 按选中实物重读数量、分配及 V79 未出账份额，不能修改原始快照。继承的 RequestLineBridge.Writer 另核对占用与未购撤回。未实现该端口，不能用整单 submit 代替单件移动。
 
 2027-01-02 05:15 JST，单独运行 MerchantDraftSubmissionIntegrationTest#tripPricing，1/1 通过，32.21 秒。混合单 2 份待价、1 份赠送、3 包待称重，异商家 403。合计 8 例分批通过。318、407 克按 500 日元每百克合计 3625，100.1 克两包各 501。待价禁止直接确认金额，V79 补至 850 后 V74 仍空。未核真实 PostgreSQL、生产、实际用户或实机。
+
+## PM 回派 V87 发布安全核对
+
+依据：H2 未覆盖 PostgreSQL 实际 ALTER 表锁和 Hibernate 的 PostgreSQL 读写，total_amount 首次允许 null。仅使用本机隔离临时 PostgreSQL 与合成旧行，验证冲突有界退出及事务回滚、成功迁移、旧行不变、空值写读、脚本重放、订单实体映射。仅静态核查直接读取总额的旧路径，不改商城，不访问生产，不重跑已有用例。遇失败只修复相关根因，成功仅本机记录。完成后停止并移除本任务临时实例。
+
+隔离 PostgreSQL 18.6（Darwin amd64，临时本机回环实例）使用 V1 订单头、后续实体字段、V72/V74、关联键简化表和两条合成旧单（0、1234.5，product_identities SQL NULL）。另一事务 SELECT 持锁，迁移事务 SET LOCAL lock_timeout='500ms' 后执行原 V87，504ms 返回 55P03，rollback 后非空约束仍在、赠送表不存在、旧行完整。解除锁后 V87 持有 AccessExclusiveLock，提交后旧行完整。默认 lock_timeout 为 0，V87 自身没有超时，正式执行前 PM 需给迁移会话配置有界 lock_timeout 并确认失败中止，不能将此结果视为默认自动超时。
+
+Hibernate validate 使用项目实体、存储映射和 PostgreSQL 驱动。旧零价与正价读回、新单 SQL NULL 与 JSON null、重放后新会话读取通过。全行比较失败，旧单版本均由 0 变 1，product_identities 从 NULL 变 {}，行 JSON 随 flush 展开。基线已有 PostLoad 给空映射赋值。仅改为加载时局部空映射，保留写入回调。只复验旧单与新单同事务 flush 及重放前后全行比较，不重复锁测试或 H2。
+
+复验使用同一实例、原始对照行的新 ID 副本及重新编译的 OrderHeader。临时探针首次缺少复用参数，在建表时因已有 bb_user 退出，未执行实体测试。指定复用后原零价和正价读取正确，Hibernate 同事务读取两旧行并持久化新待价单后，to_jsonb 全字段对比旧行 2/2 不变。再执行 V87，含新单的对照行 3/3 不变。临时 PostgreSQL 已停止并移除。未执行全部迁移、生产 Flyway 或真实流量锁测试。
+
+### 旧总额读取静态核查与启用前阻塞
+
+* MetricsController.metrics 调 BobbuyStore.calculateGmv，listOrders 中有 null 总额即在 mapToDouble 自动拆箱失败。启用前须显式区分已知金额与未完整数，旧合同无法表达时阻断该指标，不将未知计零。
+* CustomerOrderAmendmentService.preview 读归属后调用 view，末尾 BigDecimal.valueOf(order.getTotalAmount()) 会对关联账号的空总额拆箱。启用前应在预览前拒绝不兼容版本或返回明确的未完整只读状态。本批未改商城。
+* StorefrontService.result 的 CheckoutResult.total 为 double，入口只查 WEB 前缀订单或本次商城新单，未见 multi 前缀进入该分支。保持入口隔离。SupportService.message 用 getString 读取可空文本，无数值拆箱。OrderHeaderRepository.sumTotalAmount 未见调用，聚合会忽略空值且全空回零，不能作完整应收。
+* 以上仅为直接总额读取的代码审查，未执行商城或统计用例。准入保持关闭。迁移锁等待需独立限时，旧应用不可在已产生 NULL 后直接回退。
