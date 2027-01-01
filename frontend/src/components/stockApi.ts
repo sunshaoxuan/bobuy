@@ -44,7 +44,7 @@ export function assign(unit:Key,profileId:string|null,reason:string) {
 export function move(admission:Admission,units:Key[],reason:string) {
   return command('move',{...admission,units,reason},units.length,units);
 }
-export async function saveStock(owner:string,op:Command,retry:boolean):Promise<Receipt> {
+export async function saveStock(owner:string,op:Command,retry:boolean,allowed=()=>true):Promise<Receipt> {
   const read=async(lookup:boolean)=>{
     const path=lookup?'/operations/'+op.kind+'/'+op.id:'/'+op.kind;
     const r=await merchantCall<Receipt>('stock',owner,path,lookup?undefined:op);
@@ -61,6 +61,7 @@ export async function saveStock(owner:string,op:Command,retry:boolean):Promise<R
     try {return await read(true);}
     catch(e) {if(!(e instanceof RequestError && e.kind==='missing')) throw e;}
   }
+  if(!allowed())throw new RequestError('forbidden');
   try {return await read(false);}
   catch(e) {
     if(e instanceof RequestError && e.kind!=='pending') throw e;

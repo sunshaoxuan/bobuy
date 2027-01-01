@@ -59,3 +59,15 @@ Vitest 两组 13/13。定向类型发现逐件按钮传入含 actions 的外层�
 * 2027-01-02 JST，frontend 定向 Vitest stockOrderApi.test.ts 9/9、requestApi.test.ts 4/4。涵盖两种移回、无货部分撤回及 B4 原号查询、取消三去向、已送更正、拒绝未授权目标、原样确认与同号恢复。临时 tsconfig 继承项目配置，仅包含 MobileTrip、stockOrderApi 测试、声明和依赖，修正后 tsc 通过。
 * [新增 13 张实拍](../reports/evidence/admin-v1-d4-ui/orders/) 和 [样式与合成请求](../reports/evidence/admin-v1-d4-ui/orders/checks.json)。Vite、Chromium 1255、createBrowserRouter 载入实际 MobileTrip，合成 API 与可选接入参数。缺准入隐藏入口，四语 390×844 和 1280×800 展开来源及票行无写入，抽屉控件高度至少 44px。手机实点改配、无货移请购时间留空、仅更正动作、跨专属与公用混选、抵用一件和称重新增一件、首次确认 409 后保留两件并重新预览确认。无 receive 或旧订单写入。已结束临时服务，测试壳移至系统临时目录。
 * 未使用真实准入、后端、生产数据或真机。主线 UI 标准未修改。本次没有执行 CI、合并 PR 或上线。
+
+## #316 实际授权接入
+
+PM 指定 GET /api/merchant/stock/trips/{tripId}/access。#293 d26b1e86 的 MobileTrip 改动限于按品和导入，本批只改按人授权及工作区作用域，不改按品、ProcurementHUD、导航或后端，不合入未发布候选。替换前文 stockAccess 参数，保留 §8 验收。最小验证为真实 MobileTrip 合成 HTTP 的按需读取、写后重读、主体及行程切换时晚到响应、失败与撤权不放行、相关类型及受影响界面。回退关闭订单入口，不放宽服务端准入。PM 独占 CI 与交付。
+
+#316 宿主授权快照条款已核对。首次浏览器已通过按品不读、按人入口和无单成员选货，临时拦截脚本漏声明 writes 导致 withdraw 响应中断。补变量，仅续验写后与切换，并取缺失计算样式。
+
+### #316 结果，取代此前需宿主注入 stockAccess 的限制
+
+核对 853d 的 ADMIN-V1-D4-ENTRY.md「宿主授权快照」和 MerchantStockAccess.Snapshot。真实 MobileTrip 在按人且在线、有已加入成员或订单时，按每次行程视图读取授权，无单成员也可接入。写后立即撤下旧授权，刷新行程、成员计数和授权。主体变化重建工作区，行程或视图变化不接受旧响应。停用、失败、错主体、版本失效不开放对应写操作。已打开抽屉在授权失效后保留输入，未决请求只可核对回执，查无回执不允许无授权重发。写时准入和锁由服务端继续执行。
+
+2027-01-02 JST，frontend 的 vitest run src/components/useStockAccess.test.ts 3/3 通过，覆盖主体/成员/行版本、延迟与失败、撤权后移回和移请购均不重发。临时 tsconfig 仅含 MobileTrip、该测试、声明和导入依赖，tsc 通过。[手机与桌面证据](../reports/evidence/admin-v1-d4-ui/access/) 和 [请求顺序及计算样式](../reports/evidence/admin-v1-d4-ui/access/checks.json)。Chromium 1255、真实 MobileTrip 与 createBrowserRouter，合成 HTTP。按品不请求；无单成员可选货；一次移请购后第二次读取为空，逐件入口消失。延迟行程 8 响应后切回 7 并返回 503，旧响应不放行；主体 42 切换 43 后晚到的旧授权也不放行。复用原四语控件验证。本批未合入 #293 或 #316、未跑全量或生产。发布仍依赖 #316 及其服务端准入，未验证真实账号、数据库锁或真机。

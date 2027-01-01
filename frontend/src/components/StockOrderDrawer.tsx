@@ -14,7 +14,8 @@ import type {Key} from './stockApi';
 type Item=LineScope['units'][number];
 type Action=Item['actions'][number]|'withdraw';
 export type StockSession={tripId:number;profileId:string;scope?:LineScope;shared?:boolean};
-export function StockOrderDrawer({session,owner,profiles,close,refresh}:{
+export function StockOrderDrawer({session,owner,profiles,close,refresh,authorized}:{
+  authorized:boolean;
   session:StockSession;owner:string;profiles:MerchantProfile[];close:()=>void;refresh:()=>void
 }) {
   const {locale,t}=useI18n();
@@ -36,6 +37,8 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh}:{
   const [error,setError]=useState('');
   const [stale,setStale]=useState(false);
   const running=useRef(false);
+  const allowed=useRef(authorized);
+  useEffect(()=>{allowed.current=authorized;return ()=>{allowed.current=false;};},[authorized]);
   const locked=busy||!!pending;
   const dirty=!saved && (locked||!!action||!!selected.length);
   const blocker=useBlocker(dirty);
@@ -60,7 +63,7 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh}:{
     setItem(u);setAction(a);setDestination(undefined);setReason('');setError('');
   }
   async function review(){
-    if(running.current)return;
+    if(running.current||!authorized)return;
     running.current=true;setBusy(true);setError('');
     try {setPreview(await previewStock(owner,{tripId,profileId,units:selected}));}
     catch(e){setError(e instanceof RequestError && e.kind==='forbidden'?t('operation.forbidden'):
@@ -68,13 +71,13 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh}:{
     finally {running.current=false;setBusy(false);}
   }
   async function submit(){
-    if(running.current||stale)return;
+    if(running.current||stale||(!authorized&&!pending))return;
     running.current=true;setBusy(true);setError('');
     try {
       const op=pending??(preview?entryOperation(preview):action==='withdraw'?
         withdrawOperation(scope!,Number(qty),reason,time):unitOperation(scope!,item!.entry,action!,reason,destination));
       setPending(op);
-      const orders=await saveOrderStock(owner,op,!!pending);
+      const orders=await saveOrderStock(owner,op,!!pending,()=>allowed.current);
       setSaved({id:op.id,orders});setPending(undefined);refresh();
     } catch(e) {
       if(e instanceof RequestError && (e.kind==='conflict'||e.kind==='invalid'||(e.kind==='forbidden'&&!pending))){
@@ -96,17 +99,18 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh}:{
       {pending && <small>{r('op')} {pending.id}</small>}
       {!scope && !preview?<div className="rq-tools">
         <Button disabled={locked} onClick={()=>{setSelected([]);setError('');}}>{r('clear')}</Button>
-        <Button disabled={locked} type="primary" onClick={review}>{l('preview')} · {selected.length}</Button>
+        <Button disabled={locked||!authorized} type="primary" onClick={review}>{l('preview')} · {selected.length}</Button>
       </div>:<>
         {!valid && <small>{action==='TRANSFER'&&!destination?l('TRANSFER'):!reason.trim()?r('reason'):t('orders.form.quantity.label')+' 1–'+limit}</small>}
         <div className="rq-tools">
           {!locked && !stale && <Button onClick={()=>{choose();setPreview(undefined);}}>{t('common.cancel')}</Button>}
-          <Button type="primary" loading={busy} disabled={!valid||busy||stale} onClick={submit}>
+          <Button type="primary" loading={busy} disabled={!valid||busy||stale||(!authorized&&!pending)} onClick={submit}>
             {pending?r('check'):r('confirm')+' · '+l(action??'ADD')}</Button>
         </div>
       </>}
     </div>:null}>
     <div className="rq-stack stock-form">
+      {!authorized && !saved && <div role="alert">{t('operation.forbidden')}</div>}
       {saved?<div className="rq-receipt" role="status"><strong>{r('receipt')} {saved.orders.map(id=>'#'+id).join(', ')}</strong>
         <small>{r('op')} {saved.id}</small></div>
       :preview?<>
@@ -146,7 +150,7 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh}:{
         <label>{action==='withdraw'?r('evidence'):r('reason')}<Input.TextArea maxLength={500} disabled={locked}
           value={reason} onChange={e=>setReason(e.target.value)}/></label>
       </div>:<>
-        {limit>0 && <Button onClick={()=>choose('withdraw')}>{l('withdraw')} · {limit}</Button>}
+        {limit>0 && <Button disabled={!authorized} onClick={()=>choose('withdraw')}>{l('withdraw')} · {limit}</Button>}
         {scope.units.map(u=><article key={u.entry.stock.unit.stockUnitId}>
           <strong>{stockTitle(u.entry)}</strong>
           <StockHistory owner={owner} id={u.entry.stock.unit.stockUnitId} profiles={profiles}/>
@@ -154,7 +158,7 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh}:{
             (!u.actions.includes('CORRECTION')||a==='CORRECTION') &&
             (a!=='RETURN_PUBLIC'||!u.entry.profileId) &&
             (a!=='TRANSFER'||scope.destinations.some(d=>d.profileId!==profileId))
-          ).map(a=><Button key={a} onClick={()=>choose(a,u)}>{l(a)}</Button>)}</div>
+          ).map(a=><Button key={a} disabled={!authorized} onClick={()=>choose(a,u)}>{l(a)}</Button>)}</div>
         </article>)}
       </>}
     </div>

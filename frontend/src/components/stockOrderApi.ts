@@ -15,7 +15,7 @@ export type LineScope={tripId:number;profileId:string;target:Target;withdrawable
   units:{entry:Allocated;actions:(Disposition|'KEEP_FOR_CUSTOMER'|'RETURN_PUBLIC')[]}[];
   destinations:{profileId:string;target:Target}[]};
 
-// Internal view adapter. Only the host with server-authorized line versions can supply this.
+// GET /api/merchant/stock/trips/{tripId}/access
 export type StockAccess={tripId:number;owner:string;entryProfiles:string[];lines:LineScope[]};
 
 function matches(keys:Key[],actual:Key[],advanced=false) {
@@ -56,8 +56,8 @@ export function unitOperation(scope:LineScope,entry:Allocated,action:LineScope['
     body:JSON.stringify({source:target,unit,allocationId,action,reason,destination:action==='TRANSFER'?destination:undefined})};
 }
 export type OrderOperation=ReturnType<typeof entryOperation|typeof withdrawOperation|typeof unitOperation>;
-export async function saveOrderStock(owner:string,op:OrderOperation,retry=false):Promise<number[]> {
-  if('keys' in op){await saveStock(owner,op,retry);return [];}
+export async function saveOrderStock(owner:string,op:OrderOperation,retry=false,allowed=()=>true):Promise<number[]> {
+  if('keys' in op){await saveStock(owner,op,retry,allowed);return [];}
   async function send(lookup:boolean):Promise<number[]> {
     const path=lookup?'/operations/'+op.kind+'/'+op.id:op.kind==='entry'?'/entry/confirm':
       op.kind==='withdraw'?'/withdraw':'/dispositions';
@@ -81,6 +81,7 @@ export async function saveOrderStock(owner:string,op:OrderOperation,retry=false)
     try{return await send(true);}
     catch(e){if(!(e instanceof RequestError && e.kind==='missing'))throw e;}
   }
+  if(!allowed())throw new RequestError('forbidden');
   try{return await send(false);}
   catch(e){
     if(e instanceof RequestError && e.kind!=='pending')throw e;

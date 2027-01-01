@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Form, InputNumber, Modal, Spin, Tag, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { merchantWorkflows, tripCustomers, type MerchantProfile,
@@ -13,7 +13,8 @@ import {MerchantProductField,MerchantProductRow} from '../components/MerchantPro
 import {useMemberStock} from '../components/StockList';
 import {StockOrderDrawer,type StockSession} from '../components/StockOrderDrawer';
 import {stockLabels} from '../components/stockLabels';
-import type {StockAccess} from '../components/stockOrderApi';
+import {useStockAccess} from '../components/useStockAccess';
+import {subscribeToAuthChanges} from '../authStorage';
 import {currentOwner} from '../merchantOperation';
 import './mobile-trip.css';
 
@@ -24,7 +25,12 @@ const transitions:Record<string,string[]> = {
   PURCHASED:['DELIVERED'], DELIVERED:['SETTLED']
 };
 
-export default function MobileTrip({stockAccess}:{stockAccess?:StockAccess}={}) {
+export default function MobileTrip() {
+  const owner=useSyncExternalStore(subscribeToAuthChanges,currentOwner);
+  return <TripHome key={owner} owner={owner}/>;
+}
+
+function TripHome({owner}:{owner:string|null}) {
   const { t } = useI18n();
   const [params,setParams] = useSearchParams();
   const { trips, deleted, loading, failed, filter, dialogs, actions } = useTripList();
@@ -59,7 +65,7 @@ export default function MobileTrip({stockAccess}:{stockAccess?:StockAccess}={}) 
     </> : <>
       {tab!=='clients' && <h2>#{id} · {trip.deliveryArea} · {trip.deliveryDate}</h2>}
       {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip}/></div> :
-        <Workspace stockAccess={stockAccess} key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
+        <Workspace owner={owner} key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
   </section>;
 }
@@ -67,7 +73,7 @@ export default function MobileTrip({stockAccess}:{stockAccess?:StockAccess}={}) 
 type Edit = {person:Person; entry?:TripEntry; line?:OrderLine; status?:string; remove?:boolean};
 type Snapshot = {view:TripView; profiles:MerchantProfile[]};
 
-function Workspace({id,tab,switchTo,stockAccess}:{stockAccess?:StockAccess;id:number;tab:Tab;switchTo:(key:Tab)=>void}) {
+function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;switchTo:(key:Tab)=>void}) {
   const {t,locale} = useI18n();
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [offline,setOffline] = useState(!navigator.onLine);
@@ -112,8 +118,11 @@ function Workspace({id,tab,switchTo,stockAccess}:{stockAccess?:StockAccess;id:nu
   const warning = offline && <Alert type="warning" message={t('tripNav.offline')}
     action={<Button onClick={() => void refresh()}>{t('tripNav.retry')}</Button>}/>;
   const [session,setSession]=useState<StockSession & {owner:string}>();
-  const owner=currentOwner();
-  const access=owner && stockAccess?.owner===owner && stockAccess.tripId===id?stockAccess:undefined;
+  const [invalidated,setInvalidated]=useState<Snapshot>();
+  const access=useStockAccess(owner,id,snapshot!==invalidated && tab==='people' && !offline?snapshot?.view:undefined);
+  const authorized=!!session && !!access && (session.scope
+    ? access.lines.some(line=>JSON.stringify(line)===JSON.stringify(session.scope))
+    : access.entryProfiles.includes(session.profileId));
   const stock=useMemberStock(id,snapshot?.view.members??[],snapshot?.profiles??[],tab==='people' && !offline,(profileId,shared)=>{
     if(!access?.entryProfiles.includes(profileId))return false;
     setSession({tripId:id,owner:access.owner,profileId,shared});
@@ -135,8 +144,8 @@ function Workspace({id,tab,switchTo,stockAccess}:{stockAccess?:StockAccess;id:nu
     {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
       refresh={() => refresh(true)} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
     {stock.panel}
-    {session && session.owner===owner && <StockOrderDrawer session={session} owner={owner} profiles={profiles}
-      close={()=>setSession(undefined)} refresh={()=>void refresh(true)}/>}
+    {session && session.owner===owner && <StockOrderDrawer authorized={authorized} session={session} owner={owner} profiles={profiles}
+      close={()=>setSession(undefined)} refresh={()=>{setInvalidated(snapshot);void refresh(true);}}/>}
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>
