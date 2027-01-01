@@ -1,0 +1,22 @@
+# D1 实购与分配
+
+授权本机 853d 独立开发，sunshaoxuan/bobuy，origin/main 7fc20430，codex-admin-v1-d1-purchase。设计 §3.1 至 3.3、4.4、5 至 7，#8、9。只新增 V77、后端内部服务和定向测试。V75/76 待其他负责人合入。只读参考 #279、#278。PM 独占 CI、合并与生产。
+
+* K、A3、V72 和 V74 约束有效需求与按品分户查询。验证未确认、同品异行、版本、冻结与商家隔离。
+* 批次逐件建档，验证原成本、无行程、独立称重包件、超购余量及重试。
+* 指定实物分配和确认缺货，验证分次部分购入、剩余待办、单位商品不符、并发守恒与事务回滚。仅运行 MerchantPurchasesTest，含 V77 重放。
+* 不改前端、订单主干、商城、计价、旧行程。无生产准入实现和 HTTP 入口。停用时移除接入方，保留表、历史与回执，已转换行程只读，禁止旧流程混写。
+
+## 同事务接点
+
+* MerchantPurchases.buy 接受实际购买时间、可空行程、多条 PurchaseLine 和逐件 Piece。手输和拍照复用同一操作号。原始成本空值表示未知，重量按克传入。batchResult 返回原始件号和初始版本，最新值查 stock。称重件 packageId 等于 stockUnitId。
+* demand(trip) 仅聚合本行程已提交草稿对应的 CONFIRMED 有效行。按商品、规格、销售单位、币种和模式分组，保留每户每行及其关联原文。Target 带订单版本和独立 D1 行版本。未处理量由 Balance.pending() 计算。
+* apply 每次指定一条 Target，显式选件，可同时确认缺货并给出原因。库存和缺货共享该行剩余量。调用方按预览结果只传实际要分的件，超购余量保持 AVAILABLE。decisionResult 以原操作号返回原回执，allocations 从件号映射到分配号。多次分配取最新版本。登记和分配可独立提交；需原子组合时由接入服务开启外层事务，先按序锁行程、订单和请购，再锁商品和实物。
+* D2 按 purchaseLineId 和件号匹配，禁止重复购入。D3 按分配号、包件号、实物版本复核。D4 在 B4 Inventory.apply 内调用 lockStock，复用同一实物表。该方法要求已有事务，按 UUID 排序锁件并校验商家和版本，调用方还须校验可用状态与保留归属。保管、移回和解除分配的历史扩展留给 D4。
+* C2/E 每个 allocationId 对应一份，原始成本不等于已核实的分配净额。D2 核实前不向 C2 传 A。D1 不更新订单 JSON、售价、应收或结算。实际启用前仍需 C3/D/E 保护和订单写方接入。
+
+## 定向验证
+
+02:28:59 JST，backend Maven 3.9.9 离线运行 MerchantPurchasesTest，4/4 通过，零跳过。H2 PostgreSQL 模式每例重放 V77。现有单件查询要求调用者已知件号，D2、D3、C2/E 仅持批次或订单行时无法枚举实物。补批次与订单行反查，仅追加并运行 lookupByBatchAndLine，复用前四例。
+
+02:30:08 JST，新增 lookupByBatchAndLine 单独执行 1/1 通过。batchUnits(batchId) 可回查整批，allocations(orderId,lineId) 返回对应份额，两者与 stock 共用映射。B2 当前只提交计件订单，称重用例在确认前模拟 V74 PER_100G 快照，验证 318 克及 407 克的逐包分配和越权隔离。未验真实 PostgreSQL 锁、现场称重成单、下游联调或生产。单批上限暂取 500 件，与 B4 对齐。实购要求当前商品有匹配规格和销售单位。
