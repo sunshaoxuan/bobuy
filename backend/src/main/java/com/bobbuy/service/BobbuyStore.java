@@ -814,7 +814,9 @@ public class BobbuyStore {
                 line.setId(nextOrderIdentity());
                 line.setHeaderId(headerInput.getId());
             }
-            recalculateTotal(headerInput);
+            if (insertOnly && headerInput.getLines().stream().anyMatch(line -> line.getUnitPrice() == null))
+                headerInput.markAmountIncomplete();
+            else recalculateTotal(headerInput);
             return saveOrderAndRefresh(headerInput);
         }
 

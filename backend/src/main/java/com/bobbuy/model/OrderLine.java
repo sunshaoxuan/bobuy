@@ -101,7 +101,7 @@ public class OrderLine {
     public void setPricedAt(java.time.Instant value){pricedAt=value;}
     public long getPriceRevision(){return priceRevision;}
     public void setPriceRevision(long value){priceRevision=value;}
-    private double unitPrice; // 单价
+    private Double unitPrice = 0d; // 单价
     private boolean pickingConfirmed; // 拣货确认
 
     public OrderLine() {
@@ -166,8 +166,13 @@ public class OrderLine {
         this.quantity = quantity;
     }
 
-    public double getUnitPrice() {
+    public Double getUnitPrice() {
         return unitPrice;
+    }
+
+    @com.fasterxml.jackson.annotation.JsonSetter("unitPrice")
+    public void setStoredUnitPrice(Double unitPrice) {
+        this.unitPrice = unitPrice;
     }
 
     public void setUnitPrice(double unitPrice) {
@@ -200,7 +205,7 @@ public class OrderLine {
         boolean skuMatch = this.skuId != null && this.skuId.equals(other.skuId);
         boolean specMatch = (this.spec == null && other.spec == null) ||
                 (this.spec != null && this.spec.equals(other.spec));
-        return skuMatch && specMatch && java.util.Objects.equals(currency,other.currency) && Double.compare(unitPrice,other.unitPrice)==0
+        return skuMatch && specMatch && java.util.Objects.equals(currency,other.currency) && unitPrice != null && unitPrice.equals(other.unitPrice)
             && java.util.Objects.equals(brand,other.brand) && java.util.Objects.equals(itemNumber,other.itemNumber)
             && java.util.Objects.equals(model,other.model) && java.util.Objects.equals(packaging,other.packaging)
             && java.util.Objects.equals(saleUnit,other.saleUnit) && java.util.Objects.equals(specifications,other.specifications);
@@ -213,7 +218,7 @@ public class OrderLine {
         if (this == value) return true;
         if (!(value instanceof OrderLine other)) return false;
         return quantity == other.quantity && purchasedQuantity == other.purchasedQuantity
-                && priceRevision == other.priceRevision && Double.compare(unitPrice, other.unitPrice) == 0
+                && priceRevision == other.priceRevision && java.util.Objects.equals(unitPrice, other.unitPrice)
                 && pickingConfirmed == other.pickingConfirmed
                 && java.util.Objects.equals(id, other.id) && java.util.Objects.equals(headerId, other.headerId)
                 && java.util.Objects.equals(skuId, other.skuId) && java.util.Objects.equals(names, other.names)
