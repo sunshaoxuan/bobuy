@@ -34,3 +34,21 @@ GET 同一前缀下 `?state=PENDING&offset=0` 可按 profileId 筛选，每页 1
 ## PR #279 回派
 
 PM 报告后端 CI 在 ChatServiceTest.setUp:41 缺表。[PR #280](https://github.com/sunshaoxuan/bobuy/pull/280) 的 7fc20430 将该测试切到独立 H2 内存库 chat_service_test，隔离其他 Spring 上下文的建表和清表。按 PM 指定合入 origin/main 7fc20430，同时带入 V74。合并无冲突，B4 实现未改，沿用上方定向结果，不重复运行。由原 PR 的 GitHub 原生 CI 验证新组合，PM 跟踪合并与发布。
+
+## PR #279 共享 H2 根因回派
+
+PM 指定本分支统一处理测试上下文隔离。证据如下。
+
+* #268 的 BB_USER 缺表，见 ADMIN-V1-K.md 中两个 seed 上下文、缓存容量 1 的复现。
+* #280 的 BB_CHAT_MESSAGE 缺表，见 ADMIN-V1-B2-SUBMIT.md 和 7fc20430 引入的独立聊天测试库。
+* [#279 后端 CI](https://github.com/sunshaoxuan/bobuy/actions/runs/53172947379/job/164659113699) 和 [#281 后端 CI](https://github.com/sunshaoxuan/bobuy/actions/runs/53172950649/job/164659131698) 据 PM 均仅剩 CategoryMappingTransactionTest.setup:32 缺 BB_CATEGORY_TREE_NODE。
+
+范围限测试默认数据源的上下文隔离，保留显式测试库、连接生命周期、PostgreSQL 模式、断言、CI 和生产配置。仅选择一对不同 Spring 上下文，限制缓存容量为 1 复现淘汰，再验证修复。停用时回退本次测试配置，保留既有独立库。
+
+确认 backend/src/test/resources/application.properties 第 1 行固定 mem:bobbuy，第 5 行 create-drop。沿用 #280 的 PasswordResetDisabledStartupTest 作为前置启动上下文，后接带 SpyBean 的 CategoryMappingTransactionTest，反向字母序。前一上下文关闭时可能删除后一上下文的表。
+
+直接依赖检查发现 CustomerOrderAmendmentIntegrationTest 和 ProductIdentityCompatibilityIntegrationTest 在写合成数据前只认固定 mem:bobbuy 名称。更改默认库名会让这两处拒绝正常测试库。仅适配这两处 H2 名称判断，精确核对当前上下文生成的名称，保留原显式 mem:bobbuy、PostgreSQL 校验与全部断言。RecommendationItemPublicationIntegrationTest 自行显式指定 URL，保持原样。按 PM 限定仅跑淘汰组合，上述守卫由静态检查及原生 CI 覆盖。
+
+变更前前置启动通过，分类测试在 setup:32 复现 BB_CATEGORY_TREE_NODE 缺表。不能由这次本机复现确定 CI 当时具体淘汰了哪个上下文。改用测试类路径上的 Spring 初始化器为每个新上下文生成一次 UUID，默认 URL 仅引用该稳定属性。显式 URL 的优先级不变。只重跑上述相同淘汰组合。
+
+2027-01-02 02:43 JST 修复后在 backend 使用相同命令 `mvn -o -B -ntp -Dtest=PasswordResetDisabledStartupTest,CategoryMappingTransactionTest -Dsurefire.runOrder=reversealphabetical -Dspring.test.context.cache.maxSize=1 test`，启动和分类事务各 1 项通过，失败、错误、跳过均为 0。配置保留 MODE=PostgreSQL、DB_CLOSE_DELAY=-1、DB_CLOSE_ON_EXIT=FALSE 和 create-drop。未运行全量或其他业务测试，PM 跟踪 #279 原生 CI 后协调 #281。
