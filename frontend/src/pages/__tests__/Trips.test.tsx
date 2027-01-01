@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
@@ -15,7 +16,7 @@ vi.mock('antd', async () => {
 vi.mock('../../api', () => ({ api: { trips: vi.fn(), createTrip: vi.fn(), updateTrip: vi.fn() } }));
 const mockApi = vi.mocked(api);
 const trip = { id: 2001, agentId: 1000, deliveryArea: 'Seoul region', deliveryDate: '2026-11-01', executionDate: '2026-11-01', status: 'PUBLISHED', settlementFrozen: false };
-const show = () => render(<I18nProvider><Trips /></I18nProvider>);
+const show = () => render(<I18nProvider><MemoryRouter><Trips /></MemoryRouter></I18nProvider>);
 
 describe('Regional delivery management', () => {
   beforeEach(() => {

@@ -1,0 +1,240 @@
+package com.bobbuy.service;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.bobbuy.api.response.ApiException;
+import com.bobbuy.model.*;
+import com.bobbuy.repository.OrderHeaderRepository;
+import com.bobbuy.repository.ProductRepository;
+import com.bobbuy.security.RoleInjectionFilter;
+import com.bobbuy.service.MerchantDraftSubmission.Input;
+import com.bobbuy.service.MerchantMultiDrafts.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
+    "spring.datasource.url=jdbc:h2:mem:b2_submit;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+    "bobbuy.seed.force-reset-on-invoke=false"})
+@AutoConfigureMockMvc
+@Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
+      "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
+      "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
+      "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql"})
+class MerchantDraftSubmissionIntegrationTest {
+    @Autowired MerchantDraftSubmission submit;
+    @Autowired MerchantMultiDrafts drafts;
+    @Autowired BobbuyStore store;
+    @Autowired ProductRepository products;
+    @Autowired OrderHeaderRepository orders;
+    @Autowired JdbcClient db;
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @MockBean MerchantDraftSubmission.PieceAdmission admission;
+
+    private static final String BASE = "/api/merchant/multi-drafts/";
+    private final UUID profile = UUID.randomUUID();
+    private final UUID fragment = UUID.randomUUID();
+    private final UUID extra = UUID.randomUUID();
+    private final UUID key = UUID.randomUUID();
+    private final Input input = new Input(1, Map.of(extra,"greeting"));
+    private Product product;
+    private Long trip;
+
+    @BeforeEach void seed() {
+        store.seed();
+        db.sql("insert into bb_merchant_customer_profile(id,merchant_id,alias) values (?,1000,'Synthetic')")
+            .param(profile).update();
+        trip = store.createTrip(new Trip(null,1000L,"B2",LocalDate.now().plusDays(2),TripStatus.PUBLISHED,null)).getId();
+        product = products.findByMerchantId(1000L).get(0);
+        product.setCartEnabled(true);
+        product.setVisibilityStatus(ProductVisibility.PUBLIC);
+        product.setOrderMethod(OrderMethod.PRE_ORDER);
+        product.setCurrency("JPY");
+        product.setCatalogData(new ProductCatalogData(Map.of("ja-JP","large"),null,"box",List.of(),null,null,null,null));
+        product.setSale(new ProductSale(BigDecimal.valueOf(980),"JPY","box",null,null,1L,1000L,Instant.now(),true));
+        products.saveAndFlush(product);
+        login(1000);
+        when(admission.allowed(eq(1000L),argThat(d -> d != null && profile.equals(d.profileId())
+            && trip.equals(d.tripId()) && d.content().lines().stream().allMatch(l -> product.getId().equals(l.productId())))))
+            .thenReturn(true);
+    }
+
+    private void login(long id) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                Long.toString(id), null, List.of(new SimpleGrantedAuthority("ROLE_AGENT"))));
+    }
+
+    @AfterEach void clear() { SecurityContextHolder.clearContext(); }
+
+    private Line line(int quantity, Pricing pricing, String spec) {
+        return new Line(UUID.randomUUID(),List.of(fragment),product.getId(),spec,quantity,"box",pricing,
+            pricing == Pricing.MANUAL ? BigDecimal.valueOf(1200) : null,Match.MATCHED);
+    }
+
+    private UUID create(Long tripId, Line first) {
+        var content = new Content(Source.PASTE,"JPY",
+            List.of(new Fragment(fragment,"three items"),new Fragment(extra,"hi")),
+            List.of(first,line(2,Pricing.DEFAULT,"large"),line(3,Pricing.DEFAULT,"large")));
+        return drafts.create(UUID.randomUUID(),new Create(profile,tripId,content)).draftId();
+    }
+
+    private UUID create() { return create(trip,line(1,Pricing.MANUAL,"large")); }
+
+    @Test void threeLinesAndLostResponse() throws Exception {
+        UUID id = create();
+        String body = json.writeValueAsString(input);
+        clear();
+        String response = mvc.perform(post(BASE+id+"/submit").header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+            .header(RoleInjectionFilter.USER_HEADER,"1000").header("X-Operation-Id",key)
+            .contentType("application/json").content(body)).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        var lookup = mvc.perform(get(BASE+"operations/submit/"+key).header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+            .header(RoleInjectionFilter.USER_HEADER,"1000")).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(json.readTree(lookup.getContentAsByteArray())).isEqualTo(json.readTree(response));
+        login(1000);
+        var receipt = submit.result(key);
+        assertThat(receipt.revision()).isEqualTo(2);
+        var saved = orders.findById(receipt.orderId()).orElseThrow();
+        assertThat(saved.getMerchantProfileId()).isEqualTo(profile);
+        assertThat(saved.getStatus()).isEqualTo(OrderStatus.NEW);
+        assertThat(saved.getLines()).extracting(OrderLine::getUnitPrice).containsExactly(1200d,980d,980d);
+        assertThat(saved.getTotalAmount()).isEqualTo(6100d);
+        assertThat(receipt.lineIds()).hasSize(3);
+        assertThat(new HashSet<>(receipt.lineIds().values())).hasSize(3);
+        receipt.lineIds().forEach((source,line) -> assertThat(db.sql("""
+            select count(*) from bb_order_line_ref r join bb_draft_order_snapshot s
+            on r.order_id=s.order_id and r.line_id=s.line_id
+            where r.order_id=? and r.line_id=? and r.draft_id=? and r.draft_line_id=?
+            and s.draft_line_id=? and s.snapshot_rate=980 and s.spec='large' and s.sale_unit='box'
+            and s.quote_ref is not null and s.price_mode='PIECE'
+            """).params(saved.getId(),line,id,source.toString(),source).query(Integer.class).single()).isOne());
+        assertThat(db.sql("select count(*) from bb_draft_order_snapshot where draft_id=? and manual_rate=1200")
+            .param(id).query(Integer.class).single()).isOne();
+        db.sql("update bb_trip set status='SETTLED' where id=?").param(trip).update();
+        assertThat(submit.submit(key,id,input)).isEqualTo(receipt);
+        assertThat(submit.submit(UUID.randomUUID(),id,input)).isEqualTo(receipt);
+        assertThatThrownBy(() -> submit.submit(key,id,new Input(2,Map.of()))).isInstanceOf(MerchantOperations.Conflict.class);
+        assertThatThrownBy(() -> submit.submit(UUID.randomUUID(),id,new Input(1,Map.of())))
+            .isInstanceOf(MerchantOperations.Conflict.class);
+        login(1002);
+        assertThatThrownBy(() -> submit.result(key)).isInstanceOf(ApiException.class);
+    }
+
+    @Test void scopeGateAndFreeze() {
+        UUID id = create();
+        login(1002);
+        assertThatThrownBy(() -> submit.submit(key,id,input)).isInstanceOf(ApiException.class);
+        login(1000);
+        UUID detached = create(null,line(1,Pricing.DEFAULT,"large"));
+        conflict(detached,input,"DRAFT_TRIP_REQUIRED");
+        when(admission.allowed(anyLong(),any())).thenReturn(false);
+        conflict(id,input,"DRAFT_SUBMISSION_DISABLED");
+        db.sql("update bb_trip set status='COMPLETED' where id=?").param(trip).update();
+        assertThatThrownBy(() -> submit.submit(key,id,input)).isInstanceOf(ApiException.class)
+            .hasMessage("error.trip.settlement_frozen");
+        assertThat(drafts.get(id).state()).isEqualTo(State.DRAFT);
+    }
+
+    @Test void missingEvidenceAndProductChanges() {
+        UUID id = create();
+        conflict(id,new Input(2,Map.of()),"DRAFT_REVISION");
+        conflict(id,new Input(1,Map.of()),"DRAFT_FRAGMENT_REQUIRED");
+        conflict(id,new Input(1,Map.of(extra," ")),"DRAFT_FRAGMENT_REQUIRED");
+        conflict(create(trip,line(1,Pricing.PENDING,"large")),input,"DRAFT_PRICE_PENDING");
+        conflict(create(trip,line(1,Pricing.DEFAULT,"small")),input,"DRAFT_BASIS_MISMATCH");
+        product = products.findById(product.getId()).orElseThrow();
+        product.setCartEnabled(false);
+        products.saveAndFlush(product);
+        assertThatThrownBy(() -> submit.submit(key,id,input)).isInstanceOf(ApiException.class);
+        assertThat(orders.findByBusinessId("multi-"+id)).isEmpty();
+    }
+
+    private void conflict(UUID id, Input request, String code) {
+        assertThatThrownBy(() -> submit.submit(key,id,request)).isInstanceOf(Conflict.class).hasMessage(code);
+        assertThat(drafts.get(id).state()).isEqualTo(State.DRAFT);
+    }
+
+    @Test void snapshotFailureRollsBackEverything() {
+        UUID id = create();
+        db.sql("alter table bb_draft_order_snapshot add constraint synthetic_failure check (draft_id <> '"+id+"')").update();
+        try {
+            assertThatThrownBy(() -> submit.submit(key,id,input)).isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            db.sql("alter table bb_draft_order_snapshot drop constraint synthetic_failure").update();
+        }
+        assertThat(orders.findByBusinessId("multi-"+id)).isEmpty();
+        assertThat(db.sql("select count(*) from bb_order_line_ref where draft_id=?").param(id).query(Integer.class).single()).isZero();
+        assertThatThrownBy(() -> submit.result(key)).isInstanceOf(ApiException.class);
+        assertThat(drafts.get(id).state()).isEqualTo(State.DRAFT);
+        assertThat(submit.submit(key,id,input).lineIds()).hasSize(3);
+    }
+
+    @Test void linkedAccountMustRemainApproved() {
+        UUID id = create();
+        db.sql("update bb_merchant_customer_profile set account_id=1001 where id=?").param(profile).update();
+        assertThatThrownBy(() -> submit.submit(key,id,input)).isInstanceOf(ApiException.class);
+        assertThat(drafts.get(id).state()).isEqualTo(State.DRAFT);
+        assertThat(orders.findByBusinessId("multi-"+id)).isEmpty();
+    }
+
+    @Test void differentKeysRace() throws Exception {
+        UUID id = create();
+        var start = new CyclicBarrier(2);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            Callable<MerchantDraftSubmission.Result> attempt = () -> {
+                login(1000);
+                start.await(5,TimeUnit.SECONDS);
+                return submit.submit(UUID.randomUUID(),id,input);
+            };
+            var first = pool.submit(attempt);
+            var second = pool.submit(attempt);
+            assertThat(first.get(10,TimeUnit.SECONDS)).isEqualTo(second.get(10,TimeUnit.SECONDS));
+            assertThat(db.sql("select count(*) from bb_draft_order_snapshot where draft_id=?")
+                .param(id).query(Integer.class).single()).isEqualTo(3);
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test void voidAndSubmitRace() throws Exception {
+        UUID id = create();
+        var start = new CyclicBarrier(2);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var submitter = pool.submit(() -> {
+                login(1000);
+                start.await(5,TimeUnit.SECONDS);
+                try { submit.submit(key,id,input); return true; }
+                catch (Conflict ex) { assertThat(ex.getMessage()).isEqualTo("DRAFT_VOIDED"); return false; }
+            });
+            var cancel = pool.submit(() -> {
+                login(1000);
+                start.await(5,TimeUnit.SECONDS);
+                try { drafts.voidDraft(UUID.randomUUID(),id,new VoidInput(1,"duplicate")); return true; }
+                catch (Conflict ex) { assertThat(ex.getMessage()).isEqualTo("DRAFT_SUBMITTED"); return false; }
+            });
+            boolean submitted = submitter.get(10,TimeUnit.SECONDS);
+            assertThat(cancel.get(10,TimeUnit.SECONDS)).isNotEqualTo(submitted);
+            assertThat(orders.findByBusinessId("multi-"+id).isPresent()).isEqualTo(submitted);
+            assertThat(drafts.get(id).state()).isEqualTo(submitted ? State.SUBMITTED : State.VOIDED);
+        } finally { pool.shutdownNow(); }
+    }
+}

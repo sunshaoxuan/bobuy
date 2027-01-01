@@ -5,6 +5,7 @@ import com.bobbuy.api.response.ApiResponse;
 import com.bobbuy.service.MerchantMultiDrafts;
 import com.bobbuy.service.MerchantMultiDrafts.*;
 import com.bobbuy.service.MerchantOperations;
+import com.bobbuy.service.MerchantDraftSubmission;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +16,10 @@ import org.springframework.web.bind.annotation.*;
 public class MerchantMultiDraftController {
     private final MerchantMultiDrafts drafts;
 
-    public MerchantMultiDraftController(MerchantMultiDrafts drafts) {
+    private final MerchantDraftSubmission submission;
+
+    public MerchantMultiDraftController(MerchantMultiDrafts drafts, MerchantDraftSubmission submission) {
+        this.submission = submission;
         this.drafts = drafts;
     }
 
@@ -28,6 +32,17 @@ public class MerchantMultiDraftController {
     public ApiResponse<Receipt> edit(@RequestHeader("X-Operation-Id") UUID key, @PathVariable UUID id,
                                      @RequestBody Edit input) {
         return ApiResponse.success(drafts.edit(key, id, input));
+    }
+
+    @PostMapping("/{id}/submit")
+    public ApiResponse<MerchantDraftSubmission.Result> submit(@RequestHeader("X-Operation-Id") UUID key,
+            @PathVariable UUID id, @RequestBody MerchantDraftSubmission.Input input) {
+        return ApiResponse.success(submission.submit(key, id, input));
+    }
+
+    @GetMapping("/operations/submit/{key}")
+    public ApiResponse<MerchantDraftSubmission.Result> submitted(@PathVariable UUID key) {
+        return ApiResponse.success(submission.result(key));
     }
 
     @PostMapping("/{id}/void")

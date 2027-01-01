@@ -30,3 +30,7 @@ GET 同一前缀下 `?state=PENDING&offset=0` 可按 profileId 筛选，每页 1
 ## 定向结果
 
 2027-01-02 01:59 JST，backend 执行 Maven 3.9.9 `mvn -o -B -ntp -Dtest=MerchantRequestsTest test`，5 项通过，0 失败、错误或跳过。独立 H2 PostgreSQL 模式，每例执行 V75。覆盖无客户 HTTP 手录、A3 回执、无行程部分接续与缺货撤销、越权、并发争抢、消息时间及重复来源、三件落实两件与反向恢复、外层回滚、V72 合成订单五件已购三件另占一件仅可移回一件。D4 使用测试回调，订单使用测试写方。未验证实际 PostgreSQL 锁、生产库存、订单计价联动或部署。
+
+## PR #279 回派
+
+PM 报告后端 CI 在 ChatServiceTest.setUp:41 缺表。[PR #280](https://github.com/sunshaoxuan/bobuy/pull/280) 的 7fc20430 将该测试切到独立 H2 内存库 chat_service_test，隔离其他 Spring 上下文的建表和清表。按 PM 指定合入 origin/main 7fc20430，同时带入 V74。合并无冲突，B4 实现未改，沿用上方定向结果，不重复运行。由原 PR 的 GitHub 原生 CI 验证新组合，PM 跟踪合并与发布。

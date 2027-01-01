@@ -5,10 +5,10 @@ import { useI18n } from '../i18n';
 import TripCancellationPanel from './TripCancellationPanel';
 import './trip-list.css';
 
-export function useTripList() {
+export function useTripList(listDeleted = false, onFilter?: (deleted: boolean) => void) {
   const { t } = useI18n();
   const [trips, setTrips] = useState<Trip[]>([]);
-  const [deleted, setDeleted] = useState(false);
+  const [deleted, setDeleted] = useState(listDeleted);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [cancelling, setCancelling] = useState<Trip>();
@@ -32,7 +32,7 @@ export function useTripList() {
       if (request === generation.current) setLoading(false);
     }
   }
-  useEffect(() => { void refresh(false); }, []);
+  useEffect(() => { void refresh(listDeleted); }, [listDeleted]);
 
   async function confirm() {
     if (!target || busy) return;
@@ -64,7 +64,7 @@ export function useTripList() {
     </>;
   };
   const filter = <Button className="trip-trash-filter" aria-pressed={deleted} disabled={loading}
-    onClick={() => void refresh(!deleted)}>{t('tripNav.deleted')}</Button>;
+    onClick={() => onFilter ? onFilter(!deleted) : void refresh(!deleted)}>{t('tripNav.deleted')}</Button>;
   const dialogs = <>
     {failed && <Alert type="error" message={t('errors.request_failed')}
       action={<Button onClick={() => void refresh()}>{t('tripNav.retry')}</Button>}/>}
