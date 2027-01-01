@@ -120,17 +120,46 @@ function https(value?:string) {
 }
 
 export function ListingImages({task,disabled,load}:{task:Task;disabled:boolean;load:()=>Promise<void>}) {
-  const {locale} = useI18n();
+  const {locale,t} = useI18n();
   const l = purchaseText(locale);
   const [binding,setBinding] = useState(task.listing!);
-  const [photo,setPhoto] = useState<{file:File;url:string}>();
+  const [photo,setPhoto] = useState<File>();
+  const [preview,setPreview] = useState<string>();
+  const upload = useRef<File>();
   const [confirmed,setConfirmed] = useState(false);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState(false);
   const [failed,setFailed] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const searching = ['PENDING','LOOKING'].includes(binding.imageState);
-  useEffect(()=>()=>{if (photo) URL.revokeObjectURL(photo.url)},[photo]);
+  useEffect(()=>{
+    if (!photo) return;
+    let active = true;
+    let url:string|undefined;
+    async function renderPreview(file:File) {
+      // Only browser-encoded pixels can be opened. Keep upload bytes out of both URL attributes.
+      const prepared = await prepareProductPhotoUpload(file);
+      const bitmap = await createImageBitmap(prepared);
+      try {
+        if (!active) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d');
+        if (!context) throw Error();
+        context.drawImage(bitmap,0,0);
+        canvas.toBlob(blob=>{
+          if (!active) return;
+          if (blob?.type!=='image/png') { setError(true);return; }
+          url = URL.createObjectURL(blob);
+          upload.current = prepared;
+          setPreview(url);
+        },'image/png');
+      } finally { bitmap.close(); }
+    }
+    void renderPreview(photo).catch(()=>{if (active) setError(true)});
+    return ()=>{active=false;upload.current=undefined;if (url) URL.revokeObjectURL(url)};
+  },[photo]);
   useEffect(()=>{
     if (!searching || busy || failed) return;
     let live = true;
@@ -151,11 +180,11 @@ export function ListingImages({task,disabled,load}:{task:Task;disabled:boolean;l
   if (binding.imageState==='EXISTING') return null;
   if (binding.imageState==='FRONT') return <span role="status">{l('frontDone')}</span>;
   async function save() {
-    if (!confirmed || !photo || busy || disabled) return;
+    if (!confirmed || !upload.current || !preview || busy || disabled) return;
     setBusy(true); setError(false);
     try {
       const form = new FormData();
-      form.set('file',await prepareProductPhotoUpload(photo.file));
+      form.set('file',upload.current);
       form.set('productVersion',String(task.result.productVersion));
       form.set('confirmedSafeFront','true');
       const result = await authenticatedFormPost<Task>(labelPath(task.operation)+'/front',form);
@@ -186,11 +215,12 @@ export function ListingImages({task,disabled,load}:{task:Task;disabled:boolean;l
       </div> : <span>{l('noImage')}</span>}
     <input type="file" ref={camera} hidden capture="environment" accept="image/jpeg,image/png" onChange={e=>{
       const file=e.target.files?.[0];e.target.value='';
-      if (file) {setPhoto({file,url:URL.createObjectURL(file)});setConfirmed(false);setError(false)}
+      if (file) {setPreview(undefined);setPhoto(file);setConfirmed(false);setError(false)}
     }}/>
     <Button disabled={disabled || busy} onClick={()=>camera.current?.click()}>{l('front')}</Button>
-    {photo && <>
-      <a href={photo.url} target="_blank" rel="noreferrer"><img src={photo.url} alt={l('photo')}/></a>
+    {photo && !preview && <span role={error?'alert':'status'}>{error?l('frontFail'):t('browse.loading')}</span>}
+    {photo && preview && <>
+      <a href={preview} target="_blank" rel="noreferrer"><img src={preview} alt=""/><span>{l('photo')}</span></a>
       <Checkbox checked={confirmed} disabled={disabled || busy} onChange={e=>setConfirmed(e.target.checked)}>{l('safe')}</Checkbox>
       {error && <div role="alert">{l('frontFail')}</div>}
       <Button type="primary" loading={busy} disabled={disabled || !confirmed} onClick={save}>{l('frontSave')}</Button>
