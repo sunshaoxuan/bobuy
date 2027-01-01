@@ -256,7 +256,7 @@ class MerchantWorkflowIntegrationTest {
     @Test
     @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
         "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
-        "/db/migration/V72__merchant_operation_receipt.sql"})
+        "/db/migration/V71__merchant_operation_receipt.sql"})
     void operationOuterRollback(@Autowired org.springframework.transaction.PlatformTransactionManager manager) {
         Trip trip = trip("Rollback");
         UUID id = UUID.randomUUID();
@@ -285,7 +285,7 @@ class MerchantWorkflowIntegrationTest {
     @Test
     @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
         "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
-        "/db/migration/V72__merchant_operation_receipt.sql"})
+        "/db/migration/V71__merchant_operation_receipt.sql"})
     void operationReceipts() throws Exception {
         Trip trip = trip("Receipt");
         UUID id = UUID.randomUUID(), key = UUID.randomUUID();

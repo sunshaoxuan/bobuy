@@ -82,3 +82,24 @@ it('guards unconfirmed edits and checks service recovery with a read only', asyn
     act(() => announce('saved','1'));
     expect(window.dispatchEvent(new Event('beforeunload',{cancelable:true}))).toBe(true);
 });
+
+it('ends maintenance on 401 without refreshing, replaying or clearing pending edits', async () => {
+    vi.useFakeTimers();
+    render(<I18nProvider><MerchantOperationNotice/></I18nProvider>);
+    act(() => {
+        announce('pending','1');
+        window.dispatchEvent(new CustomEvent(maintenanceEvent));
+    });
+    send.mockResolvedValueOnce(new Response(null,{status:503}))
+        .mockResolvedValueOnce(new Response(null,{status:401}));
+    await act(async () => {await vi.advanceTimersByTimeAsync(20000);});
+    expect(screen.getByText(/服务更新中/)).toBeVisible();
+    await act(async () => {await vi.advanceTimersByTimeAsync(20000);});
+    expect(screen.getByText(/服务已恢复。请使用原账号重新登录/)).toBeVisible();
+    expect(screen.getByText(/保存结果待核/)).toBeVisible();
+    expect(window.dispatchEvent(new Event('beforeunload',{cancelable:true}))).toBe(false);
+    await act(async () => {await vi.advanceTimersByTimeAsync(40000);});
+    expect(send.mock.calls.map(([url,init]) => [url,init.method ?? 'GET'])).toEqual([
+        ['/api/auth/me','GET'], ['/api/auth/me','GET']
+    ]);
+});

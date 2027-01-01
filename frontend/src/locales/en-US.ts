@@ -371,6 +371,7 @@ const messages: Dictionary = {
     "operation.leave": "Saving is unconfirmed. Leaving may discard your changes. Leave anyway?",
     "operation.window": "Service update expected until {time}. Keep this page open and check your draft when service resumes.",
     "operation.release": "Service update in progress. Keep this page open. Checking every 20 seconds.",
+    "operation.signIn": "Service restored. Sign in again with the same account and check your draft before continuing.",
     "operation.restored": "Service restored. Check your draft before continuing.",
     "maintenance.title": "The site is being updated",
     "maintenance.description": "The service is temporarily unavailable while we update the site. Please try again shortly. Your cart is kept on this device.",

@@ -377,6 +377,7 @@ const messages: Dictionary = {
     "operation.leave": "草稿尚未確認儲存，離開可能遺失內容。仍要離開嗎？",
     "operation.window": "服務更新中，預計至 {time}。請保留本頁，恢復後核對草稿。",
     "operation.release": "服務更新中，請保留本頁。每 20 秒檢查一次恢復情況。",
+    "operation.signIn": "服務已恢復。請使用原帳號重新登入，核對草稿後再繼續。",
     "operation.restored": "服務已恢復，請先核對草稿再繼續。",
     "maintenance.title": "網站正在更新",
     "maintenance.description": "我們正在更新頁面，服務暫時無法使用。請稍後再試，你的購物車內容會保留。",

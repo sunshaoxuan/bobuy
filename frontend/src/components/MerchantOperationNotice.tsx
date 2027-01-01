@@ -7,7 +7,7 @@ import {currentOwner, maintenanceEvent, operationEvent, type OperationNotice} fr
 export default function MerchantOperationNotice() {
     const {locale, t} = useI18n();
     const [notice, setNotice] = useState<OperationNotice>();
-    const [release, setRelease] = useState<{end?: number; recovered?: boolean}>();
+    const [release, setRelease] = useState<{end?: number; recovered?: 'restored' | 'signIn'}>();
     useEffect(() => {
         function operation(event: Event) {
             const update = (event as CustomEvent<OperationNotice>).detail;
@@ -34,7 +34,9 @@ export default function MerchantOperationNotice() {
                 const response = await authorizedFetch('/api/auth/me', {
                     cache: 'no-store', signal: controller.signal
                 }, {retryOnUnauthorized: false});
-                if (response.ok && !controller.signal.aborted) setRelease({recovered: true});
+                if (controller.signal.aborted) return;
+                if (response.status === 401) setRelease({recovered: 'signIn'});
+                else if (response.ok) setRelease({recovered: 'restored'});
             } catch { /* Keep the warning while disconnected. */ }
         }, 20000);
         return () => {controller.abort(); window.clearInterval(timer);};
@@ -65,8 +67,8 @@ export default function MerchantOperationNotice() {
     if (!release && !notice) return null;
     const time = (value: number) => new Date(value).toLocaleTimeString(locale);
     return <div role="status" aria-live="polite" style={{marginBottom: 16, overflowWrap: 'anywhere'}}>
-        {release && <Alert showIcon type={release.recovered ? 'success' : 'warning'}
-            message={release.recovered ? t('operation.restored') :
+        {release && <Alert showIcon type={release.recovered === 'restored' ? 'success' : 'warning'}
+            message={release.recovered ? t('operation.' + release.recovered) :
                 release.end ? t('operation.window', {time: new Date(release.end).toLocaleString(locale)}) : t('operation.release')} />}
         {notice && <Alert showIcon type={notice.state === 'saved' ? 'success' : notice.state === 'saving' ? 'info' : 'warning'}
             message={t('operation.' + notice.state, {time: time(notice.time)})} />}
