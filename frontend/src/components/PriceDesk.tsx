@@ -132,15 +132,24 @@ function Editor({row,owner,busy,setBusy,money,refresh,saved}:{row:Row;owner:stri
     return <div>{l('base')} · {detail.defaultPrice ? money(detail.defaultPrice.amount)+' · '+l(detail.defaultPrice.source):l('pending')}
       {detail.difference!=null && detail.difference!==0 && <div>{l('delta')} · {money(detail.difference)}</div>}</div>;
   }
+  const reasonField=<label>{l('reason')}<Input value={reason} maxLength={500} disabled={busy}
+    onChange={e=>setReason(e.target.value)}/></label>;
   return <div className="price-editor">
     {basis(d)}
-    {row.review ? <strong>{l('review')}</strong> : frozen ? <strong>{l('locked')}</strong> :
+    {row.review ? <strong>{l('review')}</strong> : d.state==='CONFIRMED' && row.refresh ? <>
+      <strong>{l('keepPrice')} · {money(d.finalPrice!.amount)}</strong>
+      {reasonField}
+      {!reason.trim() && <small>{l('why')}</small>}
+      <Button type="primary" loading={busy} disabled={busy||!reason.trim()} onClick={()=>write('REFRESH')}>
+        {l('evidenceOnly')}
+      </Button>
+    </> : frozen ? <strong>{l('locked')}</strong> :
       <>
         {weighted && <div className="price-pair">{[false,true].map(v=><Button key={String(v)} disabled={busy}
           aria-pressed={pack===v} onClick={()=>{if(pack!==v){setPack(v);setRate('');}}}>{l(v?'pack':'weight')}</Button>)}</div>}
         <label>{l(pack?'pack':weighted?'weight':'rate')}
           <Input inputMode="decimal" value={rate} disabled={busy} onChange={e=>setRate(e.target.value)}/></label>
-        <label>{l('reason')}<Input value={reason} maxLength={500} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
+        {reasonField}
         {!reason.trim()&&<small>{l('why')}</small>}
         {!valid&&<small>{l('missing')}</small>}
         <Button type={rate?'primary':'default'} loading={busy} disabled={!valid||!reason.trim()} onClick={()=>write('MANUAL')}>{l('save')}</Button>

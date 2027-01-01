@@ -36,3 +36,9 @@
 * 2027-01-02 08:29 JST，backend Maven 3.9.9 离线 MerchantPriceSupplyTest#priceDeskHttp 1/1 通过。MockMvc、H2 PostgreSQL 模式、合成准入和重量夹具，覆盖缺准入、跨商家、待价、包价、重放与回执、确认、历史、版本冲突及赠送拒绝。
 * 仅对 Orders.tsx 和 PriceDesk.tsx 及其导入做 TypeScript noEmit 检查，通过。Chromium 在实际 Orders 组件和模拟 HTTP 上验证四语 390×844、英文 1280×800，控件至少 44px、无抽屉横溢。中文验证冲突保留输入、按包保存、确认、锁定、加载态与历史。见[截图和计算样式](../reports/evidence/admin-v1-c2-mobile/)。
 * 未连接真实生产账号、实机键盘或 PostgreSQL。未启动全栈、开放生产或运行全量测试。已清理临时页面、测试脚本、类型配置、依赖软链接并停用本次 Vite。
+
+## #317 P2 已确认份额补票
+
+537655e2 的失败输入为已确认人工价 1200，迟到核票 980，refresh=true 且 review=false。抽屉统一锁定 CONFIRMED 与 BILLED，重新读取不会保存新证据，导致 billable 持续为假。仅在已确认、证据变化、无待核异常的份额开放原因与 REFRESH，不传人工价或包价。已出账、待核与已刷新保持只读。复用原后端和普通改价验证，定向核类型与抽屉手机四语、桌面新增状态、请求及刷新回读。停用沿用原准入。
+
+定向 TypeScript noEmit 通过。Chromium 模拟接口实拍四语 390×844、英文 1280×800，控件至少 44px，无抽屉横溢。中文验证空原因禁用，仅发一次 REFRESH，rate=null、packageTotal=false，回读保留 1200 与差额负 220 并恢复锁定，已出账和待核无编辑或提交控件。[手机](../reports/evidence/admin-v1-c2-mobile/refresh-zh-CN390.png) · [桌面](../reports/evidence/admin-v1-c2-mobile/refresh-en-US1280.png)。未改后端或生产准入，未进行真实出账。

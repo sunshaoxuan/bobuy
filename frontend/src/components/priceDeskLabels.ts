@@ -22,6 +22,8 @@ const words = {
   pack:['整包售价','整包售價','Package total','パック総額'],
   reason:['操作原因','操作原因','Reason','操作理由'],
   save:['保存售价','儲存售價','Save price','価格を保存'],
+  keepPrice:['保留已确认售价','保留已確認售價','Keep confirmed price','確定済みの販売価格を維持'],
+  evidenceOnly:['仅更新计价依据','僅更新計價依據','Update evidence only','価格の根拠のみ更新'],
   refresh:['采用当前依据','採用目前依據','Update evidence','根拠を更新'],
   confirm:['确认售价','確認售價','Confirm price','価格を確定'],
   missing:['手动定价须输入正数，最多 8 位小数','手動定價須輸入正數，最多 8 位小數','Enter a positive price with up to 8 decimal places','正の価格を小数点以下8桁以内で入力してください'],
