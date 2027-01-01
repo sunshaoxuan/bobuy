@@ -33,6 +33,7 @@ import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:d4_stock;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+    "bobbuy.rollout.stock-merchants=1000",
     "bobbuy.seed.force-reset-on-invoke=false"})
 @org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
