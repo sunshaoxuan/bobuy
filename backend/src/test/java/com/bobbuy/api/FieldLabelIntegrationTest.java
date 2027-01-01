@@ -39,6 +39,9 @@ class FieldLabelIntegrationTest {
     @Autowired ProductPriceAdjustmentRepository docs;
     @Autowired ProductSaleService sales;
     @MockBean PricingTime time;
+    @MockBean OfficialImageCandidateFinder finder;
+    @Autowired CategoryTreeNodeRepository nodes;
+    @SpyBean ProductPricingService pricing;
     @MockBean LlmGateway gateway;
     @SpyBean CostcoEvidencePersistence evidence;
     final Instant now=Instant.parse("2035-01-04T00:00:00Z");
@@ -54,9 +57,13 @@ class FieldLabelIntegrationTest {
         db.execute("create table if not exists bb_costco_onboarding_evidence(merchant_id bigint,sha256 varchar(64),content bytea,primary key(merchant_id,sha256))");
         try(var connection=db.getDataSource().getConnection()){
             ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V76__field_price_label.sql"));
+            ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V81__field_label_listing.sql"));
         }
         docs.deleteAll();
         store.seed();
+        nodes.saveAndFlush(new CategoryTreeNode("system-uncategorized",null,Map.of("ja-JP","未分類"),
+                List.of("system-uncategorized"),Integer.MAX_VALUE,"UNCATEGORIZED"));
+        nodes.saveAndFlush(new CategoryTreeNode("label-leaf",null,Map.of("ja-JP","合成"),List.of("label-leaf"),0,null));
         when(time.now()).thenReturn(now);
         token=tokens.createAccessToken(users.findById(1000L).orElseThrow());
         var other=new User(9944L,"Synthetic owner",Role.AGENT,0);
@@ -211,5 +218,141 @@ class FieldLabelIntegrationTest {
         state("UNIT");
         capture.put("productId",p.getId()).put("productVersion",p.getRecordVersion()).put("expectedUnit","box");
         assertThat(submit().at("/current/amount").intValue()).isEqualTo(1280);
+    }
+
+    ObjectNode newItem(String item){
+        facts.put("itemNumber",item);
+        capture.put("expectedItem",item);
+        var d=facts.putObject("listing").put("itemNumber",item).put("packaging","box").put("unit","box")
+                .put("categoryNodeId","label-leaf").put("storageCondition","AMBIENT");
+        for(var key:List.of("names","descriptions","specifications")){
+            var map=d.putObject(key);
+            for(var lang:List.of("ja-JP","zh-CN","zh-TW","en-US"))map.put(lang,key.equals("specifications")?"80x2":"Synthetic "+lang);
+        }
+        return d;
+    }
+    JsonNode read(UUID op)throws Exception{
+        var r=mvc.perform(get(path+op).header("Authorization","Bearer "+token)).andExpect(status().isOk()).andReturn();
+        return json.readTree(r.getResponse().getContentAsByteArray()).path("data");
+    }
+    JsonNode imageState(UUID op,String state)throws Exception{
+        for(int i=0;i<100;i++){
+            var listing=read(op).path("listing");
+            if(state.equals(listing.path("imageState").asText()))return listing;
+            Thread.sleep(25);
+        }
+        throw new AssertionError(read(op).toString());
+    }
+    @Test void listingConcurrentPrivatePromotionAndFailedLookup()throws Exception{
+        newItem("00801-1");
+        when(finder.find(any())).thenThrow(new IllegalStateException("offline"));
+        var op=UUID.randomUUID();
+        var pool=Executors.newFixedThreadPool(2);
+        try{
+            var a=pool.submit(()->submit(op));
+            var b=pool.submit(()->submit());
+            var result=a.get();
+            assertThat(result.path("state").asText()).as(result.toString()).isEqualTo("READY");
+            assertThat(b.get().path("productId")).isEqualTo(result.path("productId"));
+            assertThat(result.at("/current/amount").intValue()).isEqualTo(980);
+            assertThat(submit(op)).isEqualTo(result);
+            imageState(op,"UNAVAILABLE");
+            var rows=products.findAllByMerchantIdAndItemNumber(1000L,"00801-1");
+            assertThat(rows).hasSize(1);
+            var product=rows.get(0);
+            assertThat(product.getVisibilityStatus()).isEqualTo(ProductVisibility.DRAFTER_ONLY);
+            assertThat(product.getMediaGallery()).isEmpty();
+            assertThat(product.getCatalogData().categoryIds()).containsExactly("label-leaf");
+            assertThat(sales.quoteAt(product,now)).isEmpty();
+            assertThat(sales.effectiveAt(product,end).orElseThrow().amount()).isEqualByComparingTo("1280");
+            assertThat(docs.count()).isEqualTo(2);
+        }finally{pool.shutdownNow();}
+    }
+    @Test void listingRetainsIdentityAfterPricingRollback()throws Exception{
+        newItem("00802");regular();
+        var op=UUID.randomUUID();
+        doThrow(new IllegalStateException("synthetic")).doCallRealMethod().when(pricing).regular(anyString(),any());
+        assertThat(submit(op).path("state").asText()).isEqualTo("READBACK");
+        var id=read(op).at("/listing/productId").asText();
+        assertThat(products.findById(id).orElseThrow().getSale()).isNull();
+        mvc.perform(post(path+op+"/retry").header("Authorization","Bearer "+token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.result.productId").value(id))
+                .andExpect(jsonPath("$.data.result.current.amount").value(1280));
+        assertThat(products.findAllByMerchantIdAndItemNumber(1000L,"00802")).hasSize(1);
+        verify(gateway,times(1)).generatePinned(any(),anyString(),anyList());
+    }
+    @Test void listingRequiresCompleteIdentityAndAllowsOriginalOperationSupplement()throws Exception{
+        var d=newItem("00803");
+        var original=d.deepCopy();
+        d.put("categoryNodeId","missing");state("NEEDS_LISTING");
+        d.put("categoryNodeId","label-leaf").put("packaging","bag");state("NEEDS_LISTING");
+        d.put("packaging","box").withObject("/specifications").put("ja-JP","80x4");state("NEEDS_LISTING");
+        d.withObject("/specifications").put("ja-JP","80x2");
+        d.withObject("/names").remove("zh-TW");
+        var op=UUID.randomUUID();
+        assertThat(submit(op).path("state").asText()).isEqualTo("NEEDS_LISTING");
+        assertThat(products.findAllByMerchantIdAndItemNumber(1000L,"00803")).isEmpty();
+        for(String auth:List.of(foreign,token,token)){
+            var response=mvc.perform(post(path+op+"/listing").header("Authorization","Bearer "+auth)
+                    .contentType("application/json").content(json.writeValueAsBytes(original)));
+            if(auth.equals(foreign))response.andExpect(status().isNotFound());
+            else response.andExpect(status().isOk()).andExpect(jsonPath("$.data.result.state").value("READY"));
+        }
+        assertThat(products.findAllByMerchantIdAndItemNumber(1000L,"00803")).hasSize(1);
+    }
+    @Test void listingNoAmbiguousExistingOrVariantOverwrite()throws Exception{
+        newItem("00777-1");facts.put("specification","other");
+        state("PRODUCT_OR_VERSION");
+        var copy=new Product();
+        copy.setId("duplicate-"+UUID.randomUUID());copy.setMerchantId(1000L);copy.setItemNumber("00777-1");
+        copy.setAttributes(p.getAttributes());copy.setCatalogData(p.getCatalogData());copy.setName(p.getName());
+        products.saveAndFlush(copy);
+        try{
+            facts.put("specification","80x2");state("photo.conflict");
+            assertThat(docs.count()).isZero();
+            assertThat(products.findAllByMerchantIdAndItemNumber(1000L,"00777-1")).hasSize(2);
+        }finally{products.deleteById(copy.getId());}
+    }
+    @Test void listingOldProductOfficialCandidateOnlyAndExistingProtected()throws Exception{
+        when(finder.find(any())).thenReturn(Optional.of(new OfficialImageCandidateFinder.Candidate(
+                "https://example.invalid/item","https://example.invalid/front","synthetic")));
+        var op=UUID.randomUUID();submit(op);
+        assertThat(imageState(op,"CANDIDATE").at("/candidate/matchBasis").asText()).isEqualTo("synthetic");
+        p=products.findById(p.getId()).orElseThrow();
+        assertThat(p.getMediaGallery()).isEmpty();
+        p.setMediaGallery(List.of(new MediaGalleryItem("https://example.invalid/existing",MediaType.IMAGE,Map.of())));
+        p=products.saveAndFlush(p);
+        var second=UUID.randomUUID();submit(second);imageState(second,"EXISTING");
+        verify(finder,times(1)).find(any());
+        assertThat(products.findById(p.getId()).orElseThrow().getMediaGallery().get(0).getUrl()).endsWith("/existing");
+    }
+    org.springframework.test.web.servlet.ResultActions front(UUID op,long version,byte[] bytes,String auth)throws Exception{
+        return mvc.perform(multipart(path+op+"/front").file(new MockMultipartFile("file","front.png","image/png",bytes))
+                .param("confirmedSafeFront","true").param("productVersion",String.valueOf(version))
+                .header("Authorization","Bearer "+auth));
+    }
+    @Test void listingIndependentFrontOnly()throws Exception{
+        newItem("00804");regular();
+        var op=UUID.randomUUID();
+        var result=submit(op);
+        var id=result.path("productId").asText();
+        long version=result.path("productVersion").asLong();
+        var out=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(27,27,1),"png",out);
+        byte[] front=out.toByteArray();
+        front(op,version,front,foreign).andExpect(status().isNotFound());
+        front(op,version,image,token).andExpect(status().isBadRequest());
+        verify(gateway,times(1)).generatePinned(any(),anyString(),anyList());
+        for(String answer:List.of("PRICE","RECEIPT","PERSONAL_DATA","UNKNOWN","SAFE_FRONT")){
+            doReturn(new LlmGateway.PinnedCompletion(answer,"mock","synthetic",null,1,null,null))
+                    .when(gateway).generatePinned(any(),anyString(),anyList());
+            if(answer.equals("SAFE_FRONT"))front(op,version,front,token).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.listing.imageState").value("FRONT"));
+            else front(op,version,front,token).andExpect(status().isBadRequest());
+        }
+        front(op,version,front,token).andExpect(status().is4xxClientError());
+        var entries=products.findById(id).orElseThrow().getMediaGallery();
+        assertThat(entries).hasSize(1);
+        assertThat(entries.get(0).getSha256()).isEqualTo(CostcoEvidencePersistence.hash(front));
     }
 }
