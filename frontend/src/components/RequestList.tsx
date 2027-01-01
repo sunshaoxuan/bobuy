@@ -1,5 +1,6 @@
 import {Button, Drawer, Input, Select} from 'antd';
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {useBlocker} from 'react-router-dom';
 import {merchantWorkflows, type MerchantProfile} from '../api';
 import {subscribeToAuthChanges} from '../authStorage';
 import {localizedContent, useI18n} from '../i18n';
@@ -73,6 +74,8 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
   const submitting=useRef(false);
   const locked=busy || !!pending;
   const dirty=!!draft || !!reason || locked;
+  const protect=dirty || !!selected.length || !!action;
+  const blocker=useBlocker(protect);
   const actions:Action[]=state==='PENDING'?['START','CANCEL']:state==='ACTIVE'?['SHORTAGE','RETURN','CANCEL']:[];
   const quantity=Number(draft?.quantity);
   const missing=draft?[
@@ -84,11 +87,18 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
   const valid=draft?missing.length===0:selected.length && action && (action==='START' || reason.trim());
 
   useEffect(()=>{
-    if (!dirty) return;
+    // The original operation lives in this drawer until its receipt is resolved.
+    if (blocker.state!=='blocked') return;
+    if (locked || submitting.current || !window.confirm(t('operation.leave'))) blocker.reset();
+    else blocker.proceed();
+  },[blocker,locked,t]);
+
+  useEffect(()=>{
+    if (!protect) return;
     function warn(e:BeforeUnloadEvent) {e.preventDefault();e.returnValue='';}
     window.addEventListener('beforeunload',warn);
     return ()=>window.removeEventListener('beforeunload',warn);
-  },[dirty]);
+  },[protect]);
 
   function loadProfiles() {
     setProfileError(false);
@@ -156,7 +166,7 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
     if (!dirty || window.confirm(t('operation.leave'))) clear();
   }
   function close() {
-    if (!busy && (!dirty || window.confirm(t('operation.leave')))) onClose();
+    if (!locked && (!protect || window.confirm(t('operation.leave')))) onClose();
   }
   async function write() {
     if (submitting.current || !valid || (!draft && error?.kind==='conflict')) return;
@@ -215,8 +225,8 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
     </div>
   </div>;
   return <Drawer open rootClassName="rq-panel" width="min(100vw, 620px)" title={draft?l('add'):l('title')}
-    closable={false} onClose={close} maskClosable={!dirty} keyboard={!dirty}
-    extra={<Button disabled={busy} onClick={close}>{labels[locale].close}</Button>}
+    closable={false} onClose={close} maskClosable={!protect} keyboard={!protect}
+    extra={<Button disabled={locked} onClick={close}>{labels[locale].close}</Button>}
     footer={draft || selected.length || action?footer:null}>
     <div className="rq-stack">
       {profileError && <div role="alert">{l('customer')} · {l('failed')} <Button onClick={loadProfiles}>{t('tripNav.retry')}</Button></div>}

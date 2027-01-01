@@ -34,3 +34,11 @@
 * 2027-01-02 JST，Vite 开发模式载入本批 Trips、现有工作台样式和 I18nProvider，Playwright Chromium 拦截 API，合成空行程。B1 选择后填依据，单位沿用商品，提示消失，可提交，实发字段见 [计算样式与请求摘要](../reports/evidence/admin-v1-b4-ui/styles.json)。无客户和未知时间均为 null。切客户、展开消息来源、三件取第二件接续余二、缺货留单、再次接续和撤销通过。102 件跨页选首尾取消，模拟 409，刷新移除失效件，末件和原因保留，再确认仅提交末件。
 * [四语双视口及关键状态](../reports/evidence/admin-v1-b4-ui/) 共 19 张。390×844、1280×800 的清单和空表控件实测至少 44px 高，无水平越界，按钮圆角 8px。临时测试文件移至系统临时目录，依赖链接已移除。证据对应本次提交的源码，未构建生产资产。
 * 限制为合成接口与桌面 Chromium 模拟视口，未连接真实账户、PostgreSQL 或真机，未验证实际并发锁。未决内容仅在当前抽屉内存保留，离开前有提示，不支持跨刷新恢复输入。原生日期控件格式跟随浏览器。生产与 CI 由 PM 跟进。
+
+## PR #285 回派，站内离开保护
+
+基线为远端原分支 6033c167。评审指出 beforeunload 不覆盖 React Router 站内切页，Trips 卸载会丢失输入和未决操作号。本批只修改 RequestList 的路由及关闭保护，新增定向路由测试。不改共享路由、请求协议或存储。复用原四语确认、卸载警告和现有界面。使用 createBrowserRouter、RouterProvider 与实际抽屉验证返回、站内链接、替换、取消与确认离开、提交中和回执未决时原号恢复，复用之前其他通过项。回退撤下本批保护时须停用入口，未决先按原号核查。
+
+首轮类型检查通过。jsdom 解析 Ant Design Select 复杂 CSS 选择器失败，导致抽屉无法挂载。仅替换本次无关的客户 Select 测试依赖，重跑未通过的两条导航用例及变更测试类型。
+
+定向结果：`node_modules/.bin/vitest run src/components/RequestList.navigation.test.tsx` 2/2 通过。临时 tsconfig 继承 frontend/tsconfig.json，仅包含该测试、src/*.d.ts 和直接依赖，tsc 通过。使用 jsdom 与实际 createBrowserRouter、嵌套路由、Link、history.back、抽屉和请求代码，模拟确认选择、客户选择器、选品及 HTTP。取消返回、点击站内链接和关闭均保留手录，确认后正常离开。提交中拦下 replace，503 后查回执 404 时拦下返回、跳转和关闭，显式重试按原号查询成功，整个过程仅一次 POST，恢复后正常离开。浏览器硬卸载仍依赖原生提示，强制关闭后不跨会话保留输入。本次未复跑原有业务或视觉集合。
