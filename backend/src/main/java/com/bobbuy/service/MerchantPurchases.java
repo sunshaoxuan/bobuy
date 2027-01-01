@@ -8,6 +8,7 @@ import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -124,7 +125,7 @@ public class MerchantPurchases {
         });
         UUID batch = UUID.randomUUID();
         db.sql("insert into bb_purchase_batch(id,merchant_id,trip_id,purchased_at,operation_id) values (?,?,?,?,?)")
-                .params(batch, owner, input.tripId(), input.purchasedAt(), key).update();
+                .params(batch, owner, input.tripId(), input.purchasedAt().atOffset(ZoneOffset.UTC), key).update();
         var units = new ArrayList<Selection>();
         for (var line : input.lines()) {
             Item item = line.item();

@@ -20,3 +20,11 @@
 02:28:59 JST，backend Maven 3.9.9 离线运行 MerchantPurchasesTest，4/4 通过，零跳过。H2 PostgreSQL 模式每例重放 V77。现有单件查询要求调用者已知件号，D2、D3、C2/E 仅持批次或订单行时无法枚举实物。补批次与订单行反查，仅追加并运行 lookupByBatchAndLine，复用前四例。
 
 02:30:08 JST，新增 lookupByBatchAndLine 单独执行 1/1 通过。batchUnits(batchId) 可回查整批，allocations(orderId,lineId) 返回对应份额，两者与 stock 共用映射。B2 当前只提交计件订单，称重用例在确认前模拟 V74 PER_100G 快照，验证 318 克及 407 克的逐包分配和越权隔离。未验真实 PostgreSQL 锁、现场称重成单、下游联调或生产。单批上限暂取 500 件，与 B4 对齐。实购要求当前商品有匹配规格和销售单位。
+
+## PR #283 时间绑定回派
+
+P1 指出 pgJDBC 无法推断 Instant 类型，既有 H2 用例不能证明兼容。D1 仅批次 purchased_at 直接绑定时间，决策时间由数据库生成。保留 Instant 接口，只修改 JDBC 写入为 UTC OffsetDateTime。仅运行新增跨时区购入回读用例，并尝试临时独立 PostgreSQL 18.6 与项目 pgJDBC 42.7.11 验证该路径。其余检查沿用原证据。
+
+2027-01-02 02:43 JST，Maven 离线定向 MerchantPurchasesTest#purchaseTimeAcrossZones 1/1 通过，H2 检查 UTC 偏移及跨日微秒回读。JaCoCo 提示旧执行数据与部分重编译类不匹配，不引用覆盖率。
+
+独立临时 PostgreSQL 18.6、项目 pgJDBC 42.7.11 实测通过。执行 V71、V77，行程和快照只建外键目标，模拟商品、权限与准入，在同一 JDBC 事务内调用实际 MerchantPurchases.buy 和 stock。Asia/Tokyo 写入 2027-01-02T00:15:30.123456+09:00，America/Los_Angeles 读取 2027-01-01 07:15:30.123456-08，服务回读 2027-01-01T15:15:30.123456Z。已回滚、停库并清理临时目录。未验证完整迁移链、并发锁或生产环境。

@@ -113,6 +113,19 @@ class MerchantPurchasesTest {
         return purchases.apply(UUID.randomUUID(),c);
     }
 
+    @Test void purchaseTimeAcrossZones() {
+        when(gate.allowed(1000,null)).thenReturn(true);
+        Instant at = OffsetDateTime.parse("2027-01-02T00:15:30.123456+09:00").toInstant();
+        var batch = purchases.buy(key,new Purchase(null,at,purchase(null,1).lines()));
+        var stored = db.sql("select purchased_at from bb_purchase_batch where id=?")
+                .param(batch.batchId()).query((r,n) -> r.getObject(1,OffsetDateTime.class)).single();
+        assertThat(stored.getOffset()).isEqualTo(ZoneOffset.UTC);
+        assertThat(stored.toInstant()).isEqualTo(at);
+        var read = purchases.stock(batch.units().get(0).stockUnitId()).purchasedAt();
+        assertThat(read.atOffset(ZoneOffset.ofHours(-8)))
+                .isEqualTo(OffsetDateTime.parse("2027-01-01T07:15:30.123456-08:00"));
+    }
+
     @Test void partialMultipleAndShortage() {
         long id = submitOrder();
         assertThat(purchases.demand(trip)).isEmpty();
