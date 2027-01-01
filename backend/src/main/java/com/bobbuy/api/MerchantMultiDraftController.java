@@ -1,0 +1,71 @@
+package com.bobbuy.api;
+
+import com.bobbuy.api.response.ApiError;
+import com.bobbuy.api.response.ApiResponse;
+import com.bobbuy.service.MerchantMultiDrafts;
+import com.bobbuy.service.MerchantMultiDrafts.*;
+import com.bobbuy.service.MerchantOperations;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/merchant/multi-drafts")
+public class MerchantMultiDraftController {
+    private final MerchantMultiDrafts drafts;
+
+    public MerchantMultiDraftController(MerchantMultiDrafts drafts) {
+        this.drafts = drafts;
+    }
+
+    @PostMapping
+    public ApiResponse<Receipt> create(@RequestHeader("X-Operation-Id") UUID key, @RequestBody Create input) {
+        return ApiResponse.success(drafts.create(key, input));
+    }
+
+    @PutMapping("/{id}")
+    public ApiResponse<Receipt> edit(@RequestHeader("X-Operation-Id") UUID key, @PathVariable UUID id,
+                                     @RequestBody Edit input) {
+        return ApiResponse.success(drafts.edit(key, id, input));
+    }
+
+    @PostMapping("/{id}/void")
+    public ApiResponse<Receipt> voidDraft(@RequestHeader("X-Operation-Id") UUID key, @PathVariable UUID id,
+                                          @RequestBody VoidInput input) {
+        return ApiResponse.success(drafts.voidDraft(key, id, input));
+    }
+
+    @GetMapping
+    public ApiResponse<List<Summary>> list(@RequestParam(defaultValue = "DRAFT") State state,
+                                           @RequestParam(required = false) UUID profileId) {
+        return ApiResponse.success(drafts.list(state, profileId));
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<Draft> get(@PathVariable UUID id) {
+        return ApiResponse.success(drafts.get(id));
+    }
+
+    @GetMapping("/operations/{action}/{key}")
+    public ApiResponse<Receipt> result(@PathVariable String action, @PathVariable UUID key) {
+        return ApiResponse.success(drafts.result(action, key));
+    }
+
+    @ExceptionHandler({org.springframework.web.bind.MissingRequestHeaderException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.http.converter.HttpMessageNotReadableException.class})
+    ResponseEntity<ApiError> invalid() {
+        return ResponseEntity.badRequest().body(new ApiError("INVALID_REQUEST", "Invalid draft request"));
+    }
+
+    @ExceptionHandler(MerchantOperations.Conflict.class)
+    ResponseEntity<ApiError> replayConflict() {
+        return ResponseEntity.status(409).body(new ApiError("OPERATION_CONFLICT", "Operation content changed"));
+    }
+
+    @ExceptionHandler(Conflict.class)
+    ResponseEntity<ApiError> conflict(Conflict conflict) {
+        return ResponseEntity.status(409).body(new ApiError(conflict.getMessage(), "Reload draft before writing"));
+    }
+}
