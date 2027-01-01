@@ -34,3 +34,13 @@ GET `/api/merchant/multi-drafts/operations/submit/0fc891e6-f32e-445d-83d7-a1cab5
 首轮 5 例中 4 例通过，missingEvidenceAndProductChanges 更新已分离的商品夹具时沿用旧版本触发乐观锁，改为读取最新实体再停用。首次测试只覆盖串行重交，尚缺异号同时提交和关联客户失效的证据。仅补跑该失败方法及这两个新增方法。
 
 2027-01-02 01:59 JST，backend Maven 3.9.9 执行 `mvn -o -B -ntp -Dtest=MerchantDraftSubmissionIntegrationTest test`，补跑选择器 `#missingEvidenceAndProductChanges+linkedAccountMustRemainApproved+differentKeysRace` 3/3 通过，Surefire 43.41 秒。合计七例分批通过。三行同商品保留不同 ID，手价 1200、下单价 980，总额 6100。快照约束故障后订单、引用、回执均回滚，原号可重试。异号竞态返回同单，仅三条快照。合成 H2 PostgreSQL 模式，未验证实际 PostgreSQL 锁、生产或 C2 运行时组合。
+
+## PM 回派的共享 CI 阻塞
+
+PM 提供三份独立失败日志，#280 CI 53169772952、#279 和 #281 均为 ChatServiceTest 三例在 setUp 第 41 行 deleteAll 时 H2 缺少 BB_CHAT_MESSAGE。授权仅核对 Spring 上下文与 H2 生命周期，参照 #268 最小隔离测试数据库，保留原断言及生产配置。仅验证这三个失败场景，推回 #280，PM 统一跟踪 CI。
+
+已逐份读取 [#279](https://github.com/sunshaoxuan/bobuy/actions/runs/53169740633/job/164649025220)、[#280](https://github.com/sunshaoxuan/bobuy/actions/runs/53169772952/job/164649184453)、[#281](https://github.com/sunshaoxuan/bobuy/actions/runs/53169989954/job/164649787553)，各有三处相同 setUp:41。#280 早期 JSONB 建表警告属于 AiSystemSettingsRepositoryTest，聊天上下文启动后直接报 42102。测试配置第 1、5 行共享 mem:bobbuy 与 create-drop，ChatServiceTest 的 MockBean 和 test profile 产生独立上下文。为验证 #268 同类关闭影响，单跑聊天无法触发前一上下文退出，仅用共用同名库的 PasswordResetDisabledStartupTest 单个启动方法作为前置上下文，不验证其他业务。按反向字母顺序及本次进程缓存容量 1 触发淘汰，若复现，仅修改聊天测试库名后同条件验证。
+
+修改前本机前置启动 1/1 通过，聊天 3/3 均复现 setUp:41 缺 BB_CHAT_MESSAGE，H2 报库为空。CI 具体淘汰的上下文无法从日志确定。仅将 ChatServiceTest 改用独立 mem:chat_service_test，保留原模式、生命周期、断言和生产配置。按原输入仅重跑上述淘汰场景，回退仅撤销这一处测试 URL。
+
+修改后 backend 执行相同命令 `mvn -o -B -ntp -Dtest=PasswordResetDisabledStartupTest,ChatServiceTest -Dsurefire.runOrder=reversealphabetical -Dspring.test.context.cache.maxSize=1 test`，启动 1/1、聊天 3/3 通过，失败、错误、跳过均为 0。未重跑 B2 或全库。新 CI 由 PM 跟踪，合入后供 #279、#281 同步。
