@@ -19,13 +19,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class MerchantPriceRevisions {
     public record Line(long orderId, long lineId, String productId, Basis basis, int quantity) {}
     public record Unit(UUID allocationId, UUID stockUnitId, long version, BigDecimal grams,
-                       Allocation verifiedPayment) {}
+                       Allocation verifiedPayment, String receiptIssue) {
+        public Unit(UUID allocationId, UUID stockUnitId, long version, BigDecimal grams, Allocation verifiedPayment) {
+            this(allocationId, stockUnitId, version, grams, verifiedPayment, null);
+        }
+    }
     public record Supply(List<Unit> units, int shortage, Rate merchantRate) {
         public Supply { units = List.copyOf(units); }
     }
     /** Server adapter validates identity, item, currency and receipt reconciliation under the order lock. */
     public interface EvidenceProvider {
         Supply current(long merchantId, Line line);
+        /** After the order lock, before reading the evidence used by a write. */
+        default void lockTarget(Target target) {}
     }
 
     public record Target(long orderId, long lineId, UUID allocationId, long revision, long evidenceVersion) {}
@@ -100,6 +106,7 @@ public class MerchantPriceRevisions {
         return operations.execute(OP, id, command, () -> {
             refs.requireActive(t.orderId, t.lineId);
             long merchant = scope.order(t.orderId).merchantId();
+            provider.ifPresent(source -> source.lockTarget(t));
             OrderPrices result = load(t.orderId, merchant, command, id);
             Item current = result.items.stream()
                     .filter(i -> t.equals(i.target)).findFirst().orElseThrow(() -> new Conflict("Stale target"));
@@ -193,6 +200,8 @@ public class MerchantPriceRevisions {
         Target target = unit == null ? null : new Target(line.orderId, line.lineId, unit.allocationId,
                 old == null ? 0 : old.revision, unit.version);
         boolean writing = command != null && command.edit.target.equals(target);
+        boolean review = unit != null && unit.receiptIssue != null;
+        if (writing && review) throw new Conflict(unit.receiptIssue);
         Detail prior = old == null ? null : old.evidence.detail;
         if (prior != null && (!prior.key().equals(key) || !old.evidence.unit.stockUnitId.equals(unit.stockUnitId)
                 || old.evidence.unit.version > unit.version)) throw new Conflict("Allocation changed");
@@ -215,7 +224,7 @@ public class MerchantPriceRevisions {
         Share share = new Share(key, basis, 1, unit == null ? null : unit.grams, paid,
                 p.snapshot, merchant, override == null ? p.initial : override, previous);
         Detail detail = MerchantSharePricing.calculate(basis.currency(), List.of(share)).details().get(0);
-        boolean stale = old == null || !old.evidence.unit.equals(unit)
+        boolean stale = review || old == null || !old.evidence.unit.equals(unit)
                 || !Objects.equals(old.evidence.merchantRate, merchant);
         if (writing && command.action == Action.MANUAL && detail.finalPrice() == null)
             throw new Conflict("Unusable manual price");
