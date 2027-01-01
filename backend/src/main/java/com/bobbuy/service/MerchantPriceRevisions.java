@@ -123,11 +123,11 @@ public class MerchantPriceRevisions {
 
     private OrderPrices load(long order, long merchant, Command command, UUID operation) {
         var rows = db.sql("""
-            select r.line_id,r.merchant_id,s.*,r.draft_line_id as origin_line,r.draft_id as origin_draft
+            select r.line_id,r.merchant_id,s.*,%s as requested,r.draft_line_id as origin_line,r.draft_id as origin_draft
             from bb_order_line_ref r left join bb_draft_order_snapshot s
                 on r.order_id=s.order_id and r.line_id=s.line_id
             where r.order_id=? and not r.inactive order by r.line_id
-            """).param(order).query((rs, n) -> placement(rs, merchant)).list();
+            """.formatted(MerchantAmendments.QUANTITY)).param(order).query((rs, n) -> placement(rs, merchant)).list();
         if (rows.isEmpty()) throw new Conflict("No active placement");
         Currency currency = rows.get(0).line.basis.currency();
         Map<UUID, Audit> latest = new HashMap<>();
@@ -157,7 +157,19 @@ public class MerchantPriceRevisions {
             for (int i = 0; i < remaining; i++)
                 items.add(resolve(p, supply.merchantRate, null, "pending-" + i, null, null, null));
         }
-        if (!latest.isEmpty()) throw new Conflict("Missing previously priced allocation");
+        // V84 keeps released shares for audit only. A missing live or billed share is still fatal.
+        for (var lost : latest.values()) {
+            var evidence = lost.evidence();
+            if (evidence.detail().state() == State.BILLED || db.sql("""
+                    select r.allocation_id from bb_stock_release r
+                    join bb_purchase_decision d on d.id=r.decision_id
+                    where d.merchant_id=? and d.order_id=? and d.line_id=?
+                      and r.allocation_id=? and r.stock_unit_id=?
+                      and not exists (select 1 from bb_purchase_allocation a where a.id=r.allocation_id)
+                    """).params(merchant,order,evidence.detail().key().lineId(),evidence.unit().allocationId(),
+                        evidence.unit().stockUnitId()).query(UUID.class).optional().isEmpty())
+                throw new Conflict("Missing previously priced allocation");
+        }
         BigDecimal known = items.isEmpty() ? BigDecimal.ZERO : null;
         int pending = 0;
         int estimated = 0;
@@ -228,7 +240,7 @@ public class MerchantPriceRevisions {
         Basis basis = new Basis(Currency.getInstance(rs.getString("currency")), rs.getString("spec"),
                 rs.getString("sale_unit"), Mode.valueOf(rs.getString("price_mode")));
         Line line = new Line(rs.getLong("order_id"), rs.getLong("line_id"), rs.getString("product_id"),
-                basis, rs.getInt("quantity"));
+                basis, rs.getInt("requested"));
         BigDecimal b = rs.getBigDecimal("snapshot_rate");
         BigDecimal manual = rs.getBigDecimal("manual_rate");
         return new Placement(line, b == null ? null : new Rate(basis, b, rs.getString("quote_ref")),

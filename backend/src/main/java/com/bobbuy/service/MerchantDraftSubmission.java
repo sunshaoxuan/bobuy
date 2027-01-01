@@ -262,6 +262,7 @@ public class MerchantDraftSubmission {
         db.sql("select draft_line_id,line_id from bb_draft_order_snapshot where draft_id=? and order_id=?")
             .params(draft.draftId(), draft.orderId()).query((row,n) -> Map.entry(row.getObject(1, UUID.class), row.getLong(2)))
             .list().forEach(entry -> ids.put(entry.getKey(), entry.getValue()));
+        ids.keySet().retainAll(draft.content().lines().stream().map(Line::draftLineId).toList());
         if (ids.size() != draft.content().lines().size()) throw new Conflict("DRAFT_LINE_MAPPING");
         return new Result(draft.draftId(), draft.revision(), draft.orderId(), businessId(draft.draftId()),
                 ids, List.of("CONFIRM_ORDER"));

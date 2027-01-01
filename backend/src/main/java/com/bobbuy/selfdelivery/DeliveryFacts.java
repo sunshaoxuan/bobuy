@@ -22,5 +22,9 @@ public interface DeliveryFacts {
         }
     }
 
+    default com.bobbuy.model.OrderDeliverySnapshot supplement(long trip, long order, UUID profile) {
+        return null;
+    }
+
     Map<Long, Evidence> read(long merchantId, long tripId, Set<Long> orderIds);
 }
