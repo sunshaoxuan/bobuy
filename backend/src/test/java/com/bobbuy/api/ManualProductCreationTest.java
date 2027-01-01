@@ -104,4 +104,56 @@ class ManualProductCreationTest {
   assertThat(product.getSale()).isNull();assertThat(product.getBasePrice()).isZero();assertThat(product.getCurrency()).isEqualTo("JPY");
   assertThat(create(input(),auth).path("merchantBasis").isNull()).isTrue();
  }
+ private String weightedProduct() throws Exception {
+  var x=input();
+  x.putObject("merchantBasis").put("mode","PER_100G").put("unit","100g").put("currency","JPY")
+    .put("referenceCost",398).put("revision",0);
+  return create(x,auth).at("/product/id").asText();
+ }
+
+ @Test void saleUnitRespectsBasis() throws Exception {
+  String id=weightedProduct(),url="/api/merchant/product-pricing/"+id;
+  var input=json.createObjectNode().put("revision",0).put("currency","JPY").put("amount",500)
+    .put("unit","box").put("confirmed",true).put("reason","Synthetic unit check").put("enabled",true);
+  mvc.perform(put(url+"/regular").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON)
+    .content(input.toString())).andExpect(status().isBadRequest());
+  assertThat(products.findById(id).orElseThrow().getSale()).isNull();
+  input.put("unit","100g");
+  mvc.perform(put(url+"/regular").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON)
+    .content(input.toString())).andExpect(status().isOk());
+  var response=mvc.perform(get(url).header("Authorization","Bearer "+auth)).andExpect(status().isOk()).andReturn();
+  var history=json.readTree(response.getResponse().getContentAsByteArray()).at("/data/history");
+  assertThat(history).hasSize(1);
+  var doc=history.at("/0/value");
+  input.remove("enabled");
+  input.put("revision",1).put("unit","box").putObject("documents").put(doc.path("id").asText(),doc.path("version").asLong());
+  mvc.perform(post(url+"/unit-correction").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON)
+    .content(input.toString())).andExpect(status().isBadRequest());
+  var after=mvc.perform(get(url).header("Authorization","Bearer "+auth)).andExpect(status().isOk()).andReturn();
+  assertThat(json.readTree(after.getResponse().getContentAsByteArray()).at("/data/history")).isEqualTo(history);
+  assertThat(products.findById(id).orElseThrow().getSale().unit()).isEqualTo("100g");
+ }
+
+ @Test void translationKeepsBasis() throws Exception {
+  String id=weightedProduct(),url="/api/merchant/product-catalog";
+  var p=products.findById(id).orElseThrow();
+  var d=p.getCatalogData();
+  p.setCatalogData(new ProductCatalogData(d.specification(),d.model(),d.packaging(),d.categoryIds(),d.supplierId(),
+    com.bobbuy.service.ProductCatalogService.sourceHash(p),1000L,java.time.Instant.now()));
+  products.saveAndFlush(p);
+  var response=mvc.perform(get(url+"/"+id).header("Authorization","Bearer "+auth)).andExpect(status().isOk()).andReturn();
+  var value=json.readTree(response.getResponse().getContentAsByteArray()).at("/data/value");
+  ((ObjectNode)value.path("name")).put("en-US","Updated synthetic translation");
+  var batch=json.createObjectNode().put("translationsOnly",true);
+  batch.putArray("rows").add(value);
+  var changed=batch.deepCopy();
+  ((ObjectNode)changed.at("/rows/0/merchantBasis")).put("referenceCost",399);
+  mvc.perform(put(url).header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON)
+    .content(changed.toString())).andExpect(status().isBadRequest());
+  mvc.perform(post(url+"/preview").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON)
+    .content(batch.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.data[0].translationOnly").value(true));
+  mvc.perform(put(url).header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON)
+    .content(batch.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.data[0].value.merchantBasis.referenceCost").value(398));
+  assertThat(products.findById(id).orElseThrow().getName().get("en-US")).isEqualTo("Updated synthetic translation");
+ }
 }

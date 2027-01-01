@@ -40,6 +40,12 @@ public class MerchantProductPricing {
         if(mode==PER_100G)return Set.of("100g","100g当たり","每100克","每百克","100克","per100g").contains(u);
         return !u.matches(".*(kg|克|斤|グラム|キロ|[0-9]g|^g$).*");
     }
+    static void requireSaleUnit(Product product,String unit){
+        var basis=product.getMerchantBasis();
+        if(basis!=null && !basis.unit().equals(unit.trim()))
+            throw new ApiException(ErrorCode.INVALID_REQUEST,"pricing.invalid");
+    }
+
     public void apply(Product p,MerchantProductBasis value){
         if(value==null)return;
         Long owner=MerchantScope.current();

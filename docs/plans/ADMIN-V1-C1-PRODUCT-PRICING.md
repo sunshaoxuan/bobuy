@@ -37,3 +37,11 @@ bobbuy.product-basis.enabled 默认 false，开启后才允许维护和 B2 新�
 前端复用同锁文件依赖，tsc 限定 StockMaster 和 ProductCatalogPanel 及直接依赖，零诊断。Playwright 使用本地 Chromium、实际组件和模拟接口，在新建抽屉验证切换清空成本、日元小数错误消除和提交，在档案面板验证回填、编辑与审核保存请求。四语 390×844、767×844、1280×800 样本无横向溢出，五个控件高度均 44px。未接生产、真机或真实订单。[计算样式](../reports/evidence/c1-basis/computed.json) · [中文新建](../reports/evidence/c1-basis/zh-CN-390.png) · [日文编辑](../reports/evidence/c1-basis/ja-JP-390.png) · [英文桌面](../reports/evidence/c1-basis/en-US-1280.png)
 
 最终按变更仅跑 FieldLabelIntegrationTest#masterBlocksWrongBasisWithoutSale 和 MerchantProductPricingTest，2 项通过，0 失败、错误及跳过。合计 4 个不同用例。未修改或运行 B2 下游赠送、逐包和钱包场景。
+
+## PR #312 两条 P2
+
+评审失败输入一，主档 PER_100G、100g，常规报价或单位更正提交 box，原写方未核对主档，可能保存互相矛盾的单位。两入口在写调价单前统一拦截，原无基准商品保持原路径。失败输入二，已有四语审核及计价基准的商品只改英文名称，对照构造丢失基准，导致预览和纯翻译保存误拒。对照保留原基准，禁止夹带计价修改。仅跑 ManualProductCreationTest 的 saleUnitRespectsBasis 和 translationKeepsBasis，覆盖成功、拒绝及拒绝后回读。Frontend checks 164770412225 的 ClientOrders:56 由 PM 跟踪，不改商城或重跑。
+
+初跑纯翻译通过。销售单位两次错误写入均返回 400，但测试直接将写入响应和数据库回读历史作 JSON 比较，金额 500 和 500.0000 的节点类型不同。仅调整该用例为拒绝前后各 GET 一次，比较完整持久化历史，单跑 saleUnitRespectsBasis。
+
+单跑销售单位回归 1 项通过，历史与单位保持原值。合计两项定向回归均通过，未运行前端检查。

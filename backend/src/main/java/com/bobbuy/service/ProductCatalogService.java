@@ -120,7 +120,7 @@ public class ProductCatalogService {
   if(source.stream().anyMatch(i->!Objects.equals(i.specification,preferred.specification)||!i.categoryIds.equals(preferred.categoryIds)))warnings.add("master.source_conflict");
   var categories=taxonomy.currentIds(current.categoryIds().isEmpty()?preferred.categoryIds:current.categoryIds(),product.getMerchantId());
   String supplier=current.supplierId()==null?preferred.supplierId:current.supplierId();
-  var candidate=new Input(current.productId(),current.version(),names,descriptions,current.itemNumber()==null?preferred.itemNumber:current.itemNumber(),current.brand(),specifications,current.model(),current.packaging(),categories,supplier,gallery,reviewed||current.translationsReviewed(),current.defaultImageSourceUrl(),current.managementNote());
+  var candidate=new Input(current.productId(),current.version(),names,descriptions,current.itemNumber()==null?preferred.itemNumber:current.itemNumber(),current.brand(),specifications,current.model(),current.packaging(),categories,supplier,gallery,reviewed||current.translationsReviewed(),current.defaultImageSourceUrl(),current.managementNote(),current.merchantBasis());
   if(!names.equals(current.name()))changes.add("master.names");if(!descriptions.equals(current.description()))changes.add("master.descriptions");
   if(!specifications.equals(current.specification()))changes.add("master.specifications");if(!categories.equals(current.categoryIds()))changes.add("master.categories");if(!Objects.equals(supplier,current.supplierId()))changes.add("master.supplier");
   var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
@@ -170,7 +170,7 @@ public class ProductCatalogService {
  private boolean translationOnly(Input current,Input value){
   var translated=new Input(current.productId(),current.version(),value.name(),value.description(),current.itemNumber(),
    current.brand(),value.specification(),current.model(),current.packaging(),current.categoryIds(),current.supplierId(),
-   current.gallery(),current.translationsReviewed(),current.defaultImageSourceUrl(),current.managementNote());
+   current.gallery(),current.translationsReviewed(),current.defaultImageSourceUrl(),current.managementNote(),current.merchantBasis());
   return current.translationsReviewed()&&translated.equals(value)&&!current.equals(value)
    &&text(current.name(),"ja-JP").equals(text(value.name(),"ja-JP"))
    &&text(current.description(),"ja-JP").equals(text(value.description(),"ja-JP"))
