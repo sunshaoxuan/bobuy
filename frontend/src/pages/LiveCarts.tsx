@@ -1,6 +1,7 @@
 import {Alert,Button,Input,Space} from 'antd';
 import {useEffect,useState} from 'react';
 import './adminEntry.css';
+import {MerchantProductRow} from '../components/MerchantProductPicker';
 import {api,authorizedFetch,liveCartApi,type LiveCart,type Order} from '../api';
 import {localizedContent,useI18n} from '../i18n';
 
@@ -100,12 +101,24 @@ export default function LiveCarts() {
   </>}
   {cart?.openLines.filter(line=>line.originalRequest).map(line=><article className="request-line" key={line.id}>
    <TagText line={line}/>
-   <strong>{line.productId?localizedContent(line.productName,locale)||t('purchase.unnamed'):line.requestedName}</strong>
+   <MerchantProductRow rowKey={[cart.id,cart.version,line.id].join(':')} currency={line.currency}
+    current={{id:line.productId,name:line.productId?localizedContent(line.productName,locale)||t('purchase.unnamed'):line.requestedName||line.originalRequest||'',
+      description:[line.itemNumber,localizedContent(line.productSpecification??{},locale)].filter(Boolean).join(' · '),
+      unit:line.productId ? null : line.requestedUnit}} candidates={line.candidates} disabled={busy} quantity={line.quantity}
+    onChoose={async product=>{
+     setBusy(true);resetFeedback();
+     try {
+      const next=await liveCartApi.merchantLink(cart.id,line.id,product.id,cart.version);
+      if(next.id!==cart.id || !next.openLines.some(row=>row.id===line.id && row.productId===product.id)) throw new Error();
+      setCarts(previous=>previous.map(item=>item.id===next.id?next:item));
+     } finally {setBusy(false);}
+    }}>
+    <b>× {line.quantity} {!line.productId && line.requestedUnit}</b>
+   </MerchantProductRow>
    <p>{line.originalRequest}</p>
    {!line.productId&&<Space wrap>
     <Button disabled={busy} onClick={()=>void act(liveCartApi.merchantTemporary(cart.id,line.id,cart.version))}>{t('purchase.mark_temporary')}</Button>
     <Button disabled={busy} onClick={()=>void act(liveCartApi.merchantDismiss(cart.id,line.id,cart.version))}>{t('purchase.mark_none')}</Button>
-    {line.candidates?.map(candidate=><Button disabled={busy} key={candidate.productId} onClick={()=>void act(liveCartApi.merchantLink(cart.id,line.id,candidate.productId,cart.version))}>{localizedContent(candidate.name,locale)||t('purchase.unnamed')}</Button>)}
    </Space>}
   </article>)}
  </section>;

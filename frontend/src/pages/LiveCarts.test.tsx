@@ -63,3 +63,67 @@ it('requires an explicit cart, keeps text on failure and never substitutes the f
  expect(input).toHaveValue('Milk');
  expect(mocks.merchantAdd).toHaveBeenCalledWith(8,expect.objectContaining({expectedVersion:2}));
 });
+
+it('replaces only the second row after checking its quantity, keeps the original on error and ignores stale results',async()=>{
+ const lines=[1,2].map(id=>({id,productId:'a'+id,productName:{'zh-CN':'牛肉'+id},itemNumber:'98109',
+  originalRequest:'原文'+id,quantity:id,currency:'JPY'}));
+ const cart={id:3,version:4,customerName:'陈',openLines:lines};
+ mocks.merchantChanges.mockResolvedValue({changes:[cart]});
+ const product={id:'p',name:{'zh-CN':'牛肋条'},number:'1495250',unit:'包',currency:'JPY',price:900};
+ const result=(name:string)=>({ok:true,json:async()=>({data:{items:[{...product,name:{'zh-CN':name}}]}})});
+ let late!:(response:unknown)=>void;
+ mocks.authorizedFetch.mockImplementation((url:string)=>{
+  const params=new URL(url,'http://test').searchParams;
+  if(params.has('productId'))return Promise.resolve({ok:true,json:async()=>({data:{items:[{...product,unit:'箱'}]}})});
+  if(params.get('q')==='牛肉2')return new Promise(resolve=>{late=resolve;});
+  return Promise.resolve(result('牛肋条'));
+ });
+ mocks.merchantLink.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({...cart,version:5,openLines:[
+  lines[0],{...lines[1],productId:product.id,productName:product.name,itemNumber:product.number}]});
+ render(<I18nProvider><LiveCarts/></I18nProvider>);
+ fireEvent.click(await screen.findByText('陈 #3'));
+ fireEvent.click(screen.getAllByText('更换')[1]);
+ const input=await screen.findByRole('textbox',{name:/别名/});
+ expect(input).toHaveValue('牛肉2');
+ await waitFor(()=>expect(late).toBeDefined());
+ fireEvent.change(input,{target:{value:'１４９５２５０'}});
+ const option=await screen.findByText('牛肋条');
+ late(result('旧结果'));
+ fireEvent.click(option);
+ expect(await screen.findByText('× 2 箱')).toBeVisible();
+ expect(screen.getByText('× 2 包')).toBeVisible();
+ fireEvent.click(screen.getByText('返回搜索'));
+ expect(screen.queryByText('旧结果')).toBeNull();
+ expect(screen.getByRole('textbox',{name:/别名/})).toHaveValue('１４９５２５０');
+ fireEvent.click(screen.getByText('牛肋条'));
+ expect(mocks.merchantLink).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByText('确认选择'));
+ expect(await screen.findByRole('alert')).toBeVisible();
+ expect(screen.getByText('原文2')).toBeInTheDocument();
+ fireEvent.click(screen.getByText('确认选择'));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+ expect(mocks.merchantLink).toHaveBeenLastCalledWith(3,2,'p',4);
+ expect(screen.getByText('牛肉1')).toBeVisible();
+ expect(screen.getByText('牛肋条')).toBeVisible();
+});
+
+it('drops the old lookup when switching customer and waits for IME completion',async()=>{
+ const line={id:12,originalRequest:'牛肉',requestedName:'牛肉',quantity:3,currency:'JPY'};
+ mocks.merchantChanges.mockResolvedValue({changes:[1,2].map(id=>({id,customerName:'林',openLines:[line]}))});
+ mocks.authorizedFetch.mockImplementation(()=>new Promise(()=>{}));
+ render(<I18nProvider><LiveCarts/></I18nProvider>);
+ fireEvent.click(await screen.findByText('林 #1'));
+ fireEvent.click(screen.getByText('关联已有商品'));
+ const input=screen.getByRole('textbox',{name:/别名/});
+ fireEvent.compositionStart(input);
+ fireEvent.change(input,{target:{value:'ni'}});
+ await new Promise(resolve=>setTimeout(resolve,260));
+ expect(mocks.authorizedFetch).not.toHaveBeenCalled();
+ fireEvent.compositionEnd(input,{target:{value:'牛'}});
+ await waitFor(()=>expect(mocks.authorizedFetch).toHaveBeenCalledTimes(1));
+ const signal=mocks.authorizedFetch.mock.calls[0][1].signal;
+ fireEvent.click(screen.getByText('林 #2'));
+ expect(signal.aborted).toBe(true);
+ expect(screen.queryByRole('dialog')).toBeNull();
+ expect(mocks.merchantLink).not.toHaveBeenCalled();
+});

@@ -168,6 +168,30 @@ class TextPurchaseIntegrationTest {
         assertThat(lineNamed(linked.get("openLines"), "草莓").get("productId").asText()).isEqualTo(milkId);
     }
 
+    @Test
+    void merchantLookupAndLinkRespectScopeCurrencyAndRevision() throws Exception {
+        String lookup = "/api/merchant/product-lookup";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(lookup)
+            .header("Authorization","Bearer " + customerToken)).andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(lookup)
+            .param("productId",milkId).header("Authorization","Bearer " + agentToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value(milkId));
+        var cart = postCustomer("草莓",false,0).get("cart");
+        var line = cart.get("openLines").get(0);
+        String path = "/api/merchant/live-carts/" + cart.get("id") + "/lines/" + line.get("id") + "/link";
+        String payload = json.writeValueAsString(Map.of("expectedVersion",cart.get("version"),"productId",milkId));
+        jdbc.update("update bb_live_cart_line set currency='USD' where id=?",line.get("id").asLong());
+        mvc.perform(post(path).header("Authorization","Bearer " + agentToken).contentType(MediaType.APPLICATION_JSON)
+            .content(payload)).andExpect(status().is4xxClientError()).andExpect(jsonPath("$.code").value("CART_PRODUCT_UNAVAILABLE"));
+        jdbc.update("update bb_live_cart_line set currency='JPY' where id=?",line.get("id").asLong());
+        mvc.perform(post(path).header("Authorization","Bearer " + agentToken).contentType(MediaType.APPLICATION_JSON)
+            .content(payload)).andExpect(status().isOk()).andExpect(jsonPath("$.openLines[0].productId").value(milkId))
+            .andExpect(jsonPath("$.openLines[0].originalRequest").value("草莓"))
+            .andExpect(jsonPath("$.openLines[0].quantity").value(line.get("quantity").asInt()));
+        mvc.perform(post(path).header("Authorization","Bearer " + agentToken).contentType(MediaType.APPLICATION_JSON)
+            .content(payload)).andExpect(status().isConflict());
+    }
+
     private JsonNode postCustomer(String text, boolean recognize, long version) throws Exception {
         return json.readTree(mvc.perform(post("/api/cart/text-requests").header("Authorization", "Bearer " + customerToken)
                 .contentType(MediaType.APPLICATION_JSON).content(body(UUID.randomUUID(), text, recognize, version, AGENT, null)))
