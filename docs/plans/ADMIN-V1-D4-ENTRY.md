@@ -14,3 +14,9 @@
 * 验证已加入无单代录、已有待买优先和超出新增、部分选择、计件及称重、并发争抢和回执。
 * 验证最后一件移出留存原单、取消原因及请购，保护复核与交付冻结。只运行 MerchantStockEntryTest 及直接改变的原订单用例。
 * 停用撤下入口与准入，保留原单、V88、实物、请购及操作历史。禁止生成空单或重复采购。
+
+实际测试复用 MerchantStockOrdersTest 已有合成准入、真实 V88/V89 和 B2 夹具，不另建同配置的 MerchantStockEntryTest。仅执行新增 entry 方法、改动的末件撤回与 KEEP_FOR_CUSTOMER、处置和失败回滚。V88 WITHDRAW 末行写 after_qty=0，订单标记 CANCELLED 并停用行引用，原行 JSON、来源和原因保留。V88 已能保存全部取消证据，不新增 V92。RETURN_PUBLIC 恢复误选前的待买缺口。未匹配部分合并为一张独立 B2 代录单，确认前预览 createOrder=true，不自动改任意旧单。
+
+首轮 MerchantStockOrdersTest 选择 entry*、protectLastAndSpecial、pickUndoReleaseAndPricing、cancellation、transferConflictRollsBackRequestAndAllocation，共 11/11 通过。核对发现同品未完成待价或赠送行被过滤后可能被视为无需求，重复新建付费行。让该类未满足行阻断同品超出部分。仅补运行 entrySpecialNeeds 和入口 HTTP 的 entryHttp，验证同品拒绝、可用待买抵扣、预览不写、一次确认与回执。
+
+2027-01-02 08:16 JST，Maven 离线 H2 PostgreSQL 模式补测 3/3，累计 14 个不同用例通过，零失败、错误或跳过。MockMvc 检查预览不建单、一次确认和回执一致。拒绝非成员、过期选择、跨客户专属件和篡改预览。按原订单与行 ID 顺序匹配，兼容性按商品、规格、销售单位、币种及计价模式。每次 1 至 99 件。超出普通待买且遇到同品待价或赠送时返回 STOCK_PRICE_REVIEW。预览失效返回 ENTRY_CHANGED 或 ENTRY_STALE。计价和准入用合成证据，未验证 PostgreSQL 锁、生产或实际抽屉。git diff --cached --check 通过。

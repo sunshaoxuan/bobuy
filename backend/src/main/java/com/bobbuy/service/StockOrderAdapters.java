@@ -71,8 +71,6 @@ public class StockOrderAdapters implements MerchantStockOrders.Amendments, Merch
         var state=editable(input.source().orderId(),input.orderRevision());
         var row=state.rows().stream().filter(r -> r.lineId()==input.source().lineId()).findFirst()
                 .orElseThrow(() -> new Conflict("STOCK_LINE_CHANGED"));
-        if (state.rows().size()==1 && row.quantity()==input.quantity())
-            throw new Conflict("USE_ORDER_CANCELLATION");
         if (input.quantity()>row.pending()-additionalReserved(input.source()))
             throw new Conflict("STOCK_RESERVED");
         orders.removeUnbought(key,input);

@@ -172,7 +172,10 @@ public class MerchantAmendments {
             && order.getDeliveryStatus()==DeliveryStatus.PENDING_DELIVERY
             && order.getLines().stream().noneMatch(l -> l.isPickingConfirmed() || l.getPurchasedQuantity()!=0),
             "ORDER_LOCKED");
-        require(expected.rows().stream().allMatch(r -> "PIECE".equals(r.mode())), "PRICE_REVIEW");
+        boolean withdrawal="WITHDRAW".equals(channel);
+        boolean cancel=withdrawal && expected.rows().size()==1 && input.edits().size()==1
+                && input.edits().get(0).quantity()==0;
+        require(withdrawal || expected.rows().stream().allMatch(r -> "PIECE".equals(r.mode())), "PRICE_REVIEW");
         var draft = refs.requireActive(order.getId(),expected.rows().get(0).lineId()).draftId();
         var seen = new HashSet<Long>();
         var audit = new ArrayList<OrderAmendment>();
@@ -193,7 +196,7 @@ public class MerchantAmendments {
             require(edit.quantity()>=row.allocated()+row.shortage(),"SHORTAGE_PROTECTED");
             var line = find(order,row.lineId());
             if (edit.quantity()==0) {
-                order.getLines().removeIf(l -> Objects.equals(l.getId(),edit.lineId()));
+                if (!cancel) order.getLines().removeIf(l -> Objects.equals(l.getId(),edit.lineId()));
                 em.find(OrderLineRef.class,new Key(order.getId(),row.lineId())).deactivate();
             } else line.setQuantity(edit.quantity());
             audit.add(event(row,edit.quantity()));
@@ -202,13 +205,26 @@ public class MerchantAmendments {
         for (var edit : additions) audit.add(add(order,owner.merchantId(),draft,edit));
         require(!order.getLines().isEmpty(),"USE_ORDER_CANCELLATION");
         order.retainProductIdentities();
-        BigDecimal total = BigDecimal.ZERO;
-        for (var line : order.getLines()) {
-            Double price = line.getUnitPrice();
-            require(price!=null && Double.isFinite(price) && price>0,"PRICE_REVIEW");
-            total = total.add(BigDecimal.valueOf(price).multiply(BigDecimal.valueOf(line.getQuantity())));
+        if (cancel) {
+            // Keep the original JSON and amount for audit. V72 is inactive and V88 records zero remaining.
+            order.setStatus(OrderStatus.CANCELLED);
+            order.setStatusUpdatedAt(java.time.LocalDateTime.now());
+        } else {
+            BigDecimal total = BigDecimal.ZERO;
+            boolean incomplete=false;
+            for (var line : order.getLines()) {
+                Double price = line.getUnitPrice();
+                if (withdrawal && price==null && expected.rows().stream()
+                        .anyMatch(r -> r.lineId()==line.getId() && "PER_100G".equals(r.mode()))) {
+                    incomplete=true;
+                    continue;
+                }
+                require(price!=null && Double.isFinite(price) && price>0,"PRICE_REVIEW");
+                total = total.add(BigDecimal.valueOf(price).multiply(BigDecimal.valueOf(line.getQuantity())));
+            }
+            if (incomplete) order.markAmountIncomplete();
+            else order.setTotalAmount(total.doubleValue());
         }
-        order.setTotalAmount(total.doubleValue());
         em.flush();
         require(order.getOrderRevision()>expected.revision(),"REVISION_REQUIRED");
         for (var event : audit) {
@@ -222,7 +238,7 @@ public class MerchantAmendments {
             em.persist(event);
         }
         em.flush();
-        snapshot(order,owner.merchantId());
+        if (!cancel) snapshot(order,owner.merchantId());
         return new Receipt(order.getId(),order.getOrderRevision());
     }
 
