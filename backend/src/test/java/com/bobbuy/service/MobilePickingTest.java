@@ -11,7 +11,10 @@ import com.bobbuy.service.MerchantPicking.*;
 import com.bobbuy.api.MobilePickingController.Request;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import com.bobbuy.service.MerchantPicking.State;
+import com.bobbuy.selfdelivery.DeliveryWork;
+import com.bobbuy.selfdelivery.DeliveryLedger.Outcome;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import com.bobbuy.service.MerchantPicking.Receipt;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.bobbuy.repository.OrderHeaderRepository;
@@ -40,7 +43,8 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V77__merchant_purchase.sql", "/db/migration/V79__merchant_price_revision.sql",
-      "/db/migration/V82__merchant_receipts.sql", "/db/migration/V83__merchant_pick_review.sql"})
+      "/db/migration/V82__merchant_receipts.sql", "/db/migration/V83__merchant_pick_review.sql",
+      "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V89__merchant_self_delivery.sql"})
 class MobilePickingTest {
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
@@ -48,7 +52,7 @@ class MobilePickingTest {
     @Autowired ProductRepository products;
     @Autowired OrderHeaderRepository orders;
     @Autowired JdbcClient db;
-    @MockBean MerchantDraftSubmission.PieceAdmission admission;
+    @MockBean TripAdmission.SyntheticPermit permit;
 
     private final UUID profile = UUID.randomUUID();
     private final UUID fragment = UUID.randomUUID();
@@ -73,11 +77,10 @@ class MobilePickingTest {
         product.setSale(new ProductSale(BigDecimal.valueOf(980),"JPY","box",null,null,1L,1000L,Instant.now(),true));
         products.saveAndFlush(product);
         login(1000);
-        when(enabled.allowed(1000,trip)).thenReturn(true);
-
-        when(admission.allowed(eq(1000L),argThat(d -> d != null && d.profileId() != null
-            && trip.equals(d.tripId()) && d.content().lines().stream().allMatch(l -> product.getId().equals(l.productId())))))
-            .thenReturn(true);
+        assertThat(controller.view(trip).getData().legacy()).isTrue();
+        when(permit.includes(1000,trip)).thenReturn(true);
+        flow.activate(trip);
+        assertThat(controller.view(trip).getData().writable()).isTrue();
     }
 
     private void login(long id) {
@@ -93,7 +96,6 @@ class MobilePickingTest {
     }
 
     @Autowired MerchantPurchases purchases;
-    @MockBean MerchantPurchases.Admission gate;
 
     private Item item(Mode mode) {
         return new Item(product.getId(),"large","box","JPY",mode);
@@ -113,14 +115,13 @@ class MobilePickingTest {
         var order = orders.findById(id).orElseThrow();
         order.setStatus(OrderStatus.CONFIRMED);
         orders.saveAndFlush(order);
-        when(gate.allowed(1000,trip)).thenReturn(true);
         return purchases.demand(trip).get(0).households();
     }
 
     @Autowired MerchantPicking picking;
     @Autowired TransactionTemplate tx;
-    @MockBean MerchantPicking.Admission enabled;
-    @MockBean PickingEvidence.DeliveryFacts delivery;
+    @Autowired TripAdmission flow;
+    @Autowired DeliveryWork delivery;
     @MockBean MerchantPriceRevisions.EvidenceProvider supply;
     @MockBean MerchantReceipts.Admission receiptsGate;
     @Autowired MerchantPriceRevisions prices;
@@ -131,7 +132,9 @@ class MobilePickingTest {
         return confirm(order).stream().filter(d -> d.target().orderId()==order && d.balance().requested()==4)
                 .findFirst().orElseThrow();
     }
-    @Test void priceReceiptAndDelivery() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value=Outcome.class, names={"DELIVERED","PICKUP"})
+    void priceReceiptAndDelivery(Outcome outcome) throws Exception {
         var http = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller).build();
         String path = "/api/merchant/picking";
         http.perform(get(path+"/trips/"+trip)).andExpect(status().isOk()).andExpect(jsonPath("$.data.rows").isEmpty());
@@ -163,19 +166,44 @@ class MobilePickingTest {
         prices.confirm(UUID.randomUUID(),new MerchantPriceRevisions.Target(t.orderId(),t.lineId(),stock.allocationId(),1,7),"ok");
         tx.executeWithoutResult(s -> picking.requireDeliverable(picked));
         when(receiptsGate.allowed(1000,trip)).thenReturn(true);
-        var ticket = new MerchantReceipts.Ticket(trip,"T","Shop",Instant.now(),"JPY",BigDecimal.TEN);
-        var upload = new MerchantReceipts.Upload(ticket,"test.jpg","YWJj");
+        var ticket = new MerchantReceipts.Ticket(trip,"T"+trip,"Shop",Instant.now(),"JPY",BigDecimal.TEN);
+        var upload = new MerchantReceipts.Upload(ticket,"test.jpg",
+                Base64.getEncoder().encodeToString(key.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         var id = receipts.upload(UUID.randomUUID(),upload).receiptId();
         var share = new MerchantReceipts.Share(stock.purchaseLineId(),stock.unit(),BigDecimal.TEN,BigDecimal.ZERO);
         var line = new MerchantReceipts.Line(UUID.randomUUID(),"box",stock.item(),1,null,BigDecimal.TEN,BigDecimal.ZERO,false,List.of(share));
         receipts.confirm(UUID.randomUUID(),new MerchantReceipts.Review(id,0,List.of(line),Set.of()));
         assertThat(controller.view(trip).getData().rows()).flatExtracting(MobilePicking.Row::portions)
                 .extracting(Portion::receipt).containsExactly(Receipt.MATCHED);
-        when(delivery.delivered(t.orderId(),t.lineId(),stock.allocationId())).thenReturn(true);
-        assertThatThrownBy(() -> tx.executeWithoutResult(s -> picking.requireRemovable(picked))).hasMessageStartingWith("PICK_FROZEN");
-        when(delivery.delivered(t.orderId(),t.lineId(),stock.allocationId())).thenReturn(false);
-        assertThat(controller.review(UUID.randomUUID(),new Request(picked,false)).getData().picked()).isFalse();
-        when(enabled.allowed(1000,trip)).thenReturn(false);
+        when(permit.includes(1000,trip)).thenReturn(false);
+        assertThat(controller.view(trip).getData().writable()).isFalse();
+        assertThatThrownBy(() -> controller.review(UUID.randomUUID(),new Request(picked,false)))
+                .isInstanceOf(ApiException.class);
+        when(permit.includes(1000,trip)).thenReturn(true);
+        var undone = controller.review(UUID.randomUUID(),new Request(picked,false)).getData().token();
+        tx.executeWithoutResult(s -> picking.requireRemovable(undone));
+        var ready = controller.review(UUID.randomUUID(),new Request(undone,true)).getData().token();
+        UUID supplement = null;
+        if (outcome == Outcome.DELIVERED) {
+            supplement = UUID.randomUUID();
+            delivery.fill(supplement,new DeliveryWork.Fill(ready,
+                    new OrderDeliverySnapshot(1,"Synthetic",null,"Japan","Tokyo","A",null,"JP-13101")));
+        }
+        delivery.record(UUID.randomUUID(),new DeliveryWork.Attempt(trip,
+                List.of(new DeliveryWork.Unit(ready,0,supplement)),outcome,null));
+        var done = delivery.route(trip).stops().get(0).packages().get(0).portion();
+        assertThat(done.state()).isEqualTo(MerchantPicking.State.FROZEN);
+        assertThat(done.priceConfirmed()).isTrue();
+        assertThat(done.deliverable()).isFalse();
+        for (boolean value : List.of(true,false)) {
+            assertThatThrownBy(() -> controller.review(UUID.randomUUID(),new Request(ready,value)))
+                    .hasMessageStartingWith("PICK_FROZEN");
+        }
+        assertThatThrownBy(() -> tx.executeWithoutResult(s -> picking.requireRemovable(ready)))
+                .hasMessageStartingWith("PICK_FROZEN");
+        assertThatThrownBy(() -> tx.executeWithoutResult(s -> picking.requireDeliverable(ready)))
+                .hasMessageStartingWith("PICK_FROZEN");
+        flow.stop(trip);
         var disabled = controller.view(trip).getData();
         assertThat(disabled.legacy()).isFalse();
         assertThat(disabled.writable()).isFalse();

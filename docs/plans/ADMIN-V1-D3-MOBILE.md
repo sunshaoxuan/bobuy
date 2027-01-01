@@ -24,9 +24,27 @@ V79 的 difference 含人工价与默认价差额，不能据此推定票据差�
 
 ## 接入与验收
 
-* 原商家入口 /admin/picking?trip=42 保留导航。GET /api/merchant/picking/trips/42 返回 legacy、writable、rows。未准入且无已提交多行草稿时使用原清单，有已提交草稿的行程停用后只读。切换分组不重复请求或生成份额。保留 D1 有效行边界，不显示整单完成。
+* 原商家入口 /admin/picking?trip=42 保留导航。GET /api/merchant/picking/trips/42 返回 legacy、writable、rows。V85 未转换使用原清单，已转换行程停用、撤权或关闭后只读，不按草稿推断。切换分组不重复请求或生成份额。保留 D1 有效行边界，不显示整单完成。
 * POST /api/merchant/picking/review 带 X-Operation-Id UUID，正文携带原份 token 与 picked 布尔值。true 复核，false 撤销。GET /api/merchant/picking/operations/{key} 查询回执。页面内不确定结果先查再原键重试，刷新页面后需按最新清单核对。沿用 AGENT 路由及服务端商家、行程、订单和实物锁检查。
 * PickingEvidence 独占 MerchantPicking.Evidence，读取 V79 history 最新版本，校验实物、分配和克重，已出账冻结。D2 verified 按实物读取，未匹配显示无票，已核份额与原核票净额不一致提示差异。V79 的证据版本可能随核票推进，不能假设等于库存版本。改重仍由 V83 实物版本与克重双重保护。
-* F2 接入 PickingEvidence.DeliveryFacts.delivered(long orderId,long lineId,UUID allocationId)，须同事务按份读取送达事实。未接时不可写、不可放行配送。F2 在交付事务使用 MerchantPicking.requireDeliverable(token)，D4 归档释放前使用 requireRemovable(token)。无新增准入 Bean、无迁移。实际送达保护接线归 F2。
+* D3 同事务按实物读取 DeliveryLedger.frozen(stockId)，终态包含送达和自取。F2 在交付事务使用 MerchantPicking.requireDeliverable(token)，D4 归档释放前使用 requireRemovable(token)。未配置生产许可，无迁移。F2 的 DeliveryWork 调用配送守卫，D4 生产 OrderPort 暂缺。
 * PickingMaster.test.tsx 3/3 通过，D3 三个 TS 源文件定向语义检查无报错。隔离 Chromium 1255 合成接口，390×844 四语、767×844、1280×800 均无横向溢出，选择器与按钮 44px 起，8px 圆角。按类复核后按单品只计一份，切按人撤销，模拟 409 刷新恢复。[截图与计算样式](../reports/evidence/d3-mobile/)。临时预览与依赖链接已清理。未验完整后台外壳、实机、生产、真实 PostgreSQL 或 F2 联调。
 * 06:16 JST 后端 Maven 离线 MobilePickingTest、MerchantPickingTest 4/4 通过，零跳过。H2 PostgreSQL 模式，实际 V79 修订与确认、D2 核票、V83 复核和撤销，MockMvc 独立控制器。模拟准入、C2 供货输入与 F2 送达查询。
+
+## PR #304 前端检查交接（本机记录，不推送触发 CI）
+
+[304 首次失败](https://github.com/sunshaoxuan/bobuy/actions/runs/53200912801/job/164747715652) 检出 d0ff383，候选 ac063e01。与 [293 首次失败](https://github.com/sunshaoxuan/bobuy/actions/runs/53185093390/job/164697491260) 同为 ClientOrders.test.tsx:56:145，打开编辑失败后再次点击 Edit order，等待 Quantity 98e8de5e-2122-451b-89c8-693439d90b60 未找到。两次均仅此用例失败。
+
+[293 原候选第二次运行](https://github.com/sunshaoxuan/bobuy/actions/runs/53185093390/job/164705366165) 检出与首次相同的 eb36487，候选 b5ab7341，ClientOrders 10/10 通过。两候选各自包含对应合并基线。比较 b5ab7341 与 ac063e01，顾客订单测试、页面、改单组件、直接依赖、依赖锁、Vitest 与 PR 工作流无差异。三次均 Node 20.20.2、npm 10.8.2、vitest run。293 通过与 304 失败均为 ubuntu-26.04 镜像 20261220.41.1，293 首次失败镜像 20261214.36.1。测试文件总数由 175 变为 178，运行调度不保证相同。
+
+复用 293 记录作为同用例间歇失败证据，未发现 D3 直接关联，具体时序根因未证实。不能替代 304 必需门禁。未改商城、未触发检查，由 PM 处理。F2 待 DeliveryLedger.frozen(stockId) 合入后对接，当前不合入其他候选。
+
+## #304 同步 #303 与 V85
+
+原分支合入 origin/main 36544d3f，无文本冲突。#303 构造 Portion 缺新增售价字段，按原值传递。D3 仅依赖 DeliveryLedger.frozen(stockId)，不依赖 DeliveryWork。V85 判别旧流程、启用、只读，写入先锁行程核准。保留 #311 可选赠送证据接口，不合入候选、不开放生产准入。
+
+定向运行 MobilePickingTest、MerchantPickingTest、DeliveryWorkTest。验证 Spring 启动、真实 V85 启停及撤权、V89 送达和自取后复核、撤销、移出及配送保护、F2 只读路线兼容。未改 UI，复用此前前端证据。停用仍保留只读及历史。
+
+首轮 8 例中 6 例通过。MerchantPickingTest.projectionsAndRetries 模拟准入时跨商家被提前映射为 PICK_DISABLED，保留 V85 行程前置锁，恢复订单归属检查先于二次准入判断。MobilePickingTest 第二参数复用同一图片，D2 按摘要返回首个行程票据，核票拒绝。按行程隔离合成票号及内容。仅重跑 projectionsAndRetries、admissionAndFreeze 和 MobilePickingTest，两组配送终态重验准入顺序，复用 DeliveryWorkTest 3 例及 packagesAndRemoval。
+
+07:45 JST 修复后 4/4 通过，零跳过。合计 8 个不同定向用例通过。Spring Boot 正常启动，H2 PostgreSQL 模式通过真实 TripAdmission.activate/stop、撤权和 DeliveryWork.record 写入 V89 两类终态，分别断言复核、撤销、移出和再次配送拒绝。仅模拟合成许可、C2 供货和 D2 准入。未验真实 PostgreSQL、生产 D4 OrderPort 或 #311 实现。#311 可提供 PickingEvidence.GiftEvidence.current(orderId,lineId,allocationId,unit) 适配器，仅无 V79 记录的对应件可获赠送计价资格，不绕过冻结和复核。

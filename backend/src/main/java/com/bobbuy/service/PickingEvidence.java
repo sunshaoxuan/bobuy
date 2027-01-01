@@ -1,5 +1,6 @@
 package com.bobbuy.service;
 
+import com.bobbuy.selfdelivery.DeliveryLedger;
 import com.bobbuy.service.MerchantPicking.*;
 import com.bobbuy.service.MerchantPurchases.Stock;
 import com.bobbuy.service.MerchantSharePricing.State;
@@ -9,22 +10,23 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class PickingEvidence implements MerchantPicking.Evidence {
-    /** F2 adapter must read under the same transaction as the delivery or review. */
-    public interface DeliveryFacts {
-        boolean delivered(long orderId, long lineId, UUID allocationId);
+    /** Optional #311 adapter. It grants only pricing eligibility for the exact live unit. */
+    public interface GiftEvidence {
+        boolean current(long orderId, long lineId, UUID allocationId, MerchantPurchases.Selection unit);
     }
 
     private final MerchantPriceRevisions prices;
     private final MerchantReceipts receipts;
-    private final Optional<DeliveryFacts> delivery;
+    private final DeliveryLedger delivery;
+    private final Optional<GiftEvidence> gifts;
 
-    public PickingEvidence(MerchantPriceRevisions prices, MerchantReceipts receipts, Optional<DeliveryFacts> delivery) {
+    public PickingEvidence(MerchantPriceRevisions prices, MerchantReceipts receipts,
+                           DeliveryLedger delivery, Optional<GiftEvidence> gifts) {
         this.prices = prices;
         this.receipts = receipts;
         this.delivery = delivery;
+        this.gifts = gifts;
     }
-
-    @Override public boolean missingDeliveryFacts() { return delivery.isEmpty(); }
 
     @Override
     public Facts current(Stock stock) {
@@ -33,8 +35,12 @@ public class PickingEvidence implements MerchantPicking.Evidence {
                 .map(v -> v.purchaseLineId().equals(stock.purchaseLineId()) && v.currency().equals(stock.item().currency())
                         ? Receipt.MATCHED : Receipt.DISPUTED).orElse(Receipt.MISSING);
         var history = prices.history(stock.orderId(),stock.lineId(),stock.allocationId());
-        boolean frozen = delivery.isPresent() && delivery.get().delivered(stock.orderId(),stock.lineId(),stock.allocationId());
-        if (history.isEmpty()) return new Facts(receipt,false,frozen);
+        boolean frozen = delivery.frozen(stock.unit().stockUnitId());
+        if (history.isEmpty()) {
+            boolean gift = gifts.isPresent() && gifts.get().current(stock.orderId(),stock.lineId(),
+                    stock.allocationId(),stock.unit());
+            return new Facts(receipt,gift,frozen);
+        }
         var evidence = history.get(history.size()-1).evidence();
         var unit = evidence.unit();
         var detail = evidence.detail();

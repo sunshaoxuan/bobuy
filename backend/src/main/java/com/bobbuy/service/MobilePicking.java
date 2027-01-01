@@ -2,7 +2,6 @@ package com.bobbuy.service;
 
 import com.bobbuy.model.Category;
 import com.bobbuy.model.Product;
-import com.bobbuy.model.Trip;
 import com.bobbuy.service.MerchantPicking.Portion;
 import jakarta.persistence.EntityManager;
 import java.util.*;
@@ -20,15 +19,15 @@ public class MobilePicking {
 
     private final MerchantPicking picking;
     private final MerchantWorkScope scope;
-    private final MerchantPicking.Evidence evidence;
+    private final TripAdmission admission;
     private final JdbcClient db;
     private final EntityManager em;
 
-    public MobilePicking(MerchantPicking picking, MerchantWorkScope scope, MerchantPicking.Evidence evidence,
+    public MobilePicking(MerchantPicking picking, MerchantWorkScope scope, TripAdmission admission,
                          JdbcClient db, EntityManager em) {
         this.picking = picking;
         this.scope = scope;
-        this.evidence = evidence;
+        this.admission = admission;
         this.db = db;
         this.em = em;
     }
@@ -36,15 +35,8 @@ public class MobilePicking {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public View view(long tripId) {
         long owner = scope.legacyTrip(tripId).merchantId();
-        boolean admitted = picking.admitted(owner,tripId);
-        // A converted trip stays on the read-only board even after revoking admission.
-        if (!admitted && db.sql("""
-            select id from bb_merchant_multi_draft where merchant_id=? and trip_id=? and state='SUBMITTED' limit 1
-            """).params(owner,tripId).query(UUID.class).optional().isEmpty())
-            return new View(true,false,List.of());
-        Trip trip = em.find(Trip.class,tripId);
-        boolean writable = admitted && !evidence.missingDeliveryFacts() && !trip.isDeleted()
-                && trip.getStatus() != null && !trip.isSettlementFrozen();
+        if (!admission.converted(tripId)) return new View(true,false,List.of());
+        boolean writable = picking.admitted(owner,tripId);
         var customers = new HashMap<UUID,String>();
         var rows = new ArrayList<Row>();
         for (var r : picking.board(tripId).rows()) {
