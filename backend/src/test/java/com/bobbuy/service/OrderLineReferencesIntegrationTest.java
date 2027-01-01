@@ -39,6 +39,10 @@ class OrderLineReferencesIntegrationTest {
         migration.execute(dataSource);
         migration.execute(dataSource);
         assertThat(db.sql("select count(*) from bb_order_line_ref").query(Long.class).single()).isZero();
+        new ResourceDatabasePopulator(
+                new ClassPathResource("db/migration/V66__merchant_trip_order_workflows.sql"),
+                new ClassPathResource("db/migration/V73__merchant_multi_draft.sql"),
+                new ClassPathResource("db/migration/V74__draft_order_snapshot.sql")).execute(dataSource);
     }
 
     void login(long merchant) {

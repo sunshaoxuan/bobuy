@@ -18,9 +18,11 @@ class FieldLabelPricing {
     private final ProductPriceAdjustmentRepository documents;
     private final ProductPricingService pricing;
     private final ProductSaleService sales;
+    private final FieldLabelListing listings;
 
     FieldLabelPricing(ProductPhotoIntakeService intake,ProductPriceAdjustmentRepository documents,
-                      ProductPricingService pricing,ProductSaleService sales){
+                      ProductPricingService pricing,ProductSaleService sales,FieldLabelListing listings){
+        this.listings=listings;
         this.intake=intake;this.documents=documents;this.pricing=pricing;this.sales=sales;
     }
 
@@ -28,7 +30,7 @@ class FieldLabelPricing {
     private static boolean yen(BigDecimal n){
         return n!=null && n.signum()>0 && n.compareTo(BigDecimal.valueOf(1000000000))<=0 && n.stripTrailingZeros().scale()<=0;
     }
-    private static boolean unitMatches(Facts f){
+    static boolean unitMatches(Facts f){
         if(f.unit()==null || f.unit().isBlank() || f.basis()==null)return false;
         return switch(f.basis()){
             case "PER_100G" -> Set.of("100g","100g当たり","每100克","每百克").contains(f.unit());
@@ -42,10 +44,15 @@ class FieldLabelPricing {
     private static boolean matches(Product p,Capture c,Facts f){
         var data=p.getCatalogData();
         return (c.productId()==null || c.productId().equals(p.getId()) && c.productVersion().equals(p.getRecordVersion()))
-                && p.getVisibilityStatus()==ProductVisibility.PUBLIC && p.getOrderMethod()==OrderMethod.PRE_ORDER
+                && p.getOrderMethod()==OrderMethod.PRE_ORDER
                 && f.packaging()!=null && !f.packaging().isBlank() && f.packaging().equals(data.packaging())
                 && f.specification()!=null && !f.specification().isBlank() && data.specification()!=null
                 && data.specification().containsValue(f.specification());
+    }
+
+    private Optional<ProductSaleService.Quote> quote(Product product,Instant at){
+        return product.getVisibilityStatus()==ProductVisibility.PUBLIC
+                ? sales.quoteAt(product,at) : sales.effectiveAt(product,at);
     }
 
     Result apply(UUID op,Capture c,Facts f){
@@ -54,13 +61,21 @@ class FieldLabelPricing {
                 || c.expectedItem()!=null && !c.expectedItem().equals(f.itemNumber()))return pending("ITEM");
         var p=intake.lockLabelProduct(c.supplierId(),c.market(),f.itemNumber()).orElse(null);
         if(p==null)return pending(c.productId()==null?"NEEDS_LISTING":"ITEM");
-        if(!matches(p,c,f))return pending("PRODUCT_OR_VERSION");
+        var binding=listings.find(p.getMerchantId(),op);
+        if(!matches(p,c,f) || binding!=null && !binding.productId().equals(p.getId()))return pending("PRODUCT_OR_VERSION");
+        boolean procurement=p.getVisibilityStatus()==ProductVisibility.DRAFTER_ONLY;
+        if(procurement){
+            var source=listings.origin(p.getMerchantId(),p.getId());
+            if(source==null || !source.unit().equals(f.unit())
+                    || !f.specification().equals(p.getCatalogData().specification().get("ja-JP"))
+                    || p.getSale()==null && source.version()!=p.getRecordVersion())return pending("PRODUCT_OR_VERSION");
+        }else if(p.getVisibilityStatus()!=ProductVisibility.PUBLIC)return pending("PRODUCT_OR_VERSION");
         if(!"JPY".equals(f.currency()) || !"INCLUDED".equals(f.tax()) || !"ALL".equals(f.scope())
                 || !"NONE".equals(f.conditions()))return pending("CONDITIONS");
         var sale=p.getSale();
         if(!unitMatches(f) || c.expectedUnit()!=null && !c.expectedUnit().equals(f.unit())
                 || sale!=null && (!f.unit().equals(sale.unit()) || !"JPY".equals(sale.currency()))
-                || sale==null && (c.productId()==null || c.expectedUnit()==null || p.getBasePrice()>0
+                || sale==null && (!procurement && (c.productId()==null || c.expectedUnit()==null) || p.getBasePrice()>0
                     || !"JPY".equals(p.getCurrency())))return pending("UNIT");
         if(!yen(f.regular()))return pending("REGULAR");
         boolean promo="PROMOTION".equals(f.kind());
@@ -89,14 +104,14 @@ class FieldLabelPricing {
             if(!same(amount.multiply(f.netGrams()),f.packageTotal().multiply(grams)))return pending("PACKAGE");
         }
 
-        var current=sales.quoteAt(p,now).orElse(null);
+        var current=quote(p,now).orElse(null);
         if(sale!=null && current==null)return pending("UNAVAILABLE");
         boolean change=current==null || !same(current.regularAmount(),f.regular());
         String id=p.getId();
         ProductPriceAdjustment match=null;
         boolean late=c.observedAt().isBefore(now.minus(Duration.ofDays(1)))
                 || sale!=null && sale.reviewedAt()!=null && sale.reviewedAt().isAfter(c.observedAt())
-                || p.getUpdatedAt()!=null && p.getUpdatedAt().atZone(ZoneId.systemDefault()).toInstant().isAfter(c.observedAt());
+                || !(procurement && sale==null) && p.getUpdatedAt()!=null && p.getUpdatedAt().atZone(ZoneId.systemDefault()).toInstant().isAfter(c.observedAt());
         for(var d:documents.findByProductIdOrderByCreatedAtDescIdDesc(id)){
             if(!p.getMerchantId().equals(d.merchantId) || !"STOREFRONT".equals(d.channel))continue;
             var line=d.line(id);
@@ -147,13 +162,14 @@ class FieldLabelPricing {
         }
 
         var at=sales.now();
-        var actual=sales.quoteAt(p,at).orElseThrow(IllegalStateException::new);
-        var scheduled=promo?sales.quoteAt(p,start.isAfter(at)?start:at).orElseThrow(IllegalStateException::new):null;
+        var actual=quote(p,at).orElseThrow(IllegalStateException::new);
+        var scheduled=promo?quote(p,start.isAfter(at)?start:at).orElseThrow(IllegalStateException::new):null;
         if(!same(actual.regularAmount(),f.regular()) || !actual.unit().equals(f.unit()) || !"JPY".equals(actual.currency())
                 || !promo && !same(actual.amount(),f.regular())
                 || promo && (!same(scheduled.amount(),offer) || !same(scheduled.regularAmount(),f.regular())
                     || !match.id.equals(scheduled.adjustmentId()) || !start.equals(scheduled.validFrom())
                     || !end.equals(scheduled.priceChange().endsAt())))throw new IllegalStateException("label.readback");
+        listings.bind(p.getMerchantId(),op,p,f.unit(),false);
         return new Result("READY",id,p.getRecordVersion(),promo?match.id:actual.adjustmentId(),actual,scheduled);
     }
 }

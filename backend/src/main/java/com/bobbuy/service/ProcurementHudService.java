@@ -378,6 +378,7 @@ public class ProcurementHudService {
           continue;
         }
         int fill = Math.min(deficit, remaining);
+        if (!changed) orderWriters.requireLegacyOrder(order);
         line.setPurchasedQuantity(purchased + fill);
         remaining -= fill;
         reconciled += fill;
@@ -422,6 +423,8 @@ public class ProcurementHudService {
         .findFirst()
         .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.procurement.reconcile.target_not_found"));
 
+    orderWriters.requireLegacyOrder(fromOrder);
+    orderWriters.requireLegacyOrder(toOrder);
     OrderLine sourceLine = safeLines(fromOrder).stream()
         .filter(line -> Objects.equals(line.getSkuId(), skuId))
         .findFirst()
@@ -493,6 +496,7 @@ public class ProcurementHudService {
     if (locked.getStatus() == TripStatus.CANCELLED) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
     }
+    orderWriters.requireLegacyTrip(tripId);
     if (request == null
         || request.getPurchaserRatioPercent() < 0
         || request.getPromoterRatioPercent() < 0
@@ -647,6 +651,7 @@ public class ProcurementHudService {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.procurement.settlement.already_settled");
     }
 
+    orderWriters.requireLegacyTrip(tripId);
     if (trip.getStatus() != TripStatus.COMPLETED) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.delivery_incomplete");
     }
@@ -702,6 +707,7 @@ public class ProcurementHudService {
       }
     }
     String operatorName = resolveOperatorName(authentication);
+    orderWriters.requireLegacyOrder(order);
     String action = request.getAction().trim().toUpperCase();
     Map<String, Object> original = new LinkedHashMap<>();
     original.put("receiptConfirmedAt", order.getReceiptConfirmedAt());
@@ -901,6 +907,7 @@ public class ProcurementHudService {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.procurement.payment.invalid_method");
     }
     OrderHeader order = getSettlementRelevantTripOrderByBusinessId(tripId, request.getBusinessId());
+    orderWriters.requireLegacyOrder(order);
     LocalDateTime now = LocalDateTime.now();
     CustomerPaymentLedger saved = customerPaymentLedgerRepository.save(new CustomerPaymentLedger(
         tripId,
@@ -977,6 +984,7 @@ public class ProcurementHudService {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.procurement.picking.invalid");
     }
     OrderHeader order = getTripOrderByBusinessId(tripId, businessId);
+    orderWriters.requireLegacyOrder(order);
     ReviewedReceiptSnapshot receiptSnapshot = buildReviewedReceiptSnapshot(tripId);
     if (!receiptSnapshot.hasReviewedReceipts()) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.procurement.picking.invalid");
