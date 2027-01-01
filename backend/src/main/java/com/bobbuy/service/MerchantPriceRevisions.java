@@ -157,7 +157,19 @@ public class MerchantPriceRevisions {
             for (int i = 0; i < remaining; i++)
                 items.add(resolve(p, supply.merchantRate, null, "pending-" + i, null, null, null));
         }
-        if (!latest.isEmpty()) throw new Conflict("Missing previously priced allocation");
+        // V84 keeps released shares for audit only. A missing live or billed share is still fatal.
+        for (var lost : latest.values()) {
+            var evidence = lost.evidence();
+            if (evidence.detail().state() == State.BILLED || db.sql("""
+                    select r.allocation_id from bb_stock_release r
+                    join bb_purchase_decision d on d.id=r.decision_id
+                    where d.merchant_id=? and d.order_id=? and d.line_id=?
+                      and r.allocation_id=? and r.stock_unit_id=?
+                      and not exists (select 1 from bb_purchase_allocation a where a.id=r.allocation_id)
+                    """).params(merchant,order,evidence.detail().key().lineId(),evidence.unit().allocationId(),
+                        evidence.unit().stockUnitId()).query(UUID.class).optional().isEmpty())
+                throw new Conflict("Missing previously priced allocation");
+        }
         BigDecimal known = items.isEmpty() ? BigDecimal.ZERO : null;
         int pending = 0;
         int estimated = 0;

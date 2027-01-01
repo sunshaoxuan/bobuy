@@ -40,6 +40,7 @@ public class MerchantStock {
 
     /** Implement only with order, review, delivery, billing and repricing protections in the same transaction. */
     public interface OrderPort extends RequestLineBridge.Writer {
+        default void removeUnbought(UUID key, RequestLineBridge.Withdraw input) { removeUnbought(input); }
         Target createDeliveryLine(Move move);
         Protection protection(Stock stock, Target target, Action action);
         void refresh(Move move, Decision decision);
@@ -272,7 +273,7 @@ public class MerchantStock {
                 require(other>=0,source);
                 return Math.addExact(purchases.committed(source),other);
             }
-            public void removeUnbought(RequestLineBridge.Withdraw value) { writer.removeUnbought(value); }
+            public void removeUnbought(RequestLineBridge.Withdraw value) { writer.removeUnbought(key,value); }
         });
     }
 

@@ -14,7 +14,28 @@ import org.springframework.web.bind.annotation.*;
 public class MerchantStockController {
     private final MerchantStock stock;
 
-    public MerchantStockController(MerchantStock stock) { this.stock=stock; }
+    private final StockDispositions dispositions;
+
+    public MerchantStockController(MerchantStock stock, StockDispositions dispositions) {
+        this.stock=stock;
+        this.dispositions=dispositions;
+    }
+
+    @PostMapping("/dispositions")
+    public ApiResponse<StockDispositions.Result> dispose(@RequestHeader("X-Operation-Id") UUID key,
+            @RequestBody StockDispositions.Input input) {
+        return ApiResponse.success(dispositions.dispose(key,input));
+    }
+
+    @GetMapping("/operations/disposition/{key}")
+    public ApiResponse<StockDispositions.Result> disposition(@PathVariable UUID key) {
+        return ApiResponse.success(dispositions.result(key));
+    }
+
+    @GetMapping("/{id}/origin")
+    public ApiResponse<StockDispositions.Origin> origin(@PathVariable UUID id) {
+        return ApiResponse.success(dispositions.origin(id));
+    }
 
     @PostMapping("/receive")
     public ApiResponse<Receipt> receive(@RequestHeader("X-Operation-Id") UUID key, @RequestBody Intake input) {
@@ -70,7 +91,8 @@ public class MerchantStockController {
         return ResponseEntity.status(409).body(new ApiError("OPERATION_CONFLICT","Operation content changed"));
     }
 
-    @ExceptionHandler({MerchantPurchases.Conflict.class,MerchantRequests.Conflict.class})
+    @ExceptionHandler({MerchantPurchases.Conflict.class,MerchantRequests.Conflict.class,
+            MerchantPicking.Conflict.class,MerchantPriceRevisions.Conflict.class})
     ResponseEntity<ApiError> conflict(RuntimeException conflict) {
         return ResponseEntity.status(409).body(new ApiError("STOCK_CONFLICT",conflict.getMessage()));
     }
