@@ -11,6 +11,7 @@ import DraftSubmission,{OrderReceipt} from './DraftSubmission';
 import {submissionLabels} from './submissionLabels';
 import type {SubmissionResult} from './multiDraftApi';
 import MultiDraftLines from './MultiDraftLines';
+import {pricingIssue} from './draftPricing';
 import './multiDraft.css';
 
 type Props={
@@ -50,7 +51,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
   const blocker=useBlocker(warning||busy);
   const invalid=input.content.lines.some(row=>!row.unit.trim() || !Number.isInteger(row.quantity) ||
     row.quantity<1 || row.quantity>99 || (row.pricing==='MANUAL' && !(Number(row.unitPrice)>0)));
-  const missing=!input.profileId?l.profile:invalid?l.invalid:'';
+  const missing=!input.profileId?l.profile:pricingIssue(input.content.lines,input.content.currency,locale)||(invalid?l.invalid:'');
   const customer=(p:MerchantProfile)=>p.alias+' · '+t('customers.profile_number',{id:p.profileNumber});
   const tripName=(trip:Trip)=>trip.deliveryArea+' · '+trip.deliveryDate;
   function context(row:Summary) {

@@ -1,10 +1,12 @@
 import {Button,Input,InputNumber,Modal,Select} from 'antd';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {localizedContent,useI18n} from '../i18n';
 import {MerchantProductRow} from './MerchantProductPicker';
 import {lookupProducts,type ProductChoice} from './merchantProductLookup';
 import type {Content,Line} from './multiDraftApi';
 import {submissionLabels} from './submissionLabels';
+import {pricingLabels,draftCounts} from './draftPricing';
+import {PricingCounts} from './PricingCounts';
 import {multiLabels} from './multiDraftLabels';
 
 type Props={
@@ -17,6 +19,9 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
   const {locale,t}=useI18n();
   const l=multiLabels[locale];
   const labels=submissionLabels[locale];
+  const price=pricingLabels[locale];
+  const previous=useRef(new Map<string,number>());
+  const counts=draftCounts(content.lines);
   const [modal,holder]=Modal.useModal();
   const {lines,fragments,currency}=content;
   const scope={tripId:tripId??undefined,currency};
@@ -49,7 +54,7 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
               unit=event.target.value.trim();
               prompt.update({okButtonProps:{disabled:!unit}});
             }}/>}
-          {manual && <span>{checkUnit && labels.manual} {currency} {line.unitPrice}</span>}
+          {manual && <span>{checkUnit && labels.manual} {currency} {line.unitPrice} · {line.priceMode==='PER_100G'?price.weight:price.piece}</span>}
         </div>,
         okButtonProps:{disabled:checkUnit && !unit.trim()},
         okText:manual?labels.keep:labels.confirmUnit,cancelText:t('common.cancel')
@@ -71,7 +76,11 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
     <div className="md-bar"><strong>{l.lines} · {lines.length}</strong>
       {!readonly && <MerchantProductRow {...scope} rowKey="add" current={{name:''}} disabled={disabled} onChoose={p=>choose(p)}/>}
     </div>
+    {!!(counts.giftCount||counts.pendingCount||counts.missingWeightCount) && <PricingCounts counts={counts}/>}
     {lines.map((row,index)=>{
+      const weighted=row.priceMode==='PER_100G';
+      const rateLabel=weighted?price.rate:l.manual;
+      const quantityLabel=weighted?price.packages:t('orders.form.quantity.label');
       const item=row.productId?products[row.productId]:undefined;
       const spec=localizedContent(item?.specification??{},locale);
       const catalogUnit=item?.unit?.trim()?item.unit:undefined;
@@ -80,13 +89,30 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
       const original=fragments.filter(f=>row.fragmentIds.includes(f.fragmentId)).map(f=>f.text).join(' · ');
       const name=item?localizedContent(item.name,locale):row.productId||original||row.spec||l.review;
       const patch=(fields:Partial<Line>)=>onChange({...content,lines:lines.map(r=>r===row?{...row,...fields}:r)});
+      async function changeBasis(mode:'PIECE'|'PER_100G'){
+        if(row.pricing==='MANUAL' && row.unitPrice!=null){
+          const keep=await modal.confirm({className:'md-submit',title:price.check,
+            content:currency+' '+row.unitPrice+' · '+(weighted?price.weight:price.piece)+' → '+(weighted?price.piece:price.weight),
+            okText:price.keep,cancelText:t('common.cancel')});
+          if(!keep)return;
+        }
+        patch({priceMode:mode});
+      }
+      const priceKey=JSON.stringify([row.draftLineId,row.productId,row.unit,weighted]);
+      function changePricing(pricing:Line['pricing']){
+        if(row.pricing==='MANUAL' && row.unitPrice!=null)previous.current.set(priceKey,row.unitPrice);
+        patch({pricing,unitPrice:pricing==='MANUAL'?previous.current.get(priceKey)??null:null,
+          giftReason:pricing==='GIFT'?'':undefined});
+      }
       return <section className="md-line" key={row.draftLineId} aria-label={l.lines+' '+(index+1)}>
         {original && row.productId && <small>{original}</small>}
         <MerchantProductRow {...scope} current={{id:row.productId,name,description:[item?.number,row.spec,row.unit].filter(Boolean).join(' · '),unit:row.unit}}
           rowKey={row.draftLineId} quantity={row.quantity} disabled={disabled && !readonly}
           onChoose={readonly?undefined:p=>choose(p,row)}>
-          <InputNumber aria-label={t('orders.form.quantity.label')} disabled={disabled} min={1} max={99}
-            value={row.quantity||null} onChange={v=>patch({quantity:v??0})}/>
+          <div className="md-packages">{weighted && <span>{price.packages}</span>}
+            <InputNumber aria-label={quantityLabel} disabled={disabled} min={1} max={99}
+              value={row.quantity||null} onChange={v=>patch({quantity:v??0})}/>
+          </div>
         </MerchantProductRow>
         {!readonly && item && !catalogUnit && row.unit.trim() && <small>{labels.inputUnit}</small>}
         {!readonly && mismatch && <div className="md-stack">
@@ -98,13 +124,20 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
         <div className="md-fields">
           {(!row.unit || !catalogUnit) && <Input placeholder={t('pricing.unit')} aria-label={t('pricing.unit')}
             value={row.unit} disabled={disabled} onChange={e=>patch({unit:e.target.value})}/>}
+          <Select aria-label={price.mode} disabled={disabled} value={row.priceMode??'PIECE'}
+            options={[{value:'PIECE',label:price.piece},{value:'PER_100G',label:price.weight}]}
+            onChange={changeBasis}/>
           <Select aria-label={t('orders.form.unit_price.label')} disabled={disabled} value={row.pricing}
-            options={[{value:'DEFAULT',label:l.auto},{value:'PENDING',label:l.pending},{value:'MANUAL',label:l.manual}]}
-            onChange={pricing=>patch({pricing,unitPrice:null})}/>
-          {row.pricing==='MANUAL' && <InputNumber prefix={currency} aria-label={l.manual} disabled={disabled}
-            value={row.unitPrice} onChange={unitPrice=>patch({unitPrice})}/>}
+            options={[{value:'DEFAULT',label:l.auto},{value:'PENDING',label:l.pending},{value:'MANUAL',label:l.manual},{value:'GIFT',label:price.gift}]}
+            onChange={changePricing}/>
           {!readonly && <Button type="text" disabled={disabled} onClick={()=>onChange({...content,lines:lines.filter(r=>r!==row)})}>{l.remove}</Button>}
         </div>
+        {row.pricing==='MANUAL' && <label className="md-rate">{rateLabel}
+          <InputNumber prefix={currency} aria-label={rateLabel} disabled={disabled}
+            value={row.unitPrice} onChange={unitPrice=>patch({unitPrice})}/></label>}
+        {row.pricing==='GIFT' && <label className="md-gift">{price.reason}
+          <Input.TextArea rows={2} maxLength={500} disabled={disabled} value={row.giftReason??''}
+            onChange={e=>patch({giftReason:e.target.value})}/></label>}
       </section>;
     })}
   </>;
