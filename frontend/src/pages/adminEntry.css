@@ -1,0 +1,25 @@
+.merchant-text-request, [data-testid="orderdesk-root"], .admin-read {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.merchant-text-request { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+:is(.merchant-text-request, [data-testid="orderdesk-root"], .admin-read) .ant-btn {
+  min-height: 44px;
+  min-width: 44px;
+  height: auto;
+  white-space: normal;
+  border-radius: 8px;
+}
+:is(.merchant-text-request, [data-testid="orderdesk-root"]) .ant-input { min-height: 44px; border-radius: 8px; }
+:is(.merchant-text-request, [data-testid="orderdesk-root"], .admin-read) :focus-visible { outline: 2px solid #795908; outline-offset: 2px; }
+:is(.merchant-text-request, [data-testid="orderdesk-root"]) .ant-space-item { min-width: 0; max-width: 100%; }
+.admin-read summary { cursor: pointer; padding: 12px 8px; min-height: 44px; border-radius: 8px; }
+.admin-read details[open] summary { background: var(--zen-bg,#faf9f6); }
+@media (hover:hover) {
+  .admin-read summary:hover, .merchant-text-request .request-cart-picker button:hover { text-decoration: underline; }
+}
+.merchant-content :is(.merchant-text-request, [data-testid="orderdesk-root"]) .ant-btn:disabled {
+  color: #606068;
+  background: #f2f2f3;
+  border-color: #d9d9de;
+}

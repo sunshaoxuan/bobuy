@@ -10,7 +10,7 @@ vi.mock('antd', async () => {
     return {
         ...antd,
         message: {
-            success: vi.fn(),
+            success: vi.fn(), error: vi.fn(),
         }
     };
 });
@@ -85,7 +85,7 @@ describe('OrderDesk Component', () => {
         expect(screen.getAllByText(/Tomato/i).length).toBeGreaterThan(0);
     });
 
-    it('toggles item status when "Add" is clicked', async () => {
+    it('confirms only a match after receipt and allows retry after failure', async () => {
         render(
             <I18nProvider>
                 <BrowserRouter>
@@ -100,11 +100,16 @@ describe('OrderDesk Component', () => {
         fireEvent.click(screen.getByRole('button', { name: /send/i }));
         await screen.findByText(/Detected: Muffin \(x2\), Tomato \(x1\)/i);
 
-        const addButtons = screen.getAllByRole('button', { name: /Add/i });
+        expect(screen.queryByText('Confirm Full Order')).toBeNull();
+        const addButtons = screen.getAllByRole('button', { name: /Confirm match/i });
+        vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+        fireEvent.click(addButtons[0]);
+        await waitFor(() => expect(addButtons[0]).not.toHaveClass('ant-btn-loading'));
+        expect(screen.queryByText('Match submitted')).toBeNull();
         fireEvent.click(addButtons[0]);
 
         await waitFor(() => {
-            expect(screen.getByText(/Added/i)).toBeInTheDocument();
+            expect(screen.getByText(/Match submitted/i)).toBeInTheDocument();
         });
     });
 });

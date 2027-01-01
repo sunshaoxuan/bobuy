@@ -1,3 +1,5 @@
+import '../pages/adminEntry.css';
+import OrderAmounts from './OrderAmounts';
 import {OrderProductIdentity,type OrderIdentity} from './OrderProductIdentity';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
@@ -58,10 +60,39 @@ type ReconcileDetailRow = {
 
 export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }) {
   const { t } = useI18n();
+  const [trips, setTrips] = useState<Trip[]>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [selected, setSelected] = useState<number>();
+  useEffect(() => {
+    if (fixedTrip) return;
+    let current = true;
+    setFailed(false);
+    api.trips().then(list => { if (current) setTrips(list); })
+      .catch(() => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [fixedTrip, retry]);
+  const trip = fixedTrip ?? trips?.find(item => item.id === selected) ?? trips?.[0];
+  if (trip) return <TripDashboard key={trip.id} selectedTrip={trip} trips={fixedTrip ? undefined : trips} select={setSelected} />;
+  if (failed) return <Alert className="admin-read" type="error" message={t('adminA.failed')}
+    action={<Button onClick={() => setRetry(n => n + 1)}>{t('tripNav.retry')}</Button>} />;
+  return <p>{t(trips ? 'adminA.noTrip' : 'browse.loading')}</p>;
+}
+
+const sources = () => ({
+  hud: api.procurementHud, orders: api.orders, expenses: api.procurementExpenses,
+  audit: api.procurementAuditLogs, ledger: api.customerBalanceLedger, shares: api.procurementProfitSharing,
+  logistics: api.procurementLogistics, deficit: api.procurementDeficitItems, receipts: api.procurementReceipts,
+  delivery: api.procurementDeliveryPreparations, picking: api.procurementPickingChecklist
+});
+type Source = keyof ReturnType<typeof sources>;
+type ReadState = Partial<Record<Source, 'ready' | 'failed'>>;
+
+function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; trips?: Trip[]; select: (id: number) => void }) {
+  const { t } = useI18n();
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md !== true;
-  const [trips, setTrips] = useState<Trip[]>([]);
-  const [selectedTripId, setSelectedTripId] = useState<number>();
+  const selectedTripId = selectedTrip.id;
   const [hudStats, setHudStats] = useState<ProcurementHudStats>();
   const [orders, setOrders] = useState<Order[]>([]);
   const [expenses, setExpenses] = useState<TripExpense[]>([]);
@@ -86,83 +117,72 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<string>('CASH');
   const [paymentNote, setPaymentNote] = useState<string>('');
-  const [loading, setLoading] = useState(false);
+  const [reads, setReads] = useState<ReadState>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<ReconcileDetailRow>();
   const [targetBusinessId, setTargetBusinessId] = useState<string>();
   const [transferQuantity, setTransferQuantity] = useState<number>(1);
   const [expenseForm] = Form.useForm<{ category: string; cost: number }>();
-  const refreshRequestRef = useRef(0);
+  const versions = useRef<Partial<Record<Source, symbol>>>({});
+  useEffect(() => () => { versions.current = {}; }, []);
 
-  const refreshTripData = useCallback(async (tripId: number) => {
-    const requestId = refreshRequestRef.current + 1;
-    refreshRequestRef.current = requestId;
-    setLoading(true);
-    try {
-      const [hud, orderList, expenseList, tripAuditLogs, customerLedger, profitShareConfig, logistics, deficits, receiptList, deliveryList, pickingList] = await Promise.all([
-        api.procurementHud(tripId),
-        api.orders(tripId),
-        api.procurementExpenses(tripId),
-        api.procurementAuditLogs(tripId),
-        api.customerBalanceLedger(tripId),
-        api.procurementProfitSharing(tripId),
-        api.procurementLogistics(tripId),
-        api.procurementDeficitItems(tripId),
-        api.procurementReceipts(tripId),
-        api.procurementDeliveryPreparations(tripId),
-        api.procurementPickingChecklist(tripId)
-      ]);
-      if (refreshRequestRef.current !== requestId) {
-        return;
+  const refreshTripData = useCallback(async (tripId: number, only?: Source) => {
+    const requests = sources();
+    const read = async <K extends Source>(key: K, apply: (value: Awaited<ReturnType<typeof requests[K]>>) => void) => {
+      if (only && key !== only) return;
+      const version = versions.current[key] = Symbol(key);
+      try {
+        const value = await requests[key](tripId);
+        if (versions.current[key] !== version) return;
+        if (value == null || (key !== 'hud' && key !== 'shares' && !Array.isArray(value))) throw new Error();
+        if (Array.isArray(value) && value.some(row => 'tripId' in row && row.tripId != null && row.tripId !== tripId)) throw new Error();
+        apply(value as Awaited<ReturnType<typeof requests[K]>>);
+        setReads(prev => ({ ...prev, [key]: 'ready' }));
+      } catch {
+        if (versions.current[key] !== version) return;
+        if (key === 'hud') setHudStats(undefined);
+        if (key === 'orders') {
+          setOrders([]);
+          setIsModalOpen(false);
+        }
+        setReads(prev => ({ ...prev, [key]: 'failed' }));
       }
-      setHudStats(hud);
-      setOrders(orderList);
-      setExpenses(expenseList);
-      setAuditLogs(tripAuditLogs);
-      setLedgerEntries(customerLedger);
-      setPaymentBusinessId((current) => customerLedger.some((item) => item.businessId === current) ? current : customerLedger[0]?.businessId);
-      setProfitSharing(profitShareConfig);
-      setPurchaserRatio(profitShareConfig.purchaserRatioPercent);
-      setPromoterRatio(profitShareConfig.promoterRatioPercent);
-      setLogisticsTrackings(logistics);
-      setDeficitItems(deficits);
-      setProcurementReceipts(receiptList);
-      setDeliveryPreparations(deliveryList);
-      setPickingChecklist(pickingList);
-      setSelectedReceiptId((current) => receiptList.some((item) => item.id === current) ? current : receiptList[0]?.id);
-      setReconcileRows(buildReconcileRows(orderList));
-    } catch {
-      // Keep the last successful snapshot on transient polling failures.
-    } finally {
-      if (refreshRequestRef.current === requestId) {
-        setLoading(false);
-      }
-    }
+    };
+    await Promise.all([
+      read('hud', hud => {
+        if (hud.tripId !== tripId || ![hud.totalEstimatedProfit, hud.currentPurchasedAmount,
+          hud.totalTripExpenses, hud.currentWeight].every(Number.isFinite)) throw new Error();
+        setHudStats(hud);
+      }),
+      read('orders', list => {
+        if (list.some(row => row.tripId !== tripId)) throw new Error();
+        setReconcileRows(buildReconcileRows(list));
+        setOrders(list);
+      }),
+      read('expenses', setExpenses), read('audit', setAuditLogs),
+      read('ledger', list => {
+        setLedgerEntries(list);
+        setPaymentBusinessId(id => list.some(row => row.businessId === id) ? id : list[0]?.businessId);
+      }),
+      read('shares', config => {
+        if (config.tripId !== tripId || !Array.isArray(config.shares)) throw new Error();
+        setProfitSharing(config);
+        setPurchaserRatio(config.purchaserRatioPercent);
+        setPromoterRatio(config.promoterRatioPercent);
+      }),
+      read('logistics', setLogisticsTrackings), read('deficit', setDeficitItems),
+      read('receipts', list => {
+        setProcurementReceipts(list);
+        setSelectedReceiptId(id => list.some(row => row.id === id) ? id : list[0]?.id);
+      }),
+      read('delivery', setDeliveryPreparations), read('picking', setPickingChecklist)
+    ]);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    if (fixedTrip) {
-      setTrips([fixedTrip]);
-      setSelectedTripId(fixedTrip.id);
-      void refreshTripData(fixedTrip.id);
-      return;
-    }
-    api.trips().then((result) => {
-      if (cancelled) {
-        return;
-      }
-      setTrips(result);
-      if (result.length > 0) {
-        const nextTripId = result[0].id;
-        setSelectedTripId(nextTripId);
-        refreshTripData(nextTripId);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshTripData, fixedTrip]);
+  const unavailable = (key: Source) => reads[key] === 'failed'
+    ? <Alert className="admin-read" type="warning" message={t('adminA.failed')}
+        action={<Button onClick={() => void refreshTripData(selectedTripId, key)}>{t('tripNav.retry')}</Button>} />
+    : <span>{t('browse.loading')}</span>;
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -189,7 +209,7 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
     }
   );
 
-  const selectedTrip = useMemo(() => trips.find((trip) => trip.id === selectedTripId), [selectedTripId, trips]);
+
   const selectedReceipt = useMemo(
     () => procurementReceipts.find((receipt) => receipt.id === selectedReceiptId),
     [procurementReceipts, selectedReceiptId]
@@ -520,7 +540,7 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
       <Breadcrumb items={[{ title: t('nav.dashboard') }, { title: t('nav.procurement') }]} />
       <Card className="procurement-glass-card">
         <Space direction="vertical" style={{ width: '100%' }} size={12}>
-          {!fixedTrip && <><Text strong>{t('procurement.trip_selector')}</Text>
+          {trips && <><Text strong>{t('procurement.trip_selector')}</Text>
           <Select
             data-testid="procurement-trip-select"
             value={selectedTripId}
@@ -530,10 +550,7 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
               label: `${trip.id} · ${trip.deliveryArea} · ${trip.deliveryDate}`
             }))}
             style={{ width: isMobile ? '100%' : undefined }}
-            onChange={(tripId) => {
-              setSelectedTripId(tripId);
-              refreshTripData(tripId);
-            }}
+            onChange={select}
           /></>}
           <Space wrap>
             <Button onClick={() => exportSettlement('csv')}>{t('procurement.export_csv')}</Button>
@@ -556,12 +573,16 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
         </Space>
       </Card>
 
+      <Card title={t('adminA.summary')} className="procurement-glass-card">
+        {reads.orders === 'ready' ? <OrderAmounts orders={orders} /> : unavailable('orders')}
+      </Card>
       <Row gutter={[16, 16]}>
         <Col xs={24} md={12}>
-          <Card title={t('procurement.profit_insight')} loading={loading} className="procurement-glass-card">
+          <Card title={t('procurement.profit_insight')} className="procurement-glass-card">
+            {reads.hud !== 'ready' ? unavailable('hud') : <>
             <Row gutter={16}>
               <Col span={12}>
-                <Statistic title={t('procurement.estimated_profit')} value={hudStats?.totalEstimatedProfit ?? 0} precision={2} />
+                <Statistic title={t('procurement.estimated_profit')} value={hudStats?.totalEstimatedProfit} precision={2} />
               </Col>
               <Col span={12}>
                 <Statistic title={t('procurement.gross_margin_rate')} value={grossMarginRate} suffix="%" precision={2} />
@@ -569,20 +590,24 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
               </Col>
             </Row>
             <Text type="secondary">
-              {t('procurement.fx_rate_label')} {hudStats?.currentFxRate ?? 1} / {hudStats?.referenceFxRate ?? 1}
+              {t('procurement.fx_rate_label')} {hudStats?.currentFxRate ?? t('adminA.failed')} / {hudStats?.referenceFxRate ?? t('adminA.failed')}
             </Text>
+            </>}
           </Card>
         </Col>
         <Col xs={24} md={12}>
-          <Card title={t('procurement.purchased_load')} loading={loading} className="procurement-glass-card">
+          <Card title={t('procurement.purchased_load')} className="procurement-glass-card">
+            {reads.hud !== 'ready' ? unavailable('hud') : <>
             <Text type="secondary">
               {t('procurement.current_weight_label')} {currentWeight.toFixed(2)}
             </Text>
+            </>}
           </Card>
         </Col>
       </Row>
 
-      <Card title={t('procurement.profit_share')} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.profit_share')} className="procurement-glass-card">
+        {reads.shares !== 'ready' ? unavailable('shares') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Space wrap>
             <InputNumber
@@ -616,9 +641,11 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             ]}
           />
         </Space>
+        </>}
       </Card>
 
-      <Card title={t('procurement.extra_expenses')} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.extra_expenses')} className="procurement-glass-card">
+        {reads.expenses !== 'ready' ? unavailable('expenses') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Form form={expenseForm} layout={isMobile ? 'vertical' : 'inline'}>
             <Form.Item
@@ -649,7 +676,7 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             />
           {expenseReceiptBase64 ? <Text type="secondary">{t('procurement.receipt_selected')}</Text> : null}
           <Text strong>
-            {t('procurement.total_expenses')}: {(hudStats?.totalTripExpenses ?? 0).toFixed(2)}
+            {t('procurement.total_expenses')}: {hudStats?.totalTripExpenses.toFixed(2) ?? t(reads.hud ? 'adminA.failed' : 'browse.loading')}
           </Text>
           {expenses.length === 0 ? (
             <Empty description={t('procurement.no_expenses')} />
@@ -676,9 +703,11 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             />
           )}
         </Space>
+        </>}
       </Card>
 
-      <Card title={t('procurement.receipt_workbench_title')} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.receipt_workbench_title')} className="procurement-glass-card">
+        {reads.receipts !== 'ready' ? unavailable('receipts') : <>
         <Space direction="vertical" style={{ width: '100%' }} size={12}>
           <Space wrap>
             <Input
@@ -775,6 +804,7 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
                       { title: t('zen.receipt_amount'), dataIndex: 'unitPrice', key: 'unitPrice' }
                     ]}
                   />
+                  {reads.orders !== 'ready' ? unavailable('orders') : <>
                   <Alert type="success" showIcon message={t('procurement.receipt_workbench_right')} />
                   <Table<Order>
                     size="small"
@@ -793,6 +823,7 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
                       }
                     ]}
                   />
+                  </>}
                   <Table
                     size="small"
                     pagination={false}
@@ -858,9 +889,11 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             </Col>
           </Row>
         </Space>
+        </>}
       </Card>
 
-      <Card title={t('procurement.logistics_tracking')} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.logistics_tracking')} className="procurement-glass-card">
+        {reads.logistics !== 'ready' ? unavailable('logistics') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Space wrap>
             <Input
@@ -920,9 +953,11 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             ]}
           />
         </Space>
+        </>}
       </Card>
 
-      <Card title={t('procurement.customer_ledger')} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.customer_ledger')} className="procurement-glass-card">
+        {reads.ledger !== 'ready' ? unavailable('ledger') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Space wrap>
             <Select
@@ -1022,9 +1057,11 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
           />
         )}
         </Space>
+        </>}
       </Card>
 
-      <Card title={t('procurement.delivery_preparation')} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.delivery_preparation')} className="procurement-glass-card">
+        {reads.delivery !== 'ready' ? unavailable('delivery') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Space wrap>
             <Button onClick={exportDeliveryPreparations}>{t('procurement.export_delivery_addresses')}</Button>
@@ -1058,9 +1095,11 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             />
           )}
         </Space>
+        </>}
       </Card>
 
-      <Card title={t('procurement.picking_checklist')} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.picking_checklist')} className="procurement-glass-card">
+        {reads.picking !== 'ready' ? unavailable('picking') : <>
         {pickingChecklist.length === 0 ? (
           <Empty description={t('procurement.no_picking_data')} />
         ) : (
@@ -1117,9 +1156,11 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             ))}
           </Space>
         )}
+        </>}
       </Card>
 
-      <Card title={t('procurement.procurement_deficit') || 'Procurement Deficit'} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.procurement_deficit') || 'Procurement Deficit'} className="procurement-glass-card">
+        {reads.deficit !== 'ready' ? unavailable('deficit') : <>
         <Table<ProcurementDeficitItemResponse>
           rowKey="skuId"
           size="small"
@@ -1151,9 +1192,11 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             }
           ]}
         />
+        </>}
       </Card>
 
-      <Card title={t('procurement.operation_history')} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.operation_history')} className="procurement-glass-card">
+        {reads.audit !== 'ready' ? unavailable('audit') : <>
         {auditLogs.length === 0 ? (
           <Empty description={t('procurement.no_audit_logs')} />
         ) : (
@@ -1163,9 +1206,11 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             }))}
           />
         )}
+        </>}
       </Card>
 
-      <Card title={t('procurement.reconcile_detail')} loading={loading} className="procurement-glass-card">
+      <Card title={t('procurement.reconcile_detail')} className="procurement-glass-card">
+        {reads.orders !== 'ready' ? unavailable('orders') : <>
         {reconcileRows.length === 0 ? (
           <Empty description={t('procurement.no_reconcile_data')} />
         ) : (
@@ -1192,6 +1237,7 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
             ]}
           />
         )}
+        </>}
       </Card>
 
       <Modal
