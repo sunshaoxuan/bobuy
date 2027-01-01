@@ -120,6 +120,11 @@ public class MerchantPriceRevisions {
     }
 
     @Transactional(readOnly = true)
+    public Receipt result(UUID id) {
+        return operations.result(OP,id,r -> scope.order(r.orderId()));
+    }
+
+    @Transactional(readOnly = true)
     public List<Audit> history(long orderId, long lineId, UUID allocationId) {
         long merchant = scope.order(orderId).merchantId();
         return db.sql("""

@@ -1,5 +1,7 @@
 package com.bobbuy.service;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
@@ -24,15 +26,17 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
 
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:c2_supply;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
+@org.springframework.test.context.jdbc.SqlConfig(commentPrefixes={"--","SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V77__merchant_purchase.sql","/db/migration/V79__merchant_price_revision.sql",
-      "/db/migration/V82__merchant_receipts.sql","/db/migration/V88__order_amendment.sql"})
+      "/db/migration/V82__merchant_receipts.sql","/db/migration/V87__draft_pricing.sql","/db/migration/V88__order_amendment.sql"})
 class MerchantPriceSupplyTest {
     @BeforeAll static void prepareAmendmentSchema(@Autowired JdbcClient client) {
         // Replace only the empty Hibernate stub in this private H2 database with V88.
@@ -281,5 +285,53 @@ class MerchantPriceSupplyTest {
         tx.executeWithoutResult(t -> prices.bill(UUID.randomUUID(),ready.target(),"statement"));
         assertThat(item(order,automatic).billable()).isFalse();
         assertThat(item(order,automatic).evidence().detail().statementRef()).isEqualTo("statement");
+    }
+
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+    @Autowired com.fasterxml.jackson.databind.ObjectMapper json;
+
+    @Test void priceDeskHttp() throws Exception {
+        long order = submitOrder();
+        db.sql("update bb_draft_order_snapshot set price_mode='PER_100G',snapshot_rate=null,quote_ref=null where order_id=?")
+                .param(order).update();
+        var line = confirm(order).get(0).target();
+        var batch = purchases.buy(UUID.randomUUID(),new Purchase(trip,Instant.now(),List.of(
+                new PurchaseLine(item(Mode.PER_100G),List.of(new Piece(null,BigDecimal.valueOf(318)))))));
+        purchases.apply(UUID.randomUUID(),new Change(line,batch.units(),0,null));
+        var headers = new org.springframework.http.HttpHeaders();
+        headers.set("X-BOBBUY-ROLE","AGENT");
+        headers.set("X-BOBBUY-USER","1000");
+        String path = "/api/merchant/share-prices";
+        String view = path+"/"+order;
+        mvc.perform(get(view).headers(headers)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.rows[0].detail.state").value("PENDING"));
+        login(1000);
+        var target = prices.prices(order).items().get(0).target();
+        var key = UUID.randomUUID();
+        var edit = new MerchantPriceDesk.Input(target,MerchantPriceDesk.Change.MANUAL,BigDecimal.valueOf(1590),true,"label");
+        var save = post(path).headers(headers).header("X-Operation-Id",key).contentType("application/json")
+                .content(json.writeValueAsBytes(edit));
+        when(gate.allowed(1000,trip)).thenReturn(false);
+        mvc.perform(save).andExpect(status().isForbidden());
+        when(gate.allowed(1000,trip)).thenReturn(true);
+        mvc.perform(save).andExpect(status().isOk()).andExpect(jsonPath("$.data.revision").value(1));
+        mvc.perform(save).andExpect(status().isOk()).andExpect(jsonPath("$.data.revision").value(1));
+        mvc.perform(get("/api/merchant/operations/price-revision/"+key).headers(headers)).andExpect(status().isOk());
+        login(1000);
+        var updated = prices.prices(order).items().get(0).target();
+        var check = new MerchantPriceDesk.Input(updated,MerchantPriceDesk.Change.CONFIRM,null,false,"checked");
+        mvc.perform(post(path).headers(headers).header("X-Operation-Id",UUID.randomUUID()).contentType("application/json")
+                .content(json.writeValueAsBytes(check))).andExpect(status().isOk());
+        mvc.perform(get(view+"/"+target.lineId()+"/"+target.allocationId()).headers(headers))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[1].evidence.detail.finalPrice.amount").value(1590));
+        mvc.perform(post(path).headers(headers).header("X-Operation-Id",UUID.randomUUID()).contentType("application/json")
+                .content(json.writeValueAsBytes(edit))).andExpect(status().isConflict());
+        headers.set("X-BOBBUY-USER","2000");
+        mvc.perform(get(view).headers(headers)).andExpect(status().isForbidden());
+        headers.set("X-BOBBUY-USER","1000");
+        db.sql("insert into bb_draft_order_gift(order_id,line_id,actor_id,reason) values (?,?,1000,'gift')")
+                .params(order,target.lineId()).update();
+        mvc.perform(get(view).headers(headers)).andExpect(jsonPath("$.data.rows[0].gift").value(true));
+        mvc.perform(save).andExpect(status().isForbidden());
     }
 }
