@@ -118,6 +118,15 @@ public class MerchantOrderDrafts {
         return profile(merchant, id);
     }
 
+    public void authorizeReceipt(Draft draft) {
+        long merchant = owner();
+        if (db.sql("""
+            select count(*) from bb_merchant_order_draft d join bb_trip t on t.id=d.trip_id
+            where d.id=? and d.merchant_id=? and d.trip_id=? and t.agent_id=?
+            """).params(draft.id(), merchant, draft.tripId(), merchant).query(Integer.class).single() != 1)
+            throw forbidden();
+    }
+
     @Transactional
     public Draft create(Create input) {
         return create(input, false);

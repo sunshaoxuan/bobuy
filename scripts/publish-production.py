@@ -99,14 +99,22 @@ def content_fingerprint(before=None):
     return result
 
 
-def maintenance_config(config):
+def maintenance_config(config, estimated_end=None):
     blocks = list(re.finditer(r'location\s+/api\s*\{([^{}]*)\}', config))
     upstream = r'proxy_pass\s+http://gateway-service:8080\s*;'
     if len(blocks) != 1 or len(re.findall(upstream, blocks[0].group(1))) != 1:
         raise RuntimeError('Cannot establish the API write-freeze boundary')
     block = blocks[0]
     frozen = re.sub(upstream, 'default_type application/json;\n        return 503 \'{"message":"Release maintenance in progress"}\';', block.group())
-    return config[:block.start()] + frozen + config[block.end():]
+    result = config[:block.start()] + frozen + config[block.end():]
+    if estimated_end:
+        # Unix seconds supplied by the release operator. Both direct and intercepted 503s
+        # use the same deadline. Never interpolate arbitrary configuration into nginx.
+        if not re.fullmatch(r'[0-9]{10}', estimated_end):
+            raise ValueError('Expected maintenance end in Unix seconds')
+        marker = '"message":"Release maintenance in progress"'
+        result = result.replace(marker, marker + ',"estimatedEnd":' + str(int(estimated_end) * 1000))
+    return result
 
 
 def cleanup_added_tables_sql(snapshot):
@@ -221,7 +229,7 @@ def main(argv=None):
     backup_verified = False
     try:
         final_config = (stage / 'bobuy.conf').read_text()
-        (root / 'infra/nginx/bobuy.conf').write_text(maintenance_config(final_config))
+        (root / 'infra/nginx/bobuy.conf').write_text(maintenance_config(final_config, os.getenv('BOBUY_MAINTENANCE_END')))
         run('docker', 'exec', 'bobuy-gateway', 'nginx', '-t')
         run('docker', 'exec', 'bobuy-gateway', 'nginx', '-s', 'reload')
         run(*compose, 'stop', *applications[:-1])

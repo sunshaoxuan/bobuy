@@ -110,12 +110,19 @@ class RestoredDatabaseValidationTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             publisher.validate_restored_database({}, {})
 
+    def test_write_freeze_estimate(self):
+        config = Path(__file__).resolve().parents[1].joinpath('infra/nginx/bobuy.conf').read_text()
+        frozen = publisher.maintenance_config(config, '1800000000')
+        self.assertEqual(frozen.count('"estimatedEnd":1800000000000'), 2)
+        with self.assertRaises(ValueError):
+            publisher.maintenance_config(config, '1800000000;')
+
     def test_write_freeze_replaces_only_the_api_upstream(self):
         config = Path(__file__).resolve().parents[1].joinpath('infra/nginx/bobuy.conf').read_text()
         frozen = publisher.maintenance_config(config)
         self.assertIn('Release maintenance in progress', frozen)
         self.assertIn('location /media/', frozen)
-        self.assertIn('location = /api/auth/register-account', frozen)
+        self.assertIn('location ~ ^/api/auth/(register(-account)?|email/(resend|verify))$', frozen)
         with self.assertRaises(RuntimeError):
             publisher.maintenance_config('location /api { return 200; }')
 

@@ -253,6 +253,73 @@ class MerchantWorkflowIntegrationTest {
             .andExpect(jsonPath("$.data[1].addresses").isEmpty()).andExpect(jsonPath("$.data[1].socials").isEmpty());
     }
 
+    @Test
+    @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
+        "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
+        "/db/migration/V71__merchant_operation_receipt.sql"})
+    void operationOuterRollback(@Autowired org.springframework.transaction.PlatformTransactionManager manager) {
+        Trip trip = trip("Rollback");
+        UUID id = UUID.randomUUID();
+        String body = """
+            {"id":"%s","tripId":%d,"newAlias":"Rollback"}
+            """.formatted(id, trip.getId());
+        var receipt = db.sql("select count(*) from bb_merchant_operation_receipt where operation_id=?").param(id);
+        var draft = db.sql("select count(*) from bb_merchant_order_draft where id=?").param(id);
+        new org.springframework.transaction.support.TransactionTemplate(manager).executeWithoutResult(tx -> {
+            try {
+                mvc.perform(merchant(post("/api/merchant/order-drafts")).header("X-Operation-Id", id)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+            } catch (Exception failure) {
+                throw new AssertionError(failure);
+            }
+            assertThat(receipt.query(Integer.class).single()).isOne();
+            assertThat(draft.query(Integer.class).single()).isOne();
+            tx.setRollbackOnly();
+        });
+        assertThat(receipt.query(Integer.class).single()).isZero();
+        assertThat(draft.query(Integer.class).single()).isZero();
+        assertThat(db.sql("select count(*) from bb_merchant_customer_profile where id=?")
+            .param(id).query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
+        "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
+        "/db/migration/V71__merchant_operation_receipt.sql"})
+    void operationReceipts() throws Exception {
+        Trip trip = trip("Receipt");
+        UUID id = UUID.randomUUID(), key = UUID.randomUUID();
+        String endpoint = "/api/merchant/order-drafts";
+        String query = "/api/merchant/operations/save-draft/" + key;
+        String body = """
+            {"id":"%s","tripId":%d,"newAlias":"Synthetic"}
+            """.formatted(id, trip.getId());
+        java.util.function.Function<String,MockHttpServletRequestBuilder> save = value ->
+            merchant(post(endpoint)).header("X-Operation-Id", key).contentType(MediaType.APPLICATION_JSON).content(value);
+        mvc.perform(save.apply(body.replace("Synthetic"," "))).andExpect(status().isBadRequest());
+        assertThat(db.sql("select count(*) from bb_merchant_operation_receipt where operation_id=?")
+            .param(key).query(Integer.class).single()).isZero();
+        mvc.perform(merchant(get(query))).andExpect(status().isNotFound());
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<String> attempt = () -> mvc.perform(save.apply(body))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            var left = executor.submit(attempt);
+            var right = executor.submit(attempt);
+            String result = left.get();
+            assertThat(right.get()).isEqualTo(result);
+            mvc.perform(merchant(get(query))).andExpect(status().isOk()).andExpect(content().string(result));
+        } finally { executor.shutdownNow(); }
+        mvc.perform(save.apply(body.replace("Synthetic","Changed"))).andExpect(status().isConflict());
+        mvc.perform(auth(get(query),"CUSTOMER","1001")).andExpect(status().isForbidden());
+        mvc.perform(auth(get(query),"AGENT","1002")).andExpect(status().isNotFound());
+        assertThat(db.sql("select result_json from bb_merchant_operation_receipt where operation_id=?")
+            .param(key).query(String.class).single()).doesNotContain("Synthetic");
+        db.sql("update bb_merchant_operation_receipt set actor_id=1002 where operation_id=?").param(key).update();
+        mvc.perform(merchant(get(query))).andExpect(status().isForbidden());
+        mvc.perform(save.apply(body)).andExpect(status().isForbidden());
+    }
+
     @Test void draftRetriesSerializeAndNeverCreatePublicOrdersOrAccounts() throws Exception {
         Trip trip=trip("Draft");
         UUID id=UUID.randomUUID();
