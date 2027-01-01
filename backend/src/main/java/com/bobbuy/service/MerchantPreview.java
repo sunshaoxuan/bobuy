@@ -39,6 +39,11 @@ public class MerchantPreview {
     }
 
     public Result preview(Request request) {
+        return resolve(request, true);
+    }
+
+    // Confirm under the writer locks without making an external model call.
+    Result resolve(Request request, boolean useModel) {
         if (request == null || request.profileId() == null || (request.text() == null) == (request.messageIds() == null))
             throw invalid();
         var ids = request.messageIds();
@@ -68,7 +73,7 @@ public class MerchantPreview {
             }
         }
         if (parts.isEmpty()) throw invalid();
-        var hints = hints(input.toString());
+        Optional<List<String>> hints = useModel ? hints(input.toString()) : Optional.empty();
         var result = new ArrayList<Fragment>();
         for (var part : parts.values())
             result.add(resolve(part, basket, currency, hints.orElse(List.of())));
