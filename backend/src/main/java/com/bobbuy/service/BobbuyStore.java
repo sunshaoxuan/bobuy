@@ -818,7 +818,9 @@ public class BobbuyStore {
                 line.setId(nextOrderIdentity());
                 line.setHeaderId(headerInput.getId());
             }
-            recalculateTotal(headerInput);
+            if (insertOnly && headerInput.getLines().stream().anyMatch(line -> line.getUnitPrice() == null))
+                headerInput.markAmountIncomplete();
+            else recalculateTotal(headerInput);
             return saveOrderAndRefresh(headerInput);
         }
 
@@ -1028,7 +1030,11 @@ public class BobbuyStore {
     }
 
     public double calculateGmv() {
-        return listOrders().stream().mapToDouble(OrderHeader::getTotalAmount).sum();
+        return listOrders().stream().mapToDouble(order -> {
+            Double amount = order.getTotalAmount();
+            if (amount == null) throw new ApiException(ErrorCode.INVALID_STATUS, "error.metrics.gmv_incomplete");
+            return amount;
+        }).sum();
     }
 
     public Map<OrderStatus, Integer> orderStatusCounts() {
