@@ -12,7 +12,22 @@ import org.springframework.web.multipart.MultipartFile;
 @ConditionalOnProperty(name="bobbuy.field-label.enabled", havingValue="true")
 public class FieldLabelController {
     private final FieldLabelService labels;
-    public FieldLabelController(FieldLabelService labels){this.labels=labels;}
+    private final FieldLabelImages images;
+    public FieldLabelController(FieldLabelService labels,FieldLabelImages images){this.labels=labels;this.images=images;}
+
+    @PostMapping("/{operation}/listing")
+    public ApiResponse<?> listing(@PathVariable UUID operation,@RequestBody FieldLabelListing.Details details){
+        return ApiResponse.success(labels.supplement(operation,details));
+    }
+
+    @PostMapping("/{operation}/front")
+    public ApiResponse<?> front(@PathVariable UUID operation,@RequestParam long productVersion,
+                                @RequestParam boolean confirmedSafeFront,@RequestPart MultipartFile file) throws java.io.IOException {
+        if(file.isEmpty() || file.getSize()>RecommendationImageValidator.MAX_BYTES)
+            throw new ApiException(ErrorCode.INVALID_REQUEST,"error.recommendation.image");
+        images.front(labels.read(operation),productVersion,confirmedSafeFront,file.getBytes());
+        return ApiResponse.success(labels.read(operation));
+    }
 
     @PostMapping("/{operation}")
     public ApiResponse<?> capture(@PathVariable UUID operation, @RequestPart FieldLabelService.Capture capture,

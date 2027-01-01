@@ -332,7 +332,7 @@ public final class CostcoPinnedStageReviewer implements CostcoNumberOnboardingSe
             for(var price:tag.path("prices"))fields(price,Set.of("kind","rawText","amount","currency"));
         }
     }
-    private Map<String,String> archiveCategoryOptions(){
+    Map<String,String> archiveCategoryOptions(){
         if(categories==null)return Map.of();
         var nodes=categories.findAll();
         var parentIds=nodes.stream().map(CategoryTreeNode::getParentId).collect(java.util.stream.Collectors.toSet());
