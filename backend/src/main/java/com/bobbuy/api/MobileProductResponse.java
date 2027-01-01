@@ -5,6 +5,7 @@ import com.bobbuy.model.Product;
 import java.util.List;
 
 public class MobileProductResponse {
+    public com.bobbuy.model.MerchantProductBasis merchantBasis;
     private Product product;
     private String categoryPath;
     public String getCategoryPath(){return categoryPath;}

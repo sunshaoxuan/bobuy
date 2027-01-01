@@ -94,6 +94,7 @@ public class ProductPricingService {
   if(!input.confirmed())throw invalid("pricing.confirm_required");
   if(prior==null||prior.revision()!=input.revision())throw invalid("sale.conflict");
   if(!prior.currency().equals(input.currency())||sales.currentRegular(p).amount().compareTo(input.amount())!=0||prior.unit().equals(input.unit().trim()))throw invalid("pricing.unit_only");
+  MerchantProductPricing.requireSaleUnit(p,input.unit());
   var rows=unitDocuments(p,now);var versions=new TreeMap<Long,Long>();rows.forEach(d->versions.put(d.id,d.version));
   if(!versions.equals(input.documents()))throw invalid("pricing.conflict");
   // This narrow correction must never silently change other products or currencies.
