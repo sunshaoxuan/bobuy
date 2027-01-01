@@ -32,12 +32,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:e_statements;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
+@org.springframework.test.context.jdbc.SqlConfig(commentPrefixes = {"--", "SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V78__merchant_fee_rules.sql", "/db/migration/V79__merchant_price_revision.sql",
-      "/db/migration/V86__customer_statements.sql", "/db/migration/V86__customer_statements.sql"})
+      "/db/migration/V86__customer_statements.sql", "/db/migration/V86__customer_statements.sql",
+      "/db/migration/V87__draft_pricing.sql", "/db/migration/V88__order_amendment.sql"})
 class StatementsTest {
     @Autowired Statements service;
     @Autowired MerchantPriceRevisions prices;
@@ -269,6 +271,68 @@ class StatementsTest {
             insert into bb_purchase_decision(id,merchant_id,operation_id,order_id,line_id,order_revision,revision,shortage,reason)
             select ?,1000,?,order_id,line_id,1,?,1,'Unavailable' from bb_draft_order_snapshot where order_id=?
             """).params(randomUUID(),randomUUID(),revision,order).update();
+    }
+
+    @Autowired com.bobbuy.repository.OrderHeaderRepository headers;
+
+    private void reduceToOne(long order, int allocated, int shortage) {
+        db.sql("""
+            insert into bb_order_amendment(id,merchant_id,actor_id,operation_id,channel,order_id,line_id,
+                before_revision,after_revision,before_qty,after_qty,allocated,shortage,purchase_revision,price_count,reason,recorded_at)
+            select ?,1000,1000,?,'MANUAL',order_id,line_id,1,2,quantity,1,?,?,1,0,'reduce',current_timestamp
+            from bb_draft_order_snapshot where order_id=?
+            """).params(randomUUID(),randomUUID(),allocated,shortage,order).update();
+        tx.executeWithoutResult(t -> headers.findById(order).orElseThrow().getLines().get(0).setQuantity(1));
+    }
+
+    @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
+    @Sql({"/db/migration/V75__merchant_request_units.sql","/db/migration/V77__merchant_purchase.sql","/db/migration/V82__merchant_receipts.sql",
+          "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql"})
+    @Test void summaryAmendedQuantity() {
+        var ref = purchase(2,500).get(0);
+        long trip = attach(ref);
+        reduceToOne(ref.orderId(),1,0);
+        var bought = summary.summary(Set.of(trip),profile);
+        assertThat(bought.quantities().get("box").ordered()).isOne();
+        assertThat(bought.lines().get(0).allocated()).containsExactly(ref.allocationId());
+        assertThat(bought.lines().get(0).recorded()).isEqualByComparingTo("500");
+        assertThat(summary.candidates(profile).rows().get(0).finalYen()).isEqualTo(500);
+
+        long missing = purchase(2,500).get(0).orderId();
+        confirmShortage(missing,1);
+        reduceToOne(missing,0,1);
+        var all = summary.summary(Set.of(),profile);
+        assertThat(all.lines().stream().filter(l -> l.orderId()==missing).findFirst().orElseThrow().recorded())
+                .isEqualByComparingTo("0");
+        assertThat(all.recordings().get(0).pendingLines()).isZero();
+    }
+
+    @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
+    @Sql({"/db/migration/V75__merchant_request_units.sql","/db/migration/V77__merchant_purchase.sql","/db/migration/V82__merchant_receipts.sql",
+          "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql"})
+    @Test void summaryGiftAndUnknownPrice() {
+        var ref = purchase(1,500).get(0);
+        long trip = attach(ref);
+        db.sql("""
+            insert into bb_draft_order_gift(order_id,line_id,actor_id,reason)
+            select order_id,line_id,1000,'gift' from bb_draft_order_snapshot where order_id=?
+            """).param(ref.orderId()).update();
+        var gift = summary.summary(Set.of(trip),profile).lines().get(0);
+        assertThat(gift.gift()).isTrue();
+        assertThat(gift.recorded()).isEqualByComparingTo("0");
+        var candidate = summary.candidates(profile).rows().get(0);
+        assertThat(candidate.eligible()).isFalse();
+        assertThat(candidate.finalYen()).isNull();
+
+        var header = new OrderHeader(randomUUID().toString(),1001L,trip);
+        header.setMerchantProfileId(profile);
+        header.addLine(new OrderLine("unknown","Unknown",null,1,400));
+        long id = store.upsertOrder(header).getId();
+        tx.executeWithoutResult(t -> headers.findById(id).orElseThrow().getLines().get(0).setStoredUnitPrice(null));
+        var unknown = summary.summary(Set.of(trip),profile).lines().stream()
+                .filter(l -> l.orderId()==id).findFirst().orElseThrow();
+        assertThat(unknown.gift()).isFalse();
+        assertThat(unknown.recorded()).isNull();
     }
 
     @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)

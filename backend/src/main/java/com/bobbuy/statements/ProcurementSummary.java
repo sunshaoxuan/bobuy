@@ -29,7 +29,7 @@ public class ProcurementSummary {
     }
 
     public record Line(long orderId, Long tripId, UUID profileId, Long lineId, String state, String unit,
-                       String currency, int ordered, BigDecimal recorded, List<UUID> allocated, int picked, Integer shortage, Integer delivered) {}
+                       String currency, int ordered, boolean gift, BigDecimal recorded, List<UUID> allocated, int picked, Integer shortage, Integer delivered) {}
     public record Piece(UUID stockId, Long tripId, UUID profileId, String unit, String state,
                         String currency, UUID receiptId, BigDecimal paid) {}
     public record Ticket(UUID receiptId, Long tripId, String currency, BigDecimal paid,
@@ -99,15 +99,34 @@ public class ProcurementSummary {
             .query((r,n) -> new Price(r.getLong(1),r.getString(2),r.getBigDecimal(3),r.getString(4))).optional();
     }
 
+    private record Placement(String unit, int quantity, boolean inactive, boolean gift) {
+        boolean current(OrderLine line) {
+            return !inactive && quantity > 0 && quantity == line.getQuantity();
+        }
+    }
+
+    private Optional<Placement> placement(long merchant, OrderHeader order, OrderLine line) {
+        if (line.getId() == null) return Optional.empty();
+        return db.sql("""
+            select s.sale_unit,%s,r.inactive,g.line_id is not null
+            from bb_draft_order_snapshot s join bb_order_line_ref r
+              on r.order_id=s.order_id and r.line_id=s.line_id
+            left join bb_draft_order_gift g on g.order_id=s.order_id and g.line_id=s.line_id
+            where r.merchant_id=? and s.order_id=? and s.line_id=?
+            """.formatted(MerchantAmendments.QUANTITY)).params(merchant,order.getId(),line.getId())
+                .query((r,n) -> new Placement(r.getString(1),r.getInt(2),r.getBoolean(3),r.getBoolean(4))).optional();
+    }
+
     public Candidates candidates(UUID profile) {
         long merchant = scope.profile(profile).merchantId();
         List<Candidate> rows = new ArrayList<>();
         for (var order : orders(Set.of(),profile)) {
             for (var line : order.getLines()) {
                 if (line.getId() == null) continue;
+                var source = placement(merchant,order,line).filter(p -> p.current(line) && !p.gift());
                 for (Stock stock : purchases.allocations(order.getId(),line.getId())) {
                     var price = latest(merchant,stock);
-                    Long yen = "JPY".equals(order.getCurrency()) && "JPY".equals(stock.item().currency())
+                    Long yen = source.isPresent() && "JPY".equals(order.getCurrency()) && "JPY".equals(stock.item().currency())
                             ? price.map(Price::yen).orElse(null) : null;
                     boolean available = yen != null && order.getTripId() != null && !order.isHeld()
                             && order.getBillingConfirmedAt() == null && order.getPaymentStatus() == PaymentStatus.UNPAID
@@ -139,19 +158,16 @@ public class ProcurementSummary {
                     order.getId(),line.getId(),order.getTripId(),order.getMerchantProfileId())
                     .query(Boolean.class).optional().orElse(false)) picked++;
         }
-        record Placement(String unit, int quantity, boolean inactive) {}
-        var snapshot = line.getId() == null ? Optional.<Placement>empty() : db.sql("""
-            select s.sale_unit,s.quantity,r.inactive from bb_draft_order_snapshot s join bb_order_line_ref r
-            on r.order_id=s.order_id and r.line_id=s.line_id where r.merchant_id=? and s.order_id=? and s.line_id=?
-            """).params(merchant,order.getId(),line.getId())
-                .query((r,n) -> new Placement(r.getString(1),r.getInt(2),r.getBoolean(3))).optional();
+        var snapshot = placement(merchant,order,line);
         Integer shortage = snapshot.isEmpty() ? null : db.sql("""
             select coalesce(sum(shortage),0) from bb_purchase_decision where merchant_id=? and order_id=? and line_id=?
             """).params(merchant,order.getId(),line.getId()).query(Integer.class).optional().orElse(null);
         BigDecimal amount = null;
         if (snapshot.isPresent()) {
             var placement = snapshot.get();
-            if (!placement.inactive() && placement.quantity() == line.getQuantity()
+            if (placement.current(line) && placement.gift()) {
+                amount = BigDecimal.ZERO;
+            } else if (placement.current(line)
                     && shortage != null && (long) stocks.size() + shortage == placement.quantity()) {
                 amount = BigDecimal.ZERO;
                 for (Stock stock : stocks) {
@@ -161,7 +177,7 @@ public class ProcurementSummary {
                     amount = amount.add(price.get().amount);
                 }
             }
-        } else if (Double.isFinite(line.getUnitPrice()) && line.getUnitPrice() > 0
+        } else if (line.getUnitPrice() != null && Double.isFinite(line.getUnitPrice()) && line.getUnitPrice() > 0
                 && (line.getCurrency() == null || line.getCurrency().equals(order.getCurrency()))) {
             amount = BigDecimal.valueOf(line.getUnitPrice()).multiply(BigDecimal.valueOf(line.getQuantity()));
         }
@@ -173,7 +189,8 @@ public class ProcurementSummary {
             if (handoff.get()) delivered++;
         }
         return new Line(order.getId(),order.getTripId(),order.getMerchantProfileId(),line.getId(),
-                order.getStatus().name(),snapshot.map(Placement::unit).orElse(line.getSaleUnit()),order.getCurrency(),line.getQuantity(),
+                order.getStatus().name(),snapshot.map(Placement::unit).orElse(line.getSaleUnit()),order.getCurrency(),
+                snapshot.map(Placement::quantity).orElse(line.getQuantity()),snapshot.map(Placement::gift).orElse(false),
                 amount,stocks.stream().map(Stock::allocationId).toList(),picked,shortage,delivered);
     }
 

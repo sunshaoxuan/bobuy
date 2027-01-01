@@ -26,3 +26,9 @@ backend 下 Maven 3.9.9 离线执行 `mvn -o -Dtest='StatementsTest#summary*' te
 审阅 5119136443 的失效输入是版本化行订购 2 件，无分配且已确认缺货 2 件，原逻辑因分配数量不足仍标待定。按 §4.4 仅在当前有效快照数量一致且有效分配加确认缺货恰好覆盖订购量时计算，未购且全缺货为已知零，混合行只加已确认分配金额。仅改行金额完整性，验证无决定、部分缺货、全缺货、混合已确认、混合缺价以及原全购行，复用其余结果。停用方式不变。
 
 H2 PostgreSQL 模式定向执行 `mvn -o -Dtest='StatementsTest#summaryConfirmedShortages+summaryMixedShortageRequiresConfirmedPrice+summaryCandidatesAndUnknownEvidence' test`，3/3 通过。订 2 件只确认 1 件缺货仍待核，全部确认缺货为 0 且待定行数为 0。实购 1 件已确认 500 日元并确认另 1 件缺货时为 500，只有暂估价时仍待核。未改候选资格和出账。
+
+## #301 合入后的投影核对
+
+原 566cfdc7 比较 V74 初始数量，订二已购一改一后会把已确认的 500 错标待核。合入 origin/main 11df2df0，复用 D1/C2 的 MerchantAmendments.QUANTITY，最新 after_qty 优先。原行与分配不变。V87 已允许空单价，旧读分支需避免拆箱，明确赠送只按赠送记录识别，候选禁选。仅验证改量后保留已购、全缺货零额、未完成混合行、赠送、空价和既有候选，不改写流程或开关。
+
+H2 PostgreSQL 模式 `StatementsTest#summaryAmendedQuantity+summaryGiftAndUnknownPrice+summaryConfirmedShortages+summaryMixedShortageRequiresConfirmedPrice+summaryCandidatesAndUnknownEvidence` 5/5 通过。V88 用合成改单记录和更新后的订单行验证读投影，未重复执行 B3 写流程。V87 测试装载沿用 B2 的 H2 规则跳过 PostgreSQL 专用 SET LOCAL。原订 2 改 1 保留实购分配和 500 日元，已确认缺货 1 改总量为 1 后已知零额。赠送行即使有确认价也禁选且摘要记零，无价未冒充赠送。无 PostgreSQL、线上或 CI 操作。
