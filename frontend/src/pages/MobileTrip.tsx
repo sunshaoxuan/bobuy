@@ -10,6 +10,7 @@ import TripClientPicker from './TripClientPicker';
 import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
 import {MerchantProductField,MerchantProductRow} from '../components/MerchantProductPicker';
+import {useMemberStock} from '../components/StockList';
 import './mobile-trip.css';
 
 const tabs = ['trips','clients','people','items','manage'] as const;
@@ -106,6 +107,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   };
   const warning = offline && <Alert type="warning" message={t('tripNav.offline')}
     action={<Button onClick={() => void refresh()}>{t('tripNav.retry')}</Button>}/>;
+  const stock=useMemberStock(id,snapshot?.view.members??[],snapshot?.profiles??[],tab==='people' && !offline);
   if (!snapshot) return warning || <Spin/>;
   const {view,profiles} = snapshot;
   const active = !view.trip.settlementFrozen && ['PUBLISHED','IN_PROGRESS'].includes(view.trip.status);
@@ -121,12 +123,14 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     {warning}
     {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
       refresh={() => refresh(true)} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
+    {stock.panel}
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>
         {active && view.bookable && person.createAs &&
           <Button type="primary" disabled={offline} onClick={() => setEdit({person})}>{t('tripNav.create')}</Button>}
       </div>
+      {stock.buttons(person.key)}
       {person.orders.map(entry => {
         const {order} = entry;
         const editable = active && entry.editable;

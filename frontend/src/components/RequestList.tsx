@@ -10,6 +10,9 @@ import {labels, lookupProducts, type ProductChoice} from './merchantProductLooku
 import {history, listUnits, operation, RequestError, submit,
   type Action, type HistoryEntry, type Operation, type State, type Unit} from './requestApi';
 import {requestLabels} from './requestLabels';
+import {StockHistory} from './StockList';
+import {StockWorkspace} from './StockWorkspace';
+import {stockLabels} from './stockLabels';
 import './requestList.css';
 
 export function RequestListButton() {
@@ -72,9 +75,12 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
   const [saved,setSaved]=useState<Operation>();
   const generation=useRef(0);
   const submitting=useRef(false);
-  const locked=busy || !!pending;
+  const [stock,setStock]=useState<Unit[]>();
+  const [stockLocked,setStockLocked]=useState(false);
+  const sl=stockLabels(locale);
+  const locked=busy || !!pending || stockLocked;
   const dirty=!!draft || !!reason || locked;
-  const protect=dirty || !!selected.length || !!action;
+  const protect=!!stock || dirty || !!selected.length || !!action;
   const blocker=useBlocker(protect);
   const actions:Action[]=state==='PENDING'?['START','CANCEL']:state==='ACTIVE'?['SHORTAGE','RETURN','CANCEL']:[];
   const quantity=Number(draft?.quantity);
@@ -193,6 +199,11 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
     }
   }
 
+  if(stock) return <StockWorkspace owner={owner} profiles={profiles} requests={stock} onLock={setStockLocked}
+    onBack={changed=>{
+      setStock(undefined);
+      if(changed){setSaved(undefined);filter(state,profile);}
+    }}/>;
   const options=profiles.map(p=>({value:p.id,label:p.alias+' · '+p.profileNumber}));
   function customerPicker(edit?:Draft) {
     const label=edit?l('customer'):l('all');
@@ -209,6 +220,7 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
       {error.unit && <div>{error.unit}</div>}</div>}
     {!draft && <div className="rq-tools">
       <strong>{l('selected')} · {selected.length}</strong>
+      {!action && <Button onClick={()=>setStock(selected)}>{sl('transfer')}</Button>}
       {!action && actions.map(a=><Button key={a} onClick={()=>{setAction(a);}}
         type={a==='START'?'primary':'default'}>{l(a)}</Button>)}
     </div>}
@@ -248,6 +260,7 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
       </div>:<>
         <div className="rq-tools">
           <Button type="primary" disabled={!!selected.length || !!action} onClick={()=>{clear();setDraft(empty);setSaved(undefined);}}>{l('add')}</Button>
+          <Button disabled={!!selected.length || !!action} onClick={()=>setStock([])}>{sl('list')}</Button>
           <Button disabled={locked || loading} onClick={()=>void load(0,state,profile,true)}>{l('refresh')}</Button>
         </div>
         <div className="rq-tools">
@@ -280,6 +293,7 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
             <small>{l('recorded')} {row.recordedAt.replace('T',' ')}</small>
             {error?.unit===id && <div role="alert">{l('conflict')}</div>}
             <Source owner={owner} row={row}/>
+            {row.stockUnitId && <StockHistory owner={owner} profiles={profiles} id={row.stockUnitId}/>}
           </article>;
         })}
         {loading?t('browse.loading'):!!offset && !failed && <Button disabled={locked} onClick={()=>void load(offset)}>{labels[locale].more}</Button>}
