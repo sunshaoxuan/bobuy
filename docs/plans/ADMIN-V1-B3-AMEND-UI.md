@@ -24,7 +24,7 @@
 
 ## 验收与接入
 
-商家订单管理展开订单，GET /api/merchant/order-amendments/{orderId}/capability 明确返回 true 才显示调整入口，缺少许可时不展示。打开时重新检查并读取 #301 状态，原样提交 expected。未决回执独立保留查询入口。按账号和订单隔离，sessionStorage 只保存操作号与基础版本，请求体只留内存。断线先查回执，仍无回执仅允许人工原号原载重试。重载后无请求体且查无回执时核对原版本再重新编辑。已分配退换交由留货管理逐件处理，本次只提供引导，不直接操作 D4。换入默认 1 件，需核对新品数量与单位。
+商家订单管理展开订单，GET /api/merchant/order-amendments/{orderId}/capability 明确返回 true 才显示调整入口，缺少许可时不展示。打开时重新检查并读取 #301 状态，原样提交 expected。未决回执独立保留查询入口。按账号和订单隔离，sessionStorage 只保存操作号与基础版本，请求体只留内存。断线先查回执，仍无回执仅允许人工原号原载重试。重载后无请求体且查无回执时核对当前版本与商品行再重新编辑。已分配退换交由留货管理逐件处理，本次只提供引导，不直接操作 D4。换入默认 1 件，需核对新品数量与单位。
 
 2027-01-02 JST，Maven 离线 MerchantAmendmentsTest#mobileCapability 1/1，模拟准入，H2 合成订单。JaCoCo 报告提示既有 MerchantMultiDrafts 三个内部类型执行数据与当前类不一致，不据此报告覆盖率。Vitest amendmentApi.test.ts 5/5。Orders.tsx 和新增测试为入口的定向 TypeScript 检查通过。复用 lockfile 一致的依赖，未安装或启动全栈。
 
@@ -37,3 +37,13 @@ f9e47481 提交未到服务端，重载后只剩 v3 操作号，另一设备改�
 查无回执后需主动重新读取。回读匹配订单、行程、当前版本及商品行，且版本不低于旧操作时才清掉对应标记。旧列表触发刷新，读取失败保留标记。不推断旧请求成功，不自动重放。
 
 Vitest MerchantAmendmentRecovery.test.tsx 3/3，测试入口定向 tsc 通过。Chromium 隔离挂载真实组件和样式，模拟 v3 到 v4，中文 390×844 和英文 1280×800 均恢复至数量 5，清除原标记，全程仅 GET。按钮高 44px，无横溢。证据见同目录 recovery-styles.json 及两张 recovery 截图。未连接真实订单或生产。
+
+## #313 同步主线
+
+按 PM 要求将 origin/main d9b0ee43 合入 f48b854e。V89 后 StatementsTest 缺少 DeliveryLedger，复用 [#305](https://github.com/sunshaoxuan/bobuy/pull/305) 的修复和 交接中 StatementsTest 5/5 结果（原 job 164780664398）。仅核对合并冲突、直接影响、验收条款和证据路径，未变化的改单行为复用上文验证。共享规范以主线为准，专属验收记录保留在本文件。
+
+### 商家订单未购调整抽屉
+
+按订单行号与规格区分同名商品，目录标题复用 MerchantProductRow。并列显示已分配、缺货和待买，调整总量时保留原值与差量。底部核对区与行列表独立滚动，窄屏按钮可折行，数量加减键 44px 见方。提交结果不明时先查原回执。样例见 [B3 手机改单验收](../reports/evidence/admin-v1-b3-amend-ui/)。
+
+唯一冲突为共享规范末尾追加。主线的对话预览与多行草稿改动未修改本 PR 的订单入口和改单组件。见[手机恢复](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-recovery.png)、[桌面恢复](../reports/evidence/admin-v1-b3-amend-ui/en-US-1280-recovery.png)及[计算样式](../reports/evidence/admin-v1-b3-amend-ui/recovery-styles.json)。
