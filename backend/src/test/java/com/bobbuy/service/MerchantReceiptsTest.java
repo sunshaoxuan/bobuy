@@ -103,6 +103,24 @@ class MerchantReceiptsTest {
     @Autowired MobileReceiptController mobile;
     @Autowired ObjectMapper json;
 
+    @Test void mobileConflictCodes() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(mobile).build();
+        var path = "/api/merchant/trips/"+trip+"/receipts/confirm";
+        var a = buy(trip,1).get(0);
+        String number = key().toString();
+        var id = receipts.upload(key(),image(trip,number,400)).receiptId();
+        var stale = new Share(a.purchaseLineId(),new Selection(a.unit().stockUnitId(),2),yen(400),yen(0));
+        var old = new Line(key(),"box",box,1,null,yen(400),yen(0),false,List.of(stale));
+        mvc.perform(post(path).header("X-Operation-Id",key()).contentType("application/json")
+                .content(json.writeValueAsBytes(review(id,old)))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("PURCHASE_STALE"));
+        receipts.upload(key(),image(trip,number,400));
+        mvc.perform(post(path).header("X-Operation-Id",key()).contentType("application/json")
+                .content(json.writeValueAsBytes(review(id,line(a))))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("RECEIPT_DUPLICATE_REVIEW"));
+        assertThat(receipts.detail(id).review().revision()).isZero();
+    }
+
     @Test void mobileHttp() throws Exception {
         var mvc = MockMvcBuilders.standaloneSetup(mobile).build();
         var root = "/api/merchant/trips/"+trip+"/receipts";

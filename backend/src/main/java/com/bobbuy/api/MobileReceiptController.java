@@ -152,7 +152,17 @@ public class MobileReceiptController {
     }
 
     @ExceptionHandler({MerchantReceipts.Conflict.class,MerchantPurchases.Conflict.class,MerchantOperations.Conflict.class})
-    ResponseEntity<ApiError> conflict() {
-        return ResponseEntity.status(409).body(new ApiError("RECEIPT_CONFLICT","Check receipt and stock"));
+    ResponseEntity<ApiError> conflict(RuntimeException failure) {
+        // Domain messages can include a stock UUID. Expose only known condition codes.
+        String reason = Objects.toString(failure.getMessage(),"").split(" ",2)[0];
+        String code = failure instanceof MerchantOperations.Conflict ? "OPERATION_CONFLICT" : switch (reason) {
+            case "PURCHASE_STALE", "PURCHASE_STOCK", "PURCHASE_DUPLICATE",
+                 "RECEIPT_DUPLICATE_REVIEW", "RECEIPT_ALREADY_MATCHED", "RECEIPT_DUPLICATE_UNIT",
+                 "RECEIPT_STALE", "RECEIPT_CONFIRMED", "RECEIPT_BASIS", "RECEIPT_QUANTITY",
+                 "RECEIPT_MONEY", "RECEIPT_BALANCE", "RECEIPT_LINE", "RECEIPT_PRIVATE",
+                 "RECEIPT_TRIP", "RECEIPT_DISABLED", "RECEIPT_UNKNOWN", "RECEIPT_IMAGE" -> reason;
+            default -> "RECEIPT_CONFLICT";
+        };
+        return ResponseEntity.status(409).body(new ApiError(code,"Check receipt and stock"));
     }
 }

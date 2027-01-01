@@ -35,3 +35,12 @@
 b0cf865e 的 Frontend checks 作业 164741799976 在 All literal application translation keys must exist 失败。MobileReceipts.tsx 将 receiptText(locale) 命名为 t，导致 stock、manual、imported 等四语局部键被 check-i18n.mjs 按全局键检查。仅将该局部标识符改为 receiptLabel，保留原词表、全局翻译、检查脚本及负例。只运行原失败项 npm run check:i18n，并比对改名前后反向替换结果，复用既有 UI 和 HTTP 证据。
 
 本地 npm run check:i18n 通过，覆盖 2420 个资源键、应用引用与缺键负例。反向替换逐字一致。
+
+## #302 并发冲突与提交恢复
+
+cad307a3 的 [P1](https://github.com/sunshaoxuan/bobuy/pull/302#discussion_r5118888667) 中实物版本变化与同号异图新增都返回 RECEIPT_CONFLICT。按 §11 仅返回稳定条件码，四语提供刷新实物或复核重复票入口，保留手改。[P2](https://github.com/sunshaoxuan/bobuy/pull/302#discussion_r5118888663) 中确认已提交而票夹或详情刷新失败会丢操作号。保留原操作直至刷新成功，禁止旧版本再写。仅新增 mobileConflictCodes 验证两种 409，浏览器限定这两种冲突及两种 GET 失败，记录 390/1280 与四语错误区样式。复用已有正常路径，无生产操作。
+
+* P1 仅允许已知条件码，去掉 PURCHASE_STALE 后的件号。刷新实物后失效份额展开并要求移除重选。刷新同号票保留手改，重复证据改变才清空原勾选。票版本也改变时提示重新载入，放弃手改前确认。
+* P2 已提交的操作在票夹和详情都刷新完成后清除。恢复只查原操作结果和最新数据，不重发已成功的 POST。限当前编辑会话。
+* Maven 离线 MerchantReceiptsTest#mobileConflictCodes 1/1 通过，含两种 409 和版本回滚。Vitest MobileReceiptRecovery.test.tsx 2/2 通过，分别模拟票夹、详情 503，均仅一次确认且原操作号查回。定向 TypeScript 检查通过。
+* Chromium 1255 模拟两种并发冲突，[四语 390 和桌面 1280](../reports/evidence/d2-mobile/conflicts/) 共 5 个视口样本通过。修复按钮至少 44px、无横向溢出，手改品名保留、过期实物重选、同号票重新确认，未自动重发。未做真实多设备或生产验证。

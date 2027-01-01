@@ -1,0 +1,15 @@
+{
+  "style": {
+    "width": "128px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgb(217, 217, 217)",
+    "border-width": "1px",
+    "background-color": "rgb(255, 255, 255)",
+    "box-shadow": "none"
+  },
+  "overflow": false,
+  "text": "購入品を更新"
+}

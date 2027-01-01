@@ -14,7 +14,7 @@ export type Suggestion={name:string;quantity:number;totalPrice:number|null;unitP
 export type View={image:string;scans:{id:string;items:Suggestion[]}[];detail:{ticket:Ticket;possibleDuplicates:string[];
   review:{receiptId:string;revision:number;lines:Row[];distinctFrom:string[]};status:{reconciled:boolean}}};
 export type Result={receiptId:string;reused?:boolean;candidateId?:string;revision?:number};
-export type Write={key:string;action:'upload'|'recognize'|'confirm';input:unknown};
+export type Write={key:string;action:'upload'|'recognize'|'confirm';input:unknown;committed?:boolean};
 export class Refused extends Error {}
 export function receiptApi(trip:number,owner:string|null) {
  async function get<T>(path:string,write?:Write):Promise<T> {
@@ -23,6 +23,10 @@ export function receiptApi(trip:number,owner:string|null) {
    cache:'no-store',signal:AbortSignal.timeout(60000),
    ...(write?{method:'POST',body:JSON.stringify(write.input),headers:{'X-Operation-Id':write.key}}:{})
   },{withJsonContentType:!!write,includeCsrfToken:!!write,retryOnUnauthorized:false});
+  if(r.status===409) {
+   const failure=await r.json().catch(()=>null);
+   throw new Refused(failure?.errorCode || 'RECEIPT_CONFLICT');
+  }
   if(r.status>=400 && r.status<500 && r.status!==408) throw new Refused(String(r.status));
   const payload=await r.json();
   if(currentOwner()!==owner) throw new Refused();
@@ -31,6 +35,7 @@ export function receiptApi(trip:number,owner:string|null) {
  }
  async function send(w:Write,retry:boolean) {
   const lookup=()=>get<Result>('/operations/'+w.action+'/'+w.key);
+  if(w.committed)return lookup();
   if(retry) {
    try{return await lookup();}catch(e){if(!(e instanceof Refused && e.message==='404')) throw e;}
   }

@@ -3,8 +3,20 @@ import {Alert,Button,Checkbox,Drawer,Input,Spin} from 'antd';
 import {localizedContent,useI18n} from '../i18n';
 import {currentOwner} from '../merchantOperation';
 import {receiptText} from '../locales/mobileReceipts';
-import {receiptApi,Refused,type Row,type Unit,type Space,type Suggestion,type View,type Write} from './mobileReceiptApi';
+import {receiptApi,Refused,type Row,type Share,type Unit,type Space,type Suggestion,type View,type Write} from './mobileReceiptApi';
 import './mobile-receipts.css';
+
+function condition(code:string) {
+ switch(code) {
+  case 'PURCHASE_STALE': case 'PURCHASE_STOCK': case 'RECEIPT_ALREADY_MATCHED': return 'stockChanged';
+  case 'RECEIPT_DUPLICATE_REVIEW': return 'duplicateChanged';
+  case 'RECEIPT_CONFIRMED': case 'RECEIPT_STALE': return 'ticketChanged';
+  case 'RECEIPT_IMAGE': return 'imageError';
+  case 'RECEIPT_BALANCE': case 'RECEIPT_QUANTITY': case 'RECEIPT_MONEY': case 'RECEIPT_LINE':
+  case 'RECEIPT_PRIVATE': case 'RECEIPT_BASIS': case 'PURCHASE_DUPLICATE': case 'RECEIPT_DUPLICATE_UNIT': return 'invalid';
+  default: return 'error';
+ }
+}
 
 type Props={trip:number;offline:boolean;customers:Map<number,string>};
 const uuid=()=>crypto.randomUUID();
@@ -54,6 +66,9 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
  const [photo,setPhoto]=useState('');
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
+ const [repair,setRepair]=useState<'stockChanged'|'duplicateChanged'|'ticketChanged'>();
+ const feedback=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(error || repair)feedback.current?.scrollIntoView?.({block:'nearest'});},[error,repair]);
  const [notice,setNotice]=useState('');
  const [ack,setAck]=useState(false);
  const [dirty,setDirty]=useState(false);
@@ -69,6 +84,10 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
  const locked=new Set(review?.lines.flatMap(l=>l.shares.map(s=>s.unit.stockUnitId)));
  const selected=new Set(rows.flatMap(l=>l.shares.map(s=>s.unit.stockUnitId)));
  const units=new Map(space.units.map(u=>[u.stock.unit.stockUnitId,u]));
+ const isExpired=(s:Share)=>{
+  const id=s.unit.stockUnitId,u=units.get(id);
+  return !locked.has(id) && (!u || !!u.receiptId || u.stock.state==='FROZEN' || u.stock.unit.revision!==s.unit.revision);
+ };
  const text=(u:Unit)=>{
   const s=u.stock;
   return [u.code,localizedContent(u.name??{},locale),s.item.spec,s.item.unit,s.piece.grams && s.piece.grams+'g',
@@ -77,12 +96,32 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
  };
  async function run(fn:()=>Promise<void>) {
   setBusy(true);setError('');setNotice('');
-  try{await fn();}catch{setError(receiptLabel('error'));}finally{setBusy(false);}
+  try{await fn();}catch(e){
+   const reason=e instanceof Refused?condition(e.message):'error';
+   if(reason==='stockChanged'||reason==='duplicateChanged'||reason==='ticketChanged')setRepair(reason);
+   else setError(receiptLabel(reason));
+  }finally{setBusy(false);}
  }
  async function load(id?:string) {
   const [workspace,next]=await Promise.all([api.get<Space>(''),id?api.get<View>('/'+id):undefined]);
-  setSpace(workspace);setView(next);setRows(next?.detail.review.lines??[]);
+  setRepair(undefined);setSpace(workspace);setView(next);setRows(next?.detail.review.lines??[]);
   setDirty(false);setAck(false);setScan(undefined);setQuery('');setPhoto('');
+ }
+ async function refreshConflict() {
+  if(!review)return;
+  if(repair==='stockChanged'){
+   setSpace(await api.get<Space>(''));
+  }else if(repair==='duplicateChanged'){
+   const next=await api.get<View>('/'+review.receiptId);
+   if(next.detail.review.revision!==review.revision){setRepair('ticketChanged');return;}
+   setView(next);
+   if(duplicates.length!==next.detail.possibleDuplicates.length ||
+      duplicates.some(id=>!next.detail.possibleDuplicates.includes(id)))setAck(false);
+  }else{
+   if(dirty && !window.confirm(receiptLabel('discard')))return;
+   await load(review.receiptId);
+  }
+  setRepair(undefined);
  }
  useEffect(()=>{void run(()=>load());},[api]);
  function change(next:Row[]) {setRows(next);setDirty(true);setNotice('');setError('');}
@@ -90,11 +129,16 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
   setPending(w);
   let result;
   try{result=await api.send(w,retry);}
-  catch(e){if(e instanceof Refused)setPending(undefined);throw e;}
-  setPending(undefined);
+  catch(e){
+   if(w.committed){setError(receiptLabel('committed'));return;}
+   if(e instanceof Refused)setPending(undefined);
+   throw e;
+  }
+  setPending({...w,committed:true});
   const id=result.receiptId;
   if(w.action==='recognize'){
    const updated=await api.get<View>('/'+id);
+   setPending(undefined);
    setView(old=>old?{...old,scans:updated.scans}:updated);
    setScan(initial?undefined:result.candidateId);
    const items=updated.scans.find(s=>s.id===result.candidateId)?.items;
@@ -105,7 +149,11 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
    }
    return;
   }
-  await load(id);
+  try{await load(id);}catch{
+   setError(receiptLabel('committed'));
+   return;
+  }
+  setPending(undefined);
   if(w.action==='upload' && !result.reused)await write({action:'recognize',input:id,key:uuid()},false,true);
   else setNotice(result.reused?receiptLabel('reused'):receiptLabel('saved')+' · '+result.revision);
  }
@@ -131,10 +179,16 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
    title={receiptLabel('title')+' · #'+trip} onClose={()=>{if(leave())close();}}
    footer={view && <div className="receipt-footer">
     <div><strong>{receiptLabel('diff')} ¥{difference}</strong> · {receiptLabel('pending')} {outstanding.length}</div>
-    <Button type="primary" disabled={blocked} onClick={confirmRows}>{receiptLabel('save')}</Button>
+    <Button type="primary" disabled={blocked || !!repair || rows.some(r=>r.shares.some(isExpired))} onClick={confirmRows}>{receiptLabel('save')}</Button>
    </div>}>
   {busy && <Spin/>}
-  {error && <Alert type="error" message={error}/>}
+  <div ref={feedback}>
+   {error && <Alert type="error" message={error}/>}
+   {repair && <Alert type="warning" message={receiptLabel(repair)} description={
+    <Button disabled={blocked} onClick={()=>void run(refreshConflict)}>
+     {receiptLabel(repair==='stockChanged'?'refreshStock':repair==='duplicateChanged'?'refreshDuplicates':'reload')}
+    </Button>}/>}
+  </div>
   {pending && !busy && <Button onClick={()=>void run(()=>write(pending,true))}>{receiptLabel('retry')}</Button>}
   {notice && <Alert type="info" message={notice}/>}
   <fieldset disabled={blocked}>
@@ -184,7 +238,8 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
       u.stock.state!=='FROZEN' && u.stock.item.currency==='JPY' && (!row.item||JSON.stringify(row.item)===JSON.stringify(u.stock.item))
       && (!u.stock.piece.grams || row.quantity===1) && text(u).toLowerCase().includes(query.toLowerCase()))
       .sort((a,b)=>Number(!!match(b))-Number(!!match(a)));
-    return <details className="receipt-line" key={row.lineId} open={outstanding.includes(row)||!valid(row)}>
+    const stale=row.shares.some(isExpired);
+    return <details className="receipt-line" key={row.lineId} open={stale||outstanding.includes(row)||!valid(row)}>
      <summary>{row.label||receiptLabel('name')} × {row.quantity} · {row.personal?receiptLabel('personal'):rest.count?receiptLabel('remaining')+' ¥'+rest.net:row.shares.every(s=>locked.has(s.unit.stockUnitId))?receiptLabel('done'):receiptLabel('ready')}</summary>
      <label>{receiptLabel('name')}<Input value={row.label} disabled={fixed} onChange={e=>update({label:e.target.value})}/></label>
      <div className="receipt-grid receipt-amounts">{(['qty','gross','discount'] as const).map(k=>{
@@ -195,7 +250,8 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
      {!row.shares.length && <Checkbox checked={row.personal} onChange={e=>update({personal:e.target.checked})}>{receiptLabel('personal')}</Checkbox>}
      {row.shares.map(s=>{
       const id=s.unit.stockUnitId,u=units.get(id);
-      return <section key={id}><strong>{u?text(u):row.label}</strong>
+      const expired=isExpired(s);
+      return <section key={id}>{expired && <Alert type="warning" message={receiptLabel('expired')}/>}<strong>{u?text(u):row.label}</strong>
        <div className="receipt-grid">{(['net','discount'] as const).map(k=><label key={k}>{receiptLabel(k)}
         <Input type="number" inputMode="numeric" disabled={locked.has(id)} value={s[k]??''}
          onChange={e=>update({shares:row.shares.map(a=>a===s?{...s,[k]:e.target.value===''?null:Number(e.target.value)}:a)})}/></label>)}</div>
