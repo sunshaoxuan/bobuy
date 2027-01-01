@@ -59,3 +59,9 @@ V89 首轮 5/5 通过。核对 V88 发现额外来源只保护撤回，ADD 会�
 MerchantStockOrders 构造注入真实 DeliveryLedger。MerchantStock.move 和 StockDispositions.dispose 先锁订单与实物，再读商家范围的 bb_delivery_final，锁持有至事务提交。送达、自取均禁止移回或取消，允许追加更正依据，保留原交付与分配。FAILED 保留尝试历史，撤销 D3 复核后可按规则处置。未改配送写方或 V89。V88 仍有原适用边界，禁止清空末行，赠送和待价不能套用普通付费行，不能自动选择订单。没有放开生产 SyntheticPermit、D3 准入或 C2 供货证据。
 
 2027-01-02 07:44 JST，Maven 离线第二轮 2/2 通过，合计 7 项，零失败、错误或跳过。真实 DeliveryWork、DeliveryLedger、V88、D3 与独立 H2 PostgreSQL 模式，合成准入、供货和 D3 价格事实。未验证实际 PostgreSQL 或生产。JaCoCo 提示旧 Counts/Count 执行数据不匹配，不引用覆盖率。git diff --cached --check 通过。
+
+## #305 共享测试修复
+
+PM 指定 #305 唯一修复，受影响 #297、#304、#305、#313、#315。[后端 job 164780664398](https://github.com/sunshaoxuan/bobuy/actions/jobs/164780664398) 显示 StatementsTest 5 例均在上下文启动时报错，NoSuchBeanDefinitionException 缺 DeliveryLedger。V89 的 DeliveryLedger 实现 DeliveryFacts，接口级 mock 替换该实现后无法注入 DeliveryWork 和 MerchantStockOrders。只把 StatementsTest 的 mock 改成具体 DeliveryLedger，保留 DeliveryFacts 证据类型、桩行为和全部断言。仅运行 StatementsTest，生产代码和准入无变化。回退只需还原该测试改动。
+
+独立修复提交 ad1aa27a5eb30ea278007f39d93c5d0f35969af9，只涉及 StatementsTest.java。2027-01-02 07:56 JST，backend Maven 3.9.9 离线运行 `mvn -o -B -ntp -Dtest=StatementsTest test`，5/5 通过，零失败、错误或跳过，Surefire 25.12 秒。其他分支等待主线同步。
