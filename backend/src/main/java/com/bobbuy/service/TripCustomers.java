@@ -73,6 +73,7 @@ public class TripCustomers {
         Trip trip = owned(id, true);
         if (!active(trip)) throw invalid();
         if (members(trip).contains(profileId)) return;
+        writers.requireWritableFlow(id);
         if (db.sql("""
             insert into bb_trip_customer(trip_id,merchant_id,profile_id)
             select ?,merchant_id,id from bb_merchant_customer_profile where merchant_id=? and id=?

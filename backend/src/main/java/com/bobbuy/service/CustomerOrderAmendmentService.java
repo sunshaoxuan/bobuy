@@ -47,6 +47,9 @@ public class CustomerOrderAmendmentService {
     @Transactional
     public CustomerOrderAmendmentView preview(Authentication authentication,Long orderId) {
         var user=customer(authentication);var order=owned(user,orderId);var trip=writers.trip(order.getTripId());
+        writers.requireLegacyOrder(order);
+        if (order.getTotalAmount() == null)
+            throw new ApiException(ErrorCode.INVALID_STATUS, "error.order.versioned_pricing");
         return view(user.getId(),order,trip);
     }
     @Transactional
