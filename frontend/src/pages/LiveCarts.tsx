@@ -1,6 +1,7 @@
 import {Alert,Button,Input,Space} from 'antd';
 import {useEffect,useState} from 'react';
-import {liveCartApi,type LiveCart} from '../api';
+import './adminEntry.css';
+import {api,authorizedFetch,liveCartApi,type LiveCart,type Order} from '../api';
 import {localizedContent,useI18n} from '../i18n';
 
 export default function LiveCarts() {
@@ -12,49 +13,99 @@ export default function LiveCarts() {
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
- useEffect(()=>{let current=true;void liveCartApi.merchantChanges(0).then(result=>{if (current) setCarts(result.changes);}).catch(()=>{if (current) setError(t('purchase.refresh'));});return ()=>{current=false;};},[t]);
- const cart=carts.find(item=>item.id===selected)??carts[0];
+ const [preview,setPreview]=useState<string[]>();
+ const [targetOrder,setTargetOrder]=useState<Order>();
+ const [load,setLoad]=useState<'pending'|'failed'|'ready'>('pending');
+ const [reload,setReload]=useState(0);
+ useEffect(()=>{
+  let current=true;
+  setLoad('pending');
+  void liveCartApi.merchantChanges(0).then(result=>{
+   if (current) { setCarts(prev=>[...prev,...result.changes.filter(item=>!prev.some(existing=>existing.id===item.id))]); setLoad('ready'); }
+  }).catch(()=>{if (current) setLoad('failed');});
+  return ()=>{current=false;};
+ },[reload]);
+ const cart=carts.find(item=>item.id===selected);
+ const validId=/^[1-9]\d*$/.test(orderId)&&Number.isSafeInteger(Number(orderId));
+ function resetFeedback(){setError('');setNotice('');}
+ async function checkOrder(){
+  if(!validId||busy)return;
+  setBusy(true);resetFeedback();setTargetOrder(undefined);
+  try {
+   const response=await authorizedFetch('/api/orders/'+orderId);
+   if(!response.ok)throw new Error();
+   const {data}=await response.json();
+   if(data?.id!==Number(orderId)||!data.customerId||!data.tripId)throw new Error();
+   setTargetOrder(data);
+  } catch {setError(t('adminA.unknown'));}
+  finally {setBusy(false);}
+ }
+ async function recognize(){
+  if(!text.trim()||busy)return;
+  setBusy(true);resetFeedback();setPreview(undefined);
+  try {
+   const result=await api.parseOrderText(text.trim());
+   setPreview(result.items.map(item=> (item.matchedName||item.originalName)+' × '+item.quantity));
+  } catch {setError(t('order_desk.parse_failed'));}
+  finally {setBusy(false);}
+ }
  async function submit(recognize:boolean,target:'cart'|'order') {
-  if (!text.trim()) return;
-  setBusy(true);setError('');
+  if (busy||!text.trim()||(target==='order'?!targetOrder||targetOrder.id!==Number(orderId):!cart)) return;
+  setBusy(true);resetFeedback();
   try {
    const operationId=crypto.randomUUID();
    const result=target==='order'
     ? await liveCartApi.merchantAddForTarget({operationId,text:text.trim(),recognize,orderId:Number(orderId)})
     : cart? await liveCartApi.merchantAdd(cart.id,{operationId,expectedVersion:cart.version,text:text.trim(),recognize}):null;
-   if (!result) return;
+   if (!result || (target==='cart' ? result.cart.id!==cart?.id : result.cart.customerId!==targetOrder?.customerId)) throw new Error();
+   setPreview(undefined);setTargetOrder(undefined);setOrderId('');
    setCarts(current=>current.some(item=>item.id===result.cart.id)?current.map(item=>item.id===result.cart.id?result.cart:item):[result.cart,...current]);
    setSelected(result.cart.id);setText('');
    const names=result.alreadyPresent.map(item=>localizedContent(item.name,locale)||item.requestedName).filter(Boolean);
    setNotice(names.length?t('purchase.already',{names:names.join('、')}):t('purchase.added'));
-  } catch (reason) { setError((reason as Error).message); }
+  } catch { setError(t('adminA.unknown')); }
   finally { setBusy(false); }
  }
  async function act(work:Promise<LiveCart>) {
+  setBusy(true);resetFeedback();
   try { const next=await work; setCarts(current=>current.map(item=>item.id===next.id?next:item)); }
-  catch (reason) { setError((reason as Error).message); }
+  catch { setError(t('adminA.unknown')); }
+  finally {setBusy(false);}
  }
  return <section className="merchant-text-request"><h1>{t('nav.live_carts')}</h1>
   {error&&<Alert type="error" message={error}/>}
   {notice&&<Alert type="info" message={notice}/>}
-  <div className="request-cart-picker" role="listbox" aria-label={t('purchase.customer')}>
-   {carts.length===0&&<p>{t('purchase.empty')}</p>}
-   {carts.map(item=><button type="button" key={item.id} aria-pressed={cart?.id===item.id} onClick={()=>setSelected(item.id)}>{item.customerName||t('purchase.customer')}</button>)}
-  </div>
-  <label className="request-order">{t('purchase.order')}<Input value={orderId} inputMode="numeric" aria-label={t('purchase.order')} onChange={event=>setOrderId(event.target.value.replace(/\D/g,''))}/></label>
-  <Input.TextArea value={text} aria-label={t('purchase.original')} placeholder={t('purchase.example')} autoSize={{minRows:3,maxRows:8}} onChange={event=>setText(event.target.value)}/>
-  <Space wrap>
-   <Button type="primary" loading={busy} disabled={!text.trim()||!cart} onClick={()=>void submit(true,'cart')}>{t('purchase.recognize')}</Button>
-   <Button loading={busy} disabled={!text.trim()||!orderId} onClick={()=>void submit(true,'order')}>{t('purchase.order_add')}</Button>
-  </Space>
+  <label>{t('purchase.original')}
+   <Input.TextArea disabled={busy} value={text} aria-label={t('purchase.original')} placeholder={t('purchase.example')} autoSize={{minRows:3,maxRows:8}} onChange={event=>{setText(event.target.value);setPreview(undefined);resetFeedback();}}/>
+  </label>
+  {!text.trim()&&<span>{t('purchase.err.CART_REQUEST_TEXT_INVALID')}</span>}
+  <Button type="primary" disabled={busy||!text.trim()} onClick={recognize}>{t('adminA.preview')}</Button>
+  {preview&&<div role="status">{preview.length?preview.map((line,i)=><div key={i}>{line}</div>):t('order_desk.no_item_detected')}</div>}
+  {load==='pending'&&<span>{t('browse.loading')}</span>}
+  {load==='failed'&&<Alert type="error" message={t('purchase.refresh')} action={<Button disabled={busy} onClick={()=>setReload(n=>n+1)}>{t('tripNav.retry')}</Button>}/>}
+  {load==='ready'&&!carts.length&&<p>{t('purchase.empty')}</p>}
+  {!!carts.length&&<>
+   <strong>{cart?t('purchase.customer')+' · '+(cart.customerName||'')+' #'+cart.id:t('adminA.pick')}</strong>
+   <div className="request-cart-picker" role="group" aria-label={t('purchase.customer')}>
+    {carts.map(item=><button type="button" disabled={busy} key={item.id} aria-pressed={cart?.id===item.id} onClick={()=>{setSelected(item.id);setOrderId('');setTargetOrder(undefined);resetFeedback();}}>{item.customerName||t('purchase.customer')} #{item.id}</button>)}
+   </div>
+   <Button disabled={busy||!text.trim()||!cart} onClick={()=>void submit(true,'cart')}>{t('adminA.cart')}</Button>
+  </>}
+  <label>{t('purchase.order')}<Input disabled={busy} value={orderId} inputMode="numeric" aria-label={t('purchase.order')} onChange={event=>{setOrderId(event.target.value);setTargetOrder(undefined);setSelected(undefined);resetFeedback();}}/></label>
+  {!targetOrder&&<span>{t('adminA.number')}</span>}
+  <Button disabled={busy||!validId} onClick={checkOrder}>{t('adminA.lookup')}</Button>
+  {targetOrder&&<>
+   <strong>{t('purchase.customer')} · {targetOrder.merchantCustomerAlias} #{targetOrder.customerId} · {targetOrder.businessId} · {t('tripNav.trips')} {targetOrder.tripId??t('adminA.noTrip')}</strong>
+   <Button disabled={busy||!text.trim()} onClick={()=>void submit(true,'order')}>{t('purchase.order_add')}</Button>
+  </>}
   {cart?.openLines.filter(line=>line.originalRequest).map(line=><article className="request-line" key={line.id}>
    <TagText line={line}/>
    <strong>{line.productId?localizedContent(line.productName,locale)||t('purchase.unnamed'):line.requestedName}</strong>
    <p>{line.originalRequest}</p>
    {!line.productId&&<Space wrap>
-    <Button onClick={()=>void act(liveCartApi.merchantTemporary(cart.id,line.id,cart.version))}>{t('purchase.mark_temporary')}</Button>
-    <Button onClick={()=>void act(liveCartApi.merchantDismiss(cart.id,line.id,cart.version))}>{t('purchase.mark_none')}</Button>
-    {line.candidates?.map(candidate=><Button key={candidate.productId} onClick={()=>void act(liveCartApi.merchantLink(cart.id,line.id,candidate.productId,cart.version))}>{localizedContent(candidate.name,locale)||t('purchase.unnamed')}</Button>)}
+    <Button disabled={busy} onClick={()=>void act(liveCartApi.merchantTemporary(cart.id,line.id,cart.version))}>{t('purchase.mark_temporary')}</Button>
+    <Button disabled={busy} onClick={()=>void act(liveCartApi.merchantDismiss(cart.id,line.id,cart.version))}>{t('purchase.mark_none')}</Button>
+    {line.candidates?.map(candidate=><Button disabled={busy} key={candidate.productId} onClick={()=>void act(liveCartApi.merchantLink(cart.id,line.id,candidate.productId,cart.version))}>{localizedContent(candidate.name,locale)||t('purchase.unnamed')}</Button>)}
    </Space>}
   </article>)}
  </section>;

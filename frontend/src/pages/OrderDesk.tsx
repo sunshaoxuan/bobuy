@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Card, Breadcrumb, Typography, List, Avatar, Input, Button, Badge, Tag, Drawer, Space, Divider, message, Grid } from 'antd';
-import { RobotOutlined, UserOutlined, SendOutlined, CheckCircleOutlined, ShoppingCartOutlined, PlusOutlined } from '@ant-design/icons';
+import './adminEntry.css';
+import { useState } from 'react';
+import { Card, Breadcrumb, Typography, List, Avatar, Input, Button, Space, message, Grid } from 'antd';
+import { RobotOutlined, UserOutlined, SendOutlined, CheckCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { useI18n } from '../i18n';
 import { api } from '../api';
 
@@ -21,7 +22,7 @@ interface ExtractedItem {
   note?: string;
   price: number;
   confidence: number;
-  status: 'detected' | 'added';
+  status: 'detected' | 'saving' | 'mapped';
   imageUrl?: string;
 }
 
@@ -39,6 +40,7 @@ export default function OrderDesk() {
     if (!text || isParsing) return;
 
     setIsParsing(true);
+    setExtractedItems([]);
     const newMessage: ChatMessage = {
       id: Date.now(),
       sender: 'merchant',
@@ -70,6 +72,7 @@ export default function OrderDesk() {
         status: 'detected' as const
       })));
     } catch {
+      setInputValue(text);
       setMessages(prev => [...prev, {
         id: Date.now() + 1,
         sender: 'ai',
@@ -81,41 +84,34 @@ export default function OrderDesk() {
     }
   };
 
-  const handleAddToOrder = async (item: ExtractedItem) => {
-    setExtractedItems(prev => prev.map(current => 
-      current.id === item.id ? { ...current, status: 'added' } : current
-    ));
+  const confirmMatch = async (item: ExtractedItem) => {
+    if (item.status !== 'detected') return;
+    const saving = { ...item, status: 'saving' as const };
+    setExtractedItems(prev => prev.map(row => row === item ? saving : row));
     try {
       await api.confirmAiMapping(item.originalName, item.name);
+      setExtractedItems(prev => prev.map(row => row === saving ? { ...row, status: 'mapped' } : row));
+      message.success(t('adminA.mapped'));
     } catch {
+      setExtractedItems(prev => prev.map(row => row === saving ? item : row));
       message.error(t('errors.request_failed'));
-      setExtractedItems(prev => prev.map(current =>
-        current.id === item.id ? { ...current, status: 'detected' } : current
-      ));
-      return;
     }
-    message.success(t('order_desk.item_added'));
   };
 
   return (
     <div style={{ minHeight: 'calc(100vh - 150px)', display: 'flex', flexDirection: 'column' }} data-testid="orderdesk-root">
       <Breadcrumb style={{ marginBottom: 16 }} items={[{ title: t('nav.dashboard') }, { title: t('nav.order_desk') }]} />
-      
+
       <div style={{ display: 'flex', flex: 1, flexDirection: isMobile ? 'column' : 'row', gap: 24, overflow: 'hidden' }}>
         {/* Chat Area */}
-        <Card title={
-          <Space>
-            <Avatar style={{ backgroundColor: '#1890ff' }} icon={<UserOutlined />} />
-            <span>{t('order_desk.customer_label')}: Alice Wang</span>
-            <Badge status="processing" text={t('common.online')} />
-          </Space>
-        } style={{ flex: 1, display: 'flex', flexDirection: 'column', height: isMobile ? 420 : '100%' }} styles={{ body: { flex: 1, overflowY: 'auto', padding: '16px 24px' } }}>
+        <Card title={t('nav.order_desk')} style={{ minWidth: 0, flex: isMobile ? 'none' : 1 }}
+          styles={{ body: { display: 'grid', gap: 16, padding: 16 } }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {messages.map((msg) => (
               <div key={msg.id} style={{ alignSelf: msg.sender === 'merchant' ? 'flex-end' : 'flex-start', maxWidth: '70%', textAlign: msg.sender === 'merchant' ? 'right' : 'left' }}>
                 <Space align="start" direction="horizontal" style={{ flexDirection: msg.sender === 'merchant' ? 'row-reverse' : 'row' }}>
                   <Avatar size="small" icon={msg.sender === 'ai' ? <RobotOutlined /> : <UserOutlined />} />
-                  <div style={{ 
+                  <div style={{
                     background: msg.sender === 'merchant' ? '#1890ff' : msg.sender === 'ai' ? '#f0f5ff' : '#f5f5f5',
                     color: msg.sender === 'merchant' ? 'white' : '#000',
                     padding: '8px 16px',
@@ -127,75 +123,67 @@ export default function OrderDesk() {
                       <span style={{ marginLeft: 8 }}>{msg.time}</span>
                     </div>
                     <div>{msg.text}</div>
-                    {msg.sender === 'ai' && (
-                      <Tag color="processing" style={{ marginTop: 8, border: 'none' }}>{t('order_desk.matched_item')}</Tag>
-                    )}
                   </div>
                 </Space>
               </div>
             ))}
           </div>
-          
-          <div style={{ position: 'absolute', bottom: 16, left: 16, right: 16, display: 'flex', gap: 8 }}>
-            <Input 
+
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Input
               data-testid="orderdesk-input"
               placeholder={t('order_desk.input_placeholder')}
-              value={inputValue} 
+              value={inputValue}
               onChange={e => setInputValue(e.target.value)}
               onPressEnter={handleSend}
               disabled={isParsing}
             />
-            <Button type="primary" icon={<SendOutlined />} onClick={handleSend} loading={isParsing} data-testid="orderdesk-send" />
+            <Button disabled={!inputValue.trim()} type="primary" icon={<SendOutlined />} onClick={handleSend} loading={isParsing} data-testid="orderdesk-send" />
           </div>
         </Card>
 
         {/* AI Extraction Panel */}
-        <Card 
+        <Card
           title={<Space><RobotOutlined /> <Title level={5} style={{ margin: 0 }}>{t('order_desk.extraction_title')}</Title></Space>}
           style={{ width: isMobile ? '100%' : 320, height: '100%' }}
           styles={{ body: { padding: 16 } }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <Text type="secondary">{extractedItems.length} {t('order_desk.items_detected')}</Text>
-            <Button size="small" type="link">{t('order_desk.clear_all')}</Button>
+            <Button disabled={!extractedItems.length} onClick={()=>setExtractedItems([])} type="link">{t('order_desk.clear_all')}</Button>
           </div>
-          
+
+          <p>{t('adminA.only')}</p>
           <List
             dataSource={extractedItems}
             renderItem={(item) => (
-              <Card size="small" style={{ marginBottom: 12, border: item.status === 'added' ? '1px solid #52c41a' : '1px solid #f0f0f0' }}>
+              <Card size="small" style={{ marginBottom: 12, border: item.status === 'mapped' ? '1px solid #52c41a' : '1px solid #f0f0f0' }}>
                 <div style={{ display: 'flex', gap: 12, marginBottom: 8 }}>
-                  <img src={(item as any).imageUrl} alt={item.name} style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover', background: '#f5f5f5' }} />
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                       <Text strong style={{ fontSize: '0.9em' }}>{item.name}</Text>
-                      {item.status === 'added' && <CheckCircleOutlined style={{ color: '#52c41a' }} />}
+                      {item.status === 'mapped' && <CheckCircleOutlined style={{ color: '#52c41a' }} />}
                     </div>
-                     <Text type="secondary" style={{ fontSize: '0.8em' }}>{t('order_desk.qty_label')}: {item.quantity} | ${item.price}</Text>
+                     <Text type="secondary" style={{ fontSize: '0.8em' }}>{t('order_desk.qty_label')}: {item.quantity}</Text>
                      {item.note ? <div><Text type="secondary" style={{ fontSize: '0.75em' }}>{t('order_desk.note_label')}: {item.note}</Text></div> : null}
                   </div>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
                    <Text type="secondary" style={{ fontSize: '0.75em' }}>{t('order_desk.confidence_label')}: {(item.confidence * 100).toFixed(0)}%</Text>
-                  <Button 
-                    size="small" 
-                    type={item.status === 'added' ? 'text' : 'primary'} 
-                     disabled={item.status === 'added'}
-                     icon={item.status === 'added' ? <CheckCircleOutlined /> : <PlusOutlined />}
-                     onClick={() => void handleAddToOrder(item)}
+                  <Button
+                    size="small"
+                    type={item.status === 'mapped' ? 'text' : 'primary'}
+                     loading={item.status === 'saving'} disabled={item.status !== 'detected'}
+                     icon={item.status === 'mapped' ? <CheckCircleOutlined /> : <PlusOutlined />}
+                     onClick={() => void confirmMatch(item)}
                    >
-                     {item.status === 'added' ? t('order_desk.added') : t('order_desk.add')}
+                     {item.status === 'mapped' ? t('adminA.mapped') : t('adminA.mapping')}
                    </Button>
                 </div>
               </Card>
             )}
           />
-          
-          <Divider />
-          
-          <Button type="primary" block icon={<ShoppingCartOutlined />} size="large">
-            {t('order_desk.confirm_full_order')}
-          </Button>
+
         </Card>
       </div>
     </div>

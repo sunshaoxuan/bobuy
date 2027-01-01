@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { groupOrderAmounts } from '../components/OrderAmounts';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ProcurementHUD from '../pages/ProcurementHUD';
 import { BrowserRouter } from 'react-router-dom';
@@ -277,4 +278,49 @@ describe('ProcurementHUD Component', () => {
         expect(walletHistory).not.toHaveBeenCalled();
         expect(screen.queryByText('Wallet Center')).not.toBeInTheDocument();
     });
+});
+
+const sample = Array.from({length:21}, (_,i) => ({
+    id:i+1, businessId:'synthetic'+i, customerId:i%18+1, tripId:2000,
+    currency:'JPY', status:i===0?'NEW':i===1?'CANCELLED':'CONFIRMED',
+    totalAmount:i===20?7634:6700,
+    lines:[{skuId:'test',itemName:'fruit',quantity:1,unitPrice:i===20?7634:6700}]
+}));
+
+it('replays 18 customers and separates 21 orders by status, currency and uncertain prices',()=>{
+    const groups=groupOrderAmounts(sample);
+    expect(new Set(sample.map(row=>row.customerId)).size).toBe(18);
+    expect(groups.map(g=>[g.status,g.rows.length,g.rows.reduce((n,r)=>n+r.cents,0)])).toEqual([
+        ['new',1,670000],['cancel',1,670000],['active',19,12823400]
+    ]);
+    expect(groups.flatMap(g=>g.rows).reduce((n,r)=>n+r.cents,0)).toBe(14163400);
+    const extra={...sample[2],id:30,currency:'CNY',lines:[0,NaN,1.25].map(unitPrice=>({...sample[2].lines[0],unitPrice}))};
+    expect(groupOrderAmounts([...sample,extra])[3].rows[0]).toMatchObject({pending:2,known:1,cents:125});
+});
+
+it('keeps orders during partial failure and ignores late results after scope change',async()=>{
+    localStorage.setItem('bobbuy_locale','en-US');
+    const [trip]=await api.trips();
+    vi.spyOn(api,'trips').mockResolvedValueOnce([trip,{...trip,id:2001}]);
+    let finish!: (value:Awaited<ReturnType<typeof api.procurementHud>>)=>void;
+    const hud=await api.procurementHud(2000);
+    vi.spyOn(api,'procurementHud').mockReturnValueOnce(new Promise(resolve=>{finish=resolve;})).mockRejectedValueOnce(new Error());
+    const orders=vi.spyOn(api,'orders').mockResolvedValueOnce(sample).mockRejectedValueOnce(new Error());
+    vi.spyOn(api,'procurementLogistics').mockRejectedValueOnce(new Error());
+    render(<I18nProvider><BrowserRouter><ProcurementHUD/></BrowserRouter></I18nProvider>);
+    const summary=await screen.findByText(/Active orders/);
+    fireEvent.click(summary);
+    expect(screen.getByText(/#synthetic20/)).toBeVisible();
+    expect(screen.getByText('Data unavailable')).toBeVisible();
+    fireEvent.change(screen.getAllByTestId('trip-select')[0],{target:{value:'2001'}});
+    expect(screen.queryByText(/#synthetic20/)).toBeNull();
+    const card=screen.getByText('Order amounts by line').closest('.ant-card') as HTMLElement;
+    expect(await within(card).findByText('Data unavailable')).toBeVisible();
+    await act(async()=>finish(hud));
+    expect(within(screen.getByText('Profit Insight').closest('.ant-card') as HTMLElement).getByText('Data unavailable')).toBeVisible();
+    orders.mockResolvedValueOnce([]);
+    fireEvent.click(within(card).getByText('Reload'));
+    expect(await within(card).findByText('No orders')).toBeVisible();
+    expect(orders).toHaveBeenLastCalledWith(2001);
+    vi.restoreAllMocks();
 });
