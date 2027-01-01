@@ -10,6 +10,7 @@ import com.bobbuy.model.*;
 import com.bobbuy.repository.CustomerPaymentLedgerRepository;
 import com.bobbuy.security.BobbuyAuthenticatedUser;
 import com.bobbuy.selfdelivery.DeliveryFacts;
+import com.bobbuy.selfdelivery.DeliveryLedger;
 import com.bobbuy.service.*;
 import com.bobbuy.service.MerchantPriceRevisions.*;
 import com.bobbuy.statements.StatementPayments.*;
@@ -52,7 +53,7 @@ class StatementsTest {
     @Autowired CustomerPaymentLedgerRepository ledger;
     @MockBean EvidenceProvider provider;
     @MockBean StatementEligibility eligibility;
-    @MockBean DeliveryFacts delivery;
+    @MockBean DeliveryLedger delivery;
     private final UUID profile = randomUUID(), visit = randomUUID();
     private final Map<Long,Supply> supplies = new HashMap<>();
     private final Map<Long,DeliveryFacts.Evidence> facts = new HashMap<>();

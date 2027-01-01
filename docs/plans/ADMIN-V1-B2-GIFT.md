@@ -17,3 +17,11 @@
 首轮 MerchantDraftSubmissionIntegrationTest#weightedGiftIsNotAPriceOrDeliveryApproval+tripPricing、MerchantPriceRevisionsTest#giftNeverAcceptsAutomaticOrManualPricing+pendingReplayAndScope、StatementsTest#onlyNonGiftSharesCanBeChargedOnMixedOrder+historicalGiftLinkBlocksFurtherCollection 合计 6/6 通过。待价对照的旧 JSON 行价为 10，缺少实际零价输入。新增并仅运行 legacyZeroIsNotGift，核对无 V87 证据的零价行。
 
 补测 legacyZeroIsNotGift 1/1 通过。backend Maven 3.9.9 离线 test 按上述方法选择，累计 7 例通过，零跳过。使用隔离 H2 PostgreSQL 模式；未验实际 PostgreSQL 并发、#297/#301 组合、真实交付或生产。
+
+## PM 回派 #311 集成
+
+合并最新 origin/main b55e7ae6，#297、V88 改量及 V84 释放令原独立模拟证据不足。保留真实锁、D2 已核净额和争议、V88 当前数量与释放校验。仅补实际读 V87 的 H2 夹具。验证 MerchantPriceSupplyTest 新增赠送同单 D2 场景和 amendedQuantityKeepsVerifiedNet、MerchantAmendmentsTest.purchasedTwoToOne、MerchantStockOrdersTest.pickUndoReleaseAndPricing 及冲突涉及的 V79、V86 赠送保护，复用未变输入证据。PM 负责 CI 和发布，不开生产。
+
+V88 write 对所有行要求 price>0，导致真实 V87 赠送行阻断同单普通行改量。仅对留痕且价格恰为零的赠送行免计金额，禁止利用改量增加赠送，保留原已购、缺货和计价方式保护。新用例同单两行同时验证 D2 正净额与 V88 减少普通件数，赠送加量拒绝。冲突处保留 V84 释放审计与全赠送零金额。MerchantStockOrdersTest 已加载 V87，无需修改。
+
+本轮 backend Maven 3.9.9 离线 test 仅运行 MerchantPriceSupplyTest#verifiedGiftStaysFreeWhenOrdinaryQuantityChanges+amendedQuantityKeepsVerifiedNet、MerchantAmendmentsTest#purchasedTwoToOne、MerchantStockOrdersTest#pickUndoReleaseAndPricing、MerchantPriceRevisionsTest#giftNeverAcceptsAutomaticOrManualPricing、StatementsTest#onlyNonGiftSharesCanBeChargedOnMixedOrder。6/6 通过，零跳过。合成授权，真实 D2 核净后赠送仍免计，普通行减量保留已核价。H2 PostgreSQL 模式未验证 PostgreSQL 实库并发或生产交付。停用沿用上文保护，保持生产准入关闭。

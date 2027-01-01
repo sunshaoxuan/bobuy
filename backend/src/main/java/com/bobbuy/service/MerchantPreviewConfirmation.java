@@ -39,10 +39,12 @@ public class MerchantPreviewConfirmation {
     private final OrderReassignment binding;
     private final JdbcClient db;
     private final ObjectMapper json;
+    private final MerchantAmendments amendments;
 
     public MerchantPreviewConfirmation(MerchantOperations operations, MerchantWorkScope scope,
             MerchantPreview previews, MerchantPreviewSource sources, MerchantMultiDrafts drafts, OrderWriteCoordinator writers,
-            TripCustomers customers, OrderReassignment binding, JdbcClient db, ObjectMapper json) {
+            TripCustomers customers, OrderReassignment binding, JdbcClient db, ObjectMapper json, MerchantAmendments amendments) {
+        this.amendments = amendments;
         this.operations = operations;
         this.scope = scope;
         this.previews = previews;
@@ -111,7 +113,8 @@ public class MerchantPreviewConfirmation {
         for (var id : ids) db.sql("select id from bb_product where merchant_id=? and id=? for update")
             .params(merchant,id).query(String.class).optional();
         var current = previews.resolve(request,false);
-        if (!Objects.equals(current.orderRevision(),expected.orderRevision())
+        if (!Objects.equals(current.amendment(),expected.amendment())
+                || !Objects.equals(current.orderRevision(),expected.orderRevision())
                 || !current.currency().equals(expected.currency()) || !current.source().equals(expected.source())
                 || !current.originals().equals(expected.originals()) || !current.fragments().equals(expected.fragments()))
             throw new Review("PREVIEW_CHANGED",current);
@@ -124,6 +127,8 @@ public class MerchantPreviewConfirmation {
         var changes = new LinkedHashMap<String,Change>();
         var labels = new HashMap<String,Choice>();
         for (var f : current.fragments()) {
+            if (current.amendment()!=null && "PURCHASED".equals(f.review()))
+                throw new Review("D4_DISPOSITION_REQUIRED",current);
             if (f.review() != null && current.orderId() != null) throw new Review("FRAGMENT_REVIEW",current);
             for (var change : f.changes()) changes.put(change.productId(),change);
             if (f.productId() != null) labels.put(f.productId(),f.candidates().get(0));
@@ -133,7 +138,8 @@ public class MerchantPreviewConfirmation {
             var created = drafts.create(UUID.randomUUID(),draft(current,changes,labels));
             receipt = new Receipt(key,created.draftId(),null,created.revision());
         } else {
-            long revision = amend(current,changes,labels);
+            long revision = current.amendment()==null ? amend(current,changes,labels)
+                : amendments.fromPreview(key,current,changes.values(),labels).revision();
             receipt = new Receipt(key,null,current.orderId(),revision);
         }
         recordEvidence(merchant,receipt,current);
