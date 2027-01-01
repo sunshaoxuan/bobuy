@@ -146,6 +146,10 @@ public class MerchantMultiDrafts {
     private Draft writable(UUID id, long revision) {
         Draft draft = read(id, true);
         if (draft.tripId() != null) scopes.lockForPlacement(draft.tripId());
+        return checkRevision(draft, revision);
+    }
+
+    Draft checkRevision(Draft draft, long revision) {
         if (draft.state() != State.DRAFT) throw new Conflict("DRAFT_" + draft.state());
         if (draft.revision() != revision) throw new Conflict("DRAFT_REVISION");
         return draft;

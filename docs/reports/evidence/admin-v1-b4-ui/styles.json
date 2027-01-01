@@ -1,0 +1,244 @@
+{
+  "columns": "width|height|min-width|min-height|border-radius|border-color|border-width|background-color|box-shadow",
+  "distinctStyles": {
+    "zh-TW1280": [
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "82px|44px|44px|44px|8px|rgba(217, 217, 217, 0.855)|1px|rgba(30, 30, 33, 0.176)|none",
+      "82px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "57.7969px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "68px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "588px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgba(207, 207, 207, 0.176)|none",
+      "72.8125px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "562px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "58.7344px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(94, 94, 100)|none",
+      "75.0938px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none"
+    ],
+    "zh-TW1280-form": [
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "96px|44px|44px|44px|8px|rgba(217, 217, 217, 0.067)|1px|rgb(82, 82, 88)|none",
+      "277px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|54px|44px|52.0262px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "82px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+    ],
+    "zh-TW390": [
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "179px|44px|44px|44px|8px|rgba(217, 217, 217, 0.855)|1px|rgba(30, 30, 33, 0.176)|none",
+      "179px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "77.8438px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "88.0625px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "88.0469px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "366px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgba(207, 207, 207, 0.176)|none",
+      "72.8125px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "340px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "58.7344px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(94, 94, 100)|none",
+      "75.0938px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "135.562px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "159.781px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "358px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-TW390-form": [
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "96px|44px|44px|44px|8px|rgba(217, 217, 217, 0.067)|1px|rgb(82, 82, 88)|none",
+      "166px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|60px|44px|56.8401px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "162.891px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "187.109px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+    ],
+    "ja-JP1280": [
+      "68px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "82px|44px|44px|44px|8px|rgba(217, 217, 217, 0.855)|1px|rgba(30, 30, 33, 0.176)|none",
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "82px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "68px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "82px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "588px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgba(207, 207, 207, 0.176)|none",
+      "72.8125px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "562px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "58.7344px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(94, 94, 100)|none",
+      "75.0938px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "124px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "82px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "ja-JP1280-form": [
+      "68px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "110px|44px|44px|44px|8px|rgba(217, 217, 217, 0.145)|1px|rgb(96, 96, 102)|none",
+      "277px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|54px|44px|51.4127px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "96px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "96px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+    ],
+    "ja-JP390": [
+      "68px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "191.094px|44px|44px|44px|8px|rgba(217, 217, 217, 0.855)|1px|rgba(30, 30, 33, 0.176)|none",
+      "166.906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "89px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "75px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "89px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "366px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgba(207, 207, 207, 0.176)|none",
+      "72.8125px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "340px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "58.7344px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(94, 94, 100)|none",
+      "75.0938px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "119.672px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "161.672px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "358px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "ja-JP390-form": [
+      "68px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "110px|44px|44px|44px|8px|rgba(217, 217, 217, 0.145)|1px|rgb(96, 96, 102)|none",
+      "166px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|60px|44px|55.8635px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "175px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "175px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+    ],
+    "en-US1280": [
+      "62.4219px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "107.688px|44px|44px|44px|8px|rgba(217, 217, 217, 0.855)|1px|rgba(30, 30, 33, 0.176)|none",
+      "75.6562px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "78.5625px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "98.3281px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "76.5781px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "90.0781px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "588px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgba(207, 207, 207, 0.176)|none",
+      "85.4219px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "562px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "58.7344px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(94, 94, 100)|none",
+      "87.7031px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "57.5469px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "123.297px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "122.125px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "en-US1280-form": [
+      "62.4219px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "145.891px|44px|44px|44px|8px|rgba(217, 217, 217, 0.145)|1px|rgb(96, 96, 102)|none",
+      "277px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|54px|44px|51.4132px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "70.3906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "110px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+    ],
+    "en-US390": [
+      "62.4219px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "195.016px|44px|44px|44px|8px|rgba(217, 217, 217, 0.855)|1px|rgba(30, 30, 33, 0.176)|none",
+      "162.984px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "110.734px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "130.516px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "108.75px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "366px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "366px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgba(207, 207, 207, 0.176)|none",
+      "85.4219px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "340px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "58.7344px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(94, 94, 100)|none",
+      "87.7031px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "98.4062px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "164.172px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "358px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "en-US390-form": [
+      "62.4219px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "145.891px|44px|44px|44px|8px|rgba(217, 217, 217, 0.145)|1px|rgb(96, 96, 102)|none",
+      "166px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|60px|44px|55.8639px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "155.188px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "194.812px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+    ],
+    "zh-CN1280": [
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "82px|44px|44px|44px|8px|rgba(217, 217, 217, 0.855)|1px|rgba(30, 30, 33, 0.176)|none",
+      "57.7969px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "68px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "588px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgba(207, 207, 207, 0.176)|none",
+      "72.8125px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "562px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "58.7344px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(94, 94, 100)|none",
+      "75.0938px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "82px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-CN1280-form": [
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "96px|44px|44px|44px|8px|rgba(217, 217, 217, 0.07)|1px|rgb(82, 82, 88)|none",
+      "277px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|54px|44px|52.0248px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "562px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "82px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+    ],
+    "zh-CN390": [
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "191.094px|44px|44px|44px|8px|rgba(217, 217, 217, 0.855)|1px|rgba(30, 30, 33, 0.176)|none",
+      "166.906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "77.8438px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "88.0625px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "88.0469px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "366px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgba(207, 207, 207, 0.176)|none",
+      "72.8125px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "340px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "58.7344px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(94, 94, 100)|none",
+      "75.0938px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "135.562px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "159.781px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "358px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-CN390-form": [
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "96px|44px|44px|44px|8px|rgba(217, 217, 217, 0.067)|1px|rgb(82, 82, 88)|none",
+      "166px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|0px|0px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|60px|44px|56.8417px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "162.891px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "187.109px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+    ]
+  },
+  "changes": [
+    [
+      "START",
+      1,
+      null
+    ],
+    [
+      "SHORTAGE",
+      1,
+      "缺货"
+    ],
+    [
+      "START",
+      1,
+      null
+    ],
+    [
+      "RETURN",
+      1,
+      "误选"
+    ],
+    [
+      "CANCEL",
+      2,
+      "重复登记"
+    ],
+    [
+      "CANCEL",
+      1,
+      "重复登记"
+    ]
+  ],
+  "manual": {
+    "productId": "SKU1",
+    "quantity": 1,
+    "saleUnit": "盒",
+    "profileId": null,
+    "evidence": "牛奶一盒",
+    "requestedAt": null
+  }
+}

@@ -58,6 +58,37 @@ public class MerchantDraftSubmission {
         this.entities = entities;
     }
 
+    public record Capability(UUID draftId, long revision, boolean allowed, String reason) {}
+
+    // Advisory only. Submission still rechecks under the original transaction and locks.
+    @Transactional(readOnly = true)
+    public Capability capability(UUID id, long revision) {
+        Draft draft = drafts.checkRevision(drafts.get(id), revision);
+        if (draft.tripId() == null) return new Capability(id, revision, false, "DRAFT_TRIP_REQUIRED");
+        long owner = scopes.readPlacement(draft.tripId()).merchantId();
+        if (admission.isEmpty() || !admission.get().allowed(owner, draft))
+            return new Capability(id, revision, false, "DRAFT_SUBMISSION_DISABLED");
+        customers.draftCustomer(draft.profileId());
+        var lines = draft.content().lines();
+        if (lines.isEmpty() || lines.stream().anyMatch(l -> l.match() != Match.MATCHED || l.productId() == null))
+            return new Capability(id, revision, false, "DRAFT_UNMATCHED");
+        var ids = new HashSet<String>();
+        lines.forEach(line -> ids.add(line.productId()));
+        var catalog = new HashMap<String,Product>();
+        for (Product product : products.findAllByMerchantIdAndIdIn(owner, ids)) {
+            if (product.isDeleted() || !MerchantProductLookup.enabled(product)) throw forbidden();
+            catalog.put(product.getId(), product);
+        }
+        if (catalog.size() != ids.size()) throw forbidden();
+        Instant now = sales.now();
+        try {
+            for (Line line : lines) rate(catalog.get(line.productId()), line, draft.content().currency(), now);
+        } catch (Conflict conflict) {
+            return new Capability(id, revision, false, conflict.getMessage());
+        }
+        return new Capability(id, revision, true, null);
+    }
+
     @Transactional
     public Result submit(UUID key, UUID id, Input input) {
         var request = new Request(id, input.revision(),

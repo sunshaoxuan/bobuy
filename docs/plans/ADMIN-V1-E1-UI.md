@@ -29,3 +29,5 @@
 
 8dd6453d 的 [frontend job 164701168482](https://github.com/sunshaoxuan/bobuy/actions/jobs/164701168482) 在 check-i18n.mjs 第 31 行失败。FeeAdjustment 的 missing、once、invalid、apply、remove 和 FeeDrawer 的 reload、missing、FREE、PER_PACKAGE、current、base、customer、inherited、saved、edit、editBase、scope、cancel、title、close、denied、service、freight、area 共 26 处调用。局部四语取词函数使用全局翻译函数名 t，静态扫描将局部键当成全局键。改用明确的 feeText 名称，不改检查脚本、文案或布局。仅运行原翻译键脚本、费用四语完整性与引用检查、差异检查。复用原 UI 验收，不手动重跑 CI。
 实测通过。原脚本验证 2420 个资源键、引用和负例。独立检查 34 个费用键四语非空，26 处字面量引用全部命中。git diff --check 通过。
+
+合并 origin/main efd1a9fd，仅 UI 规范末尾冲突。完整保留主线条款后追加客户费用约定。任务第 8 节与主线逐字一致，费用代码未变，复用已有功能验证。

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { api, Trip } from '../api';
 import { useI18n } from '../i18n';
 import { useTripList } from '../components/useTripList';
+import { RequestListButton } from '../components/RequestList';
 
 type TripForm = { deliveryArea: string; deliveryDate: Dayjs; executionDate: Dayjs };
 
@@ -98,7 +99,7 @@ export default function Trips() {
       </Form>
     </section>
     <section className="trip-list-section">
-      <div className="trip-list-heading"><h2>{t('trips.list.title')}</h2><span>{t('admin.trip_count', { count: trips.length })}</span>{filter}</div>
+      <div className="trip-list-heading"><h2>{t('trips.list.title')}</h2><span>{t('admin.trip_count', { count: trips.length })}</span>{filter}<RequestListButton /></div>
       <Table<Trip> className="regional-trips-table" loading={loading} dataSource={trips} rowKey="id" columns={columns}
         pagination={{ current: Number.isSafeInteger(page) && page > 0 ? page : 1,
           pageSize: [10, 20, 50, 100].includes(size) ? size : 10,
