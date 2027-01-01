@@ -1,0 +1,8 @@
+.pv-entry {overflow-wrap:anywhere;color:var(--zen-ink,#2d2926)}
+.pv-entry .pv-chat {max-height:40dvh;overflow:auto;padding:4px}
+.pv-entry .pv-message {justify-content:flex-start;text-align:left;padding:10px 12px}
+.pv-entry .pv-message>span,.pv-entry textarea.ant-input {white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.pv-entry textarea.ant-input {font-size:16px}
+.pv-entry textarea.ant-input:focus-visible {outline:2px solid #795908;outline-offset:2px}
+.pv-entry [role=alert] {background:white;padding:12px;border-left:3px solid #795908}
+.pv-entry .md-line {grid-template-columns:minmax(0,1fr)}

@@ -30,3 +30,7 @@ backend Maven 3.9.9 离线执行 `mvn -o -B -Dtest=StatementEvidenceTest test` �
 失效输入为第一份在采购决策 1 复核，第二份按决策 2 追加，第一份实物、订单、复核均未变且已交付冻结。原先按整行最大决策判断，E2 和锁定试算均会拒绝第一份。改按选中分配来源和复核时实际存在的同行决策核验。只运行 StatementEvidenceTest#incrementalAllocationKeepsEarlierPick，验证两条路径接受第一份、拒绝早于自身分配的复核，允许在后续真实决策复核。复用其余三项既有证据。job 164781722394 的 StatementsTest 缺 DeliveryLedger 由 #305 单独修复，本分支不修改或重跑该项。
 
 Maven 3.9.9 离线执行 `mvn -o -B -Dtest=StatementEvidenceTest#incrementalAllocationKeepsEarlierPick test`，1 项通过，无失败、错误或跳过。第一份仍可试算 600，第二份复核早于分配时两条路径均拒绝。第一份引用决策 2 可入候选，引用不存在的决策 3 被拒绝。
+
+## 同步主线 d9b0ee43
+
+带入 [#305 的共享测试修复及 5/5 证据](ADMIN-V1-D4-ORDERS.md#305-共享测试修复)，不重复修改或运行 StatementsTest。主线价格修订变化仅处理已移除分配的历史证据，本批样例两份分配均在，复用上述测试。只核对合并差异、冲突标记和共享测试文件与主线一致性。
