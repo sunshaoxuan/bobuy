@@ -1,0 +1,46 @@
+.rq-panel .ant-drawer-body {padding:16px;background:var(--zen-bg,#faf9f6)}
+.rq-panel .ant-drawer-header,.rq-panel .ant-drawer-footer {padding:12px 16px}
+.rq-panel .ant-drawer-footer {max-height:50dvh;overflow:auto;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.rq-panel .ant-drawer-content {color:var(--zen-ink,#2d2926);overflow-wrap:anywhere}
+.rq-stack,.rq-form label {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.rq-form {gap:16px}
+.rq-tools,.rq-head {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.rq-head {justify-content:space-between}
+.rq-head strong {font-size:16px;flex:1;min-width:0}
+.rq-tools label {flex:1 1 110px}
+.rq-panel .ant-btn,.rq-panel .ant-input,.rq-panel .ant-select-single {
+  min-height:44px;min-width:44px;height:auto;border-radius:8px;box-shadow:none;max-width:100%;white-space:normal
+}
+.rq-panel .ant-btn {padding:8px 12px}
+.rq-panel .ant-select-single {width:100%;height:44px}
+.rq-panel .ant-select-single .ant-select-selector {border-radius:8px}
+.rq-panel .ant-btn[aria-pressed] {background:#f3f3f3;border-color:transparent;color:#303846}
+.rq-panel .ant-btn[aria-pressed=true],.rq-panel .ant-btn-primary:not(:disabled,.ant-btn-dangerous) {
+  background:#252529;color:white;border-color:transparent
+}
+.rq-panel .ant-btn:disabled {opacity:.65;cursor:not-allowed}
+.rq-panel :is(button,input,textarea,summary):focus-visible,.rq-panel .ant-select-focused {
+  outline:2px solid #795908;outline-offset:2px
+}
+.rq-panel article,.rq-receipt,.rq-form {background:white;border:1px solid #e5e5e5;border-radius:16px;padding:12px}
+.rq-panel article {padding-bottom:4px}
+.rq-panel .rq-checked {border-color:#252529}
+.rq-panel small,.rq-event,.rq-panel details {display:block;font-size:13px;color:#555;line-height:1.6}
+.rq-panel summary {line-height:44px;min-height:44px;cursor:pointer;color:var(--zen-ink,#2d2926);font-weight:600}
+.rq-event,.rq-note {padding:8px 0;white-space:pre-wrap}
+.rq-event {border-top:var(--zen-line);margin-top:8px}
+.rq-panel [role=alert] {color:#9a302a}
+@media (hover:hover) and (pointer:fine) {
+  .rq-panel .ant-btn:not(:disabled,.ant-btn-dangerous):hover {background:#45454c;color:white;border-color:transparent}
+  .rq-panel summary:hover {text-decoration:underline}
+}
+.rq-panel .ant-btn:not(:disabled):active,.rq-panel summary:active {opacity:.78}
+@media(max-width:767px) {
+  .rq-panel .ant-drawer-body {padding:12px}
+  .rq-panel .rq-tools .ant-btn {flex:auto}
+  .rq-panel .ant-input {font-size:16px}
+}
+.rq-panel .ant-btn:disabled:not([aria-pressed=true]),.rq-panel .ant-select-disabled .ant-select-selection-item {
+  color:#656565;opacity:1
+}
+.rq-panel .ant-btn[aria-pressed=true]:disabled {opacity:1}

@@ -34,6 +34,12 @@ public class MerchantMultiDraftController {
         return ApiResponse.success(drafts.edit(key, id, input));
     }
 
+    @GetMapping("/{id}/submission-capability")
+    public ApiResponse<MerchantDraftSubmission.Capability> capability(@PathVariable UUID id,
+            @RequestParam long revision) {
+        return ApiResponse.success(submission.capability(id, revision));
+    }
+
     @PostMapping("/{id}/submit")
     public ApiResponse<MerchantDraftSubmission.Result> submit(@RequestHeader("X-Operation-Id") UUID key,
             @PathVariable UUID id, @RequestBody MerchantDraftSubmission.Input input) {

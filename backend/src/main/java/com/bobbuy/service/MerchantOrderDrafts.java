@@ -277,6 +277,11 @@ public class MerchantOrderDrafts {
     public Long lockDraftCustomer(UUID profileId) {
         long merchant = owner();
         lockMerchant(merchant);
+        return draftCustomer(profileId);
+    }
+
+    Long draftCustomer(UUID profileId) {
+        long merchant = owner();
         Long account = profile(merchant, profileId).accountId();
         if (account != null) requireAccount(merchant, account, true);
         return account;
