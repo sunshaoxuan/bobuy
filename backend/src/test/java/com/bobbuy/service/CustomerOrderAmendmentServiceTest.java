@@ -52,6 +52,29 @@ class CustomerOrderAmendmentServiceTest {
     static void setVersion(OrderHeader o,long v)throws Exception{var field=OrderHeader.class.getDeclaredField("orderRevision");field.setAccessible(true);field.set(o,v);}
     ProductSaleService.Quote quote(String token){return new ProductSaleService.Quote(BigDecimal.TEN,"JPY","pack",1,token,null,null,null,null,"SYNTHETIC",null);}
     CustomerOrderAmendmentRequest input(String requestId,String revision,int quantity){return new CustomerOrderAmendmentRequest(requestId,revision,List.of(new CustomerOrderAmendmentRequest.Line(productId,quantity,"quote-a",1L,"JPY")),null);}
+    @Test void previewRejectsUnknownOrVersionedTotalsAfterOwnershipCheck() {
+        order.markAmountIncomplete();
+        order.setCustomerId(99L);
+        assertEquals(ErrorCode.RESOURCE_NOT_FOUND,
+                assertThrows(ApiException.class, () -> service.preview(authentication,9L)).getErrorCode());
+        verify(writers, never()).requireLegacyOrder(any());
+        order.setCustomerId(2L);
+        assertEquals("error.order.versioned_pricing",
+                assertThrows(ApiException.class, () -> service.preview(authentication,9L)).getMessageKey());
+        order.setTotalAmount(10);
+        doThrow(new ApiException(ErrorCode.INVALID_STATUS,"error.order.versioned_pricing"))
+                .when(writers).requireLegacyOrder(order);
+        assertEquals(ErrorCode.INVALID_STATUS,
+                assertThrows(ApiException.class, () -> service.preview(authentication,9L)).getErrorCode());
+        verify(storefront, never()).publicProducts();
+    }
+
+    @Test void previewKeepsLegacyZeroAndPricedTotals() {
+        assertEquals(0, BigDecimal.TEN.compareTo(service.preview(authentication,9L).totalAmount()));
+        order.setTotalAmount(0);
+        assertEquals(0, service.preview(authentication,9L).totalAmount().signum());
+    }
+
     @Test void ownPrincipalAndFreshRoleAreRequiredWithoutLeakingOtherOrder() {
         order.setCustomerId(99L);assertEquals(ErrorCode.RESOURCE_NOT_FOUND,assertThrows(ApiException.class,()->service.preview(authentication,9L)).getErrorCode());
         order.setCustomerId(2L);user.setRoles(Set.of(Role.AGENT));assertEquals(ErrorCode.FORBIDDEN,assertThrows(ApiException.class,()->service.preview(authentication,9L)).getErrorCode());
