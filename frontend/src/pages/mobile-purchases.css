@@ -20,3 +20,12 @@
   .mobile-trip .d1 .ant-btn-primary:hover:not(:disabled) {background:#45454c}
   .d1 select:hover:not(:disabled) {border-color:#795908}
 }
+.d1 .d1-new {margin:8px 0}
+.d1 .d1-new>div {background:white;border:var(--zen-line);border-radius:16px;padding:12px;margin-top:8px}
+.d1 .d1-new p {margin:0 0 8px}
+.d1 .d1-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;flex:1 1 100%;min-width:0;background:var(--zen-bg);border-radius:8px;padding:12px}
+.d1 .d1-fields a {display:inline-flex;align-items:center;min-height:44px;color:#674b08;text-decoration:underline}
+.d1 .d1-fields .ant-checkbox-wrapper {min-height:44px;display:flex;align-items:center;color:var(--zen-ink)}
+.d1 .d1-fields img {width:104px;height:104px;object-fit:contain}
+.d1 .d1-fields .ant-btn,.d1 .d1-fields select {max-width:100%}
+.d1 .d1-promotion {display:block}

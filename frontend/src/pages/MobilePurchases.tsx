@@ -5,7 +5,7 @@ import { authorizedFetch, type MerchantProfile, type TripView } from '../api';
 import { localizedContent, useI18n } from '../i18n';
 import { usePollingTask } from '../hooks/usePollingTask';
 import { purchaseText } from '../locales/mobilePurchases';
-import { LabelQueue, type Suggestion } from './PurchaseLabels';
+import { NewLabels, LabelQueue, type Suggestion } from './PurchaseLabels';
 import './mobile-purchases.css';
 
 type Balance = {requested:number; allocated:number; shortage:number};
@@ -58,6 +58,7 @@ export default function MobilePurchases({view,profiles,offline,children}:Props) 
           <Button key={id} aria-pressed={selected===id} onClick={()=>setFilter(id)}>{name}</Button>)}
         <Button onClick={load}>{l('refresh')}</Button>
       </div>
+      {board.photos && board.writable && <NewLabels path={path} load={load} disabled={offline || failed}/>}
       {board.rows.map(row => <PurchaseCard key={JSON.stringify(row.summary.item)} row={row} profiles={profiles}
         hidden={!!selected && selected!==(category(row)?.id || '_')} writable={board.writable && !offline && !failed}
         photos={board.photos} path={path} trip={trip} load={load}/>)}
@@ -167,7 +168,7 @@ function PurchaseCard({row,profiles,hidden,writable,photos,path,trip,load}:CardP
       {photos && !reviewing && row.number && row.supplier && row.version!=null && item.currency==='JPY' &&
         <Button type="primary" icon={<CameraOutlined/>} disabled={frozen} onClick={()=>camera.current?.click()}>{l('capture')}</Button>}
     </div>}
-    <LabelQueue camera={camera} row={row} load={load} disabled={frozen || reviewing || !remaining}
+    <LabelQueue camera={camera} row={row} load={load} disabled={frozen || reviewing || !photos}
       targets={rows.filter(h=>pending(h.balance)).map(h=>({id:identity(h),name:name(h)}))} usePhoto={usePhoto}/>
     {notice && <p role="status">{notice}</p>}
     {retry && <Button loading={busy} onClick={save}>{l('retry')}</Button>}

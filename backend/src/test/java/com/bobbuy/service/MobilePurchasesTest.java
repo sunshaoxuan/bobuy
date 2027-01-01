@@ -28,7 +28,7 @@ import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:d1_mobile;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
-    "bobbuy.mobile-purchase.enabled=true","bobbuy.seed.force-reset-on-invoke=false"})
+    "bobbuy.field-label.enabled=true","bobbuy.mobile-purchase.enabled=true","bobbuy.seed.force-reset-on-invoke=false"})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
@@ -166,5 +166,32 @@ class MobilePurchasesTest {
         assertThat(mobile.board(trip).writable()).isFalse();
         var next = request(List.of(new MobilePurchases.Split(saved.decisions().get(0).target(),List.of(a),0,null)));
         assertThatThrownBy(() -> mobile.save(trip,UUID.randomUUID(),next)).isInstanceOf(Conflict.class);
+    }
+
+    @MockBean FieldLabelListing listings;
+    @Autowired CostcoPinnedStageReviewer reviewer;
+
+    @Test void listingCategoriesRequireTripAdmission() {
+        assertThatThrownBy(() -> mobile.listingCategories(trip)).isInstanceOf(Conflict.class);
+        when(gate.allowed(1000,trip)).thenReturn(true);
+        assertThat(mobile.listingCategories(trip)).isEqualTo(reviewer.archiveCategoryOptions());
+        login(2000);
+        assertThatThrownBy(() -> mobile.listingCategories(trip)).isInstanceOf(ApiException.class);
+    }
+
+    @Test void listingPrivateQuote() {
+        var first = confirm(submitOrder()).get(0);
+        var current = products.findById(product.getId()).orElseThrow();
+        current.setVisibilityStatus(ProductVisibility.DRAFTER_ONLY);
+        products.saveAndFlush(current);
+        assertThat(mobile.board(trip).rows().get(0).quote()).isNull();
+        when(listings.origin(1000,current.getId())).thenReturn(new FieldLabelListing.Binding(
+                current.getId(),current.getRecordVersion(),true,"box","PENDING",null));
+        var input = request(List.of(new MobilePurchases.Split(first.target(),
+                List.of(new Piece(BigDecimal.valueOf(980),null)),0,null)));
+        assertThat(input.priceToken()).isNotBlank();
+        assertThat(mobile.save(trip,key,input).batch().units()).hasSize(1);
+        assertThat(products.findById(product.getId()).orElseThrow().getVisibilityStatus())
+                .isEqualTo(ProductVisibility.DRAFTER_ONLY);
     }
 }

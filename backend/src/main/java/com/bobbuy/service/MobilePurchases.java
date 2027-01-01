@@ -33,6 +33,8 @@ public class MobilePurchases {
     private final TripRepository trips;
     private final ProductRepository products;
     private final ProductSaleService sales;
+    private final FieldLabelListing listings;
+    private final CostcoPinnedStageReviewer reviewer;
     private final EntityManager entities;
     private final JdbcClient db;
     private final boolean enabled;
@@ -41,6 +43,7 @@ public class MobilePurchases {
     public MobilePurchases(MerchantWorkScope scope, MerchantOperations operations, MerchantPurchases purchases,
             Optional<MerchantPurchases.Admission> admission, OrderWriteCoordinator locks, TripRepository trips,
             ProductRepository products, ProductSaleService sales, EntityManager entities, JdbcClient db,
+            FieldLabelListing listings, CostcoPinnedStageReviewer reviewer,
             @Value("${bobbuy.mobile-purchase.enabled:false}") boolean enabled,
             @Value("${bobbuy.field-label.enabled:false}") boolean photos) {
         this.scope = scope;
@@ -51,6 +54,8 @@ public class MobilePurchases {
         this.trips = trips;
         this.products = products;
         this.sales = sales;
+        this.listings = listings;
+        this.reviewer = reviewer;
         this.entities = entities;
         this.db = db;
         this.enabled = enabled;
@@ -64,6 +69,23 @@ public class MobilePurchases {
     private boolean active(Trip trip) {
         return !trip.isDeleted() && !trip.isSettlementFrozen()
                 && (trip.getStatus() == TripStatus.PUBLISHED || trip.getStatus() == TripStatus.IN_PROGRESS);
+    }
+
+    @Transactional(readOnly=true)
+    public Map<String,String> listingCategories(long trip) {
+        long owner = scope.legacyTrip(trip).merchantId();
+        require(enabled && photos && admission.isPresent() && admission.get().allowed(owner,trip)
+                && active(trips.findById(trip).orElseThrow()));
+        return reviewer.archiveCategoryOptions();
+    }
+
+    private Optional<ProductSaleService.Quote> quote(Product product, Item item) {
+        if (product.getVisibilityStatus()==ProductVisibility.DRAFTER_ONLY && !product.isDeleted()) {
+            var origin = listings.origin(product.getMerchantId(),product.getId());
+            if (origin!=null && origin.unit().equals(item.unit()))
+                return sales.effectiveAt(product,sales.now());
+        }
+        return sales.quote(product);
     }
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
@@ -89,7 +111,7 @@ public class MobilePurchases {
                     .filter(s -> !Objects.equals(s.sourceTripId(),trip)).count());
             return new Row(summary, product.getName(), product.getItemNumber(),
                     catalog == null ? null : catalog.supplierId(),product.getRecordVersion(),
-                    sales.quote(product).filter(q -> item.currency().equals(q.currency())
+                    quote(product,item).filter(q -> item.currency().equals(q.currency())
                             && item.unit().equals(q.unit())).orElse(null),prepared);
         }).toList();
         return new Board(trip,false,writable,writable && photos,rows);
@@ -142,7 +164,7 @@ public class MobilePurchases {
             var product = products.lockById(input.item().productId()).orElseThrow();
             entities.refresh(product,LockModeType.PESSIMISTIC_WRITE);
             require(Objects.equals(product.getMerchantId(),owner) && !product.isDeleted());
-            var quote = sales.quote(product).filter(q -> input.item().currency().equals(q.currency())
+            var quote = quote(product,input.item()).filter(q -> input.item().currency().equals(q.currency())
                     && input.item().unit().equals(q.unit()));
             require(Objects.equals(input.priceToken(),quote.map(ProductSaleService.Quote::priceToken).orElse(null)));
             batch = purchases.buy(UUID.randomUUID(),new Purchase(input.trip(),input.purchasedAt(),

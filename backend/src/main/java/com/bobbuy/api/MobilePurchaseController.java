@@ -20,6 +20,11 @@ public class MobilePurchaseController {
         return ApiResponse.success(service.board(trip));
     }
 
+    @GetMapping("/listing-categories")
+    public ApiResponse<?> listingCategories(@PathVariable long trip) {
+        return ApiResponse.success(service.listingCategories(trip));
+    }
+
     @GetMapping("/{operation}")
     public ApiResponse<?> result(@PathVariable long trip, @PathVariable UUID operation) {
         return ApiResponse.success(service.result(trip,operation));
