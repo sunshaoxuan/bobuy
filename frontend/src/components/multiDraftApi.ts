@@ -18,7 +18,7 @@ export type Mutation = ReturnType<typeof mutation>;
 
 const root = '/api/merchant/multi-drafts';
 export class DraftError extends Error {
-  constructor(readonly state:OperationState) {super(state);}
+  constructor(readonly state:OperationState,readonly code?:string) {super(state);}
 }
 export function checkOwner(owner:string|null) {
   if (!owner || owner!==currentOwner()) throw new DraftError('forbidden');
@@ -39,7 +39,10 @@ async function request<T>(owner:string|null,path:string,init:RequestInit={},refr
     throw new DraftError('pending');
   }
   if (response.status===403 || response.status===401) throw new DraftError('forbidden');
-  if (response.status===409) throw new DraftError('conflict');
+  if (response.status===409) {
+    const payload=await response.json().catch(()=>null);
+    throw new DraftError('conflict',payload?.errorCode);
+  }
   if (!response.ok) {
     if (response.status===404 && path.startsWith('/operations/')) throw new MissingReceipt('pending');
     if (response.status===404 || response.status===400 || response.status===422) throw new DraftError('unsaved');
@@ -68,8 +71,6 @@ export function mutation(input:Input,base?:Summary,reason?:string) {
 }
 
 export async function persist(owner:string|null,op:Mutation,retry=false):Promise<Receipt> {
-  checkOwner(owner);
-  if (!navigator.onLine) throw new DraftError(retry?'pending':'unsaved');
   const validate=(r:Receipt)=>{
     if (!r.draftId || (op.draftId && r.draftId!==op.draftId) || r.revision!==op.revision ||
         r.state!==(op.action==='void'?'VOIDED':'DRAFT')) throw new DraftError('conflict');
@@ -82,6 +83,48 @@ export async function persist(owner:string|null,op:Mutation,retry=false):Promise
       throw new DraftError('conflict');
     return receipt;
   }
+  return deliver(owner,op,retry,lookup,validate);
+}
+
+export type Capability={draftId:string;revision:number;allowed:boolean;reason?:string};
+export function capability(owner:string|null,base:Summary) {
+  return request<Capability>(owner,'/'+encodeURIComponent(base.draftId)+'/submission-capability?revision='+base.revision);
+}
+
+export type SubmissionResult={
+  draftId:string;revision:number;orderId:number;businessId:string;lineIds:Record<string,number>;nextActions:string[];
+};
+export function submission(base:Summary,content:Content,reasons:Record<string,string>) {
+  const referenced=new Set(content.lines.flatMap(line=>line.fragmentIds));
+  const ignoredFragments:Record<string,string>={};
+  for (const {fragmentId} of content.fragments) {
+    if (referenced.has(fragmentId)) continue;
+    const reason=reasons[fragmentId]?.trim();
+    if (!reason || reason.length>500) throw new DraftError('unsaved','DRAFT_FRAGMENT_REQUIRED');
+    ignoredFragments[fragmentId]=reason;
+  }
+  return {id:crypto.randomUUID(),action:'submit',draftId:base.draftId,revision:base.revision+1,
+    lines:content.lines.map(l=>l.draftLineId),path:'/'+encodeURIComponent(base.draftId)+'/submit',
+    body:JSON.stringify({revision:base.revision,...(Object.keys(ignoredFragments).length?{ignoredFragments}:{})})};
+}
+export type Submission=ReturnType<typeof submission>;
+
+export function submitOrder(owner:string|null,op:Submission,retry=false) {
+  function validate(r:SubmissionResult) {
+    const ids=op.lines.map(line=>r.lineIds?.[line]);
+    if (r.draftId!==op.draftId || r.revision!==op.revision || !Number.isSafeInteger(r.orderId) ||
+        !r.businessId || !Array.isArray(r.nextActions) || !op.lines.length || !ids.every(Number.isSafeInteger) ||
+        Object.keys(r.lineIds).length!==ids.length || new Set(ids).size!==ids.length)
+      throw new DraftError('pending');
+    return r;
+  }
+  const lookup=async()=>validate(await request<SubmissionResult>(owner,'/operations/submit/'+op.id));
+  return deliver(owner,op,retry,lookup,validate);
+}
+
+async function deliver<T>(owner:string|null,op:Mutation|Submission,retry:boolean,lookup:()=>Promise<T>,validate:(r:T)=>T) {
+  checkOwner(owner);
+  if (!navigator.onLine) throw new DraftError(retry?'pending':'unsaved');
   if (retry) {
     try {return await lookup();}
     catch (error) {
@@ -93,7 +136,7 @@ export async function persist(owner:string|null,op:Mutation,retry=false):Promise
     }
   }
   try {
-    return validate(await request<Receipt>(owner,op.path,{
+    return validate(await request<T>(owner,op.path,{
       method:op.action==='edit'?'PUT':'POST',body:op.body,headers:{'X-Operation-Id':op.id}
     }));
   } catch (error) {

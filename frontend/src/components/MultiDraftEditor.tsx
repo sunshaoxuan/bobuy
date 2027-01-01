@@ -2,10 +2,14 @@ import {Alert,Button,Drawer,Input,Modal,Select} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import {useBlocker} from 'react-router-dom';
 import type {MerchantProfile,Trip} from '../api';
+import type {ProductChoice} from './merchantProductLookup';
 import {useI18n} from '../i18n';
 import {currentOwner,type OperationState} from '../merchantOperation';
 import {DraftError,listDrafts,mutation,persist,readDraft,type Input as DraftInput,type Mutation,type Summary} from './multiDraftApi';
 import {multiLabels} from './multiDraftLabels';
+import DraftSubmission,{OrderReceipt} from './DraftSubmission';
+import {submissionLabels} from './submissionLabels';
+import type {SubmissionResult} from './multiDraftApi';
 import MultiDraftLines from './MultiDraftLines';
 import './multiDraft.css';
 
@@ -22,6 +26,9 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
   const [input,setInput]=useState<DraftInput>({
     profileId:profileId??'',tripId:tripId??null,content:{source:'MANUAL',currency:'JPY',lines:[],fragments:[]}
   });
+  const [catalog,setCatalog]=useState<Record<string,ProductChoice>>({});
+  const [reviewing,review]=useState(false);
+  const [result,setResult]=useState<SubmissionResult>();
   const [base,setBase]=useState<Summary>();
   const [filter,setFilter]=useState<Filter|undefined>(browse?'DRAFT':undefined);
   const [attempt,retry]=useState(0);
@@ -39,7 +46,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
   const readonly=!!base && base.state!=='DRAFT';
   const stopped=status==='forbidden'||status==='conflict';
   const disabled=busy||readonly||!!pending||stopped;
-  const warning=dirty||!!pending||reason!==undefined;
+  const warning=reviewing||dirty||!!pending||reason!==undefined;
   const blocker=useBlocker(warning||busy);
   const invalid=input.content.lines.some(row=>!row.unit.trim() || !Number.isInteger(row.quantity) ||
     row.quantity<1 || row.quantity>99 || (row.pricing==='MANUAL' && !(Number(row.unitPrice)>0)));
@@ -122,23 +129,23 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     } finally {flight.current=false;setBusy(false);}
   }
   async function leave(next:()=>void) {
-    if (busy || pending || reason!==undefined || stopped) return;
+    if (reviewing || busy || pending || reason!==undefined || stopped) return;
     if (!dirty || await save()) next();
   }
   useEffect(()=>{
     if (blocker.state!=='blocked') return;
-    if (busy || pending || stopped || reason!==undefined || (dirty && (missing || locked))) {
+    if (reviewing || busy || pending || stopped || reason!==undefined || (dirty && (missing || locked))) {
       blocker.reset();return;
     }
     if (!dirty) blocker.proceed();
     else void save().then(saved=>saved?blocker.proceed():blocker.reset());
   },[blocker.state]);
 
-  const title=filter?l.list:readonly?l.voided:l.draft;
+  const title=result?submissionLabels[locale].receipt:filter?l.list:readonly?l.voided:l.draft;
   const notice=readonly?'':status==='conflict'?l.conflict:status?t('operation.'+status,{
     time:base?new Date(base.updatedAt).toLocaleTimeString(locale):''
   }):dirty?l.dirty:'';
-  const footer=!filter && <div className="md-stack">
+  const footer=!result && !filter && <div className="md-stack">
     {notice && <span role="status">{notice}</span>}
     {!readonly && !pending && !stopped && (locked||missing) && <span>{locked?t('workflow.trip_unavailable'):missing}</span>}
     {reason!==undefined && <Input maxLength={500} disabled={disabled} aria-label={l.reason} placeholder={l.reason}
@@ -148,6 +155,10 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
         :stopped?null:reason!==undefined?<><Button disabled={busy} onClick={()=>setReason(undefined)}>{t('common.cancel')}</Button>
           <Button danger disabled={!reason.trim()} loading={busy} onClick={()=>void save(reason.trim())}>{l.confirm}</Button></>
         :<>
+          {base && !readonly && !dirty && !locked && input.content.lines.length>0 &&
+            <DraftSubmission key={base.draftId} catalog={catalog} loading={busy} owner={owner} base={base} content={input.content}
+              reviewing={reviewing} review={review} reload={()=>void open(base.draftId)}
+              complete={receipt=>{review(false);setResult(receipt);}}/>}
           {!readonly && <Button type="primary" disabled={!!missing||locked||(!dirty && !!base)} loading={busy}
             onClick={()=>void save()}>{t('workflow.save_draft')}</Button>}
           <Button disabled={busy} onClick={()=>void leave(()=>setFilter('DRAFT'))}>{l.list}</Button>
@@ -162,7 +173,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     maskClosable={false} onClose={()=>void leave(close)} footer={footer}
     extra={<Button disabled={busy||!!pending||(!stopped&&reason!==undefined)} onClick={()=>stopped?setDiscard(true):void leave(close)}>{l.close}</Button>}>
     {failed && <Alert type="error" message={l.failed} action={filter?<Button onClick={()=>retry(n=>n+1)}>{t('tripNav.retry')}</Button>:undefined}/>}
-    {filter?<div className="md-stack">
+    {result?<OrderReceipt result={result} content={input.content}/>:filter?<div className="md-stack">
       <div className="md-bar">{(['DRAFT','VOIDED'] as const).map(state=><Button key={state}
         aria-pressed={state===filter} type={state===filter?'primary':'default'} onClick={()=>setFilter(state)}>
         {state==='DRAFT'?l.draft:l.voided}</Button>)}</div>
@@ -180,7 +191,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
           onChange={id=>void changeScope({...input,tripId:id===-1?null:id})}
           options={[{value:-1,label:l.noTrip},...tripOptions]}/>
       </div>}
-      <MultiDraftLines key={base?.draftId??'new'} content={input.content} tripId={input.tripId}
+      <MultiDraftLines onCatalog={setCatalog} key={base?.draftId??'new'} content={input.content} tripId={input.tripId}
         readonly={readonly} disabled={disabled||locked||reason!==undefined} onChange={content=>edit({...input,content})}/>
     </div>}
     <Modal open={discard} title={t('operation.leave')} onCancel={()=>setDiscard(false)} cancelText={t('common.cancel')}

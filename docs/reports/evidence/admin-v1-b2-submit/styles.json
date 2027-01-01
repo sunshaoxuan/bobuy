@@ -1,0 +1,240 @@
+{
+  "en-US-390-review": {
+    "controls": [
+      {
+        "width": "318px",
+        "height": "60.2812px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 54, 48)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "76.3906px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "115.891px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    "overflow": false
+  },
+  "en-US-390-receipt": {
+    "controls": [
+      {
+        "width": "68.4219px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    "overflow": false
+  },
+  "ja-JP-390-review": {
+    "controls": [
+      {
+        "width": "318px",
+        "height": "60.2812px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 54, 48)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "102px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "144px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    "overflow": false
+  },
+  "zh-CN-390-review": {
+    "controls": [
+      {
+        "width": "318px",
+        "height": "60.2812px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 54, 48)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "88px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    "overflow": false
+  },
+  "zh-CN-390-receipt": {
+    "controls": [
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    "overflow": false
+  },
+  "zh-TW-390-review": {
+    "controls": [
+      {
+        "width": "318px",
+        "height": "60.2812px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 54, 48)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "88px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    "overflow": false
+  },
+  "en-US-1280-review": {
+    "controls": [
+      {
+        "width": "464px",
+        "height": "60.2812px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 54, 48)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "76.3906px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      },
+      {
+        "width": "115.891px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    "overflow": false
+  },
+  "en-US-1280-receipt": {
+    "controls": [
+      {
+        "width": "68.4219px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    "overflow": false
+  }
+}
