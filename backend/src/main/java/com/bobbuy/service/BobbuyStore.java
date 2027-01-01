@@ -819,6 +819,7 @@ public class BobbuyStore {
         }
 
         OrderHeader existing = existingOptional.orElseThrow();
+        orderWriters.requireLegacyOrder(existing);
         ensureOrderLinesMutable(existing.getTripId());
         if (existing.getLines() == null) {
             existing.setLines(new ArrayList<>());
@@ -853,6 +854,7 @@ public class BobbuyStore {
 
         Optional<OrderHeader> existing = orderHeaderRepository.findByBusinessIdAndTripIdForUpdate(request.getBusinessId(), tripId);
         existing = existing.map(o -> orderWriters.order(o.getId()));
+        existing.ifPresent(orderWriters::requireLegacyOrder);
 
         String itemName = product.getName().getOrDefault("zh-CN", 
             product.getName().isEmpty() ? "Unknown Item" : product.getName().values().iterator().next());
@@ -916,6 +918,7 @@ public class BobbuyStore {
         OrderHeader existing = orderWriters.order(id);
         if (!java.util.Objects.equals(previousTripId,existing.getTripId()))
             throw new org.springframework.orm.ObjectOptimisticLockingFailureException(OrderHeader.class,id);
+        orderWriters.requireLegacyOrder(existing);
         getTrip(order.getTripId()).orElseThrow(() -> new ApiException(ErrorCode.FORBIDDEN, "无权操作此行程"));
         ensureOrderLinesMutable(existing.getTripId());
         ensureOrderLinesMutable(order.getTripId());
@@ -963,6 +966,7 @@ public class BobbuyStore {
             return false;
         }
         removed = Optional.of(orderWriters.existing(id));
+        orderWriters.requireLegacyOrder(removed.orElseThrow());
         ensureOrderLinesMutable(removed.orElseThrow().getTripId());
         lineReferences.checkDeletion(id);
         detachDraftOrder(id);
@@ -1048,6 +1052,7 @@ public class BobbuyStore {
                 throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
             }
         }
+        if (nextStatus != OrderStatus.CONFIRMED) orderWriters.requireLegacyOrder(order);
         String previousStatus = order.getStatus().name();
         order.setStatus(nextStatus);
         if (nextStatus == OrderStatus.DELIVERED) order.setDeliveryStatus(com.bobbuy.model.DeliveryStatus.DELIVERED);
