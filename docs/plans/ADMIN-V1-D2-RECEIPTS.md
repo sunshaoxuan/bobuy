@@ -20,3 +20,9 @@
 2027-01-02 04:01:43 JST，backend Maven 3.9.9 离线执行 `mvn -o -Dtest=MerchantReceiptsTest test`，4/4 通过，无跳过。H2 PostgreSQL 模式每例重放 V82。两张无行程票并发争用同一包仅一笔成功，第二笔回滚。模拟识别先后给出 400、900，已确认值保持 400。多票拆分、私人项、差额、跨商家、版本、冻结和停用见测试。
 
 未跑真实 OCR、PostgreSQL 锁、D4 释放联调、C2/E 联调或生产。没有 HTTP 或生产准入实现。原图留在数据库，接入方需限制图片大小和类型。票头需先录入，确认后的更正流程未开放。基线最高 V77，PM 按迁移顺序协调 V78 至 V81 与 V82。
+
+## PR #291 P2 小数位差异
+
+[评审输入](https://github.com/sunshaoxuan/bobuy/pull/291#discussion_r5118376603) 在 4bb7c88c 续核时，已核净额 350.00、折扣 50.00 回传 350、50，或包重 318.0000 回传 318，旧 containsAll 与 Objects.equals 会误报 RECEIPT_CONFIRMED，后续 contains 还可能将旧件当作新增。只改 additions 对既有份额的识别与数值比较。仅执行新增 MerchantReceiptsTest#completeAcrossDecimalScales，验证等值续核、旧件版本保留、真实改价及改重拒绝。其余沿用原证据。
+
+2027-01-02 04:12 JST，Maven 离线定向 completeAcrossDecimalScales 1/1 通过。等值换小数位并重排份额后，原件继续引用版本 1，仅新增件引用版本 2。净额与折扣变为 351 和 49，或重量变为 319 克时均拒绝。

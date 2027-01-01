@@ -126,6 +126,38 @@ class MerchantReceiptsTest {
         assertThat(receipts.verified(c.unit().stockUnitId()).orElseThrow().purchaseLineId()).isEqualTo(c.purchaseLineId());
     }
 
+    @Test void completeAcrossDecimalScales() {
+        var boxes = buy(trip,2);
+        var a = boxes.get(0);
+        var b = boxes.get(1);
+        var weighted = new Item(box.productId(),"large","box","JPY",Mode.PER_100G);
+        var batch = purchases.buy(key(),new Purchase(trip,TIME,List.of(
+                new PurchaseLine(weighted,List.of(new Piece(null,yen(318)))))));
+        var pack = purchases.batchUnits(batch.batchId()).get(0);
+        UUID id = upload(trip,1100);
+        var original = new Share(a.purchaseLineId(),a.unit(),new BigDecimal("350.00"),new BigDecimal("50.00"));
+        var partial = new Line(key(),"two",box,2,null,yen(800),yen(100),false,List.of(original));
+        var weighed = new Line(key(),"pack",weighted,1,new BigDecimal("318.0000"),yen(400),yen(0),false,
+                List.of(part(pack,400,0)));
+        receipts.confirm(key(),review(id,partial,weighed));
+
+        var repriced = new Line(partial.lineId(),"two",box,2,null,yen(800),yen(100),false,
+                List.of(part(a,351,49),part(b,349,51)));
+        assertThatThrownBy(() -> receipts.confirm(key(),new Review(id,1,List.of(repriced,weighed),Set.of())))
+                .hasMessage("RECEIPT_CONFIRMED");
+        var changed = new Line(weighed.lineId(),"pack",weighted,1,yen(319),yen(400),yen(0),false,weighed.shares());
+        assertThatThrownBy(() -> receipts.confirm(key(),new Review(id,1,List.of(partial,changed),Set.of())))
+                .hasMessage("RECEIPT_CONFIRMED");
+
+        var complete = new Line(partial.lineId(),"two",box,2,null,yen(800),yen(100),false,
+                List.of(part(b,350,50),part(a,350,50)));
+        var same = new Line(weighed.lineId(),"pack",weighted,1,yen(318),yen(400),yen(0),false,weighed.shares());
+        assertThat(receipts.confirm(key(),new Review(id,1,List.of(complete,same),Set.of())).reconciled()).isTrue();
+        assertThat(receipts.verified(a.unit().stockUnitId()).orElseThrow().revision()).isOne();
+        assertThat(receipts.verified(pack.packageId()).orElseThrow().revision()).isOne();
+        assertThat(receipts.verified(b.unit().stockUnitId()).orElseThrow().revision()).isEqualTo(2);
+    }
+
     @Test void imageReuseTicketWarningAndLateRecognition() {
         var input = image(trip,key().toString(),400);
         UUID op = key();

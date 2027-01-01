@@ -348,16 +348,27 @@ public class MerchantReceipts {
         var seen = new HashSet<UUID>();
         for (Line line : next.lines) {
             Line old = previous.remove(line.lineId);
+            Map<UUID,Share> confirmed = new HashMap<>();
             if (old != null && !old.shares.isEmpty()) {
-                check(old.item.equals(line.item) && Objects.equals(old.grams,line.grams)
+                old.shares.forEach(s -> confirmed.put(s.unit.stockUnitId(),s));
+                check(old.item.equals(line.item)
+                        && Objects.compare(old.grams,line.grams,Comparator.nullsFirst(BigDecimal::compareTo)) == 0
                         && old.quantity == line.quantity && old.gross.compareTo(line.gross) == 0
-                        && old.discount.compareTo(line.discount) == 0 && line.shares.containsAll(old.shares),
+                        && old.discount.compareTo(line.discount) == 0,
                         "RECEIPT_CONFIRMED");
             }
             for (Share share : line.shares) {
                 check(seen.add(share.unit.stockUnitId()), "RECEIPT_DUPLICATE_UNIT");
-                if (old == null || !old.shares.contains(share)) added.put(share,line);
+                Share priorShare = confirmed.remove(share.unit.stockUnitId());
+                if (priorShare == null) {
+                    added.put(share,line);
+                } else {
+                    check(priorShare.purchaseLineId.equals(share.purchaseLineId) && priorShare.unit.equals(share.unit)
+                            && priorShare.net.compareTo(share.net) == 0 && priorShare.discount.compareTo(share.discount) == 0,
+                            "RECEIPT_CONFIRMED");
+                }
             }
+            check(confirmed.isEmpty(), "RECEIPT_CONFIRMED");
         }
         check(previous.values().stream().allMatch(l -> l.shares.isEmpty()), "RECEIPT_CONFIRMED");
         return added;
