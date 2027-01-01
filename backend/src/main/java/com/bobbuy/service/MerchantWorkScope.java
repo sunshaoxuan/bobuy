@@ -55,7 +55,9 @@ public class MerchantWorkScope {
     @Transactional(propagation = Propagation.MANDATORY)
     public Scope lockForPlacement(long id) {
         long merchant = owner();
-        return placement(merchant, id, writers.trip(id));
+        Scope result = placement(merchant, id, writers.trip(id));
+        writers.requireWritableFlow(id);
+        return result;
     }
 
     Scope readPlacement(long id) {
@@ -102,6 +104,7 @@ public class MerchantWorkScope {
         // An old trip proves origin, but does not freeze a later reassignment to an active trip.
         Trip governing = active != null ? active : original;
         if (locked && governing != null) requireMutable(governing);
+        if (locked && governing != null) writers.requireWritableFlow(governing.getId());
         return new Scope(merchant, profile, order.getId(), current, source);
     }
 
