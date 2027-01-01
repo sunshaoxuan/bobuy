@@ -19,3 +19,9 @@
 2027-01-02 04:57:53 JST，backend Maven 3.9.9 离线执行 `mvn -o -B -ntp -Dtest=MerchantPriceSupplyTest test`，4/4 通过，无跳过。合成订单走真实 B2 和 D1 服务。两件分配加一件缺货剩一件待买，原成本 400 未当实付，三件预计 2940。全缺货为零。318 和 407 克逐包手价确认共 3625。手价 1200 补票 980 后差额为负 220，旧版本拒绝。零净额挂起，同单另一份 700 可确认并调用 bill。跨商家查询拒绝。
 
 仅 H2 PostgreSQL 模式，B2 仅按件准入，测试夹具将 V74 模式改为称重。模拟 D2，未验证真实 PostgreSQL 锁、D2、D3、E 账单落库或生产。
+
+## #297 接入已合并的 D2
+
+原分支合并 origin/main 9977455e，新增 MerchantReceipts.verified 到 ReceiptNet 的逐份只读映射，不改 D2 或新增迁移、入口、准入。将原模拟补票用例替换为 V82 实际上传与人工核对，覆盖未核未知、折扣净额、版本失效、人工与已确认及已出账保护、零净额隔离。只执行 MerchantPriceSupplyTest#lateReceiptAndIsolatedReview，其他未变场景复用前述结果。停用时保留已核证据读取，暂停相关确认和出账，禁止将已有实付降级为未知。
+
+2027-01-02 05:57:53 JST，Maven 3.9.9 离线执行 `mvn -o -B -ntp -Dtest=MerchantPriceSupplyTest#lateReceiptAndIsolatedReview test`，1/1 通过。MerchantReceiptNet 现为必需依赖，替代前述可选模拟接口。V82 上传未核时实付为空。核票后 800 减 100 得 700，凭据关联票、行与版本 1。手价 1200 保留，差额负 220。已出账 980 保留原账单，差额负 180。零净额仅挂起对应件，700 份额可确认并标记出账。H2 PostgreSQL 模式，合成票据与测试准入，未跑 OCR、真实 PostgreSQL、E 账单或生产。

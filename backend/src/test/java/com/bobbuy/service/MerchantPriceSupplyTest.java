@@ -31,7 +31,8 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
-      "/db/migration/V77__merchant_purchase.sql","/db/migration/V79__merchant_price_revision.sql"})
+      "/db/migration/V77__merchant_purchase.sql","/db/migration/V79__merchant_price_revision.sql",
+      "/db/migration/V82__merchant_receipts.sql"})
 class MerchantPriceSupplyTest {
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
@@ -105,7 +106,8 @@ class MerchantPriceSupplyTest {
     }
 
     @Autowired MerchantPriceRevisions prices;
-    @MockBean MerchantPriceSupply.ReceiptNet receipts;
+    @Autowired MerchantReceipts receipts;
+    @MockBean MerchantReceipts.Admission receiptGate;
     @Autowired org.springframework.transaction.support.TransactionTemplate tx;
 
     private MerchantPriceRevisions.Item item(long order, UUID stock) {
@@ -118,10 +120,12 @@ class MerchantPriceSupplyTest {
                 rate == null ? null : BigDecimal.valueOf(rate),false,"review"));
     }
 
-    private void receipt(UUID stock, int amount) {
-        var line = purchases.stock(stock).purchaseLineId();
-        when(receipts.verified(stock)).thenReturn(Optional.of(new MerchantPriceSupply.Verified(
-                UUID.randomUUID(),UUID.randomUUID(),1,line,stock,"JPY",BigDecimal.valueOf(amount).setScale(8))));
+    private MerchantReceipts.Line row(UUID stockId, int net) {
+        var stock = purchases.stock(stockId);
+        var discount = BigDecimal.valueOf(100);
+        var share = new MerchantReceipts.Share(stock.purchaseLineId(),stock.unit(),BigDecimal.valueOf(net),discount);
+        return new MerchantReceipts.Line(UUID.randomUUID(),"box",stock.item(),1,null,
+                share.net().add(discount),discount,false,List.of(share));
     }
 
     @Test void partialAllocationAndShortage() {
@@ -176,16 +180,36 @@ class MerchantPriceSupplyTest {
     @Test void lateReceiptAndIsolatedReview() {
         long order = submitOrder();
         var target = confirm(order).get(0).target();
-        var units = purchases.buy(UUID.randomUUID(),purchase(trip,3)).units();
-        purchases.apply(UUID.randomUUID(),new Change(target,units,1,"sold out"));
+        var units = purchases.buy(UUID.randomUUID(),purchase(trip,4)).units();
+        purchases.apply(UUID.randomUUID(),new Change(target,units,0,null));
         var manual = units.get(0).stockUnitId();
         var automatic = units.get(1).stockUnitId();
         var review = units.get(2).stockUnitId();
         revise(item(order,manual).target(),1200);
         var before = item(order,manual).target();
-        receipt(manual,980);
-        receipt(automatic,700);
-        receipt(review,0);
+        var frozen = units.get(3).stockUnitId();
+        revise(item(order,frozen).target(),null);
+        prices.confirm(UUID.randomUUID(),item(order,frozen).target(),"checked");
+        var confirmed = item(order,frozen).target();
+        tx.executeWithoutResult(t -> prices.bill(UUID.randomUUID(),confirmed,"old-statement"));
+
+        when(receiptGate.allowed(1000L,trip)).thenReturn(true);
+        var ticket = new MerchantReceipts.Ticket(trip,"late","store",Instant.now(),"JPY",BigDecimal.valueOf(2480));
+        var upload = new MerchantReceipts.Upload(ticket,"receipt.jpg",Base64.getEncoder().encodeToString(new byte[]{1,2,3}));
+        var id = receipts.upload(UUID.randomUUID(),upload).receiptId();
+        assertThat(item(order,automatic).evidence().unit().verifiedPayment()).isNull();
+        assertThat(item(order,automatic).evidence().detail().finalPrice().amount()).isEqualByComparingTo("980");
+        var paid = row(automatic,700);
+        var rows = List.of(row(manual,980),paid,row(review,0),row(frozen,800));
+        var checked = receipts.confirm(UUID.randomUUID(),new MerchantReceipts.Review(id,0,rows,Set.of()));
+        assertThat(checked.reconciled()).isTrue();
+        assertThat(item(order,automatic).evidence().unit().verifiedPayment().receiptRef())
+                .isEqualTo(id + "/" + paid.lineId() + "/1");
+        revise(item(order,frozen).target(),null);
+        var billed = item(order,frozen).evidence().detail();
+        assertThat(billed.statementRef()).isEqualTo("old-statement");
+        assertThat(billed.finalPrice().amount()).isEqualByComparingTo("980");
+        assertThat(billed.difference()).isEqualByComparingTo("-180");
         assertThatThrownBy(() -> revise(before,null)).hasMessage("Stale target");
         revise(item(order,manual).target(),null);
         var protectedPrice = item(order,manual).evidence().detail();

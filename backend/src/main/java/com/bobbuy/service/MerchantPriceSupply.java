@@ -27,11 +27,11 @@ public class MerchantPriceSupply implements EvidenceProvider {
 
     private final MerchantPurchases purchases;
     private final JdbcClient db;
-    private final Optional<ReceiptNet> receipts;
+    private final ReceiptNet receipts;
     private final MerchantWorkScope scope;
 
     public MerchantPriceSupply(MerchantPurchases purchases, JdbcClient db,
-                               Optional<ReceiptNet> receipts, MerchantWorkScope scope) {
+                               ReceiptNet receipts, MerchantWorkScope scope) {
         this.purchases = purchases;
         this.db = db;
         this.receipts = receipts;
@@ -66,7 +66,7 @@ public class MerchantPriceSupply implements EvidenceProvider {
         if (!"ALLOCATED".equals(stock.state()) || !expected.equals(stock.item()))
             throw new Conflict("Allocation does not match placement");
         UUID id = stock.unit().stockUnitId();
-        var verified = receipts.flatMap(r -> r.verified(id));
+        var verified = receipts.verified(id);
         Allocation paid = verified.map(v -> payment(line, stock, v)).orElse(null);
         String issue = verified.isPresent() && paid == null ? "RECEIPT_REVIEW" : null;
         // The immutable D2 confirmation may arrive without changing the V77 stock revision.
