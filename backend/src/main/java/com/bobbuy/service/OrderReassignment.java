@@ -78,6 +78,7 @@ public class OrderReassignment {
         if (targetTripId != null) {
             Trip target = writers.trip(targetTripId);
             authorize(target);
+            writers.requireLegacyFlow(targetTripId);
             if (!Objects.equals(target.getAgentId(), source.getAgentId()) || !target.bookableOn(LocalDate.now())
                     || target.isSettlementFrozen()) throw invalid();
         }

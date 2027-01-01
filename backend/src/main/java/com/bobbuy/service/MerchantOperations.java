@@ -28,7 +28,10 @@ public class MerchantOperations {
     private final JdbcClient db;
     private final ObjectMapper json;
 
-    public MerchantOperations(JdbcClient db, ObjectMapper json) {
+    private final TripAdmission trips;
+
+    public MerchantOperations(JdbcClient db, ObjectMapper json, TripAdmission trips) {
+        this.trips = trips;
         this.db = db;
         this.json = json.copy().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
     }
@@ -56,6 +59,7 @@ public class MerchantOperations {
             values (?,?,?,?,?) on conflict do nothing
             """).params(merchant, type.name(), id, merchant, digest).update();
         if (inserted == 0) return read(type, id, digest, authorize);
+        if (input instanceof MerchantPurchases.Change change) trips.lockAllocationSources(merchant, change);
         R result = java.util.Objects.requireNonNull(write.get());
         try {
             int updated = db.sql("""
