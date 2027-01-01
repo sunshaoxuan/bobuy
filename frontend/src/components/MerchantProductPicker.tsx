@@ -4,9 +4,12 @@ import {localizedContent, useI18n, type Locale} from '../i18n';
 import {ImageLightbox} from './ImageLightbox';
 import {labels, lookupProducts, type LookupScope, type ProductChoice} from './merchantProductLookup';
 import './merchantProductPicker.css';
+import {basisConflict,basisLabels,readDraftBasis} from './draftBasis';
+import {pricingLabels} from './draftPricing';
 
-type Snapshot = {id?:string|null; name:string; description?:string; unit?:string|null};
+type Snapshot = {quantityUnit?:string; id?:string|null; name:string; description?:string; unit?:string|null};
 type Props = LookupScope & {
+  reviewBasis?:boolean;
   rowKey:string; current:Snapshot; quantity?:number; disabled?:boolean;
   candidates?:{productId:string; name:Record<string,string>; itemNumber?:string|null}[];
   onChoose?:(choice:ProductChoice)=>void|Promise<void>;
@@ -66,7 +69,7 @@ function Row(props:Props) {
   </div>;
 }
 
-function Picker({current,mode,tripId,currency,quantity,onChoose,disabled,close}:Props & {mode:Mode;close:()=>void}) {
+function Picker({reviewBasis,current,mode,tripId,currency,quantity,onChoose,disabled,close}:Props & {mode:Mode;close:()=>void}) {
   const {locale,t} = useI18n();
   const l = labels[locale];
   const input = useRef<InputRef>(null);
@@ -92,6 +95,19 @@ function Picker({current,mode,tripId,currency,quantity,onChoose,disabled,close}:
   },[current.id,current.unit,mode.detail,tripId,currency]);
   const oldUnit = current.unit || original?.unit;
   const [preview,setPreview] = useState<ProductChoice>();
+  const [review,setReview]=useState<{source:ProductChoice;choice?:ProductChoice}>();
+  useEffect(()=>{
+    if(!reviewBasis || !preview)return;
+    let active=true;
+    readDraftBasis(preview).then(choice=>{
+      if(active)setReview({source:preview,choice});
+    }).catch(()=>{if(active)setReview({source:preview});});
+    return ()=>{active=false;};
+  },[preview,reviewBasis]);
+  const currentReview=review?.source===preview?review:undefined;
+  const reviewed=reviewBasis?currentReview?.choice:preview;
+  const basis=reviewed?.merchantBasis;
+  const conflict=reviewed && basisConflict(reviewed,currency);
   const [saving,setSaving] = useState(false);
   const [saveFailed,setSaveFailed] = useState(false);
   const [height,setHeight] = useState(window.visualViewport?.height ?? window.innerHeight);
@@ -133,7 +149,7 @@ function Picker({current,mode,tripId,currency,quantity,onChoose,disabled,close}:
     if (list.current) list.current.scrollTop=0;
   }
   function back() {
-    setPreview(undefined);setSaveFailed(false);
+    setPreview(undefined);setReview(undefined);setSaveFailed(false);
     if (target) search(q);
     requestAnimationFrame(()=>{
       if (list.current) list.current.scrollTop=scrollTop.current;
@@ -147,7 +163,7 @@ function Picker({current,mode,tripId,currency,quantity,onChoose,disabled,close}:
     catch { setSaveFailed(true);setSaving(false); }
   }
   const snapshot = <div className="mp-summary"><b>{current.name}</b> {current.description || (original && describe(original,locale))}
-    {quantity!=null && <div>× {quantity} {oldUnit || (mode.detail ? '' : l.unknown)}</div>}</div>;
+    {quantity!=null && <div>× {quantity} {current.quantityUnit || oldUnit || (mode.detail ? '' : l.unknown)}</div>}</div>;
   const status = failed ? <div role="alert">{l.failed} <Button onClick={()=>retry(n=>n+1)}>{t('tripNav.retry')}</Button></div>
     : loading ? <div role="status">{t('browse.loading')}</div>
     : !items.length ? <p role="status">{target ? l.unavailable : l.empty}</p> : null;
@@ -163,12 +179,17 @@ function Picker({current,mode,tripId,currency,quantity,onChoose,disabled,close}:
         <div className="mp-scroll">
           {current.name && <><h3>{l.before}</h3>{snapshot}</>}
           <h3>{l.after}</h3><ProductInfo p={preview} detail/>
-          {quantity!=null && <p>× {quantity} {preview.unit || l.unknown}</p>}
+          {reviewBasis && (!reviewed ? currentReview ? <p role="alert">{l.failed}</p> :
+            <p role="status">{t('browse.loading')}</p> : <>
+              <p>{basis?[basis.mode==='PER_100G'?pricingLabels[locale].weight:pricingLabels[locale].piece,basis.unit].join(' · '):basisLabels[locale].unknown}</p>
+              {conflict && <p role="alert">{basisLabels[locale].conflict}</p>}
+            </>)}
+          {quantity!=null && <p>× {quantity} {basis?.mode==='PER_100G'?pricingLabels[locale].packages:preview.unit || l.unknown}</p>}
           {current.name && oldUnit!==preview.unit && <p>{l.check}</p>}
           {saveFailed && <p role="alert">{l.failed}</p>}
         </div>
         <div className="mp-actions"><Button disabled={saving} onClick={back}>{l.back}</Button>
-          {!preview.reason && <Button type="primary" loading={saving} disabled={disabled} onClick={()=>void confirm(preview)}>{l.confirm}</Button>}</div>
+          {!preview.reason && reviewed && !conflict && <Button type="primary" loading={saving} disabled={disabled} onClick={()=>void confirm(reviewed)}>{l.confirm}</Button>}</div>
       </> : target ? <>{status}<Button onClick={back}>{l.back}</Button></> : <>
         {current.name && snapshot}
         <div className="mp-actions"><Input ref={input} aria-label={l.query} value={q} placeholder={l.query} maxLength={400}
