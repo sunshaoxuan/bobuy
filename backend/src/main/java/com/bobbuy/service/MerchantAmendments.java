@@ -153,6 +153,36 @@ public class MerchantAmendments {
         write(operationId,new Input(expected,List.of(edit),input.evidence()),"WITHDRAW");
     }
 
+    // Advisory only. The writer repeats these checks under its normal locks.
+    @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public boolean available(long orderId) {
+        var owner = scope.order(orderId);
+        if (owner.tripId()==null || owner.profileId()==null || gate.isEmpty()
+                || !gate.get().allowed(owner.merchantId(),owner.tripId())) return false;
+        var order = em.find(OrderHeader.class,orderId);
+        try {
+            var current = snapshot(order,owner.merchantId());
+            if (current==null) return false;
+            requireEditable(order,current);
+            return order.getLines().stream().allMatch(line -> {
+                Double price = line.getUnitPrice();
+                return price!=null && Double.isFinite(price) && price>0;
+            });
+        } catch (Conflict unavailable) {
+            return false;
+        }
+    }
+
+    private void requireEditable(OrderHeader order, State expected) {
+        require((order.getStatus()==OrderStatus.NEW || order.getStatus()==OrderStatus.CONFIRMED)
+            && !order.isHeld() && order.getPaymentStatus()==PaymentStatus.UNPAID
+            && order.getReceiptConfirmedAt()==null && order.getBillingConfirmedAt()==null
+            && order.getDeliveryStatus()==DeliveryStatus.PENDING_DELIVERY
+            && order.getLines().stream().noneMatch(l -> l.isPickingConfirmed() || l.getPurchasedQuantity()!=0),
+            "ORDER_LOCKED");
+        require(expected.rows().stream().allMatch(r -> "PIECE".equals(r.mode())), "PRICE_REVIEW");
+    }
+
     private Receipt write(UUID key, Input input, String channel) {
         require(key!=null && input!=null && input.expected()!=null && input.reason()!=null
             && !input.reason().isBlank() && input.reason().length()<=500 && input.edits()!=null
@@ -166,13 +196,7 @@ public class MerchantAmendments {
             "AMENDMENT_DISABLED");
         var order = writers.order(expected.orderId());
         require(expected.equals(snapshot(order,owner.merchantId())),"AMENDMENT_CHANGED");
-        require((order.getStatus()==OrderStatus.NEW || order.getStatus()==OrderStatus.CONFIRMED)
-            && !order.isHeld() && order.getPaymentStatus()==PaymentStatus.UNPAID
-            && order.getReceiptConfirmedAt()==null && order.getBillingConfirmedAt()==null
-            && order.getDeliveryStatus()==DeliveryStatus.PENDING_DELIVERY
-            && order.getLines().stream().noneMatch(l -> l.isPickingConfirmed() || l.getPurchasedQuantity()!=0),
-            "ORDER_LOCKED");
-        require(expected.rows().stream().allMatch(r -> "PIECE".equals(r.mode())), "PRICE_REVIEW");
+        requireEditable(order,expected);
         var draft = refs.requireActive(order.getId(),expected.rows().get(0).lineId()).draftId();
         var seen = new HashSet<Long>();
         var audit = new ArrayList<OrderAmendment>();

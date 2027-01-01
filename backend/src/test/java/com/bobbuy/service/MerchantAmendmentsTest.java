@@ -277,6 +277,19 @@ class MerchantAmendmentsTest {
         assertThat(amendments.state(id)).isEqualTo(before);
     }
 
+    @Test void mobileCapability() {
+        long id = submitOrder();
+        assertThat(amendments.available(id)).isFalse();
+        confirm(id);
+        assertThat(amendments.available(id)).isTrue();
+        login(999);
+        assertThatThrownBy(() -> amendments.available(id)).isInstanceOf(ApiException.class);
+        login(1000);
+        when(gate.allowed(1000,trip)).thenReturn(false);
+        assertThat(amendments.available(id)).isFalse();
+        assertThat(amendments.state(id).rows()).hasSize(1);
+    }
+
     @Test void scopeAndConcurrentEdits() throws Exception {
         long id = submitOrder();
         var state = amendments.state(id);
