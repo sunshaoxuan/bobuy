@@ -250,7 +250,7 @@ export default function Orders() {
         </div>
       </Card>
 
-      <MerchantDraftPanel trips={trips} onSubmitted={id=>{setSelectedTripId(id);void refreshOrders(id);}}/>
+      <MerchantDraftPanel trips={trips} selectedTripId={selectedTripId} onSubmitted={id=>{setSelectedTripId(id);void refreshOrders(id);}}/>
 
       <Card bordered={false} title={t('orders.list.title')}>
         {orders.length === 0 ? (
