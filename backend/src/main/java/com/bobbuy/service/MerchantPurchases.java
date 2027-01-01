@@ -291,7 +291,7 @@ public class MerchantPurchases {
     // Sum shortage independently of the one-to-many allocation join.
     private List<Snapshot> snapshots(long owner, long trip, Target only) {
         var sql = """
-            select s.*,d.profile_id,
+            select s.*,d.profile_id,%s as requested,
                 (select coalesce(max(x.revision),0) from bb_purchase_decision x
                     where x.order_id=s.order_id and x.line_id=s.line_id) as current_rev,
                 (select coalesce(sum(x.shortage),0) from bb_purchase_decision x
@@ -303,14 +303,14 @@ public class MerchantPurchases {
                 and r.draft_line_id=cast(s.draft_line_id as varchar(128))
             join bb_merchant_multi_draft d on d.id=s.draft_id and d.order_id=s.order_id and d.merchant_id=r.merchant_id
             where d.merchant_id=:owner and d.trip_id=:trip and d.state='SUBMITTED' and r.inactive=false
-            """;
+            """.formatted(MerchantAmendments.QUANTITY);
         if (only != null) sql += " and s.order_id=:orderId and s.line_id=:lineId";
         var query = db.sql(sql+" order by s.order_id,s.line_id").param("owner",owner).param("trip",trip);
         if (only != null) query.param("orderId",only.orderId()).param("lineId",only.lineId());
         return query.query((r,n) -> new Snapshot(r.getLong("order_id"),r.getLong("line_id"),
                 r.getObject("draft_id",UUID.class),r.getObject("draft_line_id",UUID.class),
                 r.getObject("profile_id",UUID.class),item(r),r.getLong("current_rev"),
-                new Balance(r.getInt("quantity"),r.getInt("assigned"),r.getInt("missing")))).list();
+                new Balance(r.getInt("requested"),r.getInt("assigned"),r.getInt("missing")))).list();
     }
 
     private boolean eligible(OrderHeader order) {
@@ -340,8 +340,12 @@ public class MerchantPurchases {
             if (!eligible(order) || !Objects.equals(order.getTripId(),trip) || !matches(order,s)) continue;
             var draft = sources.computeIfAbsent(s.draftId(),drafts::get);
             var source = draft.content().lines().stream().filter(l -> l.draftLineId().equals(s.source()))
-                    .findFirst().orElseThrow(() -> new Conflict("PURCHASE_SOURCE"));
-            var descriptions = draft.content().fragments().stream()
+                    .findFirst().orElse(null);
+            if (source == null && db.sql("""
+                    select 1 from bb_order_amendment where order_id=? and line_id=? and before_qty=0
+                    """).params(s.orderId(),s.lineId()).query(Integer.class).optional().isEmpty())
+                throw new Conflict("PURCHASE_SOURCE");
+            var descriptions = source == null ? List.<MerchantMultiDrafts.Fragment>of() : draft.content().fragments().stream()
                     .filter(f -> source.fragmentIds().contains(f.fragmentId())).toList();
             var target = new Target(s.orderId(),s.lineId(),order.getOrderRevision(),s.revision());
             groups.computeIfAbsent(s.item(),ignored -> new ArrayList<>())
