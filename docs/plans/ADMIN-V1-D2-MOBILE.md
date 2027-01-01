@@ -29,3 +29,9 @@
 * 新图片先手录门店、票号、本地时间、实付。手机只处理日元、JPEG 和 PNG，约 6 MiB 以内，服务端限制编码长度和文件头，未完整解码校验。原票按图复用，首次识别带入待核行，重识别只供选取。按品名或货号优先显示实物，按剩余数量给出均分整数建议，末件吸收余数，可逐件修改。确认前需人工核对，尤其整单券、称重和负数行。未分金额和整票差额独立保留。操作号恢复限当前编辑会话。
 * backend Maven 3.9.9 离线 MerchantReceiptsTest#mobileHttp 1/1 通过，真实领域与 H2、独立 MockMvc，模拟识别器及准入。未经过实际网关和登录过滤器。前端复用锁文件一致的依赖，tsc 限 MobileTrip.tsx 和直接导入链通过。临时本地服务、检查入口和依赖软链接已清理。
 * Chromium 1255 隔离抽屉模拟接口，四语 390×844、中文 767×844 与 1280×844，未见横溢出或小于 44px 的触控目标。选图模拟后摄文件输入、首扫、折扣与私人勾选、两户逐件分配、漏购取消与确认退出通过。详见[手机两户](../reports/evidence/d2-mobile/zh-CN390shares.png)、[桌面](../reports/evidence/d2-mobile/zh-CN1280match.png)、[计算样式](../reports/evidence/d2-mobile/)。没有真实相机、OCR、登录行程、D1 组合或生产验收。未改生产准入。
+
+## #302 翻译键检查修复
+
+b0cf865e 的 Frontend checks 作业 164741799976 在 All literal application translation keys must exist 失败。MobileReceipts.tsx 将 receiptText(locale) 命名为 t，导致 stock、manual、imported 等四语局部键被 check-i18n.mjs 按全局键检查。仅将该局部标识符改为 receiptLabel，保留原词表、全局翻译、检查脚本及负例。只运行原失败项 npm run check:i18n，并比对改名前后反向替换结果，复用既有 UI 和 HTTP 证据。
+
+本地 npm run check:i18n 通过，覆盖 2420 个资源键、应用引用与缺键负例。反向替换逐字一致。

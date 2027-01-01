@@ -47,7 +47,7 @@ export default function MobileReceipts(props:Props) {
 
 function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof receiptApi>;close:()=>void}) {
  const {locale}=useI18n();
- const t=receiptText(locale);
+ const receiptLabel=receiptText(locale);
  const [space,setSpace]=useState<Space>({tickets:[],units:[]});
  const [view,setView]=useState<View>();
  const [rows,setRows]=useState<Row[]>([]);
@@ -72,12 +72,12 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
  const text=(u:Unit)=>{
   const s=u.stock;
   return [u.code,localizedContent(u.name??{},locale),s.item.spec,s.item.unit,s.piece.grams && s.piece.grams+'g',
-   s.orderId?(customers.get(s.orderId)??'#'+s.orderId):t('stock'),'#'+s.ordinal,
+   s.orderId?(customers.get(s.orderId)??'#'+s.orderId):receiptLabel('stock'),'#'+s.ordinal,
    s.piece.originalCost!=null?'¥'+s.piece.originalCost:null].filter(Boolean).join(' · ');
  };
  async function run(fn:()=>Promise<void>) {
   setBusy(true);setError('');setNotice('');
-  try{await fn();}catch{setError(t('error'));}finally{setBusy(false);}
+  try{await fn();}catch{setError(receiptLabel('error'));}finally{setBusy(false);}
  }
  async function load(id?:string) {
   const [workspace,next]=await Promise.all([api.get<Space>(''),id?api.get<View>('/'+id):undefined]);
@@ -98,20 +98,20 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
    setView(old=>old?{...old,scans:updated.scans}:updated);
    setScan(initial?undefined:result.candidateId);
    const items=updated.scans.find(s=>s.id===result.candidateId)?.items;
-   if(!items?.length)setNotice(t('manual'));
+   if(!items?.length)setNotice(receiptLabel('manual'));
    else if(initial && !updated.detail.review.revision){
     change(items.map(newRow));
-    setNotice(t('imported'));
+    setNotice(receiptLabel('imported'));
    }
    return;
   }
   await load(id);
   if(w.action==='upload' && !result.reused)await write({action:'recognize',input:id,key:uuid()},false,true);
-  else setNotice(result.reused?t('reused'):t('saved')+' · '+result.revision);
+  else setNotice(result.reused?receiptLabel('reused'):receiptLabel('saved')+' · '+result.revision);
  }
  function choose(file?:File) {
   if(!file)return;
-  if(!['image/jpeg','image/png'].includes(file.type)||file.size>6291400){setError(t('imageError'));return;}
+  if(!['image/jpeg','image/png'].includes(file.type)||file.size>6291400){setError(receiptLabel('imageError'));return;}
   void run(async()=>{
    const reader=new FileReader();
    await new Promise<void>((resolve,reject)=>{
@@ -121,27 +121,27 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
   });
  }
  function confirmRows() {
-  if(!review || !rows.length || !rows.every(valid) || (duplicates.length&&!ack)){setError(t('invalid'));return;}
+  if(!review || !rows.length || !rows.every(valid) || (duplicates.length&&!ack)){setError(receiptLabel('invalid'));return;}
   void run(()=>write({key:uuid(),action:'confirm',input:{...review,lines:rows,distinctFrom:duplicates}}));
  }
- const leave=()=>!busy && ((!dirty && !pending) || window.confirm(t('discard')));
+ const leave=()=>!busy && ((!dirty && !pending) || window.confirm(receiptLabel('discard')));
  const scanItems=view?.scans.find(s=>s.id===scan)?.items??view?.scans[view.scans.length-1]?.items;
  const blocked=busy || offline || !!pending;
  return <Drawer open placement="right" width="min(100vw, 560px)" rootClassName="receipt-drawer"
-   title={t('title')+' · #'+trip} onClose={()=>{if(leave())close();}}
+   title={receiptLabel('title')+' · #'+trip} onClose={()=>{if(leave())close();}}
    footer={view && <div className="receipt-footer">
-    <div><strong>{t('diff')} ¥{difference}</strong> · {t('pending')} {outstanding.length}</div>
-    <Button type="primary" disabled={blocked} onClick={confirmRows}>{t('save')}</Button>
+    <div><strong>{receiptLabel('diff')} ¥{difference}</strong> · {receiptLabel('pending')} {outstanding.length}</div>
+    <Button type="primary" disabled={blocked} onClick={confirmRows}>{receiptLabel('save')}</Button>
    </div>}>
   {busy && <Spin/>}
   {error && <Alert type="error" message={error}/>}
-  {pending && !busy && <Button onClick={()=>void run(()=>write(pending,true))}>{t('retry')}</Button>}
+  {pending && !busy && <Button onClick={()=>void run(()=>write(pending,true))}>{receiptLabel('retry')}</Button>}
   {notice && <Alert type="info" message={notice}/>}
   <fieldset disabled={blocked}>
   {!view ? <>
    <div className="receipt-actions">
     {[camera,album].map((ref,i)=><Button key={i} type={i?'default':'primary'} onClick={()=>ref.current?.click()}>
-     {t(i?'album':'camera')}</Button>)}
+     {receiptLabel(i?'album':'camera')}</Button>)}
     {[camera,album].map((ref,i)=><input key={i} hidden ref={ref} type="file" accept="image/jpeg,image/png"
       capture={i?undefined:'environment'} onChange={e=>{choose(e.target.files?.[0]);e.target.value='';}}/>)}
    </div>
@@ -150,27 +150,27 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
     const data=new FormData(e.currentTarget);
     const ticket={tripId:trip,store:String(data.get('store')).trim(),number:String(data.get('number')).trim(),
      soldAt:new Date(String(data.get('date'))).toISOString(),currency:'JPY',paid:Number(data.get('paid'))};
-    if(!ticket.store||!ticket.number||!money(ticket.paid)){setError(t('invalid'));return;}
+    if(!ticket.store||!ticket.number||!money(ticket.paid)){setError(receiptLabel('invalid'));return;}
     void run(()=>write({key:uuid(),action:'upload',input:{ticket,imageBase64:photo,fileName:photo.startsWith('data:image/png')?'receipt.png':'receipt.jpg'}}));
    }}>
-    <img src={photo} alt={t('photo')}/>
+    <img src={photo} alt={receiptLabel('photo')}/>
     <div className="receipt-grid">{(['store','number','date','paid'] as const).map(k=>
-     <label key={k}>{t(k)}<Input required name={k} type={k==='date'?'datetime-local':k==='paid'?'number':'text'} min={k==='paid'?0:undefined}/></label>)}</div>
-    <Button type="primary" htmlType="submit">{t('send')}</Button>
+     <label key={k}>{receiptLabel(k)}<Input required name={k} type={k==='date'?'datetime-local':k==='paid'?'number':'text'} min={k==='paid'?0:undefined}/></label>)}</div>
+    <Button type="primary" htmlType="submit">{receiptLabel('send')}</Button>
    </form>}
-   <h3>{t('existing')} · {space.tickets.length}</h3>
+   <h3>{receiptLabel('existing')} · {space.tickets.length}</h3>
    {space.tickets.filter(r=>r.currency==='JPY').map(r=><Button block key={r.id} onClick={()=>{if(leave())void run(()=>load(r.id));}}>
     {r.store} · {r.number} · ¥{r.paid}</Button>)}
   </> : <>
    <div className="receipt-actions">
-    <Button onClick={()=>{if(leave())void run(()=>load());}}>{t('back')}</Button>
-    <Button onClick={()=>void run(()=>write({key:uuid(),action:'recognize',input:review!.receiptId}))}>{t('again')}</Button>
+    <Button onClick={()=>{if(leave())void run(()=>load());}}>{receiptLabel('back')}</Button>
+    <Button onClick={()=>void run(()=>write({key:uuid(),action:'recognize',input:review!.receiptId}))}>{receiptLabel('again')}</Button>
    </div>
    <h3>{ticket?.store} · {ticket?.number} · ¥{ticket?.paid}</h3>
-   {!dirty && view.detail.status.reconciled && <Alert type="success" message={t('done')}/>}
-   <details><summary>{t('photo')}</summary><img src={view.image} alt={t('photo')}/></details>
-   {!!duplicates.length && <Checkbox checked={ack} onChange={e=>setAck(e.target.checked)}>{t('duplicate')} × {duplicates.length}</Checkbox>}
-   {!!scanItems?.length && <details open={!!scan || !rows.length}><summary>{t('scans')}</summary>
+   {!dirty && view.detail.status.reconciled && <Alert type="success" message={receiptLabel('done')}/>}
+   <details><summary>{receiptLabel('photo')}</summary><img src={view.image} alt={receiptLabel('photo')}/></details>
+   {!!duplicates.length && <Checkbox checked={ack} onChange={e=>setAck(e.target.checked)}>{receiptLabel('duplicate')} × {duplicates.length}</Checkbox>}
+   {!!scanItems?.length && <details open={!!scan || !rows.length}><summary>{receiptLabel('scans')}</summary>
     {scanItems.map((s,i)=><Button block key={i} onClick={()=>change([...rows,newRow(s)])}>
      + {s.name} × {s.quantity} · {s.totalPrice==null?'?':'¥'+s.totalPrice}</Button>)}
    </details>}
@@ -185,37 +185,37 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
       && (!u.stock.piece.grams || row.quantity===1) && text(u).toLowerCase().includes(query.toLowerCase()))
       .sort((a,b)=>Number(!!match(b))-Number(!!match(a)));
     return <details className="receipt-line" key={row.lineId} open={outstanding.includes(row)||!valid(row)}>
-     <summary>{row.label||t('name')} × {row.quantity} · {row.personal?t('personal'):rest.count?t('remaining')+' ¥'+rest.net:row.shares.every(s=>locked.has(s.unit.stockUnitId))?t('done'):t('ready')}</summary>
-     <label>{t('name')}<Input value={row.label} disabled={fixed} onChange={e=>update({label:e.target.value})}/></label>
+     <summary>{row.label||receiptLabel('name')} × {row.quantity} · {row.personal?receiptLabel('personal'):rest.count?receiptLabel('remaining')+' ¥'+rest.net:row.shares.every(s=>locked.has(s.unit.stockUnitId))?receiptLabel('done'):receiptLabel('ready')}</summary>
+     <label>{receiptLabel('name')}<Input value={row.label} disabled={fixed} onChange={e=>update({label:e.target.value})}/></label>
      <div className="receipt-grid receipt-amounts">{(['qty','gross','discount'] as const).map(k=>{
       const field=k==='qty'?'quantity':k;
-      return <label key={k}>{t(k)}<Input type="number" inputMode="numeric" value={row[field]??''} disabled={fixed}
+      return <label key={k}>{receiptLabel(k)}<Input type="number" inputMode="numeric" value={row[field]??''} disabled={fixed}
        onChange={e=>update({[field]:e.target.value===''?null:Number(e.target.value)})}/></label>;
      })}</div>
-     {!row.shares.length && <Checkbox checked={row.personal} onChange={e=>update({personal:e.target.checked})}>{t('personal')}</Checkbox>}
+     {!row.shares.length && <Checkbox checked={row.personal} onChange={e=>update({personal:e.target.checked})}>{receiptLabel('personal')}</Checkbox>}
      {row.shares.map(s=>{
       const id=s.unit.stockUnitId,u=units.get(id);
       return <section key={id}><strong>{u?text(u):row.label}</strong>
-       <div className="receipt-grid">{(['net','discount'] as const).map(k=><label key={k}>{t(k)}
+       <div className="receipt-grid">{(['net','discount'] as const).map(k=><label key={k}>{receiptLabel(k)}
         <Input type="number" inputMode="numeric" disabled={locked.has(id)} value={s[k]??''}
          onChange={e=>update({shares:row.shares.map(a=>a===s?{...s,[k]:e.target.value===''?null:Number(e.target.value)}:a)})}/></label>)}</div>
-       {!locked.has(id)&&<Button onClick={()=>update({shares:row.shares.filter(a=>a!==s),...(row.shares.length===1?{item:null,grams:null}:{})})}>{t('remove')}</Button>}
+       {!locked.has(id)&&<Button onClick={()=>update({shares:row.shares.filter(a=>a!==s),...(row.shares.length===1?{item:null,grams:null}:{})})}>{receiptLabel('remove')}</Button>}
       </section>;
      })}
-     {!row.personal && rest.count>0 && <details><summary>{t('match')} · {rest.count}</summary>
-      <Input placeholder={t('search')} aria-label={t('search')} value={query} onChange={e=>setQuery(e.target.value)}/>
+     {!row.personal && rest.count>0 && <details><summary>{receiptLabel('match')} · {rest.count}</summary>
+      <Input placeholder={receiptLabel('search')} aria-label={receiptLabel('search')} value={query} onChange={e=>setQuery(e.target.value)}/>
       {options.map(u=><Button block key={u.stock.unit.stockUnitId} onClick={()=>{
        const {unit,purchaseLineId,piece,item}=u.stock;
        update({item,grams:piece.grams,shares:[...row.shares,{unit,purchaseLineId,
         net:Math.floor(rest.net/rest.count),discount:Math.floor(rest.discount/rest.count)}]});
        setQuery('');
       }}>{match(u)?'✓ ':''}{text(u)}</Button>)}
-      <Button onClick={()=>{if(window.confirm(t('leave'))){close();window.scrollTo(0,0);}}}>{t('missing')}</Button>
+      <Button onClick={()=>{if(window.confirm(receiptLabel('leave'))){close();window.scrollTo(0,0);}}}>{receiptLabel('missing')}</Button>
      </details>}
-     {!fixed && <Button onClick={()=>change(rows.filter(r=>r!==row))}>{t('remove')}</Button>}
+     {!fixed && <Button onClick={()=>change(rows.filter(r=>r!==row))}>{receiptLabel('remove')}</Button>}
     </details>;
    })}
-   <Button block onClick={()=>change([...rows,newRow()])}>+ {t('add')}</Button>
+   <Button block onClick={()=>change([...rows,newRow()])}>+ {receiptLabel('add')}</Button>
   </>}
   </fieldset>
  </Drawer>;
