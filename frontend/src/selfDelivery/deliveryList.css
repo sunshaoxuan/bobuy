@@ -39,3 +39,4 @@
   .delivery-work article {grid-template-columns:minmax(0,1fr)}
   .delivery-work article .delivery-actions {justify-content:flex-start}
 }
+.delivery-mixed { display: inline-block; max-width: 100%; white-space: pre-wrap; }

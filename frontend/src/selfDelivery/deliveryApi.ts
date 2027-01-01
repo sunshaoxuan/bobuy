@@ -45,17 +45,22 @@ export function client(owner: string, trip: number, lifetime: AbortSignal) {
     lifetime.addEventListener('abort', abort);
     const timer = setTimeout(abort, 15000);
     try {
-      const response = await authorizedFetch(path, {
+      const send = () => authorizedFetch(path, {
         cache: 'no-store', signal: controller.signal,
         ...(body ? { method: 'POST', body: JSON.stringify(body) } : {})
       }, { retryOnUnauthorized: false, withJsonContentType: !!body, includeCsrfToken: !!body });
+      let response = await send();
       verify();
-      if (response.status === 403) throw new Denied();
       if (response.status === 401) {
-        await refreshAuthSession();
+        const refreshed = await refreshAuthSession();
         verify();
-        throw new Error();
+        if (!refreshed) throw new Denied();
+        // A write may have committed. The caller reconciles its operation ID.
+        if (body || controller.signal.aborted) throw new Error();
+        response = await send();
+        verify();
       }
+      if (response.status === 401 || response.status === 403) throw new Denied();
       if (response.status === 409) throw new Conflict();
       if (response.status === 404) throw new Unavailable();
       if (response.status === 400) throw new Unsaved();

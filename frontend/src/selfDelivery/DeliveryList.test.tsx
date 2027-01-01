@@ -94,3 +94,60 @@ it('combines two parcels in one visit but keeps another trip separate', async ()
   expect(screen.getByText('Delivered · Trip #6')).toBeVisible();
   expect(screen.getAllByText(/Delivered · Trip/)).toHaveLength(2);
 });
+
+const expired = () => new Response(null,{status:401});
+const session = (id=1) => ok({accessToken:'test',user:{id,username:'A',name:'Agent',roles:['AGENT']}});
+
+it('retries both the route and history once after a same-owner refresh', async () => {
+  send.mockResolvedValueOnce(expired()).mockResolvedValueOnce(session());
+  load();
+  send.mockResolvedValueOnce(expired()).mockResolvedValueOnce(session()).mockResolvedValueOnce(ok([]));
+  render(trip(7));
+  fireEvent.click((await screen.findAllByText('Delivery history'))[0]);
+  expect(await screen.findByText('No records')).toBeVisible();
+  expect(send.mock.calls.map(([path])=>path)).toEqual([
+    '/api/merchant/delivery/trips/7','/api/auth/refresh','/api/merchant/delivery/trips/7',
+    '/api/merchant/trips/7/customers','/api/merchant/trips/7/self-delivery',
+    '/api/merchant/delivery/profiles/p1','/api/auth/refresh','/api/merchant/delivery/profiles/p1'
+  ]);
+});
+
+it.each([1,2])('stops after a second 401 or a changed owner %i', async id => {
+  send.mockResolvedValueOnce(expired()).mockResolvedValueOnce(session(id)).mockResolvedValueOnce(expired());
+  render(trip(7));
+  expect(await screen.findByText('Access denied')).toBeVisible();
+  expect(send).toHaveBeenCalledTimes(id===1 ? 3 : 2);
+});
+
+it('checks the receipt without repeating a POST after refresh', async () => {
+  const save = await reorder();
+  send.mockResolvedValueOnce(expired()).mockResolvedValueOnce(session())
+    .mockImplementationOnce(async (path:string)=>ok({tripId:7,operationId:path.split('/').pop()!.split('?')[0]}));
+  load();
+  fireEvent.click(save);
+  await screen.findByText('Reorder');
+  const id = send.mock.calls[3][0].split('/').pop();
+  expect(send.mock.calls[5][0]).toBe('/api/merchant/delivery/results/'+id+'?sort=true');
+  expect(send.mock.calls.filter(([,init])=>init.method==='POST').map(([path])=>path))
+    .toEqual(['/api/merchant/delivery/sort/'+id,'/api/auth/refresh']);
+});
+
+it.each([
+  ['DELIVERED,PICKUP,DELIVERED','Delivered 2 · Picked up 1'],
+  ['PICKUP,DELIVERED,DELIVERED','Delivered 2 · Picked up 1'],
+  ['PICKUP,PICKUP','Picked up'],
+  ['DELIVERED,DELIVERED','Delivered'],
+  ['DELIVERED,FAILED','']
+])('summarizes every parcel for %s', async (outcomes,expected) => {
+  const data = route(7);
+  const stop = data.stops[0];
+  stop.remaining = 0;
+  stop.packages = outcomes.split(',').map((outcome,i) => ({
+    outcome, attempt:1, portion:{deliverable:false,token:{...stop.packages[0].portion.token,allocationId:'a'+i}}
+  }));
+  send.mockResolvedValueOnce(ok(data)).mockResolvedValueOnce(ok(view(7)))
+    .mockResolvedValueOnce(ok({tripId:'7',orders:[],deliveryIds:[]}));
+  render(trip(7));
+  const summary = await screen.findByText(/Parcels left 0/);
+  expect(summary.textContent).toBe('Parcels left 0/'+stop.packages.length+(expected ? ' · '+expected : ''));
+});
