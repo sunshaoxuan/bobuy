@@ -32,3 +32,7 @@ H2 PostgreSQL 模式定向执行 `mvn -o -Dtest='StatementsTest#summaryConfirmed
 原 566cfdc7 比较 V74 初始数量，订二已购一改一后会把已确认的 500 错标待核。合入 origin/main 11df2df0，复用 D1/C2 的 MerchantAmendments.QUANTITY，最新 after_qty 优先。原行与分配不变。V87 已允许空单价，旧读分支需避免拆箱，明确赠送只按赠送记录识别，候选禁选。仅验证改量后保留已购、全缺货零额、未完成混合行、赠送、空价和既有候选，不改写流程或开关。
 
 H2 PostgreSQL 模式 `StatementsTest#summaryAmendedQuantity+summaryGiftAndUnknownPrice+summaryConfirmedShortages+summaryMixedShortageRequiresConfirmedPrice+summaryCandidatesAndUnknownEvidence` 5/5 通过。V88 用合成改单记录和更新后的订单行验证读投影，未重复执行 B3 写流程。V87 测试装载沿用 B2 的 H2 规则跳过 PostgreSQL 专用 SET LOCAL。原订 2 改 1 保留实购分配和 500 日元，已确认缺货 1 改总量为 1 后已知零额。赠送行即使有确认价也禁选且摘要记零，无价未冒充赠送。无 PostgreSQL、线上或 CI 操作。
+
+## 同步 #305
+
+从 f9e9ecb0 合入 origin/main d9b0ee43ca9d88c41fa1962597d2f4f81ec1311c，无冲突。共享 StatementsTest 自动合并只增加 DeliveryLedger 导入并将 DeliveryFacts mock 改为具体实现，保留 E2 用例、桩和断言。复用 [#305 记录](ADMIN-V1-D4-ORDERS.md) 中独立修复 ad1aa27a5eb30ea278007f39d93c5d0f35969af9 的 5/5 结果，不重复实现或重跑。主线对 MerchantPriceRevisions 的调整仅涉及已释放分配的历史审计，E2 仍按当前有效分配查询，不引入配送写锁或新的资格实现。E2 生产代码未变，沿用前述适用证据，仅核对合并差异和静态检查。PM 跟踪自动门禁。
