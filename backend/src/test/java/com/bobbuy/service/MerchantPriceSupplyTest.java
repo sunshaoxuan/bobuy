@@ -127,6 +127,12 @@ class MerchantPriceSupplyTest {
                 rate == null ? null : BigDecimal.valueOf(rate),false,"review"));
     }
 
+    private MerchantReceipts.Upload syntheticUpload(MerchantReceipts.Ticket ticket) {
+        // D2 deduplicates image bytes across trips for the same merchant.
+        var bytes = (ticket.tripId() + "/" + ticket.number()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return new MerchantReceipts.Upload(ticket,"receipt.jpg",Base64.getEncoder().encodeToString(bytes));
+    }
+
     private MerchantReceipts.Line row(UUID stockId, int net) {
         var stock = purchases.stock(stockId);
         var discount = BigDecimal.valueOf(100);
@@ -148,7 +154,7 @@ class MerchantPriceSupplyTest {
 
         when(receiptGate.allowed(1000L,trip)).thenReturn(true);
         var ticket = new MerchantReceipts.Ticket(trip,"amend","store",Instant.now(),"JPY",BigDecimal.valueOf(700));
-        var upload = new MerchantReceipts.Upload(ticket,"receipt.jpg","AQID");
+        var upload = syntheticUpload(ticket);
         var receipt = receipts.upload(UUID.randomUUID(),upload).receiptId();
         receipts.confirm(UUID.randomUUID(),new MerchantReceipts.Review(receipt,0,List.of(row(stock,700)),Set.of()));
         var verified = receipts.verified(stock).orElseThrow();
@@ -245,7 +251,7 @@ class MerchantPriceSupplyTest {
 
         when(receiptGate.allowed(1000L,trip)).thenReturn(true);
         var ticket = new MerchantReceipts.Ticket(trip,"late","store",Instant.now(),"JPY",BigDecimal.valueOf(2480));
-        var upload = new MerchantReceipts.Upload(ticket,"receipt.jpg",Base64.getEncoder().encodeToString(new byte[]{1,2,3}));
+        var upload = syntheticUpload(ticket);
         var id = receipts.upload(UUID.randomUUID(),upload).receiptId();
         assertThat(item(order,automatic).evidence().unit().verifiedPayment()).isNull();
         assertThat(item(order,automatic).evidence().detail().finalPrice().amount()).isEqualByComparingTo("980");

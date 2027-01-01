@@ -31,3 +31,9 @@
 原分支合并 origin/main 11df2df0。MerchantPriceRevisions 和 D1 已使用 V88 数量投影，原 H2 夹具未显式加载 V88。仅补计价测试夹具及新增 MerchantPriceSupplyTest#amendedQuantityKeepsVerifiedNet。用 B2 订两件，D1 实购分配一件，D2 核净额并确认售价，V88 改为一件。核对 V74 原量、D1 余额、D2 净额与 C2 确认历史和完整性。无生产代码或新迁移，不处理 #311 的赠送保护。回退仅撤回测试变更，PM 跟踪原生门禁。
 
 2027-01-02 07:29:39 JST，backend Maven 3.9.9 离线仅运行 `mvn -o -B -ntp -Dtest=MerchantPriceSupplyTest#amendedQuantityKeepsVerifiedNet test`，1/1 通过。独立 H2 PostgreSQL 模式，替换 Hibernate 空表并加载 V88。改量前已核 700 加未购暂估 980，共 1680。改量后 V74 原量 2，D1 有效量 1、已分配 1、缺货 0，D2 核票记录未变，C2 只剩同一确认份额 700，金额完整且可出账，版本与修订历史未变。未验证真实 PostgreSQL 或生产。
+
+## #297 修复同库测试图片碰撞
+
+[CI job 164775181704](https://github.com/sunshaoxuan/bobuy/actions/runs/53209580353/job/164775181704) 在 cea79028 同类 5 例中仅 amendedQuantityKeepsVerifiedNet 第 153 行确认报 RECEIPT_DISABLED。此前单例未覆盖同库顺序。lateReceiptAndIsolatedReview 的字节 1、2、3 编码即 AQID，与改量用例相同。两例商家相同、行程不同，先上传的图片按商家和摘要复用，后续确认按原票行程检查，当前行程准入无法覆盖旧票。仅将两例合成图片按行程和票号区分，不调整准入、清库或指定顺序。只在同一进程联跑这两例，复用其他 CI 结果。
+
+2027-01-02 07:42:18 JST，backend Maven 3.9.9 离线执行 `mvn -o -B -ntp -Dtest=MerchantPriceSupplyTest#lateReceiptAndIsolatedReview+amendedQuantityKeepsVerifiedNet test`，2/2 通过，零跳过。Surefire XML 记录先运行补票例，再运行改量例，覆盖原碰撞顺序。未修改生产代码。
