@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 public class ProductPatch {
+    public com.bobbuy.model.MerchantProductBasis merchantBasis;
     private Map<String, String> name;
     private Map<String, String> description;
     private String brand;

@@ -80,6 +80,13 @@ public class Product {
     @com.fasterxml.jackson.annotation.JsonIgnore
     public String getDefaultImageSourceUrl(){return defaultImageSourceUrl;}
     public void setDefaultImageSourceUrl(String value){defaultImageSourceUrl=value;}
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JdbcTypeCode(SqlTypes.JSON) @Column(name="merchant_basis",columnDefinition="jsonb")
+    private MerchantProductBasis merchantBasis;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public MerchantProductBasis getMerchantBasis(){return merchantBasis;}
+    public void setMerchantBasis(MerchantProductBasis value){merchantBasis=value;}
+
     private double basePrice;
     @jakarta.persistence.Version
     @com.fasterxml.jackson.annotation.JsonProperty(access=com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)

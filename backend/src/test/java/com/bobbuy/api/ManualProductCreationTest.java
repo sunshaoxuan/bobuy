@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties="bobbuy.security.header-auth.enabled=false") @AutoConfigureMockMvc
+@SpringBootTest(properties={"bobbuy.security.header-auth.enabled=false","bobbuy.product-basis.enabled=true"}) @AutoConfigureMockMvc
 class ManualProductCreationTest {
  @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired BobbuyStore store;
  @Autowired ProductRepository products; @Autowired UserRepository users; @Autowired JwtTokenService tokens;
@@ -79,5 +79,29 @@ class ManualProductCreationTest {
    jdbc.update("update bb_product set deleted_at=current_timestamp where id=?",id);
    mvc.perform(post("/api/mobile/products").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON).content(x.toString())).andExpect(status().isBadRequest());
   }finally{executor.shutdownNow();}
+ }
+ @Test void merchantBasis() throws Exception{
+  var x=input();
+  var basis=x.putObject("merchantBasis").put("mode","PER_100G").put("unit","100g").put("currency","JPY").put("referenceCost",398).put("revision",0);
+  var row=create(x,auth);
+  var id=row.at("/product/id").asText();
+  assertThat(row.at("/merchantBasis/revision").asInt()).isOne();
+  assertThat(row.path("product").has("merchantBasis")).isFalse();
+  var url="/api/mobile/products/"+id;
+  var edit=json.createObjectNode();edit.set("merchantBasis",basis.put("revision",1).put("referenceCost",420));
+  mvc.perform(patch(url).header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON).content(edit.toString()))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.data.merchantBasis.revision").value(2));
+  mvc.perform(patch(url).header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON).content(edit.toString())).andExpect(status().is4xxClientError());
+  mvc.perform(patch(url).header("Authorization","Bearer "+other).contentType(MediaType.APPLICATION_JSON).content(edit.toString())).andExpect(status().is4xxClientError());
+  var profile=(ObjectNode)json.readTree(mvc.perform(get("/api/merchant/product-catalog/"+id).header("Authorization","Bearer "+auth))
+    .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).at("/data/value");
+  assertThat(profile.at("/merchantBasis/referenceCost").asInt()).isEqualTo(420);
+  profile.set("merchantBasis",basis.put("revision",2).put("mode","PIECE").put("unit","box").put("currency","USD").put("referenceCost",3.25));
+  var batch=json.createObjectNode().put("reviewed",true);batch.putArray("rows").add(profile);
+  mvc.perform(put("/api/merchant/product-catalog").header("Authorization","Bearer "+auth).contentType(MediaType.APPLICATION_JSON).content(batch.toString())).andExpect(status().isOk());
+  mvc.perform(get(url).header("Authorization","Bearer "+auth)).andExpect(status().isOk()).andExpect(jsonPath("$.data.merchantBasis.referenceCost").value(3.25));
+  var product=products.findById(id).orElseThrow();
+  assertThat(product.getSale()).isNull();assertThat(product.getBasePrice()).isZero();assertThat(product.getCurrency()).isEqualTo("JPY");
+  assertThat(create(input(),auth).path("merchantBasis").isNull()).isTrue();
  }
 }

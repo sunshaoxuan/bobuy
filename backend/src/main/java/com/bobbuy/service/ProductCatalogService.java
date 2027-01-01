@@ -20,8 +20,14 @@ public class ProductCatalogService {
  private final ProductCatalogRecoveryRepository recoveries;
  public ProductCatalogService(ProductRepository products,RecommendationItemRepository items,RecommendationImageRepository images,
   RecommendationPostRepository posts,UserRepository users,RecommendationTaxonomyService taxonomy,MediaBinaryService binaries,ProductCatalogRecoveryRepository recoveries){this.products=products;this.items=items;this.images=images;this.posts=posts;this.users=users;this.taxonomy=taxonomy;this.binaries=binaries;this.recoveries=recoveries;}
+ @org.springframework.beans.factory.annotation.Autowired private MerchantProductPricing basis;
  public record Input(String productId,long version,Map<String,String> name,Map<String,String> description,String itemNumber,String brand,
-  Map<String,String> specification,String model,String packaging,List<String> categoryIds,String supplierId,List<MediaGalleryItem> gallery,boolean translationsReviewed,String defaultImageSourceUrl,String managementNote) {
+  Map<String,String> specification,String model,String packaging,List<String> categoryIds,String supplierId,List<MediaGalleryItem> gallery,boolean translationsReviewed,String defaultImageSourceUrl,String managementNote,
+  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) MerchantProductBasis merchantBasis) {
+  public Input(String productId,long version,Map<String,String> name,Map<String,String> description,String itemNumber,String brand,
+  Map<String,String> specification,String model,String packaging,List<String> categoryIds,String supplierId,List<MediaGalleryItem> gallery,boolean translationsReviewed,String defaultImageSourceUrl,String managementNote){
+   this(productId,version,name,description,itemNumber,brand,specification,model,packaging,categoryIds,supplierId,gallery,translationsReviewed,defaultImageSourceUrl,managementNote,null);
+  }
   public Input(String productId,long version,Map<String,String> name,Map<String,String> description,String itemNumber,String brand,
    Map<String,String> specification,String model,String packaging,List<String> categoryIds,String supplierId,List<MediaGalleryItem> gallery,boolean translationsReviewed){
    this(productId,version,name,description,itemNumber,brand,specification,model,packaging,categoryIds,supplierId,gallery,translationsReviewed,null,null);
@@ -48,7 +54,7 @@ public class ProductCatalogService {
  public static String sourceHash(Product product){var data=product.getCatalogData();return hash(List.of(text(product.getName(),"ja-JP"),text(product.getDescription(),"ja-JP"),data==null?"":text(data.specification(),"ja-JP"),data==null?"":Objects.toString(data.model(),""),data==null?"":Objects.toString(data.packaging(),"")));}
  private static String hash(Object value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(value)));}catch(Exception error){throw new IllegalStateException(error);}}
  public static boolean translationsCurrent(Product product){return product.getCatalogData()!=null&&sourceHash(product).equals(product.getCatalogData().translatedSource());}
- private Input input(Product product){var data=product.getCatalogData();return new Input(product.getId(),Objects.requireNonNullElse(product.getRecordVersion(),0L),Map.copyOf(product.getName()),Map.copyOf(product.getDescription()),product.getItemNumber(),product.getBrand(),data==null?Map.of():data.specification(),data==null?null:data.model(),data==null?null:data.packaging(),data==null?(product.getCategoryId()==null?List.of():List.of(product.getCategoryId())):data.categoryIds(),data==null?null:data.supplierId(),List.copyOf(product.getMediaGallery()),translationsCurrent(product),product.getDefaultImageSourceUrl(),product.getManagementNote());}
+ private Input input(Product product){var data=product.getCatalogData();return new Input(product.getId(),Objects.requireNonNullElse(product.getRecordVersion(),0L),Map.copyOf(product.getName()),Map.copyOf(product.getDescription()),product.getItemNumber(),product.getBrand(),data==null?Map.of():data.specification(),data==null?null:data.model(),data==null?null:data.packaging(),data==null?(product.getCategoryId()==null?List.of():List.of(product.getCategoryId())):data.categoryIds(),data==null?null:data.supplierId(),List.copyOf(product.getMediaGallery()),translationsCurrent(product),product.getDefaultImageSourceUrl(),product.getManagementNote(),basis==null?null:basis.read(product));}
  private Profile profile(Product p){var latest=recoveries.findTopByProductIdAndMerchantIdOrderByVersionAfterDesc(p.getId(),owner()).filter(r->Objects.equals(p.getRecordVersion(),r.versionAfter));return new Profile(input(p),p.getCatalogData()!=null,sources(p.getId()).stream().map(i->i.id).toList(),latest.map(r->r.id).orElse(null));}
  private Profile profile(Product p,List<Long> sourceIds,String recoveryId){return new Profile(input(p),p.getCatalogData()!=null,sourceIds,recoveryId);}
  @Transactional(readOnly=true) public Profile get(String id){return profile(owned(id,false));}
@@ -229,6 +235,7 @@ public class ProductCatalogService {
      ||!Objects.equals(value.model(),automaticCandidate.model()==null?p.getCatalogData().model():automaticCandidate.model())||!Objects.equals(value.packaging(),automaticCandidate.packaging()==null?p.getCatalogData().packaging():automaticCandidate.packaging()))throw invalid("master.invalid");
    }
    var recovery=checkpoint(p,null,sources.getOrDefault(p.getId(),List.of()));
+   if(!automated && !translationsOnly && value.merchantBasis()!=null)basis.apply(p,value.merchantBasis());
    p.setName(clean(value.name(),400));p.setDescription(clean(value.description(),8000));p.setItemNumber(value.itemNumber());p.setBrand(value.brand());p.setCategoryId(value.categoryIds().isEmpty()?null:value.categoryIds().get(0));p.setMediaGallery(new ArrayList<>(value.gallery()));
    if(!automated&&value.defaultImageSourceUrl()!=null)
     p.setDefaultImageSourceUrl(value.defaultImageSourceUrl().isEmpty()?null:value.defaultImageSourceUrl());
