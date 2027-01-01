@@ -59,7 +59,7 @@ export default function MerchantDraftPanel({trips,onSubmitted,selectedTripId}:{t
       <Button type="primary" onClick={()=>setMulti('new')}>{l.start}</Button>
       <Button onClick={()=>setMulti('browse')}>{l.list}</Button>
     </div>
-    {multi && <MultiDraftEditor profiles={profiles} trips={trips} browse={multi==='browse'} close={()=>setMulti(undefined)}
+    {multi && <MultiDraftEditor amended={onSubmitted} profiles={profiles} trips={trips} browse={multi==='browse'} close={()=>setMulti(undefined)}
       profileId={customer?.startsWith('profile:')?customer.slice(8):profiles.find(p=>customer==='account:'+p.accountId)?.id}
       tripId={form.getFieldValue('tripId')??(selectedTripId && selectedTripId>0?selectedTripId:null)}/>}
     <h3>{l.legacy}</h3>

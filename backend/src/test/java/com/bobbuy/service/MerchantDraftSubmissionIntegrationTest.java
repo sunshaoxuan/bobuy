@@ -29,16 +29,21 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:b2_submit;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
 @AutoConfigureMockMvc
+// H2 has no transaction-local PostgreSQL settings. Execute every schema statement.
+@SqlConfig(commentPrefixes = {"--", "SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
-      "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql"})
+      "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
+      "/db/migration/V77__merchant_purchase.sql", "/db/migration/V79__merchant_price_revision.sql",
+      "/db/migration/V87__draft_pricing.sql"})
 class MerchantDraftSubmissionIntegrationTest {
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
@@ -125,6 +130,128 @@ class MerchantDraftSubmissionIntegrationTest {
         assertThat(submit.capability(id,1).allowed()).isFalse();
         db.sql("update bb_trip set status='COMPLETED' where id=?").param(trip).update();
         assertThatThrownBy(() -> submit.capability(id,1)).hasMessage("error.trip.settlement_frozen");
+    }
+
+    @MockBean MerchantDraftSubmission.PricingPermission permission;
+    @MockBean MerchantPurchases.Admission purchaseGate;
+    @MockBean MerchantPriceRevisions.EvidenceProvider supply;
+    @Autowired MerchantPurchases purchases;
+    @Autowired MerchantPriceRevisions prices;
+
+    private UUID special(Pricing pricing, PriceMode mode, int count, String reason) {
+        var line = new Line(UUID.randomUUID(),List.of(),product.getId(),"large",count,"box",pricing,
+            pricing == Pricing.MANUAL ? BigDecimal.valueOf(500) : null,Match.MATCHED,mode,reason);
+        var content = new Content(Source.MANUAL,"JPY",List.of(),List.of(line));
+        return drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+    }
+
+    private long place(UUID id) {
+        when(permission.allows(eq(1000L),any(),any())).thenReturn(true);
+        var request = new Input(1,Map.of());
+        assertThat(submit.capability(id,1).allowed()).isTrue();
+        var result = submit.submit(key,id,request);
+        assertThat(submit.submit(key,id,request)).isEqualTo(result);
+        return result.orderId();
+    }
+
+    private void purchase(long id, List<MerchantPurchases.Piece> pieces) {
+        store.updateOrderStatus(id,OrderStatus.CONFIRMED);
+        when(purchaseGate.allowed(1000L,trip)).thenReturn(true);
+        var demand = purchases.demand(trip).get(0);
+        var line = new MerchantPurchases.PurchaseLine(demand.item(),pieces);
+        var batch = purchases.buy(UUID.randomUUID(),new MerchantPurchases.Purchase(trip,Instant.now(),List.of(line)));
+        var target = demand.households().get(0).target();
+        purchases.apply(UUID.randomUUID(),new MerchantPurchases.Change(target,batch.units(),0,null));
+        when(supply.current(eq(1000L),any())).thenAnswer(call -> {
+            MerchantPriceRevisions.Line source = call.getArgument(1);
+            var units = purchases.allocations(source.orderId(),source.lineId()).stream()
+                .map(u -> new MerchantPriceRevisions.Unit(u.allocationId(),u.unit().stockUnitId(),
+                    u.unit().revision(),u.piece().grams(),null)).toList();
+            return new MerchantPriceRevisions.Supply(units,0,null);
+        });
+    }
+
+    @Test void v87H2Schema() {
+        assertThat(db.sql("select is_nullable from information_schema.columns where table_name='BB_ORDER_HEADER' and column_name='TOTAL_AMOUNT'")
+                .query(String.class).single()).isEqualTo("YES");
+        assertThat(db.sql("select count(*) from information_schema.tables where table_name='BB_DRAFT_ORDER_GIFT'")
+                .query(Integer.class).single()).isOne();
+    }
+
+    @Test void tripPricing() throws Exception {
+        when(supply.current(eq(1000L),any())).thenReturn(new MerchantPriceRevisions.Supply(List.of(),0,null));
+        var lines = List.of(line(2,Pricing.PENDING,"large"),
+            new Line(UUID.randomUUID(),List.of(),product.getId(),"large",1,"box",Pricing.GIFT,
+                null,Match.MATCHED,PriceMode.PIECE,"sample"),
+            new Line(UUID.randomUUID(),List.of(),product.getId(),"large",3,"box",Pricing.MANUAL,
+                BigDecimal.valueOf(500),Match.MATCHED,PriceMode.PER_100G,null));
+        var content = new Content(Source.MANUAL,"JPY",List.of(new Fragment(fragment,"request")),lines);
+        long id = place(drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId());
+        clear();
+        String path = BASE+"trips/"+trip+"/pricing";
+        var response = mvc.perform(get(path).header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+            .header(RoleInjectionFilter.USER_HEADER,"1000")).andExpect(status().isOk()).andReturn().getResponse();
+        var result = json.readTree(response.getContentAsByteArray()).get("data");
+        assertThat(result.at("/orders/0/orderId").asLong()).isEqualTo(id);
+        assertThat(result.get("pendingCount").asInt()).isEqualTo(2);
+        assertThat(result.at("/orders/0/pendingCount").asInt()).isEqualTo(2);
+        assertThat(result.get("giftCount").asInt()).isOne();
+        assertThat(result.get("missingWeightCount").asInt()).isEqualTo(3);
+        mvc.perform(get(path).header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+            .header(RoleInjectionFilter.USER_HEADER,"1002")).andExpect(status().isForbidden());
+    }
+
+    @Test void pendingToRevision() {
+        long id = place(special(Pricing.PENDING,PriceMode.PIECE,1,null));
+        var order = orders.findById(id).orElseThrow();
+        assertThat(order.getTotalAmount()).isNull();
+        assertThat(order.getLines().get(0).getUnitPrice()).isNull();
+        purchase(id,List.of(new MerchantPurchases.Piece(null,null)));
+        var pending = prices.prices(id);
+        assertThat(pending.pendingCount()).isOne();
+        assertThat(pending.knownAmount()).isNull();
+        var target = pending.items().get(0).target();
+        assertThatThrownBy(() -> prices.confirm(UUID.randomUUID(),target,"no price"))
+            .isInstanceOf(MerchantPriceRevisions.Conflict.class);
+        assertThatThrownBy(() -> store.updateOrderStatus(id,OrderStatus.PURCHASED))
+            .isInstanceOf(ApiException.class).hasMessage("error.order.versioned_pricing");
+        prices.revise(UUID.randomUUID(),new MerchantPriceRevisions.Edit(target,BigDecimal.valueOf(850),false,"agreed"));
+        assertThat(prices.prices(id).knownAmount()).isEqualByComparingTo("850");
+        assertThat(prices.history(id,target.lineId(),target.allocationId())).hasSize(1);
+        assertThat(db.sql("select count(*) from bb_draft_order_snapshot where order_id=? and snapshot_rate is null and manual_rate is null")
+            .param(id).query(Integer.class).single()).isOne();
+    }
+
+    @Test void weightedPackages() {
+        long id = place(special(Pricing.MANUAL,PriceMode.PER_100G,2,null));
+        assertThat(orders.findById(id).orElseThrow().getTotalAmount()).isNull();
+        purchase(id,List.of(new MerchantPurchases.Piece(BigDecimal.valueOf(1400),BigDecimal.valueOf(318)),
+            new MerchantPurchases.Piece(BigDecimal.valueOf(1500),BigDecimal.valueOf(407))));
+        var result = prices.prices(id);
+        assertThat(result.knownAmount()).isEqualByComparingTo("3625");
+        assertThat(result.items()).extracting(i -> i.evidence().detail().finalPrice().amount().intValueExact())
+            .containsExactlyInAnyOrder(1590,2035);
+        assertThat(result.items()).extracting(i -> i.target().allocationId()).doesNotHaveDuplicates();
+    }
+
+    @Test void packageRounding() {
+        long id = place(special(Pricing.MANUAL,PriceMode.PER_100G,2,null));
+        var piece = new MerchantPurchases.Piece(null,new BigDecimal("100.1"));
+        purchase(id,List.of(piece,piece));
+        assertThat(prices.prices(id).knownAmount()).isEqualByComparingTo("1002");
+    }
+
+    @Test void explicitGift() {
+        assertThatThrownBy(() -> special(Pricing.GIFT,PriceMode.PIECE,1," ")).isInstanceOf(ApiException.class);
+        UUID draft = special(Pricing.GIFT,PriceMode.PIECE,1,"sample");
+        conflict(draft,new Input(1,Map.of()),"DRAFT_PRICING_DISABLED");
+        long id = place(draft);
+        assertThat(orders.findById(id).orElseThrow().getLines().get(0).getUnitPrice()).isZero();
+        assertThat(db.sql("select reason from bb_draft_order_gift where order_id=? and actor_id=1000")
+            .param(id).query(String.class).single()).isEqualTo("sample");
+        var old = new OrderLine("old","old",null,1,0);
+        assertThat(old.getUnitPrice()).isZero();
+        assertThat(json.valueToTree(line(1,Pricing.DEFAULT,"large")).has("priceMode")).isFalse();
     }
 
     @Test void threeLinesAndLostResponse() throws Exception {

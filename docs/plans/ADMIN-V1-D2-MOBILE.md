@@ -5,6 +5,7 @@
 * 验证商家及行程范围、准入、图片限制、上传复用、识别、分配及回执。仅跑新增 D2 HTTP 定向用例，复用 #291 领域证据。
 * 手机模拟接口核对拍照、原票、差异优先、跨客分件、私人项、折扣、重识别不覆盖、提交恢复及明确转回 D1。四语 390、767 断点和桌面 1280 限改动区域实拍及样式。只检查新增 TS 直接依赖。
 * 停用关闭已有 D2 写准入，入口隐藏，保留原票、已核净额与操作回执，不回写旧行程。漏购只回到 D1 按品登记。
+
 ## 8. 标准验收条款（每个相关 issue 必须附上）
 ```text
 功能与美观同时验收，须符合 docs/ui-ux-guidelines.md：
@@ -17,6 +18,9 @@
 - 只运行与本次改动相关的最小测试；PR checks 通过。
 ```
 
+### 手机商店小票核对
+
+按品页在当前行程准入后显示核票入口。抽屉在手机占满宽度，宽屏最大 560px。未分行优先，原票和已核内容可展开，差额与确认按钮留在安全区上方。复选框标签、输入及按钮至少 44px，输入与按钮圆角 8px。[四语视口及计算样式](../reports/evidence/d2-mobile/)
 
 浏览器首次启动缺少 Playwright 默认 1217，未进入用例。改用现有 Chromium headless 1255，仅执行原范围。
 
@@ -44,3 +48,9 @@ cad307a3 的 [P1](https://github.com/sunshaoxuan/bobuy/pull/302#discussion_r5118
 * P2 已提交的操作在票夹和详情都刷新完成后清除。恢复只查原操作结果和最新数据，不重发已成功的 POST。限当前编辑会话。
 * Maven 离线 MerchantReceiptsTest#mobileConflictCodes 1/1 通过，含两种 409 和版本回滚。Vitest MobileReceiptRecovery.test.tsx 2/2 通过，分别模拟票夹、详情 503，均仅一次确认且原操作号查回。定向 TypeScript 检查通过。
 * Chromium 1255 模拟两种并发冲突，[四语 390 和桌面 1280](../reports/evidence/d2-mobile/conflicts/) 共 5 个视口样本通过。修复按钮至少 44px、无横向溢出，手改品名保留、过期实物重选、同号票重新确认，未自动重发。未做真实多设备或生产验证。
+
+## #302 同步 #305 后的主线
+
+6506c3fa 合入 origin/main d9b0ee43。唯一冲突为共享 UI 标准末尾追加，完整保留主线，将 D2 核票条款移到本文件第 8 节下，按本文件位置调整证据链接。核对第 8 节原文、相对链接、未解决冲突及相对主线差异。
+
+主线录单组件未改本次按品页与核票抽屉。核对 MerchantOperations 新增锁仅用于 MerchantPurchases.Change，MerchantWorkScope 的变更在录单及订单编辑路径，D2 使用的 legacyTrip、batchUnits 和 lockStock 未变。保留原准入，复用 #302 的 HTTP、回执恢复及界面验证。自动门禁由 PM 跟踪。

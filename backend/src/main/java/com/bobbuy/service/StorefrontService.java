@@ -200,6 +200,7 @@ public class StorefrontService {
         var delivery = OrderDeliverySnapshot.capture(user.getDefaultAddress());
         Trip trip = Optional.of(orderWriters.trip(request.tripId())).filter(this::bookable)
             .orElseThrow(() -> invalid("该行程暂不可下单，请重新选择"));
+        orderWriters.requireLegacyFlow(trip.getId());
         OrderHeader order = new OrderHeader(businessId, user.getId(), trip.getId());
         order.setDeliverySnapshot(delivery);
         order.setCheckoutPayloadHash(payloadHash);
