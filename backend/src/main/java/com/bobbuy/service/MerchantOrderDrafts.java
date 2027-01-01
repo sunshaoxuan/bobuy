@@ -144,6 +144,7 @@ public class MerchantOrderDrafts {
             throw invalid();
         var trip = writers.trip(input.tripId());
         if (!Objects.equals(merchant,trip.getAgentId())) throw forbidden();
+        writers.requireLegacyFlow(trip.getId());
         lockMerchant(merchant);
         UUID profileId = input.newAlias() == null ? input.profileId() : input.id();
         if (input.newAlias()!=null && !trip.bookableOn(LocalDate.now())) {
@@ -181,6 +182,7 @@ public class MerchantOrderDrafts {
         Draft initial = draft(id);
         var trip = writers.trip(initial.tripId());
         if (!Objects.equals(merchant,trip.getAgentId())) throw forbidden();
+        writers.requireLegacyFlow(trip.getId());
         lockMerchant(merchant);
         Draft current = draft(id);
         if (current.orderId()!=null) return orders.findById(current.orderId()).orElseThrow(this::invalid);

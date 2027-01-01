@@ -22,7 +22,8 @@ public class MerchantPreview {
     private static final MerchantOperations.Operation<Request,PasteEvent> PASTE =
         new MerchantOperations.Operation<>("preview-paste",PasteEvent.class);
     public record Result(UUID profileId, Long tripId, Long orderId, Long orderRevision, String currency,
-                         String source, boolean aiAvailable, List<Original> originals, List<Fragment> fragments, UUID pasteEventId) {}
+                         String source, boolean aiAvailable, List<Original> originals, List<Fragment> fragments, UUID pasteEventId,
+                         MerchantAmendments.State amendment) {}
     public record Original(Long messageId, String sourceKey, String text) {}
     public record Fragment(Long messageId, String sourceKey, UUID fragmentId, String text, String action,
                            Integer quantity, String unit, String query, String productId,
@@ -39,8 +40,11 @@ public class MerchantPreview {
     private final MerchantProductLookup lookup;
     private final LlmGateway ai;
     private final MerchantOperations operations;
+    private final MerchantAmendments amendments;
 
-    public MerchantPreview(MerchantPreviewSource sources, MerchantProductLookup lookup, LlmGateway ai, MerchantOperations operations) {
+    public MerchantPreview(MerchantPreviewSource sources, MerchantProductLookup lookup, LlmGateway ai, MerchantOperations operations,
+                           MerchantAmendments amendments) {
+        this.amendments = amendments;
         this.sources = sources;
         this.lookup = lookup;
         this.ai = ai;
@@ -84,7 +88,8 @@ public class MerchantPreview {
             });
         }
         var order = snapshot.order();
-        var basket = new Basket(order == null ? List.of() : order.getLines());
+        var amendment = order == null ? null : amendments.snapshot(order,snapshot.merchant());
+        var basket = new Basket(order == null ? List.of() : order.getLines(),amendment);
         String currency = order == null ? "JPY" : order.getCurrency();
         var parts = new LinkedHashMap<UUID,Part>();
         var originals = new ArrayList<Original>();
@@ -113,7 +118,7 @@ public class MerchantPreview {
             result.add(resolve(part, basket, currency, hints.orElse(List.of())));
         return new Result(request.profileId(), request.tripId(), request.orderId(),
             order == null ? null : order.getOrderRevision(), currency, ids == null ? "PASTE" : "CHAT",
-            hints.isPresent(), originals, result, request.pasteEventId());
+            hints.isPresent(), originals, result, request.pasteEventId(),amendment);
     }
 
     private record Part(Long message, String source, UUID id, String text) {}
@@ -226,7 +231,9 @@ public class MerchantPreview {
         private String last;
         private boolean unresolved;
 
-        Basket(List<OrderLine> lines) {
+        private final Map<Long,MerchantAmendments.Row> balances = new HashMap<>();
+        Basket(List<OrderLine> lines,MerchantAmendments.State state) {
+            if (state != null) state.rows().forEach(row -> balances.put(row.lineId(),row));
             for (var line : lines) {
                 String id = line.getSkuId();
                 if (id == null) continue;
@@ -254,9 +261,11 @@ public class MerchantPreview {
         Change change(String id, int after) {
             var line = originals.get(id);
             int original = line == null ? 0 : line.getQuantity();
-            int purchased = line == null ? 0 : line.getPurchasedQuantity();
+            var balance = line == null ? null : balances.get(line.getId());
+            int purchased = balance != null ? balance.allocated() : line == null ? 0 : line.getPurchasedQuantity();
+            int shortage = balance == null ? 0 : balance.shortage();
             return new Change(id,line == null ? null : line.getId(),original,purchased,current(id),
-                after,after-original,after-purchased);
+                after,after-original,after-purchased-shortage);
         }
         void apply(List<Change> changes, Choice choice) {
             for (var change : changes) totals.put(change.productId(),change.after());

@@ -234,6 +234,7 @@ public class ProcurementHudService {
   public TripExpenseResponse createTripExpense(Long tripId, TripExpenseRequest request) {
     Trip locked = orderWriters.trip(tripId);
     com.bobbuy.security.MerchantScope.require(locked.getAgentId());
+    orderWriters.requireWritableFlow(tripId);
     if (locked.getStatus() == TripStatus.CANCELLED) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
     }
@@ -493,6 +494,7 @@ public class ProcurementHudService {
   public ProfitSharingConfigResponse updateProfitSharingConfig(Long tripId, ProfitSharingConfigRequest request) {
     Trip locked = orderWriters.trip(tripId);
     com.bobbuy.security.MerchantScope.require(locked.getAgentId());
+    orderWriters.requireWritableFlow(tripId);
     if (locked.getStatus() == TripStatus.CANCELLED) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
     }
@@ -541,6 +543,7 @@ public class ProcurementHudService {
   public LogisticsTrackingResponse createTripLogisticsTracking(Long tripId, LogisticsTrackingRequest request) {
     Trip locked = orderWriters.trip(tripId);
     com.bobbuy.security.MerchantScope.require(locked.getAgentId());
+    orderWriters.requireWritableFlow(tripId);
     if (locked.getStatus() == TripStatus.CANCELLED) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
     }
@@ -566,6 +569,7 @@ public class ProcurementHudService {
   public LogisticsTrackingResponse refreshTripLogisticsTracking(Long tripId, Long trackingId) {
     Trip locked = orderWriters.trip(tripId);
     com.bobbuy.security.MerchantScope.require(locked.getAgentId());
+    orderWriters.requireWritableFlow(tripId);
     if (locked.getStatus() == TripStatus.CANCELLED) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
     }
@@ -1159,6 +1163,7 @@ public class ProcurementHudService {
     }
     Trip trip = orderWriters.trip(tripId);
     com.bobbuy.security.MerchantScope.require(trip.getAgentId());
+    orderWriters.requireLegacyFlow(tripId);
     if (trip.isSettlementFrozen()) {
       throw new ApiException(ErrorCode.INVALID_REQUEST, "error.trip.settlement_frozen");
     }

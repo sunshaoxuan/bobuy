@@ -43,6 +43,12 @@ public class FeePreview {
 
     @Transactional(readOnly = true)
     public Result calculate(UUID profile, Input input, Charged charged) {
+        return calculateSelected(profile, input, charged, null);
+    }
+
+    /** Billing only. Empty visit set requires actual pickup evidence. */
+    @Transactional(readOnly = true)
+    public Result calculateSelected(UUID profile, Input input, Charged charged, Map<OrderRef, Set<UUID>> selected) {
         var actor = owner();
         String account = rules.accountKey(actor.id(), profile);
         require(input != null && input.items != null && input.orders != null
@@ -61,7 +67,7 @@ public class FeePreview {
             long goods = packages.values().stream().reduce(0L, Math::addExact);
             var service = service(actor.id(), profile, at, packages.size(), goods, input.serviceOverride, pending);
             if (!packages.isEmpty() && input.orders.isEmpty()) pending.add("CHECK_DELIVERY");
-            var visits = visits(profile, account, input.orders, charged, pending);
+            var visits = visits(profile, account, input.orders, charged, selected, pending);
             var overrides = input.freightOverrides == null ? Map.<String, Long>of() : input.freightOverrides;
             require(visits.keySet().containsAll(overrides.keySet())
                     && overrides.values().stream().allMatch(v -> v != null && v >= 0));
@@ -118,7 +124,7 @@ public class FeePreview {
     }
 
     private Map<String, String> visits(UUID profile, String account, List<OrderRef> orders,
-                                       Charged charged, Set<String> pending) {
+                                       Charged charged, Map<OrderRef, Set<UUID>> selected, Set<String> pending) {
         Map<Long, Set<String>> trips = new LinkedHashMap<>();
         for (var ref : orders) {
             require(ref != null && ref.tripId != null && ref.businessId != null && !ref.businessId.isBlank());
@@ -132,6 +138,15 @@ public class FeePreview {
                 if (!customer.equals(row.customerKey()) && (account.isEmpty() || !account.equals(row.customerKey()))) {
                     throw forbidden();
                 }
+                Set<String> allowed = new HashSet<>();
+                if (selected != null) {
+                    var ids = selected.get(new OrderRef(trip, row.businessId()));
+                    require(ids != null);
+                    for (UUID id : ids) allowed.add(owner().id() + ":" + row.customerKey() + ":" + id);
+                    require(allowed.isEmpty() ? row.mode() == com.bobbuy.selfdelivery.DeliveryFacts.Mode.PICKUP
+                            : row.mode() == com.bobbuy.selfdelivery.DeliveryFacts.Mode.DELIVERY
+                                && row.deliveryIds().containsAll(allowed));
+                }
                 switch (row.mode()) {
                     case HELD, PICKUP -> { }
                     case UNKNOWN -> pending.add("CHECK_DELIVERY:" + row.businessId());
@@ -140,6 +155,7 @@ public class FeePreview {
                         String area = row.check() == SelfDeliveryService.Check.MATCHED && row.areaCode() != null
                                 ? row.areaCode() : "";
                         for (String raw : row.deliveryIds()) {
+                            if (selected != null && !allowed.contains(raw)) continue;
                             // Normalize F1 account aliases to the linked profile for cross-trip visits.
                             String id = raw.replace(":" + row.customerKey() + ":", ":" + customer + ":");
                             if (!charged.visits.contains(id) && !charged.visits.contains(raw)) {

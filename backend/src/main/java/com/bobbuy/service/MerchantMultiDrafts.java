@@ -19,12 +19,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MerchantMultiDrafts {
     public enum State { DRAFT, VOIDED, SUBMITTED }
-    public enum Pricing { MANUAL, PENDING, DEFAULT }
+    public enum Pricing { MANUAL, PENDING, DEFAULT, GIFT }
+    public enum PriceMode { PIECE, PER_100G }
     public enum Match { MATCHED, UNMATCHED, REVIEW }
     public enum Source { MANUAL, PASTE, CHAT }
     public record Fragment(UUID fragmentId, String text) {}
     public record Line(UUID draftLineId, List<UUID> fragmentIds, String productId, String spec,
-                       int quantity, String unit, Pricing pricing, BigDecimal unitPrice, Match match) {}
+                       int quantity, String unit, Pricing pricing, BigDecimal unitPrice, Match match,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       PriceMode priceMode,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       String giftReason) {
+        // Omitted fields retain the original A3 request fingerprint.
+        public Line(UUID draftLineId, List<UUID> fragmentIds, String productId, String spec, int quantity,
+                    String unit, Pricing pricing, BigDecimal unitPrice, Match match) {
+            this(draftLineId, fragmentIds, productId, spec, quantity, unit, pricing, unitPrice, match, null, null);
+        }
+
+        public PriceMode mode() { return priceMode == null ? PriceMode.PIECE : priceMode; }
+    }
     public record Content(Source source, String currency, List<Fragment> fragments, List<Line> lines) {}
     public record Create(UUID profileId, Long tripId, Content content) {}
     public record Edit(long revision, Content content) {}
@@ -206,6 +219,9 @@ public class MerchantMultiDrafts {
                     || line.fragmentIds() == null || !fragments.containsAll(line.fragmentIds())
                     || line.match() == null || line.pricing() == null || line.quantity() < 1
                     || line.quantity() > 99 || blank(line.unit())) throw invalid();
+            if (line.pricing() == Pricing.GIFT) {
+                if (blank(line.giftReason()) || line.giftReason().length() > 500) throw invalid();
+            } else if (line.giftReason() != null) throw invalid();
             if (line.pricing() == Pricing.MANUAL) {
                 if (line.unitPrice() == null || line.unitPrice().signum() <= 0) throw invalid();
             } else if (line.unitPrice() != null) throw invalid();

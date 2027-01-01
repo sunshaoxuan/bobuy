@@ -130,11 +130,11 @@ public class MerchantPriceRevisions {
 
     private OrderPrices load(long order, long merchant, Command command, UUID operation) {
         var rows = db.sql("""
-            select r.line_id,r.merchant_id,s.*,r.draft_line_id as origin_line,r.draft_id as origin_draft
+            select r.line_id,r.merchant_id,s.*,%s as requested,r.draft_line_id as origin_line,r.draft_id as origin_draft
             from bb_order_line_ref r left join bb_draft_order_snapshot s
                 on r.order_id=s.order_id and r.line_id=s.line_id
             where r.order_id=? and not r.inactive order by r.line_id
-            """).param(order).query((rs, n) -> placement(rs, merchant)).list();
+            """.formatted(MerchantAmendments.QUANTITY)).param(order).query((rs, n) -> placement(rs, merchant)).list();
         if (rows.isEmpty()) throw new Conflict("No active placement");
         Currency currency = rows.get(0).line.basis.currency();
         Map<UUID, Audit> latest = new HashMap<>();
@@ -237,7 +237,7 @@ public class MerchantPriceRevisions {
         Basis basis = new Basis(Currency.getInstance(rs.getString("currency")), rs.getString("spec"),
                 rs.getString("sale_unit"), Mode.valueOf(rs.getString("price_mode")));
         Line line = new Line(rs.getLong("order_id"), rs.getLong("line_id"), rs.getString("product_id"),
-                basis, rs.getInt("quantity"));
+                basis, rs.getInt("requested"));
         BigDecimal b = rs.getBigDecimal("snapshot_rate");
         BigDecimal manual = rs.getBigDecimal("manual_rate");
         return new Placement(line, b == null ? null : new Rate(basis, b, rs.getString("quote_ref")),

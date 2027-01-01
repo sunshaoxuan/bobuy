@@ -21,16 +21,22 @@ public class OrderWriteCoordinator {
     private final TripRepository trips;
     private final OrderHeaderRepository orders;
     private final EntityManager entities;
+    @org.springframework.beans.factory.annotation.Autowired private TripAdmission admission;
+
+    void requireLegacyFlow(Long tripId) { admission.requireLegacy(tripId); }
+    void requireWritableFlow(Long tripId) { admission.requireWritable(tripId); }
     public OrderWriteCoordinator(TripRepository trips, OrderHeaderRepository orders, EntityManager entities) {
         this.trips = trips; this.orders = orders; this.entities = entities;
     }
     // Only legacy writers call these after authorization and the existing trip/order locks.
     // Never put this check in order(): reference registration and new writers share that lock.
     void requireLegacyOrder(OrderHeader order) {
+        requireLegacyFlow(order.getTripId());
         requireLegacyPricing(List.of(order.getId()));
     }
 
     void requireLegacyTrip(long tripId) {
+        requireLegacyFlow(tripId);
         requireLegacyPricing(entities.createQuery(
                 "select o.id from OrderHeader o where o.tripId = :trip", Long.class)
                 .setParameter("trip", tripId).getResultList());

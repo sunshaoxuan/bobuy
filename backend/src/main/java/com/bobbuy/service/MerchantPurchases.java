@@ -89,7 +89,10 @@ public class MerchantPurchases {
     @Transactional
     public Batch buy(UUID key, Purchase input) {
         long owner = scope.merchant().merchantId();
-        return operations.execute(BUY, key, input, () -> register(owner, key, input), this::authorize);
+        return operations.execute(BUY, key, input, () -> {
+            admit(owner,input.tripId());
+            return register(owner,key,input);
+        }, this::authorize);
     }
 
     private void authorize(Batch batch) {
@@ -102,6 +105,13 @@ public class MerchantPurchases {
         return operations.result(BUY, key, this::authorize);
     }
 
+    // Standalone custody only. No order or trip writes through this boundary.
+    @Transactional(propagation = Propagation.MANDATORY)
+    Batch registerCustody(UUID key, Purchase input) {
+        check(input.tripId() == null, "STOCK_TRIP");
+        return register(scope.merchant().merchantId(),key,input);
+    }
+
     private Batch register(long owner, UUID key, Purchase input) {
         if (input.tripId() != null) {
             scope.legacyTrip(input.tripId());
@@ -109,7 +119,7 @@ public class MerchantPurchases {
             check(Objects.equals(trip.getAgentId(), owner) && !trip.isDeleted() && trip.getStatus() != null
                     && !trip.isSettlementFrozen(), "PURCHASE_TRIP");
         }
-        admit(owner, input.tripId());
+
         check(input.purchasedAt() != null && !input.lines().isEmpty()
                 && input.lines().stream().mapToLong(l -> l.pieces().size()).sum() <= 500, "PURCHASE_SIZE");
         var catalog = new TreeMap<String,Product>();
@@ -235,7 +245,7 @@ public class MerchantPurchases {
     @Transactional
     public Decision apply(UUID key, Change input) {
         long owner = scope.merchant().merchantId();
-        return operations.execute(APPLY,key,input,() -> allocate(owner,key,input),d -> scope.order(d.target().orderId()));
+        return operations.execute(APPLY,key,input,() -> allocate(owner,key,input,false,false),d -> scope.order(d.target().orderId()));
     }
 
     @Transactional(readOnly = true)
@@ -243,7 +253,22 @@ public class MerchantPurchases {
         return operations.result(APPLY,key,d -> scope.order(d.target().orderId()));
     }
 
-    private Decision allocate(long owner, UUID key, Change input) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    Decision moveStock(UUID key, Change input, boolean release) {
+        return allocate(scope.merchant().merchantId(),key,input,release,true);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    int committed(OrderLineRef.Key source) {
+        long owner=scope.merchant().merchantId();
+        return db.sql("""
+            select coalesce(sum(d.shortage),0) + coalesce(sum((select count(*) from bb_purchase_allocation a
+              where a.decision_id=d.id)),0) from bb_purchase_decision d
+            where d.merchant_id=? and d.order_id=? and d.line_id=?
+            """).params(owner,source.orderId(),source.lineId()).query(Integer.class).single();
+    }
+
+    private Decision allocate(long owner, UUID key, Change input, boolean release, boolean custody) {
         var t = input.target();
         check(t != null && input.shortage() >= 0 && input.units().size() <= 500
                 && (!input.units().isEmpty() || input.shortage() > 0), "PURCHASE_QUANTITY");
@@ -259,7 +284,7 @@ public class MerchantPurchases {
                 && matches(order,snapshot), "PURCHASE_MISMATCH");
         var before = snapshot.balance();
         check(t.revision() == snapshot.revision(), "PURCHASE_REVISION");
-        check((long)input.units().size() + input.shortage() <= before.pending(), "PURCHASE_EXCESS");
+        check(release || (long)input.units().size() + input.shortage() <= before.pending(), "PURCHASE_EXCESS");
         var locked = lockStock(input.units());
         UUID decision = UUID.randomUUID();
         db.sql("""
@@ -270,19 +295,35 @@ public class MerchantPurchases {
         var ids = new LinkedHashMap<UUID,UUID>();
         for (var stock : locked) {
             UUID id = stock.unit().stockUnitId();
+            if (release) {
+                check("ALLOCATED".equals(stock.state()) && stock.allocationId() != null
+                        && Objects.equals(stock.orderId(),t.orderId()) && Objects.equals(stock.lineId(),t.lineId()),
+                        "PURCHASE_UNAVAILABLE " + id);
+                check(db.sql("""
+                    insert into bb_stock_release(allocation_id,decision_id,stock_unit_id,release_decision_id)
+                    select id,decision_id,stock_unit_id,? from bb_purchase_allocation where id=? and stock_unit_id=?
+                    """).params(decision,stock.allocationId(),id).update() == 1, "PURCHASE_RELEASE");
+                check(db.sql("delete from bb_purchase_allocation where id=? and stock_unit_id=?")
+                        .params(stock.allocationId(),id).update() == 1, "PURCHASE_RELEASE");
+                ids.put(id,stock.allocationId());
+                continue;
+            }
             check(stock.item().equals(snapshot.item()) && stock.allocationId() == null
-                    && "AVAILABLE".equals(stock.state()), "PURCHASE_UNAVAILABLE " + id);
+                    && ("AVAILABLE".equals(stock.state()) || custody && "RESERVED".equals(stock.state())
+                        && db.sql("select id from bb_stock_unit where id=? and reserved_profile_id=?")
+                            .params(id,order.getMerchantProfileId()).query(UUID.class).optional().isPresent()),
+                    "PURCHASE_UNAVAILABLE " + id);
             check(db.sql("""
                 update bb_stock_unit set state='ALLOCATED',revision=revision+1
-                where id=? and revision=? and state='AVAILABLE'
-                """).params(id,stock.unit().revision()).update() == 1, "PURCHASE_STALE " + id);
+                where id=? and revision=? and state=?
+                """).params(id,stock.unit().revision(),stock.state()).update() == 1, "PURCHASE_STALE " + id);
             UUID allocation = UUID.randomUUID();
             db.sql("insert into bb_purchase_allocation(id,decision_id,stock_unit_id) values (?,?,?)")
                     .params(allocation,decision,id).update();
             ids.put(id,allocation);
         }
         return new Decision(decision,new Target(t.orderId(),t.lineId(),t.orderRevision(),t.revision()+1),
-                new Balance(before.requested(),before.allocated()+ids.size(),before.shortage()+input.shortage()),Map.copyOf(ids));
+                new Balance(before.requested(),before.allocated()+(release ? -ids.size() : ids.size()),before.shortage()+input.shortage()),Map.copyOf(ids));
     }
 
     private record Snapshot(long orderId, long lineId, UUID draftId, UUID source, UUID profile,
@@ -291,7 +332,7 @@ public class MerchantPurchases {
     // Sum shortage independently of the one-to-many allocation join.
     private List<Snapshot> snapshots(long owner, long trip, Target only) {
         var sql = """
-            select s.*,d.profile_id,
+            select s.*,d.profile_id,%s as requested,
                 (select coalesce(max(x.revision),0) from bb_purchase_decision x
                     where x.order_id=s.order_id and x.line_id=s.line_id) as current_rev,
                 (select coalesce(sum(x.shortage),0) from bb_purchase_decision x
@@ -303,21 +344,20 @@ public class MerchantPurchases {
                 and r.draft_line_id=cast(s.draft_line_id as varchar(128))
             join bb_merchant_multi_draft d on d.id=s.draft_id and d.order_id=s.order_id and d.merchant_id=r.merchant_id
             where d.merchant_id=:owner and d.trip_id=:trip and d.state='SUBMITTED' and r.inactive=false
-            """;
+            """.formatted(MerchantAmendments.QUANTITY);
         if (only != null) sql += " and s.order_id=:orderId and s.line_id=:lineId";
         var query = db.sql(sql+" order by s.order_id,s.line_id").param("owner",owner).param("trip",trip);
         if (only != null) query.param("orderId",only.orderId()).param("lineId",only.lineId());
         return query.query((r,n) -> new Snapshot(r.getLong("order_id"),r.getLong("line_id"),
                 r.getObject("draft_id",UUID.class),r.getObject("draft_line_id",UUID.class),
                 r.getObject("profile_id",UUID.class),item(r),r.getLong("current_rev"),
-                new Balance(r.getInt("quantity"),r.getInt("assigned"),r.getInt("missing")))).list();
+                new Balance(r.getInt("requested"),r.getInt("assigned"),r.getInt("missing")))).list();
     }
 
     private boolean eligible(OrderHeader order) {
         return order.getStatus() == OrderStatus.CONFIRMED && !order.isHeld() && order.getTripId() != null
                 && order.getPaymentStatus() == PaymentStatus.UNPAID && order.getBillingConfirmedAt() == null
-                && order.getReceiptConfirmedAt() == null && order.getDeliveryStatus() == DeliveryStatus.PENDING_DELIVERY
-                && order.getLines().stream().noneMatch(l -> l.isPickingConfirmed() || l.getPurchasedQuantity() != 0);
+                && order.getReceiptConfirmedAt() == null && order.getDeliveryStatus() == DeliveryStatus.PENDING_DELIVERY;
     }
 
     private boolean matches(OrderHeader order, Snapshot s) {
@@ -325,7 +365,8 @@ public class MerchantPurchases {
         if (lines.size() != 1 || !s.profile().equals(order.getMerchantProfileId())) return false;
         var line = lines.get(0);
         var item = s.item();
-        return item.productId().equals(line.getSkuId()) && item.unit().equals(line.getSaleUnit())
+        return !line.isPickingConfirmed() && line.getPurchasedQuantity() == 0
+                && item.productId().equals(line.getSkuId()) && item.unit().equals(line.getSaleUnit())
                 && item.currency().equals(order.getCurrency()) && item.currency().equals(line.getCurrency())
                 && s.balance().requested() == line.getQuantity() && s.balance().pending() >= 0;
     }
@@ -340,8 +381,12 @@ public class MerchantPurchases {
             if (!eligible(order) || !Objects.equals(order.getTripId(),trip) || !matches(order,s)) continue;
             var draft = sources.computeIfAbsent(s.draftId(),drafts::get);
             var source = draft.content().lines().stream().filter(l -> l.draftLineId().equals(s.source()))
-                    .findFirst().orElseThrow(() -> new Conflict("PURCHASE_SOURCE"));
-            var descriptions = draft.content().fragments().stream()
+                    .findFirst().orElse(null);
+            if (source == null && db.sql("""
+                    select 1 from bb_order_amendment where order_id=? and line_id=? and before_qty=0
+                    """).params(s.orderId(),s.lineId()).query(Integer.class).optional().isEmpty())
+                throw new Conflict("PURCHASE_SOURCE");
+            var descriptions = source == null ? List.<MerchantMultiDrafts.Fragment>of() : draft.content().fragments().stream()
                     .filter(f -> source.fragmentIds().contains(f.fragmentId())).toList();
             var target = new Target(s.orderId(),s.lineId(),order.getOrderRevision(),s.revision());
             groups.computeIfAbsent(s.item(),ignored -> new ArrayList<>())
