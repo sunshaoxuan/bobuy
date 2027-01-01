@@ -151,6 +151,18 @@ public class MerchantMultiDrafts {
         return draft;
     }
 
+    // Serialize different A3 keys on the same draft before checking terminal state.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Draft lockForSubmissionOrReplay(UUID id, long revision) {
+        Draft draft = read(id, true);
+        if (draft.state() == State.SUBMITTED) {
+            if (draft.tripId() != null) scopes.legacyTrip(draft.tripId());
+            if (draft.revision() != revision + 1) throw new Conflict("DRAFT_REVISION");
+            return draft;
+        }
+        return lockForSubmission(id, revision);
+    }
+
     /** Caller owns the A3 submission transaction, order creation and complete line registration. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Draft lockForSubmission(UUID id, long revision) {

@@ -21,3 +21,7 @@ GET 同路径读取私有任务。返回 data.operation、capture、facts、resu
 首次运行 FieldLabelIntegrationTest 共 7 项。3 项通过，覆盖固定价、称重、无价和拒绝路径。4 个促销场景返回 PRICE_CONFLICT。批准前修改受版本控制的证据会使后续查单遇到版本变化。将证据写入移至批准后并在回读前刷新，区分批准冲突与回读失败。仅重跑上述 4 个促销场景，补无草稿并发和迟到手改重试。
 
 定向结果共 9 项通过。backend 目录 Maven 3.9.9 离线执行 `mvn -o -Dtest=FieldLabelIntegrationTest test` 复用前述 3 项，修正后执行 `mvn -o -Dtest=FieldLabelIntegrationTest#activeReductionReplayOwnershipAndTokyoExpiry+futureAndSuccessor+listAlreadyShowsOfferButNoDocument+concurrentRetakesAndDraft+concurrentCreation+lateEditAndRetry test`，6 项通过，0 跳过。仅合成 PNG、模拟 AI、H2 PostgreSQL 模式，私有证据写入用替身，读取走原校验。实际 PostgreSQL 锁和迁移、真实图片识别、生产回读未验。PM 负责后续门禁及上线验收。
+
+## PR #281 同步主线
+
+[后端 CI](https://github.com/sunshaoxuan/bobuy/actions/runs/53169989954/job/164649787553) 的 ChatServiceTest 三例在 setUp 第 41 行缺少 BB_CHAT_MESSAGE。合入 origin/main 的 [#280](https://github.com/sunshaoxuan/bobuy/pull/280)（7fc20430），沿用独立 H2 库 mem:chat_service_test，避免共享库被其他 Spring 上下文关闭时删表。[B2 复现与修复记录](ADMIN-V1-B2-SUBMIT.md) 中同条件聊天测试由 3 项失败变为 3 项通过。本次合并无冲突，未重跑已通过测试，交原生 CI 验证，PM 负责跟踪、合并和发布。

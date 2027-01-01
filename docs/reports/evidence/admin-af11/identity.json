@@ -1,0 +1,169 @@
+{
+ "hashes": {
+  "/src/pages/TripDetail.tsx": "74088eee827d1daeeed6dbbf6a2446974785409f2eb776689b3fc1096cc862e6",
+  "/src/components/trip-list.css": "f2b9cc86cbba65bff2692e75c269751c02570dc7a8a4b6383cdfb0195e1ef612",
+  "/src/components/OrderProductIdentity.tsx": "2739ec835d6ba3408c5dbf9bcf0e62991c4409f6a92207222ca69e0b9972c661"
+ },
+ "samples": {
+  "zh-CNdeficit": {
+   "overflow": 0,
+   "rows": [
+    [
+     95,
+     95,
+     129
+    ],
+    [
+     95,
+     95,
+     129
+    ],
+    [
+     358,
+     358,
+     100
+    ]
+   ]
+  },
+  "zh-CNpicking": {
+   "overflow": 0,
+   "rows": [
+    [
+     95,
+     95,
+     129
+    ],
+    [
+     95,
+     95,
+     129
+    ],
+    [
+     358,
+     358,
+     100
+    ]
+   ]
+  },
+  "zh-TWdeficit": {
+   "overflow": 0,
+   "rows": [
+    [
+     95,
+     95,
+     129
+    ],
+    [
+     95,
+     95,
+     129
+    ],
+    [
+     358,
+     358,
+     100
+    ]
+   ]
+  },
+  "zh-TWpicking": {
+   "overflow": 0,
+   "rows": [
+    [
+     95,
+     95,
+     129
+    ],
+    [
+     95,
+     95,
+     129
+    ],
+    [
+     358,
+     358,
+     100
+    ]
+   ]
+  },
+  "en-USdeficit": {
+   "overflow": 0,
+   "rows": [
+    [
+     106,
+     106,
+     129
+    ],
+    [
+     106,
+     106,
+     129
+    ],
+    [
+     358,
+     358,
+     100
+    ]
+   ]
+  },
+  "en-USpicking": {
+   "overflow": 0,
+   "rows": [
+    [
+     106,
+     106,
+     129
+    ],
+    [
+     106,
+     106,
+     129
+    ],
+    [
+     358,
+     358,
+     100
+    ]
+   ]
+  },
+  "ja-JPdeficit": {
+   "overflow": 0,
+   "rows": [
+    [
+     111,
+     111,
+     129
+    ],
+    [
+     111,
+     111,
+     129
+    ],
+    [
+     358,
+     358,
+     100
+    ]
+   ]
+  },
+  "ja-JPpicking": {
+   "overflow": 0,
+   "rows": [
+    [
+     111,
+     111,
+     129
+    ],
+    [
+     111,
+     111,
+     129
+    ],
+    [
+     358,
+     358,
+     100
+    ]
+   ]
+  }
+ }
+}
