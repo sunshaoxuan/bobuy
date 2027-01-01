@@ -1,0 +1,162 @@
+import {Button,Drawer,Input} from 'antd';
+import {useEffect,useRef,useState} from 'react';
+import {useBlocker} from 'react-router-dom';
+import type {MerchantProfile} from '../api';
+import {useI18n} from '../i18n';
+import {RequestError} from './requestApi';
+import {requestLabels} from './requestLabels';
+import {stockLabels} from './stockLabels';
+import {profileName,StockHistory,StockList,stockTitle} from './StockList';
+import {entryOperation,previewStock,saveOrderStock,unitOperation,withdrawOperation,
+  type LineScope,type OrderOperation,type Preview,type Target} from './stockOrderApi';
+import type {Key} from './stockApi';
+
+type Item=LineScope['units'][number];
+type Action=Item['actions'][number]|'withdraw';
+export type StockSession={tripId:number;profileId:string;scope?:LineScope;shared?:boolean};
+export function StockOrderDrawer({session,owner,profiles,close,refresh}:{
+  session:StockSession;owner:string;profiles:MerchantProfile[];close:()=>void;refresh:()=>void
+}) {
+  const {locale,t}=useI18n();
+  const l=stockLabels(locale),r=requestLabels(locale);
+  const {tripId,profileId,scope}=session;
+  const name=(id:string)=>profileName(profiles,id,l('shared'));
+  const [shared,setShared]=useState(!!session.shared);
+  const [selected,setSelected]=useState<Key[]>([]);
+  const [preview,setPreview]=useState<Preview>();
+  const [item,setItem]=useState<Item>();
+  const [action,setAction]=useState<Action>();
+  const [destination,setDestination]=useState<Target>();
+  const [reason,setReason]=useState('');
+  const [qty,setQty]=useState('1');
+  const [time,setTime]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [pending,setPending]=useState<OrderOperation>();
+  const [saved,setSaved]=useState<{id:string;orders:number[]}>();
+  const [error,setError]=useState('');
+  const [stale,setStale]=useState(false);
+  const running=useRef(false);
+  const locked=busy||!!pending;
+  const dirty=!saved && (locked||!!action||!!selected.length);
+  const blocker=useBlocker(dirty);
+  useEffect(()=>{
+    if(blocker.state!=='blocked')return;
+    if(locked||!window.confirm(t('operation.leave')))blocker.reset();
+    else blocker.proceed();
+  },[blocker,locked,t]);
+  useEffect(()=>{
+    if(!dirty)return;
+    function warn(e:BeforeUnloadEvent){e.preventDefault();e.returnValue='';}
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[dirty]);
+  function leave(){
+    if(!locked && (!dirty||window.confirm(t('operation.leave')))){
+      close();
+      if(stale)refresh();
+    }
+  }
+  function choose(a?:Action,u?:Item){
+    setItem(u);setAction(a);setDestination(undefined);setReason('');setError('');
+  }
+  async function review(){
+    if(running.current)return;
+    running.current=true;setBusy(true);setError('');
+    try {setPreview(await previewStock(owner,{tripId,profileId,units:selected}));}
+    catch(e){setError(e instanceof RequestError && e.kind==='forbidden'?t('operation.forbidden'):
+      e instanceof RequestError && e.kind==='conflict'?r('conflict'):r('failed'));}
+    finally {running.current=false;setBusy(false);}
+  }
+  async function submit(){
+    if(running.current||stale)return;
+    running.current=true;setBusy(true);setError('');
+    try {
+      const op=pending??(preview?entryOperation(preview):action==='withdraw'?
+        withdrawOperation(scope!,Number(qty),reason,time):unitOperation(scope!,item!.entry,action!,reason,destination));
+      setPending(op);
+      const orders=await saveOrderStock(owner,op,!!pending);
+      setSaved({id:op.id,orders});setPending(undefined);refresh();
+    } catch(e) {
+      if(e instanceof RequestError && (e.kind==='conflict'||e.kind==='invalid'||(e.kind==='forbidden'&&!pending))){
+        setPending(undefined);
+        if(e.kind==='conflict'){setPreview(undefined);setStale(!!scope);}
+        setError(e.kind==='forbidden'?t('operation.forbidden'):r(e.kind));
+      } else setError(t('operation.pending'));
+    } finally {running.current=false;setBusy(false);}
+  }
+  const limit=Math.min(500,scope?.withdrawable??0);
+  const valid=preview || (action && reason.trim() && (action!=='TRANSFER'||destination) &&
+    (action!=='withdraw'||(Number.isInteger(+qty)&&+qty>=1&&+qty<=limit)));
+  const title=name(profileId)+' · '+(scope?'#'+scope.target.orderId+'/'+scope.target.lineId:l('list'));
+  return <Drawer rootClassName="rq-panel" placement="bottom" height="90dvh" open title={title}
+    closable={false} keyboard={!locked} maskClosable={!dirty} onClose={leave}
+    extra={<Button disabled={locked} onClick={leave}>{l('back')}</Button>}
+    footer={!saved && (action||selected.length>0)?<div className="rq-stack">
+      {error && <div role="alert">{error}</div>}
+      {pending && <small>{r('op')} {pending.id}</small>}
+      {!scope && !preview?<div className="rq-tools">
+        <Button disabled={locked} onClick={()=>{setSelected([]);setError('');}}>{r('clear')}</Button>
+        <Button disabled={locked} type="primary" onClick={review}>{l('preview')} · {selected.length}</Button>
+      </div>:<>
+        {!valid && <small>{action==='TRANSFER'&&!destination?l('TRANSFER'):!reason.trim()?r('reason'):t('orders.form.quantity.label')+' 1–'+limit}</small>}
+        <div className="rq-tools">
+          {!locked && !stale && <Button onClick={()=>{choose();setPreview(undefined);}}>{t('common.cancel')}</Button>}
+          <Button type="primary" loading={busy} disabled={!valid||busy||stale} onClick={submit}>
+            {pending?r('check'):r('confirm')+' · '+l(action??'ADD')}</Button>
+        </div>
+      </>}
+    </div>:null}>
+    <div className="rq-stack stock-form">
+      {saved?<div className="rq-receipt" role="status"><strong>{r('receipt')} {saved.orders.map(id=>'#'+id).join(', ')}</strong>
+        <small>{r('op')} {saved.id}</small></div>
+      :preview?<>
+        <strong>{l('match')} × {preview.matchedCount} · {l('added')} × {preview.addedCount}</strong>
+        {preview.createOrder && <b>{l('create')}</b>}
+        {preview.rows.map(row=><article key={row.unit.stockUnitId}>
+          <b>{row.productId} · {row.spec} · {row.saleUnit} {row.grams!=null && row.grams+' g'}</b>
+          <div>{row.target?l('match')+' #'+row.target.orderId+'/'+row.target.lineId:
+            l('added')+' · JPY '+row.price+(row.grams!=null?' / 100 g':'')}</div>
+          <small>{row.unit.stockUnitId}</small>
+        </article>)}
+      </>:!scope?<>
+        <div className="rq-tools">{[false,true].map(s=><Button key={String(s)} aria-pressed={s===shared}
+          disabled={locked} onClick={()=>setShared(s)}>{l(s?'shared':'reserved')}</Button>)}</div>
+        <StockList owner={owner} profiles={profiles} tripId={tripId} profile={shared?'':profileId} control={e=>{
+          const key=e.stock.unit;
+          const checked=selected.some(u=>u.stockUnitId===key.stockUnitId);
+          return <Button disabled={locked || (!checked && selected.length>=99)} aria-pressed={checked} onClick={()=>{
+            setError('');setSelected(checked?selected.filter(u=>u.stockUnitId!==key.stockUnitId):[...selected,key]);
+          }}>{r(checked?'selected':'select')}</Button>;
+        }}/>
+      </>:action?<div className="rq-stack stock-summary">
+        <strong>{l(action)}</strong>
+        {item && <><b>{stockTitle(item.entry)}</b><small>{item.entry.stock.unit.stockUnitId}</small></>}
+        {action==='withdraw' && <>
+          <label>{t('orders.form.quantity.label')} (1–{limit})<Input type="number" min={1} max={limit} disabled={locked}
+            value={qty} onChange={e=>setQty(e.target.value)}/></label>
+          <label>{r('time')} · {r('optional')}<Input type="datetime-local" value={time} disabled={locked}
+            onChange={e=>setTime(e.target.value)}/></label>
+        </>}
+        {action==='TRANSFER' && scope.destinations.filter(d=>d.profileId!==profileId).map(d=>
+          <Button key={d.target.orderId+'/'+d.target.lineId} disabled={locked} aria-pressed={destination===d.target}
+            onClick={()=>setDestination(d.target)}>{name(d.profileId)} · #{d.target.orderId}/{d.target.lineId}</Button>)}
+        {action==='CORRECTION' && l('note')}
+        {action==='RETURN_STORE' && l('returnNote')}
+        {action==='RETURN_PUBLIC' && l('gap')}
+        <label>{action==='withdraw'?r('evidence'):r('reason')}<Input.TextArea maxLength={500} disabled={locked}
+          value={reason} onChange={e=>setReason(e.target.value)}/></label>
+      </div>:<>
+        {limit>0 && <Button onClick={()=>choose('withdraw')}>{l('withdraw')} · {limit}</Button>}
+        {scope.units.map(u=><article key={u.entry.stock.unit.stockUnitId}>
+          <strong>{stockTitle(u.entry)}</strong>
+          <StockHistory owner={owner} id={u.entry.stock.unit.stockUnitId} profiles={profiles}/>
+          <div className="rq-tools">{u.actions.filter(a=>
+            (!u.actions.includes('CORRECTION')||a==='CORRECTION') &&
+            (a!=='RETURN_PUBLIC'||!u.entry.profileId) &&
+            (a!=='TRANSFER'||scope.destinations.some(d=>d.profileId!==profileId))
+          ).map(a=><Button key={a} onClick={()=>choose(a,u)}>{l(a)}</Button>)}</div>
+        </article>)}
+      </>}
+    </div>
+  </Drawer>;
+}

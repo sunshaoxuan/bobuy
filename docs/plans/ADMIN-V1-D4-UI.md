@@ -39,3 +39,23 @@
 [21 张实拍](../reports/evidence/admin-v1-d4-ui/) 与 [样式及请求](../reports/evidence/admin-v1-d4-ui/checks.json)。Vite 源码、Chromium 1255、合成 API 和独立路由壳载入实际 B4 入口与成员组件。四语双视口实购和追溯，8 次挂载各一次计数，控件高度至少 44px，无测得横向越界。手机另验零专属、共用不累加、非成员隐藏、计数失败重试、两件买三件、已有货、独立称重 450g 未知成本、调整归属。模拟改归属响应 503、回执 404，Esc 无法关闭且返回禁用，原号两次查询后恢复，仅一次写入。清理本次依赖链接，临时脚本移至系统临时目录。
 
 未使用 #292 分支运行代码，未联调真实后端、数据库锁、订单票据、整页登录和真机。库存数量与归属变化由服务端负责。PM 须在 #292 之后安排交付和线上验证。
+
+## #305 后续手机订单操作
+
+按 PM 回派在原分支合入 origin/main d9b0ee43，主线 UI 标准保持原样。本节取代此前未接订单动作说明，沿用上方 §8 全部验收条款。仅商家前端、本文及新证据。生产准入不变，CI 与交付由 PM 跟进。
+
+* 按 #305 的订单写入及回执合同核对移回客户、误选公用恢复、无货部分移请购、已购取消三去向、送达后仅更正。确认来源件、目标行版本、同号重试、拒绝/冲突和未准入隐藏。
+* 按 /origin 验证原请购时间、购买、票据、分配、取消和更正。按后续 D4 合同实际提供的准入和版本挂接，不用旧 TripView 推断。首次检查 853d 尚无 ADMIN-V1-D4-ENTRY.md。
+* 仅新增对应 Vitest、受影响 TypeScript、手机 390 及桌面 1280 定向实拍，复用原独立留货证据。回退仅撤前端入口，保留历史和未决操作号，不降级写入。
+
+D4-ENTRY 已提供混选预览与确认合同，补合成无单、已购抵用及称重，核对原样确认与回执。复用 merchantCall 允许只读预览 POST 不传操作号，定向验证原带号写与新增请求。
+
+Vitest 两组 13/13。定向类型发现逐件按钮传入含 actions 的外层对象、回执闭包类型未收窄。改传 entry 并限定 disposition 分支，重查类型并用浏览器实点确认。
+
+### 手机挂接与本批证据
+
+* 合同依据为主线 MerchantStockController、StockDispositions、RequestLineBridge、D4-ORDERS 及 853d 的 ADMIN-V1-D4-ENTRY.md 和 MerchantStockEntry。没有合入未发布分支。新合同 KEEP_FOR_CUSTOMER 移出本件，RETURN_PUBLIC 恢复误选前待买量。/origin 提供核实票行与净额、分配和更正记录，已替代单独的 trace 请求。
+* MobileTrip 的可选 stockAccess 是内部接入参数，非服务端响应格式。必须由获准宿主提供当前商家、行程、可选货成员、真实 D1 Target、逐件 allocationId/版本、允许动作、可移请购量及其他客户目标。匹配到按人行程、客户、订单、行与订单版本后打开 StockOrderDrawer。已送或出账仅传 CORRECTION，复核和其他保护以写方为准。订单变化须同步刷新授权快照。无此输入时成员留货仍只读，逐件订单按钮隐藏。主线 TripView 不含这些授权与逐件版本，未新增假 HTTP 或生产开关。无单/抵用依赖 D4-ENTRY 服务，发布前还需 PM 协调准入读取与实际联调。
+* 2027-01-02 JST，frontend 定向 Vitest stockOrderApi.test.ts 9/9、requestApi.test.ts 4/4。涵盖两种移回、无货部分撤回及 B4 原号查询、取消三去向、已送更正、拒绝未授权目标、原样确认与同号恢复。临时 tsconfig 继承项目配置，仅包含 MobileTrip、stockOrderApi 测试、声明和依赖，修正后 tsc 通过。
+* [新增 13 张实拍](../reports/evidence/admin-v1-d4-ui/orders/) 和 [样式与合成请求](../reports/evidence/admin-v1-d4-ui/orders/checks.json)。Vite、Chromium 1255、createBrowserRouter 载入实际 MobileTrip，合成 API 与可选接入参数。缺准入隐藏入口，四语 390×844 和 1280×800 展开来源及票行无写入，抽屉控件高度至少 44px。手机实点改配、无货移请购时间留空、仅更正动作、跨专属与公用混选、抵用一件和称重新增一件、首次确认 409 后保留两件并重新预览确认。无 receive 或旧订单写入。已结束临时服务，测试壳移至系统临时目录。
+* 未使用真实准入、后端、生产数据或真机。主线 UI 标准未修改。本次没有执行 CI、合并 PR 或上线。

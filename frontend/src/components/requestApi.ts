@@ -30,11 +30,11 @@ function verify(owner:string|null) {
 }
 
 export async function merchantCall<T>(root:'requests'|'stock',owner:string|null,path:string,
-  write?:{id:string;body:string},refresh=true):Promise<T> {
+  write?:{id?:string;body:string},refresh=true):Promise<T> {
   verify(owner);
   const response=await authorizedFetch('/api/merchant/'+root+path,{
     cache:'no-store',signal:AbortSignal.timeout(12000),
-    ...(write && {method:'POST',body:write.body,headers:{'X-Operation-Id':write.id}})
+    ...(write && {method:'POST',body:write.body,headers:write.id?{'X-Operation-Id':write.id}:{}})
   },{retryOnUnauthorized:false,withJsonContentType:!!write});
   verify(owner);
   if (response.status===401 && refresh) {

@@ -6,8 +6,9 @@ import type {MerchantProfile} from '../api';
 import {labels} from './merchantProductLookup';
 import {requestLabels} from './requestLabels';
 import {stockLabels} from './stockLabels';
-import {listStock,stockRead,type Counts,type Entry,type Trace} from './stockApi';
+import {listStock,stockRead,type Counts,type Entry} from './stockApi';
 import './requestList.css';
+import type {Origin} from './stockOrderApi';
 import './stock.css';
 
 export function profileName(profiles:MerchantProfile[],id:string|null|undefined,shared:string) {
@@ -22,16 +23,27 @@ export function StockHistory({owner,id,profiles}:{owner:string;id:string;profile
   const {locale,t}=useI18n();
   const l=stockLabels(locale),r=requestLabels(locale);
   const name=(p?:string|null)=>profileName(profiles,p,l('shared'));
-  const [data,setData]=useState<Trace>();
+  const [origin,setData]=useState<Origin>();
+  const data=origin?.trace;
   const [failed,setFailed]=useState(false);
   function load(){
     setFailed(false);
-    stockRead<Trace>(owner,'/'+encodeURIComponent(id)).then(setData).catch(()=>setFailed(true));
+    stockRead<Origin>(owner,'/'+encodeURIComponent(id)+'/origin').then(setData).catch(()=>setFailed(true));
   }
   return <details onToggle={e=>{if(e.currentTarget.open && !data) load();}}>
     <summary>{l('trace')}</summary>
     {failed?<Button onClick={load}>{t('tripNav.retry')}</Button>:!data?t('browse.loading'):<>
       <div>{l('unit')} · {id}</div>
+      <div>{stockTitle(data.entry)} · {data.entry.stock.purchasedAt}</div>
+      {origin.ticket && <div className="rq-event">
+        <b>{l('ticket')} · v{origin.ticket.revision}</b>
+        <div>{origin.ticket.receiptId} / {origin.ticket.lineId}</div>
+        {l('net')} {origin.ticket.currency} {origin.ticket.net} · {l('discount')} {origin.ticket.discount}
+      </div>}
+      {origin.events.map(e=><div className="rq-event" key={e.result.operationId}>
+        <b>{l(e.result.action)}</b> · #{e.orderId}/{e.lineId}
+        <div>{e.reason} · {e.recordedAt}</div>{r('op')} {e.result.operationId}
+      </div>)}
       <div>{l('batch')} · {data.entry.stock.batchId}</div>
       <div>{l('line')} · {data.entry.stock.purchaseLineId}</div>
       {data.requests.map(u=><div className="rq-event" key={u.requestUnitId}>
@@ -99,7 +111,7 @@ export function StockFilter({profiles,value,onChange,disabled}:{disabled?:boolea
 }
 
 // One counts request per trip snapshot, never per customer.
-export function useMemberStock(tripId:number, members:string[],profiles:MerchantProfile[],enabled:boolean) {
+export function useMemberStock(tripId:number, members:string[],profiles:MerchantProfile[],enabled:boolean,openEntry?:(id:string,shared:boolean)=>boolean) {
   const {locale,t}=useI18n();
   const l=stockLabels(locale);
   const owner=currentOwner();
@@ -134,7 +146,7 @@ export function useMemberStock(tripId:number, members:string[],profiles:Merchant
     buttons:(id:string)=>enabled && members.includes(id) && counts && counts.reserved[id]!=null &&
       <div className="stock-counts">{[false,true].map(shared=>{
         const count=shared?counts.shared:counts.reserved[id];
-        return <Button key={String(shared)} disabled={!count} onClick={()=>setTarget({id,shared})}>
+        return <Button key={String(shared)} disabled={!count} onClick={()=>{if(!openEntry?.(id,shared))setTarget({id,shared});}}>
           {l(shared?'shared':'reserved')} · {count}</Button>;
       })}</div>
   };

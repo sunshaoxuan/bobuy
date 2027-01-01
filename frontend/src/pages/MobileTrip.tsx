@@ -11,6 +11,10 @@ import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
 import {MerchantProductField,MerchantProductRow} from '../components/MerchantProductPicker';
 import {useMemberStock} from '../components/StockList';
+import {StockOrderDrawer,type StockSession} from '../components/StockOrderDrawer';
+import {stockLabels} from '../components/stockLabels';
+import type {StockAccess} from '../components/stockOrderApi';
+import {currentOwner} from '../merchantOperation';
 import './mobile-trip.css';
 
 const tabs = ['trips','clients','people','items','manage'] as const;
@@ -20,7 +24,7 @@ const transitions:Record<string,string[]> = {
   PURCHASED:['DELIVERED'], DELIVERED:['SETTLED']
 };
 
-export default function MobileTrip() {
+export default function MobileTrip({stockAccess}:{stockAccess?:StockAccess}={}) {
   const { t } = useI18n();
   const [params,setParams] = useSearchParams();
   const { trips, deleted, loading, failed, filter, dialogs, actions } = useTripList();
@@ -55,7 +59,7 @@ export default function MobileTrip() {
     </> : <>
       {tab!=='clients' && <h2>#{id} · {trip.deliveryArea} · {trip.deliveryDate}</h2>}
       {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip}/></div> :
-        <Workspace key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
+        <Workspace stockAccess={stockAccess} key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
   </section>;
 }
@@ -63,7 +67,7 @@ export default function MobileTrip() {
 type Edit = {person:Person; entry?:TripEntry; line?:OrderLine; status?:string; remove?:boolean};
 type Snapshot = {view:TripView; profiles:MerchantProfile[]};
 
-function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void}) {
+function Workspace({id,tab,switchTo,stockAccess}:{stockAccess?:StockAccess;id:number;tab:Tab;switchTo:(key:Tab)=>void}) {
   const {t,locale} = useI18n();
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [offline,setOffline] = useState(!navigator.onLine);
@@ -107,7 +111,14 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   };
   const warning = offline && <Alert type="warning" message={t('tripNav.offline')}
     action={<Button onClick={() => void refresh()}>{t('tripNav.retry')}</Button>}/>;
-  const stock=useMemberStock(id,snapshot?.view.members??[],snapshot?.profiles??[],tab==='people' && !offline);
+  const [session,setSession]=useState<StockSession & {owner:string}>();
+  const owner=currentOwner();
+  const access=owner && stockAccess?.owner===owner && stockAccess.tripId===id?stockAccess:undefined;
+  const stock=useMemberStock(id,snapshot?.view.members??[],snapshot?.profiles??[],tab==='people' && !offline,(profileId,shared)=>{
+    if(!access?.entryProfiles.includes(profileId))return false;
+    setSession({tripId:id,owner:access.owner,profileId,shared});
+    return true;
+  });
   if (!snapshot) return warning || <Spin/>;
   const {view,profiles} = snapshot;
   const active = !view.trip.settlementFrozen && ['PUBLISHED','IN_PROGRESS'].includes(view.trip.status);
@@ -124,6 +135,8 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
       refresh={() => refresh(true)} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
     {stock.panel}
+    {session && session.owner===owner && <StockOrderDrawer session={session} owner={owner} profiles={profiles}
+      close={()=>setSession(undefined)} refresh={()=>void refresh(true)}/>}
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>
@@ -138,17 +151,22 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
           (transitions[order.status] ?? []).filter(status => !view.trip.settlementFrozen || status==='SETTLED');
         return <section key={order.id} className="trip-order">
           <strong>#{order.id} · {t('enum.order_status.'+order.status)}</strong>
-          {order.lines.map((line,index) => <div key={line.id ?? index} className="trip-line">
+          {order.lines.map((line,index) => {
+            const scope=access?.lines.find(s=>s.tripId===id && s.profileId===entry.profileId &&
+              s.target.orderId===order.id && s.target.lineId===line.id && s.target.orderRevision===order.orderRevision);
+            return <div key={line.id ?? index} className="trip-line">
             <MerchantProductRow rowKey={order.id+':'+(line.id??index)} tripId={id} currency={order.currency}
               current={{id:line.skuId,name:describe(line),unit:line.saleUnit || line.spec}} quantity={line.quantity}>
               <b>× {quantity(line.quantity,line.saleUnit || line.spec)}</b>
             </MerchantProductRow>
+            {scope && owner && <Button disabled={offline}
+              onClick={()=>setSession({tripId:id,profileId:scope.profileId,scope,owner})}>{stockLabels(locale)('actions')}</Button>}
             {editable && line.id!=null && <div className="trip-actions">
               <Button disabled={offline} onClick={() => setEdit({person,entry,line})}>{t('tripNav.change')}</Button>
               {order.lines.length>1 && <Button danger disabled={offline}
                 onClick={() => setEdit({person,entry,line,remove:true})}>{t('customers.remove')}</Button>}
             </div>}
-          </div>)}
+          </div>;})}
           <div className="trip-actions">
             {editable && <Button disabled={offline} onClick={() => setEdit({person,entry})}>{t('tripNav.add')}</Button>}
             {next.map(status => <Button key={status} disabled={offline} danger={status==='CANCELLED'}
