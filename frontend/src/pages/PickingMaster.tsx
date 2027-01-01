@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Breadcrumb, Card, Checkbox, Empty, Grid, Radio, Select, Space, Spin, Table, Tag, Typography, message } from 'antd';
 import { api, type PickingChecklist, type Trip } from '../api';
+import MobilePicking, {loadPicking, type PickView} from './MobilePicking';
+import { pickText } from '../locales/mobilePicking';
 import { useI18n } from '../i18n';
 
 const { Title, Text } = Typography;
 
 export default function PickingMaster() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const [board,setBoard] = useState<PickView>();
+  const [failed,setFailed] = useState(false);
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md !== true;
   const [filter, setFilter] = useState<'all' | 'todo' | 'done'>('all');
@@ -19,8 +23,12 @@ export default function PickingMaster() {
   const loadTripData = useCallback(async (tripId: number) => {
     setLoading(true);
     try {
-      setEntries(await api.procurementPickingChecklist(tripId));
+      setFailed(false);
+      const current = await loadPicking(tripId);
+      setBoard(current);
+      setEntries(current.legacy ? await api.procurementPickingChecklist(tripId) : []);
     } catch {
+      setFailed(true);
       setEntries([]);
     } finally {
       setLoading(false);
@@ -37,7 +45,8 @@ export default function PickingMaster() {
           return;
         }
         setTrips(tripList);
-        const firstTripId = tripList[0]?.id;
+        const requested = Number(new URLSearchParams(window.location.search).get('trip'));
+        const firstTripId = requested ? tripList.find(row=>row.id===requested)?.id : tripList[0]?.id;
         setActiveTripId(firstTripId);
         if (firstTripId) {
           await loadTripData(firstTripId);
@@ -108,6 +117,7 @@ export default function PickingMaster() {
     );
   }
 
+  const modern = board && !board.legacy;
   return (
     <div style={{ padding: '0 0 40px 0' }}>
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -118,16 +128,17 @@ export default function PickingMaster() {
         >
           <div>
             <Title level={4} style={{ margin: 0, fontFamily: "'Noto Serif JP', serif" }}>
-              {t('picking.title')}
+              {modern ? pickText[locale].title : t('picking.title')}
             </Title>
-            <Text type="secondary">
+            {!modern && <Text type="secondary">
               {t('picking.subtitle')}
               {activeTripId ? ` (Trip #${activeTripId})` : ''}
-            </Text>
+            </Text>}
           </div>
           <Space wrap style={{ width: isMobile ? '100%' : undefined }}>
             <Select
               data-testid="picking-trip-select"
+              className={modern ? "d3-trip" : undefined}
               value={activeTripId}
               placeholder={t('procurement.trip_selector')}
               options={trips.map((trip) => ({
@@ -140,7 +151,7 @@ export default function PickingMaster() {
                 void loadTripData(tripId);
               }}
             />
-            <Radio.Group value={filter} onChange={(event) => setFilter(event.target.value)} buttonStyle="solid">
+            {!modern && !failed && <Radio.Group value={filter} onChange={(event) => setFilter(event.target.value)} buttonStyle="solid">
               <Radio.Button value="all">{t('picking.filter.all')}</Radio.Button>
               <Radio.Button value="todo">
                 {t('picking.filter.todo')} ({pickingCounts.todo})
@@ -148,9 +159,13 @@ export default function PickingMaster() {
               <Radio.Button value="done">
                 {t('picking.filter.done')} ({pickingCounts.done})
               </Radio.Button>
-            </Radio.Group>
+            </Radio.Group>}
           </Space>
         </Space>
+        {failed && activeTripId ? <div className="d3-board" role="alert">{pickText[locale].error}
+          <button onClick={()=>void loadTripData(activeTripId)}>{pickText[locale].refresh}</button>
+        </div> : modern && activeTripId ?
+          <MobilePicking key={activeTripId} trip={activeTripId} initial={board}/> : <>
         {selectedTrip ? (
           <Alert
             type={settlementFrozen ? 'warning' : 'info'}
@@ -220,6 +235,7 @@ export default function PickingMaster() {
             ))}
           </Space>
         )}
+        </>}
       </Space>
     </div>
   );

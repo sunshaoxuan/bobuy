@@ -24,6 +24,7 @@ public class MerchantPicking {
     /** Server-side C/D2/E adapter. Absence of a price decision never grants delivery. */
     public interface Evidence {
         Facts current(Stock stock);
+        default boolean missingDeliveryFacts() { return false; }
     }
     public enum Receipt { UNKNOWN, MISSING, MATCHED, DISPUTED }
     public record Facts(Receipt receipt, boolean priceConfirmed, boolean frozen) {}
@@ -32,7 +33,7 @@ public class MerchantPicking {
                         Selection unit, long reviewRevision) {}
     public record Change(Token token, boolean picked) {}
     public record Portion(Token token, UUID purchaseLineId, UUID packageId, BigDecimal grams,
-                          Receipt receipt, State state, boolean deliverable) {}
+                          Receipt receipt, State state, boolean priceConfirmed, boolean deliverable) {}
     public record Row(Demand demand, Item item, String categoryId, List<Portion> portions) {}
     public record Board(List<Row> rows) {
         public Map<UUID,List<Row>> byPerson() { return group(r -> r.demand().profileId()); }
@@ -67,6 +68,14 @@ public class MerchantPicking {
         this.entities = entities;
         this.admission = admission;
         this.evidence = evidence;
+    }
+
+    private boolean missingDeliveryFacts() {
+        return evidence.isEmpty() || evidence.get().missingDeliveryFacts();
+    }
+
+    boolean admitted(long owner, long trip) {
+        return admission.isPresent() && admission.get().allowed(owner,trip);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -113,7 +122,7 @@ public class MerchantPicking {
         if (frozen || facts.frozen() || !"ALLOCATED".equals(s.state())) state = State.FROZEN;
         else if (picked) state = last.matches(s) ? State.PICKED : State.DIFFERENCE;
         return new Current(new Portion(token,s.purchaseLineId(),s.packageId(),s.piece().grams(),facts.receipt(),
-                state,state == State.PICKED && facts.priceConfirmed()),picked);
+                state,facts.priceConfirmed(),state == State.PICKED && facts.priceConfirmed() && !missingDeliveryFacts()),picked);
     }
 
     @Transactional
@@ -164,7 +173,7 @@ public class MerchantPicking {
         long owner = scope.merchant().merchantId();
         var t = token.target();
         references.requireActive(t.orderId(),t.lineId());
-        if (admission.isEmpty() || !admission.get().allowed(owner,token.tripId()))
+        if (!admitted(owner,token.tripId()) || missingDeliveryFacts())
             throw new Conflict("PICK_DISABLED",token.allocationId());
         var stock = purchases.lockStock(List.of(token.unit())).get(0);
         if (stock.allocationId() == null || !stock.allocationId().equals(token.allocationId())
