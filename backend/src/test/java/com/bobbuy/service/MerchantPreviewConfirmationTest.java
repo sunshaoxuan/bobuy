@@ -78,7 +78,13 @@ class MerchantPreviewConfirmationTest {
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
     private Input preview(Long id, String text) {
-        return new Input(true,previews.preview(new MerchantPreview.Request(profile,id == null ? null : trip,id,text,null)));
+        var request = new MerchantPreview.Request(profile,id == null ? null : trip,id,text,null);
+        return reparse(request,previews.registerPaste(UUID.randomUUID(),request));
+    }
+
+    private Input reparse(MerchantPreview.Request request, UUID event) {
+        return new Input(true,previews.preview(new MerchantPreview.Request(request.profileId(),request.tripId(),
+            request.orderId(),request.text(),null,event)));
     }
 
     private Long order(int bought) {
@@ -90,6 +96,45 @@ class MerchantPreviewConfirmationTest {
         line.setPurchasedQuantity(bought);
         order.addLine(line);
         return orders.saveAndFlush(order).getId();
+    }
+
+    @Test void sameTextSeparateEvents() throws Exception {
+        var request = new MerchantPreview.Request(profile,null,null,"合成草莓两盒",null);
+        var registration = UUID.randomUUID();
+        var response = mvc.perform(post("/api/merchant/order-preview/paste-events")
+            .header(RoleInjectionFilter.ROLE_HEADER,"AGENT").header(RoleInjectionFilter.USER_HEADER,"1000")
+            .header("X-Operation-Id",registration).contentType("application/json")
+            .content(json.writeValueAsBytes(request))).andExpect(status().isOk()).andReturn().getResponse();
+        login();
+        UUID event = UUID.fromString(json.readTree(response.getContentAsByteArray()).at("/data/pasteEventId").asText());
+        assertThat(previews.registerPaste(registration,request)).isEqualTo(event);
+        var first = reparse(request,event);
+        var next = preview(null,request.text());
+        assertThat(reparse(request,event)).isEqualTo(first);
+        assertThat(next.expected().originals()).isNotEqualTo(first.expected().originals());
+        var receipt = service.confirm(key,first);
+        assertThat(service.confirm(key,first)).isEqualTo(receipt);
+        assertThatThrownBy(() -> service.confirm(UUID.randomUUID(),reparse(request,event))).hasMessage("SOURCE_USED");
+        assertThat(service.confirm(UUID.randomUUID(),next).draftId()).isNotEqualTo(receipt.draftId());
+        assertThat(drafts.list(State.DRAFT,profile)).hasSize(2);
+    }
+
+    @Test void eventCannotBeInventedOrRetargeted() throws Exception {
+        var request = new MerchantPreview.Request(profile,null,null,"合成草莓两盒",null);
+        var changed = new MerchantPreview.Request(profile,null,null,"合成草莓三盒",null);
+        UUID event = previews.registerPaste(UUID.randomUUID(),request);
+        assertThatThrownBy(() -> previews.registerPaste(event,changed)).isInstanceOf(MerchantOperations.Conflict.class);
+        assertThatThrownBy(() -> reparse(changed,event)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> reparse(new MerchantPreview.Request(profile,trip,null,request.text(),null),event))
+            .isInstanceOf(ApiException.class);
+        var legacy = new Input(true,previews.preview(request));
+        assertThatThrownBy(() -> service.confirm(key,legacy)).isInstanceOf(ApiException.class);
+        String payload = json.writeValueAsString(reparse(request,event));
+        assertThatThrownBy(() -> service.confirm(key,json.readValue(payload.replace(event.toString(),
+            UUID.randomUUID().toString()),Input.class))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.confirm(key,json.readValue(payload.replace(request.text(),changed.text()),
+            Input.class))).isInstanceOf(ApiException.class);
+        assertThat(drafts.list(State.DRAFT,profile)).isEmpty();
     }
 
     @Test void draftReplayAndManualEdit() throws Exception {
@@ -144,7 +189,8 @@ class MerchantPreviewConfirmationTest {
         assertThat(service.confirm(key,input)).isEqualTo(receipt);
         assertThatThrownBy(() -> service.confirm(UUID.randomUUID(),input)).hasMessage("PREVIEW_CHANGED");
         assertThat(orders.findById(id).orElseThrow().getLines().get(0).getQuantity()).isEqualTo(3);
-        assertThatThrownBy(() -> service.confirm(UUID.randomUUID(),preview(id,"合成草莓再加一盒")))
+        assertThatThrownBy(() -> service.confirm(UUID.randomUUID(),
+            reparse(new MerchantPreview.Request(profile,trip,id,"合成草莓再加一盒",null),input.expected().pasteEventId())))
             .hasMessage("SOURCE_USED");
         assertThat(orders.findById(id).orElseThrow().getLines().get(0).getQuantity()).isEqualTo(3);
     }

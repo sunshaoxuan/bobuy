@@ -2,6 +2,7 @@ package com.bobbuy.api;
 
 import com.bobbuy.api.response.ApiResponse;
 import com.bobbuy.service.MerchantOperations;
+import com.bobbuy.service.MerchantPreview;
 import com.bobbuy.service.MerchantPreviewConfirmation;
 import com.bobbuy.service.MerchantPreviewConfirmation.*;
 import java.util.Map;
@@ -14,8 +15,17 @@ import org.springframework.web.bind.annotation.*;
 public class MerchantPreviewConfirmationController {
     private final MerchantPreviewConfirmation service;
 
-    public MerchantPreviewConfirmationController(MerchantPreviewConfirmation service) {
+    private final MerchantPreview previews;
+
+    public MerchantPreviewConfirmationController(MerchantPreviewConfirmation service, MerchantPreview previews) {
+        this.previews = previews;
         this.service = service;
+    }
+
+    @PostMapping("/paste-events")
+    public ApiResponse<Map<String,UUID>> register(@RequestHeader("X-Operation-Id") UUID key,
+                                                  @RequestBody MerchantPreview.Request request) {
+        return ApiResponse.success(Map.of("pasteEventId",previews.registerPaste(key,request)));
     }
 
     @PostMapping("/confirm")

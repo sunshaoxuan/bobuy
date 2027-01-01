@@ -88,9 +88,11 @@ public class MerchantPreviewConfirmation {
                 || expected.originals().stream().anyMatch(Objects::isNull) || expected.fragments() == null || expected.fragments().isEmpty()
                 || expected.fragments().size() > 20 || expected.profileId() == null) throw invalid();
         boolean paste = "PASTE".equals(expected.source());
+        if (paste != (expected.pasteEventId() != null)) throw invalid();
         var request = new MerchantPreview.Request(expected.profileId(),expected.tripId(),expected.orderId(),
             paste ? expected.originals().get(0).text() : null,
-            paste ? null : expected.originals().stream().map(MerchantPreview.Original::messageId).toList());
+            paste ? null : expected.originals().stream().map(MerchantPreview.Original::messageId).toList(),
+            expected.pasteEventId());
         long merchant = scope.profile(expected.profileId()).merchantId();
         if (expected.orderId() != null) scope.lockForEdit(expected.orderId());
         else if (expected.tripId() != null) scope.lockForPlacement(expected.tripId());

@@ -13,9 +13,16 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class MerchantPreview {
-    public record Request(UUID profileId, Long tripId, Long orderId, String text, List<Long> messageIds) {}
+    public record Request(UUID profileId, Long tripId, Long orderId, String text, List<Long> messageIds, UUID pasteEventId) {
+        public Request(UUID profileId, Long tripId, Long orderId, String text, List<Long> messageIds) {
+            this(profileId, tripId, orderId, text, messageIds, null);
+        }
+    }
+    public record PasteEvent(UUID pasteEventId, String binding) {}
+    private static final MerchantOperations.Operation<Request,PasteEvent> PASTE =
+        new MerchantOperations.Operation<>("preview-paste",PasteEvent.class);
     public record Result(UUID profileId, Long tripId, Long orderId, Long orderRevision, String currency,
-                         String source, boolean aiAvailable, List<Original> originals, List<Fragment> fragments) {}
+                         String source, boolean aiAvailable, List<Original> originals, List<Fragment> fragments, UUID pasteEventId) {}
     public record Original(Long messageId, String sourceKey, String text) {}
     public record Fragment(Long messageId, String sourceKey, UUID fragmentId, String text, String action,
                            Integer quantity, String unit, String query, String productId,
@@ -31,11 +38,30 @@ public class MerchantPreview {
     private final MerchantPreviewSource sources;
     private final MerchantProductLookup lookup;
     private final LlmGateway ai;
+    private final MerchantOperations operations;
 
-    public MerchantPreview(MerchantPreviewSource sources, MerchantProductLookup lookup, LlmGateway ai) {
+    public MerchantPreview(MerchantPreviewSource sources, MerchantProductLookup lookup, LlmGateway ai, MerchantOperations operations) {
         this.sources = sources;
         this.lookup = lookup;
         this.ai = ai;
+        this.operations = operations;
+    }
+
+    // A3 records an immutable input binding without persisting unconfirmed text.
+    public UUID registerPaste(UUID key, Request request) {
+        if (key == null || request == null || request.profileId() == null || request.pasteEventId() != null
+                || request.messageIds() != null || request.text() == null || request.text().isBlank()
+                || request.text().length() > 4000) throw invalid();
+        var snapshot = sources.read(request);
+        return operations.execute(PASTE,key,request,
+            () -> new PasteEvent(key,binding(snapshot.merchant(),request)), event -> {
+                if (!event.binding().equals(binding(snapshot.merchant(),request))) throw new MerchantOperations.Conflict();
+            }).pasteEventId();
+    }
+
+    private static String binding(long merchant, Request request) {
+        return digest(merchant + "/" + request.profileId() + "/" + request.tripId() + "/"
+            + request.orderId() + "/" + request.text());
     }
 
     public Result preview(Request request) {
@@ -50,6 +76,13 @@ public class MerchantPreview {
         if (ids != null && (ids.isEmpty() || ids.size() > 20 || ids.stream().anyMatch(id -> id == null || id <= 0)))
             throw invalid();
         var snapshot = sources.read(request);
+        if (request.pasteEventId() != null) {
+            if (ids != null) throw invalid();
+            operations.result(PASTE,request.pasteEventId(),event -> {
+                if (!request.pasteEventId().equals(event.pasteEventId())
+                        || !event.binding().equals(binding(snapshot.merchant(),request))) throw invalid();
+            });
+        }
         var order = snapshot.order();
         var basket = new Basket(order == null ? List.of() : order.getLines());
         String currency = order == null ? "JPY" : order.getCurrency();
@@ -61,8 +94,9 @@ public class MerchantPreview {
             if (raw == null || raw.isBlank() || raw.length() > 4000) throw invalid();
             input.add(raw);
             if (input.length() > 4000) throw invalid();
-            String key = digest(snapshot.merchant() + "/" + request.profileId() +
-                (message.id() == null ? "/paste/" + raw : "/chat/" + message.id()));
+            String identity = message.id() != null ? "/chat/" + message.id()
+                : request.pasteEventId() != null ? "/paste-event/" + request.pasteEventId() : "/paste/" + raw;
+            String key = digest(snapshot.merchant() + "/" + request.profileId() + identity);
             originals.add(new Original(message.id(), key, raw));
             int index = 0;
             for (String clause : raw.split("[，,。；;\\r\\n]+")) {
@@ -79,7 +113,7 @@ public class MerchantPreview {
             result.add(resolve(part, basket, currency, hints.orElse(List.of())));
         return new Result(request.profileId(), request.tripId(), request.orderId(),
             order == null ? null : order.getOrderRevision(), currency, ids == null ? "PASTE" : "CHAT",
-            hints.isPresent(), originals, result);
+            hints.isPresent(), originals, result, request.pasteEventId());
     }
 
     private record Part(Long message, String source, UUID id, String text) {}
