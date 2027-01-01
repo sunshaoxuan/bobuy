@@ -16,6 +16,7 @@ import LegacyProductRoute from './components/LegacyProductRoute';
 import {ForgotPassword,ResetPassword} from './pages/PasswordRecovery';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const TripDetail = lazy(() => import('./pages/TripDetail'));
 const Trips = lazy(() => import('./pages/Trips'));
 const Orders = lazy(() => import('./pages/Orders'));
 const OrderDesk = lazy(() => import('./pages/OrderDesk'));
@@ -63,7 +64,9 @@ function Admin({passwordResetToken}:{passwordResetToken:string}) {
   const menuItems = pages.filter(([path]) => !path.startsWith('basic-data/')).map(([path, label, , Icon]) => ({
     key: `/admin/${path}`, icon: <Icon />, label: <Link to={`/admin/${path}`} onClick={() => setOpen(false)}>{t(label)}</Link>
   }));
-  const menu = <Menu mode="inline" selectedKeys={[location.pathname]} items={[...menuItems, ...(isMerchant ? [{
+  const tripDetail = /^\/admin\/trips\/[^/]+\/?$/.test(location.pathname);
+  const menuPath = tripDetail ? '/admin/trips' : location.pathname;
+  const menu = <Menu mode="inline" selectedKeys={[menuPath]} items={[...menuItems, ...(isMerchant ? [{
     type: 'group' as const, key: 'basic-data', label: t('nav.basic_data'), children: [{
       key: '/admin/basic-data/currencies', icon: <TagsOutlined />, label: <Link to="/admin/basic-data/currencies" onClick={() => setOpen(false)}>{t('currency.title')}</Link>
     },{
@@ -75,9 +78,10 @@ function Admin({passwordResetToken}:{passwordResetToken:string}) {
     if (location.pathname === '/admin/reset-password') return <ResetPassword surface="admin" token={passwordResetToken} />;
     return <LoginPage />;
   }
+  if (tripDetail && !isMerchant) return <div role="alert">{t('tripDetail.denied')}</div>;
   if (!isMerchant && !user?.platformAdmin) return <Navigate to="/" replace />;
   const brand = <Link className="merchant-brand" to="/admin"><BrandLogo/></Link>;
-  const current = pages.find(([path]) => location.pathname === `/admin/${path}`);
+  const current = pages.find(([path]) => menuPath === `/admin/${path}`);
   return <div className="merchant-shell">
     <aside className="merchant-sidebar">{brand}<div className="merchant-nav-label">{t('admin.workspace')}</div>{menu}
       <div className="merchant-identity"><span className="merchant-avatar"><ShopOutlined /></span><div><strong>{user?.name}</strong><small>{t('admin.merchant')}</small></div></div>
@@ -89,6 +93,7 @@ function Admin({passwordResetToken}:{passwordResetToken:string}) {
     <main className="merchant-content">
       {isMerchant && <MerchantOperationNotice key={user?.id} />}
       <Routes><Route index element={<Navigate to={user?.platformAdmin ? 'users' : 'dashboard'} replace />} />
+        {isMerchant && <Route path="trips/:tripId" element={<TripDetail key={user?.id} />} />}
         {pages.map(([path, , Page]) => <Route key={path} path={path} element={<Page />} />)}
         <Route path="stock-master" element={<LegacyProductRoute/>}/><Route path="deleted-products" element={<LegacyProductRoute deleted/>}/>
         {isMerchant&&<><Route path="basic-data" element={<Navigate to="currencies" replace />} /><Route path="currencies" element={<Navigate to="/admin/basic-data/currencies" replace />} /></>}

@@ -2,6 +2,7 @@ import { Button, DatePicker, Form, Input, Space, Table, Tag, Tooltip, message } 
 import { CloseOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { api, Trip } from '../api';
 import { useI18n } from '../i18n';
@@ -11,7 +12,17 @@ type TripForm = { deliveryArea: string; deliveryDate: Dayjs; executionDate: Dayj
 
 export default function Trips() {
   const { t } = useI18n();
-  const { trips, loading, refresh, filter, actions, dialogs, deleted } = useTripList();
+  const [params, setParams] = useSearchParams();
+  const page = Number(params.get('page'));
+  const size = Number(params.get('size'));
+  const setDeleted = (show: boolean) => {
+    const next = new URLSearchParams(params);
+    next.delete('page');
+    if (show) next.set('deleted', '1');
+    else next.delete('deleted');
+    setParams(next);
+  };
+  const { trips, loading, refresh, filter, actions, dialogs, deleted } = useTripList(params.get('deleted') === '1', setDeleted);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form] = Form.useForm<TripForm>();
@@ -26,13 +37,19 @@ export default function Trips() {
       else await api.createTrip(payload);
       message.success(t(editingId !== null ? 'trips.form.updated' : 'trips.form.success'));
       cancelEdit();
-      await refresh(false);
+      if (deleted) setDeleted(false);
+      else await refresh(false);
     } catch { /* The API layer reports request failures. */ }
     finally { setSubmitting(false); }
   };
 
   const columns: ColumnsType<Trip> = [
-    { title: t('trips.table.delivery_area'), dataIndex: 'deliveryArea', render: (area: string, trip) => deleted ? <span className="trip-deleted-area">#{trip.id} · {area}</span> : <><a className="trip-mobile-open" href={`/admin/procurement?trip=${trip.id}`}>{area} · {t('nav.procurement')}</a><Tooltip title={area} trigger={['hover', 'focus']}><span tabIndex={0} className="trip-area">{area}</span></Tooltip></> },
+    { title: t('trips.table.delivery_area'), dataIndex: 'deliveryArea', render: (area: string, trip) => deleted ? <span className="trip-deleted-area">#{trip.id} · {area}</span> :
+      <div className="trip-links">
+        <Link to={{ pathname: `/admin/trips/${trip.id}`, search: params.toString() }}>#{trip.id} · {area}</Link>
+        {!trip.settlementFrozen && ['PUBLISHED', 'IN_PROGRESS'].includes(trip.status) &&
+          <a className="trip-mobile-open" href={`/admin/procurement?trip=${trip.id}`}>{t('nav.procurement')}</a>}
+      </div> },
     { title: t('trips.table.delivery_date'), dataIndex: 'deliveryDate', width: 150, onCell: () => ({ 'data-label': t('trips.table.delivery_date'), className: 'trip-date' }) },
     { title: t('trips.table.execution_date'), dataIndex: 'executionDate', width: 150, onCell: () => ({ 'data-label': t('trips.table.execution_date'), className: 'trip-date' }) },
     { title: t('trips.table.status'), dataIndex: 'status', width: 150,
@@ -83,6 +100,14 @@ export default function Trips() {
     <section className="trip-list-section">
       <div className="trip-list-heading"><h2>{t('trips.list.title')}</h2><span>{t('admin.trip_count', { count: trips.length })}</span>{filter}</div>
       <Table<Trip> className="regional-trips-table" loading={loading} dataSource={trips} rowKey="id" columns={columns}
+        pagination={{ current: Number.isSafeInteger(page) && page > 0 ? page : 1,
+          pageSize: [10, 20, 50, 100].includes(size) ? size : 10,
+          onChange: (current, pageSize) => {
+            const next = new URLSearchParams(params);
+            next.set('page', String(current));
+            next.set('size', String(pageSize));
+            setParams(next);
+          } }}
         locale={{ emptyText: t('table.empty') }} scroll={{ x: 710 }} />
     </section>
   </div>;
