@@ -66,6 +66,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @Service
 public class BobbuyStore {
     @org.springframework.beans.factory.annotation.Autowired private OrderWriteCoordinator orderWriters;
+    @org.springframework.beans.factory.annotation.Autowired private OrderLineReferences lineReferences;
     @org.springframework.beans.factory.annotation.Autowired private org.springframework.jdbc.core.simple.JdbcClient jdbc;
     private static final Logger log = LoggerFactory.getLogger(BobbuyStore.class);
     private static final Long SYSTEM_USER_ID = 0L;
@@ -922,6 +923,7 @@ public class BobbuyStore {
         normalizeLinePurchasedQuantities(order.getLines());
         order.setId(id);
         order.retainProductIdentitiesFrom(existing);
+        lineReferences.checkReplacement(order);
         for (OrderLine line : order.getLines()) {
             if (line.getId() == null) {
                 line.setId(nextOrderIdentity());
@@ -950,6 +952,7 @@ public class BobbuyStore {
         }
         removed = Optional.of(orderWriters.existing(id));
         ensureOrderLinesMutable(removed.orElseThrow().getTripId());
+        lineReferences.checkDeletion(id);
         detachDraftOrder(id);
         orderHeaderRepository.deleteById(id);
         tripWorkflow.refresh(removed.orElseThrow().getTripId());
@@ -1045,6 +1048,7 @@ public class BobbuyStore {
     private OrderHeader saveOrderAndRefresh(OrderHeader order) {
         order.retainProductIdentities();
         OrderHeader saved = orderHeaderRepository.saveAndFlush(order);
+        lineReferences.afterWrite(saved);
         tripWorkflow.refresh(order.getTripId());
         return saved;
     }

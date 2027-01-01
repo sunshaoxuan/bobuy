@@ -27,6 +27,7 @@ public class OrderReassignment {
     public record LineMove(Long lineId, int quantity) {}
     public record Result(Long orderId, Long newOrderId, Long fromTripId, Long toTripId) {}
 
+    private final OrderLineReferences lineReferences;
     private final OrderWriteCoordinator writers;
     private final OrderHeaderRepository orders;
     private final CustomerPaymentLedgerRepository payments;
@@ -36,9 +37,10 @@ public class OrderReassignment {
     private final OrderReassignmentLogRepository history;
     private final AuditLogService audit;
 
-    public OrderReassignment(OrderWriteCoordinator writers, OrderHeaderRepository orders,
+    public OrderReassignment(OrderLineReferences lineReferences, OrderWriteCoordinator writers, OrderHeaderRepository orders,
             CustomerPaymentLedgerRepository payments, ProcurementHudService procurement, TripWorkflowService workflow,
             CheckoutIdentityRepository identities, OrderReassignmentLogRepository history, AuditLogService audit) {
+        this.lineReferences = lineReferences;
         this.writers = writers;
         this.orders = orders;
         this.payments = payments;
@@ -94,6 +96,7 @@ public class OrderReassignment {
             order.setStatusUpdatedAt(now);
             recalculate(order);
             orders.saveAndFlush(order);
+            lineReferences.afterWrite(order);
             moved = "all";
         } else {
             newOrderId = split(order, targetTripId, lines, now);
@@ -132,6 +135,7 @@ public class OrderReassignment {
         created.setStatusUpdatedAt(now);
         created.setPaymentStatus(PaymentStatus.UNPAID);
         if (targetTripId == null) created.rememberSourceTrip(order.getTripId() != null ? order.getTripId() : order.getHeldFromTripId());
+        var parentIds = new java.util.HashMap<Long, Long>();
         for (OrderLine line : new ArrayList<>(order.getLines())) {
             LineMove request = lines.stream().filter(item -> item.lineId().equals(line.getId())).findFirst().orElse(null);
             if (request == null || request.quantity() == 0) continue;
@@ -150,6 +154,7 @@ public class OrderReassignment {
                 copy.setRegularAmount(null);
                 line.setQuantity(line.getQuantity() - request.quantity());
             }
+            parentIds.put(copy.getId(), line.getId());
             created.addLine(copy);
         }
         recalculate(order);
@@ -157,6 +162,7 @@ public class OrderReassignment {
         order.setStatusUpdatedAt(now);
         orders.saveAndFlush(order);
         orders.saveAndFlush(created);
+        lineReferences.afterSplit(order, created, parentIds);
         return created.getId();
     }
 
