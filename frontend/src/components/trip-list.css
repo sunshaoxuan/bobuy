@@ -44,3 +44,27 @@ button.trip-trash-filter:focus-visible {outline:2px solid #795908;outline-offset
 @media (min-width:1200px) {
   .regional-trips-table colgroup col:last-child {width:332px!important}
 }
+.trip-detail header, .trip-detail nav, .trip-results > article {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px;
+}
+.trip-detail header, .trip-results > article {justify-content:space-between; padding:16px 0}
+.trip-detail h1 {font-size:1.4rem; line-height:1.4; margin:0 0 8px}
+.trip-detail h2 {font-size:1.15rem; margin:0 0 12px}
+.trip-detail nav {gap:8px; padding:8px 0 20px; border-bottom:var(--zen-line)}
+.trip-detail a, .trip-links a:not(.trip-mobile-open) {
+  display:inline-flex; align-items:center; min-height:44px; min-width:44px; gap:8px;
+  color:var(--zen-ink); border-radius:8px; overflow-wrap:anywhere; text-decoration:underline;
+}
+.trip-detail nav a, .trip-detail header summary {
+  background:#f3f3f3; padding:10px 16px; font-size:14px; line-height:24px; text-decoration:none;
+}
+.trip-detail header details a {display:flex}
+.trip-detail header summary {min-width:44px}
+.trip-results {padding-top:16px}
+.trip-results > article {border-bottom:var(--zen-line)}
+.trip-results details[open] summary {margin-bottom:8px}
+.trip-links a:focus-visible {outline:2px solid #795908; outline-offset:2px}
+@media (hover:hover) and (pointer:fine) {
+  .trip-detail a:hover, .trip-links a:hover {color:var(--zen-ink); background:#eee}
+}
+.trip-detail nav a[aria-current], .trip-detail a:active, .trip-links a:active {background:#252529;color:white}
