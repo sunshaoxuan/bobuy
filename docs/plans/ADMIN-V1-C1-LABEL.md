@@ -25,3 +25,5 @@ GET 同路径读取私有任务。返回 data.operation、capture、facts、resu
 ## PR #281 同步主线
 
 [后端 CI](https://github.com/sunshaoxuan/bobuy/actions/runs/53169989954/job/164649787553) 的 ChatServiceTest 三例在 setUp 第 41 行缺少 BB_CHAT_MESSAGE。合入 origin/main 的 [#280](https://github.com/sunshaoxuan/bobuy/pull/280)（7fc20430），沿用独立 H2 库 mem:chat_service_test，避免共享库被其他 Spring 上下文关闭时删表。[B2 复现与修复记录](ADMIN-V1-B2-SUBMIT.md) 中同条件聊天测试由 3 项失败变为 3 项通过。本次合并无冲突，未重跑已通过测试，交原生 CI 验证，PM 负责跟踪、合并和发布。
+
+[后端 CI 53172950649](https://github.com/sunshaoxuan/bobuy/actions/runs/53172950649) 唯一失败为 CategoryMappingTransactionTest.setup 第 32 行缺少 BB_CATEGORY_TREE_NODE。合入 [#279](https://github.com/sunshaoxuan/bobuy/pull/279)（6422d82c），默认 H2 库名由 ContextTestDatabase 按 Spring 测试上下文生成，避免其他上下文退出时删除共享表。FieldLabelIntegrationTest 沿用默认配置，显式指定库名的 ChatServiceTest 不受影响。合并无冲突，主线已有 V75，C1 仍用 V76。相对主线仅保留原 7 个 C1 文件，未改价签业务逻辑。按 PM 要求不重复本地检查，交原生 CI 验证。
