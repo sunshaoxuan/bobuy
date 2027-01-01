@@ -16,7 +16,7 @@ type Props = { profile: MerchantProfile; close: () => void };
 function Area({parent, value, onChange, disabled}: {
   parent: string; value?: string; onChange: (code: string) => void; disabled: boolean;
 }) {
-  const t = copy(useI18n().locale);
+  const feeText = copy(useI18n().locale);
   const [rows, setRows] = useState<GeographicArea[]>();
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -26,8 +26,8 @@ function Area({parent, value, onChange, disabled}: {
     }, () => { if (active) setRows([]); });
     return () => { active = false; };
   }, [parent, retry]);
-  const label = t(parent === 'JP' ? 'pref' : 'city');
-  if (!rows?.length && rows) return <Button onClick={() => { setRows(undefined); setRetry(retry + 1); }}>{label} · {t('reload')}</Button>;
+  const label = feeText(parent === 'JP' ? 'pref' : 'city');
+  if (!rows?.length && rows) return <Button onClick={() => { setRows(undefined); setRetry(retry + 1); }}>{label} · {feeText('reload')}</Button>;
   return <Select aria-label={label} placeholder={label} value={value} onChange={onChange}
     popupClassName="fee-options" virtual={false} loading={!rows} disabled={disabled || !rows}
     showSearch optionFilterProp="label" options={rows?.map(r => ({label:r.name, value:r.code}))} />;
@@ -37,7 +37,7 @@ function Rule({profileId, area, admin, lock, locked}: {
   profileId: string; area?: string; admin: boolean; lock: (state: boolean) => void; locked: boolean;
 }) {
   const { locale } = useI18n();
-  const t = copy(locale);
+  const feeText = copy(locale);
   const [rules, setRules] = useState<Rules>();
   const [error, setError] = useState<'fail' | 'denied' | 'stale'>();
   const [saved, setSaved] = useState(false);
@@ -62,11 +62,11 @@ function Rule({profileId, area, admin, lock, locked}: {
   }, [readUrl, refresh]);
 
   function describe(rev: Revision | null) {
-    if (!rev) return t('missing');
+    if (!rev) return feeText('missing');
     const r = rev.rate;
-    if (r.mode === 'FREE') return t('FREE');
+    if (r.mode === 'FREE') return feeText('FREE');
     if (r.mode === 'PERCENT') return r.percent + '%';
-    return '¥' + r.yen?.toLocaleString(locale) + (r.mode === 'PER_PACKAGE' ? ' · ' + t('PER_PACKAGE') : '');
+    return '¥' + r.yen?.toLocaleString(locale) + (r.mode === 'PER_PACKAGE' ? ' · ' + feeText('PER_PACKAGE') : '');
   }
   function edit(next: Target) {
     const rate = rules?.[next]?.rate;
@@ -110,62 +110,62 @@ function Rule({profileId, area, admin, lock, locked}: {
   if (target === 'agreement' && custom) choices.push('INHERIT');
   return <div className="fee-stack">
     {rules && <div className="fee-summary">
-      <div>{t('current')}<strong>{describe(rules.effective)}</strong></div>
-      <div>{t('base')}<span>{describe(rules.base)}</span></div>
-      <div>{t('customer')}<span>{custom ? describe(rules.agreement) : t('inherited')}</span></div>
+      <div>{feeText('current')}<strong>{describe(rules.effective)}</strong></div>
+      <div>{feeText('base')}<span>{describe(rules.base)}</span></div>
+      <div>{feeText('customer')}<span>{custom ? describe(rules.agreement) : feeText('inherited')}</span></div>
       {rules.effective && <small>v{rules.effective.version} · {new Date(rules.effective.effectiveAt).toLocaleString(locale)}</small>}
     </div>}
     {busy && <Spin />}
-    {saved && <span role="status">{t('saved')}</span>}
-    {error && <div className="fee-row" role="alert">{t(error)}
-      <Button disabled={busy} onClick={() => setRefresh(n => n + 1)}>{t('reload')}</Button>
+    {saved && <span role="status">{feeText('saved')}</span>}
+    {error && <div className="fee-row" role="alert">{feeText(error)}
+      <Button disabled={busy} onClick={() => setRefresh(n => n + 1)}>{feeText('reload')}</Button>
     </div>}
     {rules && !target && !error && <div className="fee-row">
-      <Button disabled={busy || locked} onClick={() => edit('agreement')}>{t('edit')}</Button>
-      {admin && <Button disabled={busy || locked} onClick={() => edit('base')}>{t('editBase')}</Button>}
+      <Button disabled={busy || locked} onClick={() => edit('agreement')}>{feeText('edit')}</Button>
+      {admin && <Button disabled={busy || locked} onClick={() => edit('base')}>{feeText('editBase')}</Button>}
     </div>}
     {target && <div className="fee-stack">
-      <strong>{t(target === 'base' ? 'editBase' : 'edit')}</strong>
-      {target === 'base' && <span>{t('scope')}</span>}
+      <strong>{feeText(target === 'base' ? 'editBase' : 'edit')}</strong>
+      {target === 'base' && <span>{feeText('scope')}</span>}
       {choices.length > 1 && <div className="fee-row">{choices.map(choice =>
         <Button key={choice} disabled={busy} aria-pressed={mode === choice} onClick={() => {
           if (mode !== choice) { setMode(choice); setInput(''); }
-        }}>{t(choice === 'INHERIT' ? 'reset' : choice === 'FREIGHT' ? 'freight' : choice)}</Button>)}</div>}
-      {mode === 'INHERIT' ? <strong>{t('base')} · {describe(rules?.base ?? null)}</strong>
-        : mode !== 'FREE' && <label>{t(mode === 'PERCENT' ? 'percent' : 'yen')}
+        }}>{feeText(choice === 'INHERIT' ? 'reset' : choice === 'FREIGHT' ? 'freight' : choice)}</Button>)}</div>}
+      {mode === 'INHERIT' ? <strong>{feeText('base')} · {describe(rules?.base ?? null)}</strong>
+        : mode !== 'FREE' && <label>{feeText(mode === 'PERCENT' ? 'percent' : 'yen')}
           <Input disabled={busy} value={input} inputMode={mode === 'PERCENT' ? 'decimal' : 'numeric'}
             onChange={e => setInput(e.target.value)} />
         </label>}
-      {!valid && <small>{t(mode === 'PERCENT' ? 'decimal' : 'invalid')}</small>}
+      {!valid && <small>{feeText(mode === 'PERCENT' ? 'decimal' : 'invalid')}</small>}
       <div className="fee-row">
-        <Button type="primary" disabled={!valid || !!error || busy} onClick={save}>{t(target === 'base' ? 'saveBase' : 'save')}</Button>
-        <Button disabled={busy} onClick={() => { setTarget(undefined); lock(false); }}>{t('cancel')}</Button>
+        <Button type="primary" disabled={!valid || !!error || busy} onClick={save}>{feeText(target === 'base' ? 'saveBase' : 'save')}</Button>
+        <Button disabled={busy} onClick={() => { setTarget(undefined); lock(false); }}>{feeText('cancel')}</Button>
       </div>
     </div>}
   </div>;
 }
 
 export default function FeeDrawer({ profile, close }: Props) {
-  const t = copy(useI18n().locale);
+  const feeText = copy(useI18n().locale);
   const { user, isMerchant } = useUserRole();
   const [pref, setPref] = useState<string>();
   const [city, setCity] = useState<string>();
   const [locked, lock] = useState(false);
   const props = {profileId:profile.id, admin:!!user?.platformAdmin, lock, locked};
   return <Drawer open width={540} rootClassName="fee-drawer" closable={false} maskClosable={!locked}
-    keyboard={!locked} onClose={close} title={t('title') + ' · ' + profile.alias + ' · ' + profile.profileNumber}
-    extra={<Button disabled={locked} onClick={close}>{t('close')}</Button>}>
+    keyboard={!locked} onClose={close} title={feeText('title') + ' · ' + profile.alias + ' · ' + profile.profileNumber}
+    extra={<Button disabled={locked} onClick={close}>{feeText('close')}</Button>}>
     <div className="fee-ui">
-      {!isMerchant && !user?.platformAdmin ? t('denied') : <>
-        <section className="fee-stack"><h3>{t('service')}</h3><Rule {...props} /></section>
+      {!isMerchant && !user?.platformAdmin ? feeText('denied') : <>
+        <section className="fee-stack"><h3>{feeText('service')}</h3><Rule {...props} /></section>
         <section className="fee-stack">
-          <h3>{t('freight')}</h3>
+          <h3>{feeText('freight')}</h3>
           {!!profile.addresses.length && <div>{profile.addresses.join(' · ')}</div>}
           <div className="fee-row">
             <Area parent="JP" value={pref} disabled={locked} onChange={code => { setPref(code); setCity(undefined); }} />
             {pref && <Area key={pref} parent={pref} value={city} disabled={locked} onChange={setCity} />}
           </div>
-          {city ? <Rule key={city} {...props} area={city} /> : <small>{t('area')}</small>}
+          {city ? <Rule key={city} {...props} area={city} /> : <small>{feeText('area')}</small>}
         </section>
       </>}
     </div>

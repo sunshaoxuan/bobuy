@@ -24,3 +24,8 @@
 
 * 定向 tsc 严格检查 MerchantCustomers.tsx 及依赖无诊断。复用现有依赖。Playwright Chromium 1255 隔离加载客户页、实际授权请求封装、模拟角色及合成接口。进入费用前无费率请求，采购员无基础写按钮，管理员修改基础为免收后客户比例保持 8.5%。冲突阻止保存，Enter 刷新保留输入，版本 1 更新为 2 后提交成功。区域运费 0 再独立恢复默认。独立临时控件应用 0、撤销返回 null。
 * 四语 390、767、1280 抽屉无横向溢出，按钮、输入及选择器高 44px。[手机](../reports/evidence/admin-v1-e1-ui/zh-CN.png) 和 [桌面](../reports/evidence/admin-v1-e1-ui/en-US.png) 均为合成数据，桌面遮罩后为隔离测试宿主及临时组件。[计算样式](../reports/evidence/admin-v1-e1-ui/styles.json) 按文字、宽、高、最小宽高、圆角、边色、边宽、底色、阴影排列。未验证真机、真实登录、数据库写入或生产。
+
+## PR #294 翻译键检查修复
+
+8dd6453d 的 [frontend job 164701168482](https://github.com/sunshaoxuan/bobuy/actions/jobs/164701168482) 在 check-i18n.mjs 第 31 行失败。FeeAdjustment 的 missing、once、invalid、apply、remove 和 FeeDrawer 的 reload、missing、FREE、PER_PACKAGE、current、base、customer、inherited、saved、edit、editBase、scope、cancel、title、close、denied、service、freight、area 共 26 处调用。局部四语取词函数使用全局翻译函数名 t，静态扫描将局部键当成全局键。改用明确的 feeText 名称，不改检查脚本、文案或布局。仅运行原翻译键脚本、费用四语完整性与引用检查、差异检查。复用原 UI 验收，不手动重跑 CI。
+实测通过。原脚本验证 2420 个资源键、引用和负例。独立检查 34 个费用键四语非空，26 处字面量引用全部命中。git diff --check 通过。
