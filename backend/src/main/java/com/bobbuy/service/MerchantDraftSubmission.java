@@ -29,6 +29,13 @@ public class MerchantDraftSubmission {
         boolean allowed(long merchant, Draft draft);
     }
 
+    // Policy must independently verify product mode, quote basis and operator gift permission.
+    // No production bean. The legacy admission alone cannot authorize new pricing.
+    interface PricingPermission {
+        boolean allows(long merchant, Product product, Line line);
+    }
+
+    private final Optional<PricingPermission> pricingPermission;
     private final Optional<PieceAdmission> admission;
     private final MerchantOperations operations;
     private final MerchantMultiDrafts drafts;
@@ -41,11 +48,13 @@ public class MerchantDraftSubmission {
     private final JdbcClient db;
     private final EntityManager entities;
 
-    public MerchantDraftSubmission(Optional<PieceAdmission> admission, MerchantOperations operations,
+    public MerchantDraftSubmission(Optional<PieceAdmission> admission, Optional<PricingPermission> pricingPermission,
+            MerchantOperations operations,
             MerchantMultiDrafts drafts, MerchantOrderDrafts customers, MerchantWorkScope scopes,
             ProductRepository products, ProductSaleService sales, BobbuyStore store,
             OrderLineReferences refs, JdbcClient db, EntityManager entities) {
         this.admission = admission;
+        this.pricingPermission = pricingPermission;
         this.operations = operations;
         this.drafts = drafts;
         this.customers = customers;
@@ -134,7 +143,13 @@ public class MerchantDraftSubmission {
             var price = rate.manual() != null ? rate.manual() : rate.snapshot();
             String name = product.getName().getOrDefault("ja-JP",
                     product.getName().values().stream().findFirst().orElse(product.getId()));
-            var item = new OrderLine(product.getId(), name, null, line.quantity(), price.doubleValue());
+            var item = new OrderLine();
+            item.setSkuId(product.getId());
+            item.setItemName(name);
+            item.setQuantity(line.quantity());
+            if (line.pricing() == Pricing.GIFT) item.setUnitPrice(0);
+            else if (line.mode() == PriceMode.PER_100G || price == null) item.setStoredUnitPrice(null);
+            else item.setUnitPrice(price.doubleValue());
             item.setCurrency(content.currency());
             item.setSpec(line.unit());
             OrderProductSnapshot.capture(item, product);
@@ -159,10 +174,14 @@ public class MerchantDraftSubmission {
                 insert into bb_draft_order_snapshot
                 (order_id,line_id,draft_id,draft_line_id,product_id,quantity,currency,spec,sale_unit,
                  price_mode,snapshot_rate,quote_ref,manual_rate,actor_id)
-                values (?,?,?,?,?,?,?,?,?,'PIECE',?,?,?,?)
+                values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """).params(saved.getId(), items.get(i).getId(), id, line.draftLineId(), line.productId(),
-                    line.quantity(), content.currency(), line.spec(), line.unit(), rate.snapshot(),
+                    line.quantity(), content.currency(), line.spec(), line.unit(), line.mode().name(), rate.snapshot(),
                     rate.reference(), rate.manual(), owner).update();
+            if (line.pricing() == Pricing.GIFT) {
+                db.sql("insert into bb_draft_order_gift(order_id,line_id,actor_id,reason) values (?,?,?,?)")
+                    .params(saved.getId(), items.get(i).getId(), owner, line.giftReason().strip()).update();
+            }
         }
         request.ignoredFragments().forEach((fragment, reason) -> db.sql("""
             insert into bb_draft_fragment_disposition(draft_id,fragment_id,reason,actor_id) values (?,?,?,?)
@@ -198,7 +217,14 @@ public class MerchantDraftSubmission {
                 || !line.unit().equals(sale.unit()) || line.spec() == null || line.spec().isBlank()
                 || data == null || data.specification() == null || !data.specification().containsValue(line.spec()))
             throw new Conflict("DRAFT_BASIS_MISMATCH");
-        if (line.pricing() == Pricing.PENDING) throw new Conflict("DRAFT_PRICE_PENDING");
+        boolean deferred = line.pricing() == Pricing.PENDING;
+        boolean gift = line.pricing() == Pricing.GIFT;
+        if (deferred || gift || line.mode() == PriceMode.PER_100G) {
+            if (pricingPermission.isEmpty() || !pricingPermission.get().allows(scopes.merchant().merchantId(), product, line))
+                throw new Conflict(deferred ? "DRAFT_PRICE_PENDING" : "DRAFT_PRICING_DISABLED");
+            // Explicitly deferred and gifted lines must never inherit the catalog quote.
+            if (deferred || gift) return new Rate(null, null, null);
+        }
         var quote = sales.quoteAt(product, now).filter(q -> currency.equals(q.currency())
                 && line.unit().equals(q.unit())).orElse(null);
         BigDecimal snapshot = quote == null ? null : quote.amount();
