@@ -24,3 +24,9 @@ backend Maven 3.9.9 离线执行 `mvn -o -B -Dtest=StatementEvidenceTest test` �
 * 同单两份，票面净额每份 400，人工售价 500。首次失败不可结，重送第 2 次成功，Proof.revision 为 2，首次出账 600，同号重试返回原回执，已出账份额不可重选且仍计已送，另一份同到访不再加运费。
 * 未送不可结，自取无运费。错客、错商家、过期价格、移除准入与停用均拒绝。单份票面差 1 或复核失效阻断该份，另一份仍可试算。
 * H2 PostgreSQL 模式。真实调用 V85 准入服务、V77 锁、D2 上传确认、V79 修订及 bill、V89 DeliveryLedger、F1 概览、E1 费用和 V86 出账。合成 V77 分配、V83 复核和 V89 尝试及终态记录，模拟测试许可、D2 准入与 #297 供给。未执行真实 PostgreSQL、写方全流程、#309 HTTP 或生产验证。未注册拣货证据、未添加迁移或生产许可。
+
+## #315 P2 同行分批分配
+
+失效输入为第一份在采购决策 1 复核，第二份按决策 2 追加，第一份实物、订单、复核均未变且已交付冻结。原先按整行最大决策判断，E2 和锁定试算均会拒绝第一份。改按选中分配来源和复核时实际存在的同行决策核验。只运行 StatementEvidenceTest#incrementalAllocationKeepsEarlierPick，验证两条路径接受第一份、拒绝早于自身分配的复核，允许在后续真实决策复核。复用其余三项既有证据。job 164781722394 的 StatementsTest 缺 DeliveryLedger 由 #305 单独修复，本分支不修改或重跑该项。
+
+Maven 3.9.9 离线执行 `mvn -o -B -Dtest=StatementEvidenceTest#incrementalAllocationKeepsEarlierPick test`，1 项通过，无失败、错误或跳过。第一份仍可试算 600，第二份复核早于分配时两条路径均拒绝。第一份引用决策 2 可入候选，引用不存在的决策 3 被拒绝。

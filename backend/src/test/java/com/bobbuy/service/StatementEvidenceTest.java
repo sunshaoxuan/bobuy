@@ -158,6 +158,30 @@ class StatementEvidenceTest {
         return new Statements.Draft(List.of(new Statements.Ref(order,s.allocationId())),Map.of(),null,null,null);
     }
 
+    @Test void incrementalAllocationKeepsEarlierPick() throws Exception {
+        var a = stocks.get(0);
+        var b = stocks.get(1);
+        var second = randomUUID();
+        db.sql("""
+            insert into bb_purchase_decision(id,merchant_id,operation_id,order_id,line_id,order_revision,revision,shortage)
+            select ?,merchant_id,?,order_id,line_id,order_revision,2,0 from bb_purchase_decision
+            where order_id=? and line_id=? and revision=1
+            """).params(second,randomUUID(),order,line).update();
+        db.sql("update bb_purchase_allocation set decision_id=? where id=?").params(second,b.allocationId()).update();
+        handoff(a,false);
+        handoff(b,false);
+        assertThat(eligible(a)).isTrue();
+        assertThat(statements.preview(profile,draft(a)).snapshot().amounts().total()).isEqualTo(600);
+        // B's synthetic review predates its own allocation.
+        assertThat(eligible(b)).isFalse();
+        assertThatThrownBy(() -> statements.preview(profile,draft(b))).isInstanceOf(Statements.Conflict.class);
+        // A could also have been reviewed after B was allocated.
+        db.sql("update bb_pick_review set decision_revision=2 where allocation_id=?").param(a.allocationId()).update();
+        assertThat(eligible(a)).isTrue();
+        db.sql("update bb_pick_review set decision_revision=3 where allocation_id=?").param(a.allocationId()).update();
+        assertThat(eligible(a)).isFalse();
+    }
+
     @Test void frozenDeliveryStillBillsExactlyOnce() throws Exception {
         var a = stocks.get(0);
         var b = stocks.get(1);

@@ -147,8 +147,13 @@ public class StatementEvidence implements StatementEligibility, StatementCandida
               and r.picked and not l.inactive
               and r.revision=(select max(p.revision) from bb_pick_review p
                               where p.merchant_id=r.merchant_id and p.allocation_id=r.allocation_id)
-              and r.decision_revision=(select max(d.revision) from bb_purchase_decision d
-                              where d.merchant_id=r.merchant_id and d.order_id=r.order_id and d.line_id=r.line_id)
+              and exists(select 1 from bb_purchase_allocation a
+                         join bb_purchase_decision d on d.id=a.decision_id
+                         join bb_purchase_decision reviewed on reviewed.merchant_id=d.merchant_id
+                              and reviewed.order_id=d.order_id and reviewed.line_id=d.line_id
+                         where a.id=r.allocation_id and a.stock_unit_id=r.stock_unit_id
+                           and d.merchant_id=r.merchant_id and d.order_id=r.order_id and d.line_id=r.line_id
+                           and d.revision<=r.decision_revision and reviewed.revision=r.decision_revision)
               and not exists(select 1 from bb_statement_share b
                               where b.stock_id=r.stock_unit_id or b.allocation_id=r.allocation_id)
             """).params(merchant,stock.allocationId(),order.getTripId(),order.getMerchantProfileId(),
