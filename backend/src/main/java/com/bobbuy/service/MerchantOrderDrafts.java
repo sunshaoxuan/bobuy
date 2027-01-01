@@ -273,6 +273,15 @@ public class MerchantOrderDrafts {
         return findProfile(merchant, id).orElseThrow(this::forbidden);
     }
 
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Long lockDraftCustomer(UUID profileId) {
+        long merchant = owner();
+        lockMerchant(merchant);
+        Long account = profile(merchant, profileId).accountId();
+        if (account != null) requireAccount(merchant, account, true);
+        return account;
+    }
+
     private void requireAccount(long merchant, Long account, boolean verified) {
         if (account==null || users.findById(account).filter(user -> user.hasRole(Role.CUSTOMER)
                 && (!verified || user.getEmailVerifiedAt()!=null)).isEmpty()) throw forbidden();
