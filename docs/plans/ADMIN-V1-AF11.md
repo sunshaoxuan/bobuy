@@ -29,3 +29,9 @@ Trips、TripDetail、ProcurementHUD、MobileTripVisibility 四文件 18 例通�
 调整后 Chromium 四语 390×844、767×844、1280×800 订单与 F1 通过。键盘展开后间距至少 8px，配送卡内距 16px。英文手机补测已删除切换与后退、详情刷新和浏览器后退、自送失败重试及换行程，英文桌面核对关闭采购旧链接及不可见行程。合成 GET，无业务写入。见[截图](../reports/evidence/admin-af11/)与[计算值及所加载 Vite 模块 SHA256](../reports/evidence/admin-af11/styles.json)。首轮与间距修正后分别记录，section1、2、3、4 对应缺口、待拣、配送、对账。
 
 详情使用 section=orders、deficit、picking、delivery、ledger，路径编号唯一决定行程。订单复用 A 的 OrderAmounts，配送复用 F1，缺口及待拣按既有接口口径显示，响应未带行程编号时以可见列表及按行程请求限定范围。对账直读本次应收、已收、待收。未验证真实商家、后端授权、生产或实体设备，未触发发布。后续 B/D/E/F2 替换对应分区内容时保留路径和返回参数。
+
+## PR 273 商品辨识修订
+
+评审发现同名不同规格的缺口和待拣行只显示名称与数量。范围限这两个只读分区，复用订单快照身份组件，保留 SKU 及无快照时的名称。仅新增并运行同名异规格、同一缺口多快照和无快照用例，检查 390px 四语两区换行、数量与货号。其余通过证据沿用。
+
+新增 TripDetail 的 distinguishes same-name 两例通过，覆盖 250 g 与 500 g 同名商品、品牌包装、同一缺口多个快照和无快照 SKU。四语 390×844 Chromium 合成数据的缺口、待拣共 8 组通过，长 SKU 换行，数量完整，页面与商品块无横向溢出。[测量与资源摘要](../reports/evidence/admin-af11/identity.json) · [缺口](../reports/evidence/admin-af11/en-US-390-deficit.png) · [待拣](../reports/evidence/admin-af11/zh-CN-390-picking.png)

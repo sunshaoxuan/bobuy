@@ -58,3 +58,23 @@ it('keeps the section on switch and ignores a late response', async () => {
   expect(screen.queryByText('Stale')).toBeNull();
   expect(get.mock.calls[3][0]).toBe('/api/procurement/2/deficit');
 });
+
+it.each(['deficit', 'picking'])('distinguishes same-name products and legacy SKUs in %s', async section => {
+  const items = ['250 g', '500 g', null].map((spec, i) => {
+    const snapshot = spec && { itemName: 'Tea', spec, brand: 'Hills', packaging: 'Tin' };
+    return {
+      skuId: 'TEA-' + i, itemName: 'Tea', orderedQuantity: 3, pickedQuantity: 1, deficitQuantity: 2,
+      snapshot, snapshots: snapshot ? [snapshot, ...(i === 0 ? [{ itemName: 'Tea', model: 'Spring' }] : [])] : []
+    };
+  });
+  get.mockResolvedValueOnce(response(trips)).mockResolvedValueOnce(response(
+    section === 'deficit' ? items : [{ businessId: 'M-1', items }]
+  ));
+  show('2?section=' + section);
+  const rows = await screen.findAllByRole('article');
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toHaveTextContent(/Hills.*Tea.*Tin.*250 g.*TEA-0/);
+  if (section === 'deficit') expect(rows[0]).toHaveTextContent('Spring');
+  expect(rows[1]).toHaveTextContent(/Hills.*Tea.*Tin.*500 g.*TEA-1/);
+  expect(rows[2]).toHaveTextContent(/Tea.*TEA-2/);
+});

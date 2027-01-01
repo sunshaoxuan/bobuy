@@ -68,3 +68,6 @@ button.trip-trash-filter:focus-visible {outline:2px solid #795908;outline-offset
   .trip-detail a:hover, .trip-links a:hover {color:var(--zen-ink); background:#eee}
 }
 .trip-detail nav a[aria-current], .trip-detail a:active, .trip-links a:active {background:#252529;color:white}
+.trip-results .trip-product {display:grid; grid-template-columns:minmax(0,1fr); gap:4px; line-height:1.5}
+.trip-results .trip-product p {margin:0}
+.trip-results .trip-product > div + div {border-top:var(--zen-line); padding-top:4px}

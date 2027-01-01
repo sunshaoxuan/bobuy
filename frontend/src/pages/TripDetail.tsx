@@ -5,6 +5,7 @@ import { Button } from 'antd';
 import { authorizedFetch, type CustomerBalanceLedgerEntry, type Order, type PickingChecklist,
   type ProcurementDeficitItemResponse, type Trip } from '../api';
 import { localizedContent, useI18n } from '../i18n';
+import { OrderProductIdentity, type OrderIdentity } from '../components/OrderProductIdentity';
 import OrderAmounts from '../components/OrderAmounts';
 import { SelfDeliveryOverview } from '../selfDelivery/SelfDeliveryOverview';
 import './adminEntry.css';
@@ -45,11 +46,24 @@ function ReadRows<T>({ path, tripId, requireId, children }: {
   return <>{children(state)}</>;
 }
 
+function TripProduct({ item, snapshots }: {
+  item: { skuId: string; itemName: string; names?: Record<string, string> };
+  snapshots?: OrderIdentity[];
+}) {
+  const { t, locale } = useI18n();
+  return <div className="trip-product">
+    {snapshots?.length ? snapshots.map((line, index) => <div key={index}>
+      <OrderProductIdentity line={line} includeSpecification={Boolean(
+        line.spec || line.specifications?.[locale] || line.specifications?.['ja-JP']
+      )} />
+    </div>) : <strong>{localizedContent(item.names ?? {}, locale) || item.itemName}</strong>}
+    {item.skuId && <div>{t('orders.lines.sku_id')} · {item.skuId}</div>}
+  </div>;
+}
+
 function TripSection({ id, section }: { id: number; section: Section }) {
   const { t, locale } = useI18n();
   const path = `/api/procurement/${id}/${section}`;
-  const name = (item: { names?: Record<string, string>; itemName: string }) =>
-    localizedContent(item.names ?? {}, locale) || item.itemName;
   const number = (value?: number) => value != null && Number.isFinite(value)
     ? value.toLocaleString(locale) : t('adminA.unknown');
   switch (section) {
@@ -59,7 +73,8 @@ function TripSection({ id, section }: { id: number; section: Section }) {
     </ReadRows>;
     case 'deficit': return <ReadRows<ProcurementDeficitItemResponse> path={path} tripId={id}>
       {rows => rows.length ? rows.map((row, i) => <article key={i}>
-        <strong>{name(row)}</strong><span>{t('procurement.deficit_quantity')} {number(row.deficitQuantity)}</span>
+        <TripProduct item={row} snapshots={row.snapshots} />
+        <span>{t('procurement.deficit_quantity')} {number(row.deficitQuantity)}</span>
       </article>) : t('tripDetail.empty')}
     </ReadRows>;
     case 'picking': return <ReadRows<PickingChecklist> path={path} tripId={id}>
@@ -67,7 +82,9 @@ function TripSection({ id, section }: { id: number; section: Section }) {
         if (!rows.length) return t('procurement.no_picking_data');
         const pending = rows.flatMap(row => row.items.filter(item => !item.checked).map(item => ({ row, item })));
         return pending.length ? pending.map(({ row, item }, i) => <article key={i}>
-          <strong>#{row.businessId} · {name(item)}</strong>
+          <div><strong>#{row.businessId}</strong>
+            <TripProduct item={item} snapshots={item.snapshot ? [item.snapshot] : undefined} />
+          </div>
           <span>{t('procurement.picking_quantity')} {number(item.pickedQuantity)} / {number(item.orderedQuantity)}</span>
         </article>) : t('picking.empty');
       }}
