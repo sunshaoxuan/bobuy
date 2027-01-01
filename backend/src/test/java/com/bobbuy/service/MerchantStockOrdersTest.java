@@ -5,6 +5,9 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 import com.bobbuy.model.*;
+import com.bobbuy.selfdelivery.DeliveryLedger;
+import com.bobbuy.selfdelivery.DeliveryLedger.Outcome;
+import com.bobbuy.selfdelivery.DeliveryWork;
 import com.bobbuy.service.MerchantStock.*;
 import com.bobbuy.service.MerchantStock.Receipt;
 import com.bobbuy.service.MerchantPurchases.*;
@@ -39,7 +42,8 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V79__merchant_price_revision.sql","/db/migration/V82__merchant_receipts.sql",
       "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql",
       "/db/migration/V86__customer_statements.sql","/db/migration/V87__draft_pricing.sql",
-      "/db/migration/V88__order_amendment.sql","/db/migration/V90__stock_dispositions.sql"})
+      "/db/migration/V88__order_amendment.sql","/db/migration/V89__merchant_self_delivery.sql",
+      "/db/migration/V90__stock_dispositions.sql"})
 class MerchantStockOrdersTest {
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
@@ -74,6 +78,7 @@ class MerchantStockOrdersTest {
         when(admission.allowed(eq(1000L),argThat(d -> d != null && d.profileId()!=null
             && trip.equals(d.tripId()) && d.content().lines().stream().allMatch(l -> product.getId().equals(l.productId())))))
             .thenReturn(true);
+        when(reviewFacts.current(any())).thenReturn(new MerchantPicking.Facts(MerchantPicking.Receipt.MISSING,true,false));
         when(reviewGate.allowed(1000,trip)).thenReturn(true);
         when(evidence.current(eq(1000L),any())).thenAnswer(call -> {
             MerchantPriceRevisions.Line l=call.getArgument(1);
@@ -131,7 +136,9 @@ class MerchantStockOrdersTest {
     @Autowired MerchantAmendments changes;
     @Autowired StockOrderAdapters adapters;
     @MockBean MerchantDraftSubmission.PricingPermission pricing;
-    @MockBean MerchantStockOrders.Delivery delivery;
+    @Autowired DeliveryLedger delivery;
+    @Autowired DeliveryWork work;
+    @MockBean MerchantPicking.Evidence reviewFacts;
     @MockBean MerchantPicking.Admission reviewGate;
     @MockBean MerchantPriceRevisions.EvidenceProvider evidence;
     private final LocalDateTime monday=LocalDateTime.of(2024,12,30,9,15);
@@ -226,14 +233,11 @@ class MerchantStockOrdersTest {
         if (destination!=null) assertThat(current.orderId()).isEqualTo(destination.orderId());
     }
 
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(booleans={true,false})
-    void frozenCorrectionOnly(boolean delivered) {
+    @Test void frozenCorrectionOnly() {
         join();
         var added=add(target());
         var id=added.units().get(0).stockUnitId();
-        when(delivery.frozen(id)).thenReturn(delivered);
-        if (!delivered) {
+        {
             var statement=UUID.randomUUID();
             var t=added.decision().target();
             db.sql("insert into bb_statement(id,merchant_id,profile_id,currency,total_yen,due_yen,snapshot_json) values (?,1000,?,'JPY',980,980,'{}')")
@@ -329,5 +333,72 @@ class MerchantStockOrdersTest {
         assertThat(changes.state(t.orderId()).rows()).hasSize(1);
         assertThat(db.sql("select count(*) from bb_order_amendment where order_id=?").param(t.orderId())
                 .query(Integer.class).single()).isZero();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(Outcome.class)
+    void deliveryOutcome(Outcome outcome) {
+        join();
+        var added=add(target());
+        var t=added.decision().target();
+        var id=added.units().get(0).stockUnitId();
+        var token=picking.board(trip).rows().stream().flatMap(row -> row.portions().stream())
+                .filter(p -> p.token().unit().stockUnitId().equals(id)).findFirst().orElseThrow().token();
+        var picked=picking.review(UUID.randomUUID(),new MerchantPicking.Change(token,true)).token();
+        UUID supplement=null;
+        if (outcome!=Outcome.PICKUP) {
+            supplement=UUID.randomUUID();
+            var address=new OrderDeliverySnapshot(1,"Synthetic",null,"Japan","千代田区","A",null,"JP-13101");
+            work.fill(supplement,new DeliveryWork.Fill(picked,address));
+        }
+        var unit=new DeliveryWork.Unit(picked,0,supplement);
+        work.record(UUID.randomUUID(),new DeliveryWork.Attempt(trip,List.of(unit),outcome,
+                outcome==Outcome.FAILED?"absent":null));
+        var release=move(t,added.units(),Action.KEEP_FOR_CUSTOMER);
+        if (outcome==Outcome.FAILED) {
+            assertThat(delivery.frozen(id)).isFalse();
+            assertThatThrownBy(() -> stock.move(key,release)).hasMessageStartingWith("PICK_UNDO_REQUIRED");
+            picking.review(UUID.randomUUID(),new MerchantPicking.Change(picked,false));
+            dispositions.dispose(key,disposition(added,Kind.PUBLIC,null));
+            assertThat(purchases.stock(id).state()).isEqualTo("AVAILABLE");
+            assertThat(changes.state(t.orderId()).rows().stream().mapToInt(MerchantAmendments.Row::quantity).sum()).isEqualTo(5);
+        } else {
+            assertThat(delivery.frozen(id)).isTrue();
+            assertThatThrownBy(() -> stock.move(key,release)).hasMessageStartingWith("STOCK_CORRECTION_REQUIRED");
+            assertThatThrownBy(() -> dispositions.dispose(key,disposition(added,Kind.PUBLIC,null)))
+                    .hasMessageStartingWith("STOCK_CORRECTION_REQUIRED");
+            var correction=disposition(added,Kind.CORRECTION,null);
+            assertThat(dispositions.dispose(key,correction)).isEqualTo(dispositions.dispose(key,correction));
+            assertThat(dispositions.origin(id).events()).hasSize(1);
+            assertThat(purchases.stock(id).allocationId()).isEqualTo(token.allocationId());
+        }
+        assertThat(delivery.history(profile)).extracting(DeliveryLedger.Event::outcome).containsExactly(outcome);
+    }
+
+    @Test void unmatchedReservation() {
+        join();
+        var t=target();
+        var source=new OrderLineRef.Key(t.orderId(),t.lineId());
+        int quantity=changes.state(t.orderId()).rows().stream().filter(r -> r.lineId()==t.lineId())
+                .findFirst().orElseThrow().quantity();
+        tx.executeWithoutResult(status -> requests.insert(1000,UUID.randomUUID(),
+                new MerchantRequests.Create(profile,product.getId(),"box",1,"prior",monday,null),monday,source));
+        assertThat(tx.execute(status -> adapters.additionalReserved(source)).intValue()).isOne();
+        var input=new RequestLineBridge.Withdraw(source,t.orderRevision(),quantity,"overlap",monday);
+        assertThatThrownBy(() -> stock.withdraw(key,input)).isInstanceOf(MerchantRequests.Conflict.class);
+        assertThat(changes.state(t.orderId()).revision()).isEqualTo(t.orderRevision());
+    }
+
+    @Test void reservationBlocksStockAndRollsBack() {
+        join();
+        var t=single(Pricing.DEFAULT);
+        var source=new OrderLineRef.Key(t.orderId(),t.lineId());
+        tx.executeWithoutResult(status -> requests.insert(1000,UUID.randomUUID(),
+                new MerchantRequests.Create(profile,product.getId(),"box",1,"prior",monday,null),monday,source));
+        var units=stock.receive(UUID.randomUUID(),new Intake(purchase(null,1),null,null)).units();
+        assertThatThrownBy(() -> stock.move(key,move(t,units,Action.ADD))).hasMessage("STOCK_RESERVED");
+        assertThat(purchases.stock(units.get(0).stockUnitId()).unit()).isEqualTo(units.get(0));
+        assertThat(purchases.allocations(t.orderId(),t.lineId())).isEmpty();
+        assertThat(changes.state(t.orderId()).rows().get(0).purchaseRevision()).isEqualTo(t.revision());
     }
 }

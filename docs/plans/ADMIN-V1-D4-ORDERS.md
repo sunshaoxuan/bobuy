@@ -47,3 +47,15 @@ POST /api/merchant/stock/move 原有 target 方式不变。仅在操作员明确
 首次合并后 13 项均在合成草稿提交时返回 DRAFT_SUBMISSION_DISABLED。移除旧减量替身时误删相邻测试准入设定。恢复仅限当前合成商家、行程和商品的测试授权，不动生产准入。仅重跑未进入订单流程的 MerchantStockOrdersTest。
 
 2027-01-02 07:30 JST，backend Maven 3.9.9 离线执行 `-Dtest=MerchantStockOrdersTest test`，13/13 通过，零跳过，Surefire 32.93 秒。独立 H2 PostgreSQL 模式执行 V86、V87（跳过 PG 专用 SET LOCAL）、V88 实际建表与 V90。真实 B2、V88 减量及追加、D1 和 C2 当前数量、B4、D3、V86 表查询，V86 用合成账单份额，未执行 E 正式出账。#303 仍未接，测试提供配送、准入及供货证据。未验证真实 PostgreSQL 或生产。git diff --cached --check 通过。
+
+## #305 回派 V89
+
+已合入 origin/main 36544d3f。用 DeliveryLedger.frozen 替代配送替身，沿用 move 与 dispose 的行程、订单和实物锁。验证通过 DeliveryWork.record 实际写入的送达、自取、未送达，成功只能更正，失败须先撤销复核。核对 V88 已扣与未扣来源，补未扣来源阻断例。仅执行 MerchantStockOrdersTest 的 deliveryOutcome、frozenCorrectionOnly 与 unmatchedReservation。沿用既有末行、赠送待价和显式选行证据。生产无 SyntheticPermit，保持关闭。
+
+V89 首轮 5/5 通过。核对 V88 发现额外来源只保护撤回，ADD 会按 D1 pending 用尽尚未从 V88 扣除的来源件。补 D4 选入同事务校验，剩余待买不得小于未扣占用，不再重复扣除已匹配 V88 的件。仅执行新增 reservationBlocksStockAndRollsBack 与明确新增交付行的正向分支。
+
+### 当前状态（取代前文 #303 未接入说明）
+
+MerchantStockOrders 构造注入真实 DeliveryLedger。MerchantStock.move 和 StockDispositions.dispose 先锁订单与实物，再读商家范围的 bb_delivery_final，锁持有至事务提交。送达、自取均禁止移回或取消，允许追加更正依据，保留原交付与分配。FAILED 保留尝试历史，撤销 D3 复核后可按规则处置。未改配送写方或 V89。V88 仍有原适用边界，禁止清空末行，赠送和待价不能套用普通付费行，不能自动选择订单。没有放开生产 SyntheticPermit、D3 准入或 C2 供货证据。
+
+2027-01-02 07:44 JST，Maven 离线第二轮 2/2 通过，合计 7 项，零失败、错误或跳过。真实 DeliveryWork、DeliveryLedger、V88、D3 与独立 H2 PostgreSQL 模式，合成准入、供货和 D3 价格事实。未验证实际 PostgreSQL 或生产。JaCoCo 提示旧 Counts/Count 执行数据不匹配，不引用覆盖率。git diff --cached --check 通过。

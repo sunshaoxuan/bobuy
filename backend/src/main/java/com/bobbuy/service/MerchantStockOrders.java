@@ -1,6 +1,7 @@
 package com.bobbuy.service;
 
 import com.bobbuy.model.OrderLineRef.Key;
+import com.bobbuy.selfdelivery.DeliveryLedger;
 import com.bobbuy.service.MerchantPurchases.*;
 import com.bobbuy.service.MerchantStock.*;
 import com.bobbuy.service.RequestLineBridge.Withdraw;
@@ -19,11 +20,10 @@ public class MerchantStockOrders implements OrderPort {
         int additionalReserved(Key source);
         void removeUnbought(UUID operationId, Withdraw input);
     }
-    public interface Delivery { boolean frozen(UUID stockUnitId); }
     public interface Statements { boolean billed(UUID stockUnitId); }
 
     private final Optional<Amendments> amendments;
-    private final Optional<Delivery> delivery;
+    private final DeliveryLedger delivery;
     private final Optional<Statements> statements;
     private final Optional<MerchantPurchases.Admission> admission;
     private final MerchantWorkScope scope;
@@ -32,7 +32,7 @@ public class MerchantStockOrders implements OrderPort {
     private final JdbcClient db;
     private final boolean hasEvidence;
 
-    public MerchantStockOrders(Optional<Amendments> amendments, Optional<Delivery> delivery,
+    public MerchantStockOrders(Optional<Amendments> amendments, DeliveryLedger delivery,
             Optional<Statements> statements, Optional<MerchantPurchases.Admission> admission,
             MerchantWorkScope scope, MerchantPicking picking, MerchantPriceRevisions prices, JdbcClient db,
             Optional<MerchantPriceRevisions.EvidenceProvider> evidence) {
@@ -51,7 +51,7 @@ public class MerchantStockOrders implements OrderPort {
 
     void admit(Long tripId) {
         long owner=scope.merchant().merchantId();
-        if (delivery.isEmpty() || tripId==null || !admission.orElseThrow(MerchantStockOrders::disabled).allowed(owner,tripId))
+        if (tripId==null || !admission.orElseThrow(MerchantStockOrders::disabled).allowed(owner,tripId))
             throw disabled();
     }
 
@@ -72,9 +72,10 @@ public class MerchantStockOrders implements OrderPort {
         amendments.orElseThrow(MerchantStockOrders::disabled).removeUnbought(key,input);
     }
 
+    /** Both D4 callers retain the unit lock through commit, as does DeliveryWork.record. */
     boolean frozen(Stock stock) {
         var id=stock.unit().stockUnitId();
-        boolean delivered=delivery.orElseThrow(MerchantStockOrders::disabled).frozen(id);
+        boolean delivered=delivery.frozen(id);
         boolean billed=statements.orElseThrow(MerchantStockOrders::disabled).billed(id);
         return delivered || billed || db.sql("""
             select 1 from bb_merchant_price_revision p join bb_purchase_decision d
@@ -107,6 +108,9 @@ public class MerchantStockOrders implements OrderPort {
     @Override public void refresh(Move move, Decision decision) {
         if (!hasEvidence) throw disabled();
         var target=decision.target();
+        if (move.action()==Action.ADD && decision.balance().pending() <
+                additionalReserved(new Key(target.orderId(),target.lineId())))
+            throw new Conflict("STOCK_RESERVED");
         var current=prices.prices(target.orderId());
         var expected=new HashMap<>(decision.allocations());
         int allocated=0;
