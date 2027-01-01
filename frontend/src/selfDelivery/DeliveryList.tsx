@@ -1,0 +1,277 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Checkbox, Drawer, Input } from 'antd';
+import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
+import type { Locale } from '../i18n';
+import { currentOwner } from '../merchantOperation';
+import { client, Conflict, Denied, Unavailable, Unsaved, type Address, type Board,
+  type Command, type EventRow, type Outcome, type Stop } from './deliveryApi';
+import { labels } from './deliveryLabels';
+import './deliveryList.css';
+
+type Props = { owner: string; trip: number; locale: Locale; fallback: ReactNode };
+type Editor = { stop: Stop; mode: 'fill' | 'next' | 'history' };
+type State = 'saving' | 'pending' | 'conflict' | 'unsaved';
+const place = (a?: Address) => [a?.postalCode, a?.countryRegion, a?.city, a?.addressLine].filter(Boolean).join(' ');
+const fields = ['contactName','prefecture','city','street','building','postalCode','areaCode'] as const;
+const empty = { contactName:'', prefecture:'', city:'', street:'', building:'', postalCode:'', areaCode:'' };
+
+function visits(rows: EventRow[]) {
+  const grouped = new Map<string, EventRow[]>();
+  for (const row of rows) {
+    const group = grouped.get(row.operationId);
+    if (group) group.push(row);
+    else grouped.set(row.operationId,[row]);
+  }
+  return [...grouped.values()];
+}
+
+export function DeliveryList({owner, trip, locale, fallback}: Props) {
+  const t = labels(locale);
+  const [board, setBoard] = useState<Board | 'loading' | 'error' | 'legacy' | 'denied'>('loading');
+  const [version, setVersion] = useState(0);
+  const [editor, setEditor] = useState<Editor>();
+  const [history, setHistory] = useState<EventRow[] | 'loading' | 'error'>('loading');
+  const [sort, setSort] = useState<Stop[]>();
+  const [missing, setMissing] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [reason, setReason] = useState('');
+  const [address, setAddress] = useState(empty);
+  const [outcome, setOutcome] = useState<Outcome>();
+  const [state, setState] = useState<State>();
+  const [saved, setSaved] = useState('');
+  const active = useRef<AbortController>();
+  const pending = useRef<Command>();
+  const busy = useRef(false);
+  const dirty = typeof board !== 'string' && !!(state || sort || selected.length || reason || Object.values(address).some(Boolean));
+
+  useEffect(() => {
+    const c = new AbortController();
+    active.current = c;
+    const changed = () => {
+      if (currentOwner() !== owner) { c.abort(); setBoard('denied'); }
+    };
+    window.addEventListener('storage', changed);
+    window.addEventListener('bobbuy-auth-changed', changed);
+    client(owner,trip,c.signal).load().then(data => {
+      if (!c.signal.aborted) setBoard(data);
+    }).catch(e => {
+      if (!c.signal.aborted) setBoard(e instanceof Denied ? 'denied' : e instanceof Unavailable ? 'legacy' : 'error');
+    });
+    return () => {
+      c.abort();
+      window.removeEventListener('storage', changed);
+      window.removeEventListener('bobbuy-auth-changed', changed);
+    };
+  }, [owner,trip,version]);
+
+  useEffect(() => {
+    if (editor?.mode !== 'history') return;
+    const c = new AbortController();
+    client(owner,trip,c.signal).history(editor.stop.profileId).then(rows => {
+      if (!c.signal.aborted) setHistory(rows);
+    }).catch(e => {
+      if (c.signal.aborted) return;
+      if (e instanceof Denied) setBoard('denied');
+      else setHistory('error');
+    });
+    return () => c.abort();
+  }, [editor,owner,trip]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    const guard = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('a[href]') &&
+          (busy.current || !window.confirm(t('leave')))) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('beforeunload',warn);
+    document.addEventListener('click',guard,true);
+    return () => {
+      window.removeEventListener('beforeunload',warn);
+      document.removeEventListener('click',guard,true);
+    };
+  }, [dirty,locale]);
+
+  function reset() {
+    setEditor(undefined); setSelected([]); setReason(''); setAddress(empty); setSort(undefined);
+    setOutcome(undefined); setState(undefined); setHistory('loading');
+  }
+  function refresh() {
+    reset();
+    setBoard('loading');
+    setVersion(n => n+1);
+  }
+  function close() {
+    if (!busy.current && !pending.current && (!dirty || window.confirm(t('leave')))) reset();
+  }
+  async function run(command?: Command) {
+    const c = active.current;
+    const cmd = pending.current ?? command;
+    if (!c || !cmd || busy.current || (pending.current && command)) return;
+    const lookup = !!pending.current;
+    busy.current = true;
+    setSaved('');
+    setState('saving');
+    try {
+      if (!lookup && !navigator.onLine) throw new Unsaved();
+      const api = client(owner,trip,c.signal);
+      try {
+        await api.submit(cmd,lookup);
+      } catch (e) {
+        if (lookup || e instanceof Denied || e instanceof Conflict || e instanceof Unsaved || e instanceof Unavailable) throw e;
+        try { await api.submit(cmd,true); }
+        catch (readError) {
+          if (readError instanceof Denied) throw readError;
+          throw new Error();
+        }
+      }
+      if (c.signal.aborted) return;
+      pending.current = undefined;
+      setSaved(new Date().toLocaleTimeString(locale));
+      if (cmd.kind === 'addresses') setMissing(false);
+      refresh();
+    } catch (e) {
+      if (c.signal.aborted) return;
+      if (e instanceof Denied) setBoard('denied');
+      else if (!lookup && e instanceof Conflict) setState('conflict');
+      else if (!lookup && e instanceof Unsaved) setState('unsaved');
+      else if (!lookup && e instanceof Unavailable) setBoard('legacy');
+      else { pending.current = cmd; setState('pending'); }
+    } finally { busy.current = false; }
+  }
+
+  if (board === 'legacy') return <>{fallback}</>;
+  if (typeof board === 'string') return <div role="status">{t(board)} {board === 'error' &&
+    <Button onClick={refresh}>{t('refresh')}</Button>}</div>;
+
+  const locked = !!state && state !== 'unsaved';
+  const notice = state && <div className="delivery-notice" role="status">{t(state)}{' '}
+    {state === 'pending' && <Button onClick={() => run()}>{t('lookup')}</Button>}
+    {state === 'conflict' && <Button onClick={refresh}>{t('refresh')}</Button>}
+  </div>;
+  const ready = board.stops.filter(s => !s.missing);
+  const absent = board.stops.filter(s => s.missing);
+  const shown = sort ?? (missing ? absent : board.stops);
+  const name = (s: Stop) => {
+    const order = board.orders.get(s.orderId)!.order;
+    return [order.merchantCustomerAlias, s.address?.contactName, '#' + order.businessId]
+      .filter((v,i,a) => v && a.indexOf(v) === i).join(' · ');
+  };
+  const stop = editor?.stop;
+  const related = stop ? board.stops.filter(s => s === stop || (!s.missing && !stop.missing &&
+    s.profileId === stop.profileId && s.address && stop.address &&
+    s.address.countryRegion === stop.address.countryRegion && s.address.city === stop.address.city &&
+    s.address.addressLine === stop.address.addressLine && s.address.postalCode === stop.address.postalCode &&
+    s.address.areaCode === stop.address.areaCode)) : [];
+  const units = related.flatMap(s => s.packages.filter(p => selected.includes(p.portion.token.allocationId))
+    .map(p => ({token:p.portion.token, attempt:p.attempt, supplementId:s.supplementId ?? null})));
+  const move = (i:number, delta:number) => {
+    const copy = [...sort!];
+    [copy[i],copy[i+delta]] = [copy[i+delta],copy[i]];
+    setSort(copy);
+  };
+  const addressToken = stop?.packages.find(p => p.portion.state !== 'FROZEN')?.portion.token;
+  const valid = fields.slice(0,4).every(k => address[k].trim()) &&
+    (!address.areaCode || /^JP-\d{5}$/.test(address.areaCode));
+  const line = [address.prefecture,address.street,address.building].map(v => v.trim()).filter(Boolean).join(' ');
+  return <section className="delivery-work" lang={locale}>
+    <div className="delivery-actions"><h2>{t('title')} #{trip}</h2>
+      {board.readonly ? t('readonly') : !sort && ready.length > 1 &&
+        <Button onClick={() => setSort(ready)}>{t('sort')}</Button>}
+    </div>
+    {saved && <div role="status">{t('saved')} {saved}</div>}
+    {sort ? <div className="delivery-actions">
+      <Button disabled={locked} onClick={close}>{t('cancel')}</Button>
+      <Button type="primary" disabled={locked} onClick={() => run({kind:'sort',id:crypto.randomUUID(),
+        body:{tripId:trip,revision:board.revision,orderIds:sort.map(s => s.orderId)}})}>{t('save')}</Button>
+      {notice}
+    </div> : <div className="delivery-actions">
+      <Button aria-pressed={!missing} onClick={() => setMissing(false)}>{t('all')} {board.stops.length}</Button>
+      <Button aria-pressed={missing} onClick={() => setMissing(true)}>{t('missing')} {absent.length}</Button>
+      <span>{t('route')} {ready.length} · {t('left')} {board.remainingStops}</span>
+    </div>}
+    {!shown.length && <p>{t('empty')}</p>}
+    {shown.map((s,i) => {
+      const failed = s.packages.some(p => p.outcome === 'FAILED');
+      const canFill = !s.address && !s.packages.some(p => p.attempt) && s.packages.some(p => p.portion.state !== 'FROZEN');
+      return <article key={s.orderId}>
+        <div><strong>{i+1}. {name(s)}</strong>
+          <div>{s.window} {place(s.address)}</div>
+          {s.missing && <b>{t('missing')}</b>}
+          <div>{t('remaining')} {s.remaining}/{s.packages.length}
+            {s.payment === 'PAID' ? ' · '+t('paid') : s.payment === 'UNPAID' ? ' · '+t('unpaid') : ''}
+            {!s.remaining && ' · '+t(s.packages[0].outcome === 'PICKUP' ? 'PICKUP' : 'DELIVERED')}</div>
+          {failed && <b>{t('FAILED')} · {s.packages.find(p => p.failure)?.failure}</b>}
+        </div>
+        <div className="delivery-actions">
+          {sort ? <>
+            <Button aria-label={t('up')+' '+name(s)} disabled={locked || !i} icon={<ArrowUpOutlined/>} onClick={() => move(i,-1)}/>
+            <Button aria-label={t('down')+' '+name(s)} disabled={locked || i===sort.length-1} icon={<ArrowDownOutlined/>} onClick={() => move(i,1)}/>
+          </> : <>
+            <Button onClick={() => setEditor({stop:s,mode:'history'})}>{t('history')}</Button>
+            {!board.readonly && canFill && <Button onClick={() => setEditor({stop:s,mode:'fill'})}>{t('fill')}</Button>}
+            {!board.readonly && s.remaining>0 && <Button type="primary" onClick={() => setEditor({stop:s,mode:'next'})}>
+              {t(failed ? 'retry' : 'next')}</Button>}
+          </>}
+        </div>
+      </article>;
+    })}
+    {editor && stop && <Drawer width="min(100vw, 480px)" open title={t(editor.mode)} onClose={close}
+      closable={false} extra={<Button disabled={locked} onClick={close}>{t('close')}</Button>} rootClassName="delivery-panel">
+      <strong>{t('trip')} #{trip} · {name(stop)}</strong>
+      <p>{place(stop.address)}</p>
+      {editor.mode === 'history' && (typeof history === 'string' ? <p>{t(history)}</p> :
+        history.length ? visits(history).map(group => {
+          const e = group[0];
+          return <div className="delivery-event" key={e.operationId}>
+          <strong>{t(e.outcome)} · {t('trip')} #{e.tripId}</strong>
+          <div>{t('actor')} #{e.actorId} · {new Date(e.occurredAt).toLocaleString(locale)}</div>
+          <div>{t('order')} #{[...new Set(group.map(row => row.orderId))].join(', #')} · {t('parcels')} {group.length}</div>
+          <div>{place(e.address)} {e.reason}</div>
+        </div>}) : t('empty'))}
+      {editor.mode === 'fill' && addressToken && <>
+        <p>{t('once')}</p>
+        {fields.map(k => <label key={k}>{t(k)}<Input disabled={locked} autoComplete="off" value={address[k]}
+          maxLength={150} placeholder={k==='areaCode' ? 'JP-13101' : undefined}
+          onChange={e => setAddress({...address,[k]:e.target.value})}/></label>)}
+        <p>{address.contactName} · {address.prefecture} {address.city} {address.street} {address.building}</p>
+        <Button type="primary" disabled={locked || !valid} onClick={() => run({kind:'addresses',id:crypto.randomUUID(),
+          orderId:stop.orderId,body:{token:addressToken,address:{version:1,contactName:address.contactName.trim(),
+            countryRegion:'Japan',city:address.city.trim(),addressLine:line,postalCode:address.postalCode.trim() || null,
+            areaCode:address.areaCode || null}}})}>{t('confirm')}</Button>
+      </>}
+      {editor.mode === 'next' && <>
+        {related.map(s => <div className="delivery-event" key={s.orderId}>
+          <strong>{name(s)}</strong>
+          {s.packages.map((p,i) => {
+            const token = p.portion.token;
+            const id = token.allocationId;
+            const item = board.orders.get(s.orderId)?.order.lines.find(l => l.id === token.target.lineId);
+            const enabled = p.portion.deliverable && (!p.outcome || p.outcome==='FAILED') && !!item;
+            return <Checkbox key={id} checked={selected.includes(id)} disabled={locked || !enabled}
+              onChange={e => {setOutcome(undefined); setSelected(e.target.checked ? [...selected,id] : selected.filter(v => v!==id));}}>
+              #{i+1} {item?.itemName} {item?.spec} {p.portion.grams ? p.portion.grams+' g' : ''}
+              {p.outcome && ' · '+t(p.outcome)} {p.failure} {!enabled && !p.outcome && t('blocked')}
+            </Checkbox>;
+          })}
+        </div>)}
+        <p>{t('selected')} {units.length}</p>
+        <div className="delivery-actions">
+          {(['DELIVERED','FAILED','PICKUP'] as const).map(k => <Button key={k} aria-pressed={outcome===k}
+            disabled={locked || !units.length || (stop.missing && k!=='PICKUP')}
+            onClick={() => setOutcome(k)}>{t(k==='DELIVERED'?'delivered':k==='FAILED'?'fail':'pickup')}</Button>)}
+        </div>
+        {outcome==='FAILED' && <label>{t('reason')}<Input disabled={locked} maxLength={500} value={reason}
+          onChange={e => setReason(e.target.value)}/></label>}
+        {outcome && <Button type="primary" disabled={locked || (outcome==='FAILED' && !reason.trim())}
+          onClick={() => run({kind:'attempts',id:crypto.randomUUID(),body:{tripId:trip,units,outcome,
+            reason:outcome==='FAILED' ? reason.trim() : null}})}>{t('confirm')} · {units.length}</Button>}
+      </>}
+      {notice}
+    </Drawer>}
+    {!sort && <details><summary>{t('check')}</summary>{fallback}</details>}
+  </section>;
+}
