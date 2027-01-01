@@ -28,7 +28,7 @@ class MerchantPreviewTest {
     final JdbcClient db = JdbcClient.create(new DriverManagerDataSource(
         "jdbc:h2:mem:" + profile + ";MODE=PostgreSQL;DB_CLOSE_DELAY=-1"));
     final MerchantPreview service = new MerchantPreview(new MerchantPreviewSource(scope,orders,db,chat,
-        new CustomerIdentityResolver()),lookup,ai);
+        new CustomerIdentityResolver()),lookup,ai,mock(MerchantOperations.class),mock(MerchantAmendments.class));
     final OrderHeader order = new OrderHeader("example", 3L, 7L);
 
     private Choice product(String id, String name, String unit) {

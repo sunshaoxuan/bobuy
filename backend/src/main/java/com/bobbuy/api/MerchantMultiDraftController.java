@@ -6,6 +6,7 @@ import com.bobbuy.service.MerchantMultiDrafts;
 import com.bobbuy.service.MerchantMultiDrafts.*;
 import com.bobbuy.service.MerchantOperations;
 import com.bobbuy.service.MerchantDraftSubmission;
+import com.bobbuy.service.MerchantDraftPricing;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +19,11 @@ public class MerchantMultiDraftController {
 
     private final MerchantDraftSubmission submission;
 
-    public MerchantMultiDraftController(MerchantMultiDrafts drafts, MerchantDraftSubmission submission) {
+    private final MerchantDraftPricing pricing;
+
+    public MerchantMultiDraftController(MerchantMultiDrafts drafts, MerchantDraftSubmission submission,
+                                        MerchantDraftPricing pricing) {
+        this.pricing = pricing;
         this.submission = submission;
         this.drafts = drafts;
     }
@@ -32,6 +37,11 @@ public class MerchantMultiDraftController {
     public ApiResponse<Receipt> edit(@RequestHeader("X-Operation-Id") UUID key, @PathVariable UUID id,
                                      @RequestBody Edit input) {
         return ApiResponse.success(drafts.edit(key, id, input));
+    }
+
+    @GetMapping("/trips/{tripId}/pricing")
+    public ApiResponse<MerchantDraftPricing.Trip> pricing(@PathVariable long tripId) {
+        return ApiResponse.success(pricing.trip(tripId));
     }
 
     @GetMapping("/{id}/submission-capability")

@@ -47,6 +47,9 @@ public class CustomerOrderAmendmentService {
     @Transactional
     public CustomerOrderAmendmentView preview(Authentication authentication,Long orderId) {
         var user=customer(authentication);var order=owned(user,orderId);var trip=writers.trip(order.getTripId());
+        writers.requireLegacyOrder(order);
+        if (order.getTotalAmount() == null)
+            throw new ApiException(ErrorCode.INVALID_STATUS, "error.order.versioned_pricing");
         return view(user.getId(),order,trip);
     }
     @Transactional
@@ -70,6 +73,7 @@ public class CustomerOrderAmendmentService {
             }catch(Exception e){throw new IllegalStateException("Invalid amendment receipt",e);}
         }
         var admission=admission(user.getId(),order,trip);
+        writers.requireLegacyOrder(order);
         if(!admission.editable())throw conflict(orderId);
         if(!admission.currentRevision().equals(request.expectedRevision()))throw conflict(orderId);
         var before=json.valueToTree(order);
