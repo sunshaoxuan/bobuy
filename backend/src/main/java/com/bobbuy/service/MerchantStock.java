@@ -21,7 +21,13 @@ public class MerchantStock {
     }
     public record Assign(Selection unit, UUID profileId, String reason) {}
     public enum Action { ADD, RETURN_PUBLIC, KEEP_FOR_CUSTOMER }
-    public record Move(long tripId, UUID profileId, Target target, List<Selection> units, Action action, String reason) {
+    public record DeliveryLine(long orderId, long orderRevision, java.math.BigDecimal price) {}
+    public record Move(long tripId, UUID profileId, Target target, List<Selection> units, Action action, String reason,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       DeliveryLine deliveryLine) {
+        public Move(long tripId, UUID profileId, Target target, List<Selection> units, Action action, String reason) {
+            this(tripId,profileId,target,units,action,reason,null);
+        }
         public Move { units = List.copyOf(units); }
     }
     public record Receipt(List<Selection> units, MerchantRequests.Receipt requests, Decision decision) {}
@@ -40,7 +46,8 @@ public class MerchantStock {
 
     /** Implement only with order, review, delivery, billing and repricing protections in the same transaction. */
     public interface OrderPort extends RequestLineBridge.Writer {
-        Target createDeliveryLine(Move move);
+        default void removeUnbought(UUID key, RequestLineBridge.Withdraw input) { removeUnbought(input); }
+        Target createDeliveryLine(UUID key, Move move);
         Protection protection(Stock stock, Target target, Action action);
         void refresh(Move move, Decision decision);
     }
@@ -215,11 +222,12 @@ public class MerchantStock {
             boolean add=move.action()==Action.ADD;
             require(move.action()!=null && !move.units().isEmpty() && move.units().size()<=500,"MOVE");
             Target target=move.target();
+            require((target==null)!=(move.deliveryLine()==null),"EXPLICIT_TARGET");
             if (target==null) {
                 require(add,"TARGET");
                 scope.lockForPlacement(move.tripId());
                 member(move.tripId(),move.profileId());
-                target=writer.createDeliveryLine(move);
+                target=writer.createDeliveryLine(key,move);
             }
             var order=scope.lockForEdit(target.orderId());
             require(Objects.equals(order.tripId(),move.tripId()) && Objects.equals(order.profileId(),move.profileId()),"ORDER");
@@ -272,7 +280,7 @@ public class MerchantStock {
                 require(other>=0,source);
                 return Math.addExact(purchases.committed(source),other);
             }
-            public void removeUnbought(RequestLineBridge.Withdraw value) { writer.removeUnbought(value); }
+            public void removeUnbought(RequestLineBridge.Withdraw value) { writer.removeUnbought(key,value); }
         });
     }
 
