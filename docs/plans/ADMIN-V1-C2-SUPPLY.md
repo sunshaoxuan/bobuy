@@ -25,3 +25,9 @@
 原分支合并 origin/main 9977455e，新增 MerchantReceipts.verified 到 ReceiptNet 的逐份只读映射，不改 D2 或新增迁移、入口、准入。将原模拟补票用例替换为 V82 实际上传与人工核对，覆盖未核未知、折扣净额、版本失效、人工与已确认及已出账保护、零净额隔离。只执行 MerchantPriceSupplyTest#lateReceiptAndIsolatedReview，其他未变场景复用前述结果。停用时保留已核证据读取，暂停相关确认和出账，禁止将已有实付降级为未知。
 
 2027-01-02 05:57:53 JST，Maven 3.9.9 离线执行 `mvn -o -B -ntp -Dtest=MerchantPriceSupplyTest#lateReceiptAndIsolatedReview test`，1/1 通过。MerchantReceiptNet 现为必需依赖，替代前述可选模拟接口。V82 上传未核时实付为空。核票后 800 减 100 得 700，凭据关联票、行与版本 1。手价 1200 保留，差额负 220。已出账 980 保留原账单，差额负 180。零净额仅挂起对应件，700 份额可确认并标记出账。H2 PostgreSQL 模式，合成票据与测试准入，未跑 OCR、真实 PostgreSQL、E 账单或生产。
+
+## #297 对齐 #301 的 V88 有效数量
+
+原分支合并 origin/main 11df2df0。MerchantPriceRevisions 和 D1 已使用 V88 数量投影，原 H2 夹具未显式加载 V88。仅补计价测试夹具及新增 MerchantPriceSupplyTest#amendedQuantityKeepsVerifiedNet。用 B2 订两件，D1 实购分配一件，D2 核净额并确认售价，V88 改为一件。核对 V74 原量、D1 余额、D2 净额与 C2 确认历史和完整性。无生产代码或新迁移，不处理 #311 的赠送保护。回退仅撤回测试变更，PM 跟踪原生门禁。
+
+2027-01-02 07:29:39 JST，backend Maven 3.9.9 离线仅运行 `mvn -o -B -ntp -Dtest=MerchantPriceSupplyTest#amendedQuantityKeepsVerifiedNet test`，1/1 通过。独立 H2 PostgreSQL 模式，替换 Hibernate 空表并加载 V88。改量前已核 700 加未购暂估 980，共 1680。改量后 V74 原量 2，D1 有效量 1、已分配 1、缺货 0，D2 核票记录未变，C2 只剩同一确认份额 700，金额完整且可出账，版本与修订历史未变。未验证真实 PostgreSQL 或生产。

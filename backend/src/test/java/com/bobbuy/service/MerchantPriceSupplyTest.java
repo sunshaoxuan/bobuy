@@ -32,8 +32,15 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V77__merchant_purchase.sql","/db/migration/V79__merchant_price_revision.sql",
-      "/db/migration/V82__merchant_receipts.sql"})
+      "/db/migration/V82__merchant_receipts.sql","/db/migration/V88__order_amendment.sql"})
 class MerchantPriceSupplyTest {
+    @BeforeAll static void prepareAmendmentSchema(@Autowired JdbcClient client) {
+        // Replace only the empty Hibernate stub in this private H2 database with V88.
+        assertThat(client.sql("select count(*) from bb_order_amendment").query(Integer.class).single()).isZero();
+        client.sql("drop table bb_order_amendment").update();
+    }
+
+    @Autowired MerchantAmendments amendments;
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
     @Autowired BobbuyStore store;
@@ -126,6 +133,49 @@ class MerchantPriceSupplyTest {
         var share = new MerchantReceipts.Share(stock.purchaseLineId(),stock.unit(),BigDecimal.valueOf(net),discount);
         return new MerchantReceipts.Line(UUID.randomUUID(),"box",stock.item(),1,null,
                 share.net().add(discount),discount,false,List.of(share));
+    }
+
+    @Test void amendedQuantityKeepsVerifiedNet() {
+        var content = new Content(Source.PASTE,"JPY",
+                List.of(new Fragment(fragment,"two boxes"),new Fragment(extra,"hi")),
+                List.of(line(2,Pricing.DEFAULT,"large")));
+        var draft = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+        long order = submit.submit(UUID.randomUUID(),draft,input).orderId();
+        var target = confirm(order).get(0).target();
+        var units = purchases.buy(UUID.randomUUID(),purchase(trip,1)).units();
+        purchases.apply(UUID.randomUUID(),new Change(target,units,0,null));
+        var stock = units.get(0).stockUnitId();
+
+        when(receiptGate.allowed(1000L,trip)).thenReturn(true);
+        var ticket = new MerchantReceipts.Ticket(trip,"amend","store",Instant.now(),"JPY",BigDecimal.valueOf(700));
+        var upload = new MerchantReceipts.Upload(ticket,"receipt.jpg","AQID");
+        var receipt = receipts.upload(UUID.randomUUID(),upload).receiptId();
+        receipts.confirm(UUID.randomUUID(),new MerchantReceipts.Review(receipt,0,List.of(row(stock,700)),Set.of()));
+        var verified = receipts.verified(stock).orElseThrow();
+        assertThat(verified.net()).isEqualByComparingTo("700");
+        revise(item(order,stock).target(),null);
+        prices.confirm(UUID.randomUUID(),item(order,stock).target(),"verified net");
+        var allocated = item(order,stock);
+        var history = prices.history(order,target.lineId(),allocated.target().allocationId());
+        var before = prices.prices(order);
+        assertThat(before.knownAmount()).isEqualByComparingTo("1680");
+        assertThat(before.estimatedCount()).isOne();
+        assertThat(before.amountComplete()).isFalse();
+
+        var edit = new MerchantAmendments.Edit(target.lineId(),1,null,null,null);
+        amendments.amend(UUID.randomUUID(),new MerchantAmendments.Input(amendments.state(order),
+                List.of(edit),"remove unpurchased box"));
+        assertThat(db.sql("select quantity from bb_draft_order_snapshot where order_id=? and line_id=?")
+                .params(order,target.lineId()).query(Integer.class).single()).isEqualTo(2);
+        assertThat(purchases.demand(trip).get(0).households().get(0).balance()).isEqualTo(new Balance(1,1,0));
+        assertThat(receipts.verified(stock)).contains(verified);
+        var after = prices.prices(order);
+        assertThat(after.items()).containsExactly(allocated);
+        assertThat(allocated.evidence().detail().finalPrice().source()).isEqualTo(MerchantSharePricing.Source.ALLOCATED);
+        assertThat(allocated.billable()).isTrue();
+        assertThat(after.knownAmount()).isEqualByComparingTo(verified.net());
+        assertThat(after.amountComplete()).isTrue();
+        assertThat(prices.history(order,target.lineId(),allocated.target().allocationId())).isEqualTo(history);
     }
 
     @Test void partialAllocationAndShortage() {
