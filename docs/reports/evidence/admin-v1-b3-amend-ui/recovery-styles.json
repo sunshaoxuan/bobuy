@@ -1,0 +1,98 @@
+[
+  {
+    "locale": "zh-CN",
+    "width": 390,
+    "layout": {
+      "overflow": false,
+      "controls": [
+        {
+          "width": "68.1875px",
+          "height": "44px",
+          "min-width": "44px",
+          "min-height": "44px",
+          "border-radius": "8px",
+          "border-color": "rgb(217, 217, 217)",
+          "border-width": "1px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "none"
+        },
+        {
+          "width": "96px",
+          "height": "44px",
+          "min-width": "44px",
+          "min-height": "44px",
+          "border-radius": "8px",
+          "border-color": "rgb(230, 97, 87)",
+          "border-width": "1px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "none"
+        },
+        {
+          "width": "96px",
+          "height": "44px",
+          "min-width": "44px",
+          "min-height": "44px",
+          "border-radius": "8px",
+          "border-color": "rgb(217, 217, 217)",
+          "border-width": "1px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "none"
+        }
+      ]
+    },
+    "calls": [
+      "GET /api/merchant/order-amendments/8/capability",
+      "GET /api/merchant/order-amendments/operations/lost-1",
+      "GET /api/merchant/order-amendments/8/capability",
+      "GET /api/merchant/order-amendments/8"
+    ]
+  },
+  {
+    "locale": "en-US",
+    "width": 1280,
+    "layout": {
+      "overflow": false,
+      "controls": [
+        {
+          "width": "72.9062px",
+          "height": "44px",
+          "min-width": "44px",
+          "min-height": "44px",
+          "border-radius": "8px",
+          "border-color": "rgb(217, 217, 217)",
+          "border-width": "1px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "none"
+        },
+        {
+          "width": "132.719px",
+          "height": "44px",
+          "min-width": "44px",
+          "min-height": "44px",
+          "border-radius": "8px",
+          "border-color": "rgb(230, 97, 87)",
+          "border-width": "1px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "none"
+        },
+        {
+          "width": "81.6406px",
+          "height": "44px",
+          "min-width": "44px",
+          "min-height": "44px",
+          "border-radius": "8px",
+          "border-color": "rgb(217, 217, 217)",
+          "border-width": "1px",
+          "background-color": "rgb(255, 255, 255)",
+          "box-shadow": "none"
+        }
+      ]
+    },
+    "calls": [
+      "GET /api/merchant/order-amendments/8/capability",
+      "GET /api/merchant/order-amendments/operations/lost-1",
+      "GET /api/merchant/order-amendments/8/capability",
+      "GET /api/merchant/order-amendments/8"
+    ]
+  }
+]

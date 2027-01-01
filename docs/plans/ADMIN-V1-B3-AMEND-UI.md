@@ -29,3 +29,11 @@
 2027-01-02 JST，Maven 离线 MerchantAmendmentsTest#mobileCapability 1/1，模拟准入，H2 合成订单。JaCoCo 报告提示既有 MerchantMultiDrafts 三个内部类型执行数据与当前类不一致，不据此报告覆盖率。Vitest amendmentApi.test.ts 5/5。Orders.tsx 和新增测试为入口的定向 TypeScript 检查通过。复用 lockfile 一致的依赖，未安装或启动全栈。
 
 Playwright Chromium 隔离挂载真实 Orders、I18nProvider 和样式，合成接口。390×844 四语、767px 和 1280×800 英文，编辑和核对区无横溢，操作控件至少 44px。验证关闭准入、同商品两行独立操作、分配下限、选品换入、核对原因、409、重载无回执和一次提交后 v3 到 v4 回读。重载时中止了首屏在途查询，模拟 404 与 409，Ant Design 静态 message 有上下文警告。未验证原生手机键盘、真实账号、真实生产或并行 PR 组合。证据见 [截图及计算样式](../reports/evidence/admin-v1-b3-amend-ui/)。
+
+## #313 无回执恢复
+
+f9e47481 提交未到服务端，重载后只剩 v3 操作号，另一设备改至 v4，查回执 404 时原逻辑要求版本相等，永久停留在查询。仅调整无原载且缺回执的恢复分支，复用四语重新读取按钮。新增组件定向测试覆盖同版本、新版本、读取失败和旧视图，核验不重发、不丢其他操作、重开可继续编辑。复用此前其他测试和截图，仅补恢复状态手机与桌面验收。
+
+查无回执后需主动重新读取。回读匹配订单、行程、当前版本及商品行，且版本不低于旧操作时才清掉对应标记。旧列表触发刷新，读取失败保留标记。不推断旧请求成功，不自动重放。
+
+Vitest MerchantAmendmentRecovery.test.tsx 3/3，测试入口定向 tsc 通过。Chromium 隔离挂载真实组件和样式，模拟 v3 到 v4，中文 390×844 和英文 1280×800 均恢复至数量 5，清除原标记，全程仅 GET。按钮高 44px，无横溢。证据见同目录 recovery-styles.json 及两张 recovery 截图。未连接真实订单或生产。

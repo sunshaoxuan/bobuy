@@ -55,16 +55,33 @@ function Session({owner,order,refresh}:Props & {owner:string}) {
   async function load(reload=false) {
     if(lock.current)return;
     setOpen(true);
-    if(op){setNotice('unknown');return;}
+    const reconcile=op&&!op.body&&notice==='lost'&&reload;
+    if(op&&!reconcile){setNotice('unknown');return;}
     if(!reload&&state)return;
     lock.current=true;setBusy(true);setNotice(undefined);
     try {
-      if(reload)await refresh();
+      if(reload&&!reconcile)await refresh();
       if(!live.current)return;
-      if(!await available(owner,order.id)){setEnabled(false);setNotice('blocked');return;}
+      const allowed=await available(owner,order.id);
+      if(!allowed&&!reconcile){setEnabled(false);setNotice('blocked');return;}
       const latest=await read(owner,order);
+      if(!live.current)return;
+      if(op&&reconcile){
+        // The original body was lost. Only retire this exact marker after an explicit,
+        // validated read. A newer revision cannot tell us whether our request succeeded.
+        const marker=pending(owner,order.id);
+        if(marker?.id!==op.id||marker.revision!==op.revision||!Number.isSafeInteger(latest.revision)
+          ||latest.revision<op.revision){setNotice('unknown');return;}
+        forget(owner,order.id);setOp(undefined);
+        if(!allowed){setEnabled(false);setNotice('blocked');return;}
+      }
       setState(latest);setCounts({});setAdded([]);setReview(false);
-    } catch(e){setNotice(e instanceof Failure&&e.message==='conflict'?'conflict':'failed');}
+    } catch(e){
+      if(reconcile){
+        if(e instanceof Failure&&e.message==='conflict')await refresh().catch(()=>undefined);
+        setNotice(e instanceof Failure&&e.message==='forbidden'?'forbidden':'lost');
+      }else setNotice(e instanceof Failure&&e.message==='conflict'?'conflict':'failed');
+    }
     finally {lock.current=false;setBusy(false);}
   }
   async function save(action:'send'|'check'|'retry') {
@@ -85,15 +102,7 @@ function Session({owner,order,refresh}:Props & {owner:string}) {
       const pendingOp=pending(owner,order.id);
       setOp(pendingOp);
       if(code==='forbidden')setNotice('forbidden');
-      else if(pendingOp&&code==='missing'&&!pendingOp.body) {
-        // A reload lost the original payload. Check the base revision before allowing a fresh edit.
-        try {
-          const latest=await read(owner,order);
-          if(latest.revision===pendingOp.revision){
-            forget(owner,order.id);setOp(undefined);setNotice('lost');
-          }else setNotice('unknown');
-        } catch {setNotice('unknown');}
-      }
+      else if(pendingOp&&code==='missing'&&!pendingOp.body)setNotice('lost');
       else if(pendingOp)setNotice(code==='missing'?'missing':'unknown');
       else if(code==='AMENDMENT_DISABLED'||code==='ORDER_LOCKED'){setEnabled(false);setNotice('blocked');}
       else if(code==='D4_DISPOSITION_REQUIRED')setNotice('protected');
@@ -168,6 +177,7 @@ function Session({owner,order,refresh}:Props & {owner:string}) {
         {notice&&<Alert type="warning" showIcon message={l[notice]}/>}
         {op?<div className="am-bar">
           <Button loading={busy} onClick={()=>void save('check')}>{l.check}</Button>
+          {notice==='lost'&&!op.body&&<Button disabled={busy} onClick={()=>void load(true)}>{l.reload}</Button>}
           {notice==='missing'&&op.body&&<Button onClick={()=>void save('retry')} disabled={busy}>{l.retry}</Button>}
         </div>:blocked?<Button loading={busy} onClick={()=>void load(true)}>{l.reload}</Button>:state&&<>
           {issue&&<small>{issue}</small>}
