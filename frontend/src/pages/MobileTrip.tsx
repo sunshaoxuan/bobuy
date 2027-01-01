@@ -6,6 +6,7 @@ import { merchantWorkflows, tripCustomers, type MerchantProfile,
 import { localizedContent, useI18n } from '../i18n';
 import { usePollingTask } from '../hooks/usePollingTask';
 import ProcurementDashboard from '../components/ProcurementDashboard';
+import MobileReceipts from './MobileReceipts';
 import TripClientPicker from './TripClientPicker';
 import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
@@ -119,6 +120,8 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   return <div className="merchant-customers">
     {tab!=='clients' && <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>}
     {warning}
+    {tab==='items' && active && <MobileReceipts trip={id} offline={offline}
+      customers={new Map(Array.from(people.values()).flatMap(p => p.orders.map(e => [e.order.id,p.name] as const)))}/>}
     {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
       refresh={() => refresh(true)} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>

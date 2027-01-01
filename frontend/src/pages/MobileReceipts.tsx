@@ -1,0 +1,222 @@
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {Alert,Button,Checkbox,Drawer,Input,Spin} from 'antd';
+import {localizedContent,useI18n} from '../i18n';
+import {currentOwner} from '../merchantOperation';
+import {receiptText} from '../locales/mobileReceipts';
+import {receiptApi,Refused,type Row,type Unit,type Space,type Suggestion,type View,type Write} from './mobileReceiptApi';
+import './mobile-receipts.css';
+
+type Props={trip:number;offline:boolean;customers:Map<number,string>};
+const uuid=()=>crypto.randomUUID();
+const money=(v:number|null)=>v!=null && Number.isSafeInteger(v) && v>=0;
+function remaining(row:Row) {
+ const count=row.quantity-row.shares.length;
+ const net=(row.gross??0)-row.discount-row.shares.reduce((n,s)=>n+s.net,0);
+ const discount=row.discount-row.shares.reduce((n,s)=>n+s.discount,0);
+ return {count,net,discount};
+}
+function valid(r:Row) {
+ const {count,net,discount}=remaining(r);
+ return r.label.trim() && money(r.gross) && money(r.discount) && Number.isSafeInteger(r.quantity) && r.quantity>0
+   && count>=0 && net>=0 && discount>=0 && (count>0 || (!net && !discount))
+   && r.shares.every(s=>money(s.net)&&money(s.discount));
+}
+function newRow(s?:Suggestion):Row {
+ return {lineId:uuid(),label:s?.name||'',quantity:s?.quantity||1,gross:s?.totalPrice??(s?.unitPrice!=null?s.quantity*s.unitPrice:null),
+   discount:0,personal:false,shares:[],item:null,grams:null};
+}
+
+export default function MobileReceipts(props:Props) {
+ const {locale}=useI18n();
+ const owner=currentOwner();
+ const api=useMemo(()=>receiptApi(props.trip,owner),[props.trip,owner]);
+ const [enabled,setEnabled]=useState(false);
+ const [open,setOpen]=useState(false);
+ useEffect(()=>{
+  let live=true;
+  setEnabled(false);
+  void api.get<boolean>('/enabled').then(ok=>{if(live)setEnabled(ok);}).catch(()=>{});
+  return ()=>{live=false;};
+ },[api]);
+ if(!enabled)return null;
+ return <div className="receipt-entry">
+  <Button disabled={props.offline} onClick={()=>setOpen(true)}>{receiptText(locale)('title')}</Button>
+  {open && <Editor {...props} api={api} close={()=>setOpen(false)}/>}
+ </div>;
+}
+
+function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof receiptApi>;close:()=>void}) {
+ const {locale}=useI18n();
+ const t=receiptText(locale);
+ const [space,setSpace]=useState<Space>({tickets:[],units:[]});
+ const [view,setView]=useState<View>();
+ const [rows,setRows]=useState<Row[]>([]);
+ const [photo,setPhoto]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+ const [notice,setNotice]=useState('');
+ const [ack,setAck]=useState(false);
+ const [dirty,setDirty]=useState(false);
+ const [pending,setPending]=useState<Write>();
+ const [scan,setScan]=useState<string>();
+ const [query,setQuery]=useState('');
+ const camera=useRef<HTMLInputElement>(null),album=useRef<HTMLInputElement>(null);
+ const review=view?.detail.review;
+ const ticket=view?.detail.ticket;
+ const duplicates=view?.detail.possibleDuplicates??[];
+ const difference=(ticket?.paid??0)-rows.reduce((sum,r)=>sum+(r.gross??0)-r.discount,0);
+ const outstanding=rows.filter(r=>!r.personal && remaining(r).count>0);
+ const locked=new Set(review?.lines.flatMap(l=>l.shares.map(s=>s.unit.stockUnitId)));
+ const selected=new Set(rows.flatMap(l=>l.shares.map(s=>s.unit.stockUnitId)));
+ const units=new Map(space.units.map(u=>[u.stock.unit.stockUnitId,u]));
+ const text=(u:Unit)=>{
+  const s=u.stock;
+  return [u.code,localizedContent(u.name??{},locale),s.item.spec,s.item.unit,s.piece.grams && s.piece.grams+'g',
+   s.orderId?(customers.get(s.orderId)??'#'+s.orderId):t('stock'),'#'+s.ordinal,
+   s.piece.originalCost!=null?'¥'+s.piece.originalCost:null].filter(Boolean).join(' · ');
+ };
+ async function run(fn:()=>Promise<void>) {
+  setBusy(true);setError('');setNotice('');
+  try{await fn();}catch{setError(t('error'));}finally{setBusy(false);}
+ }
+ async function load(id?:string) {
+  const [workspace,next]=await Promise.all([api.get<Space>(''),id?api.get<View>('/'+id):undefined]);
+  setSpace(workspace);setView(next);setRows(next?.detail.review.lines??[]);
+  setDirty(false);setAck(false);setScan(undefined);setQuery('');setPhoto('');
+ }
+ useEffect(()=>{void run(()=>load());},[api]);
+ function change(next:Row[]) {setRows(next);setDirty(true);setNotice('');setError('');}
+ async function write(w:Write,retry=false,initial=false):Promise<void> {
+  setPending(w);
+  let result;
+  try{result=await api.send(w,retry);}
+  catch(e){if(e instanceof Refused)setPending(undefined);throw e;}
+  setPending(undefined);
+  const id=result.receiptId;
+  if(w.action==='recognize'){
+   const updated=await api.get<View>('/'+id);
+   setView(old=>old?{...old,scans:updated.scans}:updated);
+   setScan(initial?undefined:result.candidateId);
+   const items=updated.scans.find(s=>s.id===result.candidateId)?.items;
+   if(!items?.length)setNotice(t('manual'));
+   else if(initial && !updated.detail.review.revision){
+    change(items.map(newRow));
+    setNotice(t('imported'));
+   }
+   return;
+  }
+  await load(id);
+  if(w.action==='upload' && !result.reused)await write({action:'recognize',input:id,key:uuid()},false,true);
+  else setNotice(result.reused?t('reused'):t('saved')+' · '+result.revision);
+ }
+ function choose(file?:File) {
+  if(!file)return;
+  if(!['image/jpeg','image/png'].includes(file.type)||file.size>6291400){setError(t('imageError'));return;}
+  void run(async()=>{
+   const reader=new FileReader();
+   await new Promise<void>((resolve,reject)=>{
+    reader.onload=()=>{setPhoto(String(reader.result));setDirty(true);resolve();};
+    reader.onerror=reject;reader.readAsDataURL(file);
+   });
+  });
+ }
+ function confirmRows() {
+  if(!review || !rows.length || !rows.every(valid) || (duplicates.length&&!ack)){setError(t('invalid'));return;}
+  void run(()=>write({key:uuid(),action:'confirm',input:{...review,lines:rows,distinctFrom:duplicates}}));
+ }
+ const leave=()=>!busy && ((!dirty && !pending) || window.confirm(t('discard')));
+ const scanItems=view?.scans.find(s=>s.id===scan)?.items??view?.scans[view.scans.length-1]?.items;
+ const blocked=busy || offline || !!pending;
+ return <Drawer open placement="right" width="min(100vw, 560px)" rootClassName="receipt-drawer"
+   title={t('title')+' · #'+trip} onClose={()=>{if(leave())close();}}
+   footer={view && <div className="receipt-footer">
+    <div><strong>{t('diff')} ¥{difference}</strong> · {t('pending')} {outstanding.length}</div>
+    <Button type="primary" disabled={blocked} onClick={confirmRows}>{t('save')}</Button>
+   </div>}>
+  {busy && <Spin/>}
+  {error && <Alert type="error" message={error}/>}
+  {pending && !busy && <Button onClick={()=>void run(()=>write(pending,true))}>{t('retry')}</Button>}
+  {notice && <Alert type="info" message={notice}/>}
+  <fieldset disabled={blocked}>
+  {!view ? <>
+   <div className="receipt-actions">
+    {[camera,album].map((ref,i)=><Button key={i} type={i?'default':'primary'} onClick={()=>ref.current?.click()}>
+     {t(i?'album':'camera')}</Button>)}
+    {[camera,album].map((ref,i)=><input key={i} hidden ref={ref} type="file" accept="image/jpeg,image/png"
+      capture={i?undefined:'environment'} onChange={e=>{choose(e.target.files?.[0]);e.target.value='';}}/>)}
+   </div>
+   {photo && <form onSubmit={e=>{
+    e.preventDefault();
+    const data=new FormData(e.currentTarget);
+    const ticket={tripId:trip,store:String(data.get('store')).trim(),number:String(data.get('number')).trim(),
+     soldAt:new Date(String(data.get('date'))).toISOString(),currency:'JPY',paid:Number(data.get('paid'))};
+    if(!ticket.store||!ticket.number||!money(ticket.paid)){setError(t('invalid'));return;}
+    void run(()=>write({key:uuid(),action:'upload',input:{ticket,imageBase64:photo,fileName:photo.startsWith('data:image/png')?'receipt.png':'receipt.jpg'}}));
+   }}>
+    <img src={photo} alt={t('photo')}/>
+    <div className="receipt-grid">{(['store','number','date','paid'] as const).map(k=>
+     <label key={k}>{t(k)}<Input required name={k} type={k==='date'?'datetime-local':k==='paid'?'number':'text'} min={k==='paid'?0:undefined}/></label>)}</div>
+    <Button type="primary" htmlType="submit">{t('send')}</Button>
+   </form>}
+   <h3>{t('existing')} · {space.tickets.length}</h3>
+   {space.tickets.filter(r=>r.currency==='JPY').map(r=><Button block key={r.id} onClick={()=>{if(leave())void run(()=>load(r.id));}}>
+    {r.store} · {r.number} · ¥{r.paid}</Button>)}
+  </> : <>
+   <div className="receipt-actions">
+    <Button onClick={()=>{if(leave())void run(()=>load());}}>{t('back')}</Button>
+    <Button onClick={()=>void run(()=>write({key:uuid(),action:'recognize',input:review!.receiptId}))}>{t('again')}</Button>
+   </div>
+   <h3>{ticket?.store} · {ticket?.number} · ¥{ticket?.paid}</h3>
+   {!dirty && view.detail.status.reconciled && <Alert type="success" message={t('done')}/>}
+   <details><summary>{t('photo')}</summary><img src={view.image} alt={t('photo')}/></details>
+   {!!duplicates.length && <Checkbox checked={ack} onChange={e=>setAck(e.target.checked)}>{t('duplicate')} × {duplicates.length}</Checkbox>}
+   {!!scanItems?.length && <details open={!!scan || !rows.length}><summary>{t('scans')}</summary>
+    {scanItems.map((s,i)=><Button block key={i} onClick={()=>change([...rows,newRow(s)])}>
+     + {s.name} × {s.quantity} · {s.totalPrice==null?'?':'¥'+s.totalPrice}</Button>)}
+   </details>}
+   {[...outstanding,...rows.filter(r=>!outstanding.includes(r))].map(row=>{
+    const update=(patch:Partial<Row>)=>change(rows.map(r=>r===row?{...r,...patch}:r));
+    const fixed=row.shares.some(s=>locked.has(s.unit.stockUnitId));
+    const rest=remaining(row);
+    const match=(u:Unit)=>!!row.label.trim() && (row.label.split(/\s+/).includes(u.code)
+      || Object.values(u.name??{}).some(x=>x && row.label.includes(x)));
+    const options=space.units.filter(u=>!u.receiptId && !selected.has(u.stock.unit.stockUnitId) &&
+      u.stock.state!=='FROZEN' && u.stock.item.currency==='JPY' && (!row.item||JSON.stringify(row.item)===JSON.stringify(u.stock.item))
+      && (!u.stock.piece.grams || row.quantity===1) && text(u).toLowerCase().includes(query.toLowerCase()))
+      .sort((a,b)=>Number(!!match(b))-Number(!!match(a)));
+    return <details className="receipt-line" key={row.lineId} open={outstanding.includes(row)||!valid(row)}>
+     <summary>{row.label||t('name')} × {row.quantity} · {row.personal?t('personal'):rest.count?t('remaining')+' ¥'+rest.net:row.shares.every(s=>locked.has(s.unit.stockUnitId))?t('done'):t('ready')}</summary>
+     <label>{t('name')}<Input value={row.label} disabled={fixed} onChange={e=>update({label:e.target.value})}/></label>
+     <div className="receipt-grid receipt-amounts">{(['qty','gross','discount'] as const).map(k=>{
+      const field=k==='qty'?'quantity':k;
+      return <label key={k}>{t(k)}<Input type="number" inputMode="numeric" value={row[field]??''} disabled={fixed}
+       onChange={e=>update({[field]:e.target.value===''?null:Number(e.target.value)})}/></label>;
+     })}</div>
+     {!row.shares.length && <Checkbox checked={row.personal} onChange={e=>update({personal:e.target.checked})}>{t('personal')}</Checkbox>}
+     {row.shares.map(s=>{
+      const id=s.unit.stockUnitId,u=units.get(id);
+      return <section key={id}><strong>{u?text(u):row.label}</strong>
+       <div className="receipt-grid">{(['net','discount'] as const).map(k=><label key={k}>{t(k)}
+        <Input type="number" inputMode="numeric" disabled={locked.has(id)} value={s[k]??''}
+         onChange={e=>update({shares:row.shares.map(a=>a===s?{...s,[k]:e.target.value===''?null:Number(e.target.value)}:a)})}/></label>)}</div>
+       {!locked.has(id)&&<Button onClick={()=>update({shares:row.shares.filter(a=>a!==s),...(row.shares.length===1?{item:null,grams:null}:{})})}>{t('remove')}</Button>}
+      </section>;
+     })}
+     {!row.personal && rest.count>0 && <details><summary>{t('match')} · {rest.count}</summary>
+      <Input placeholder={t('search')} aria-label={t('search')} value={query} onChange={e=>setQuery(e.target.value)}/>
+      {options.map(u=><Button block key={u.stock.unit.stockUnitId} onClick={()=>{
+       const {unit,purchaseLineId,piece,item}=u.stock;
+       update({item,grams:piece.grams,shares:[...row.shares,{unit,purchaseLineId,
+        net:Math.floor(rest.net/rest.count),discount:Math.floor(rest.discount/rest.count)}]});
+       setQuery('');
+      }}>{match(u)?'✓ ':''}{text(u)}</Button>)}
+      <Button onClick={()=>{if(window.confirm(t('leave'))){close();window.scrollTo(0,0);}}}>{t('missing')}</Button>
+     </details>}
+     {!fixed && <Button onClick={()=>change(rows.filter(r=>r!==row))}>{t('remove')}</Button>}
+    </details>;
+   })}
+   <Button block onClick={()=>change([...rows,newRow()])}>+ {t('add')}</Button>
+  </>}
+  </fieldset>
+ </Drawer>;
+}
