@@ -264,6 +264,48 @@ class StatementsTest {
         return trip;
     }
 
+    private void confirmShortage(long order, long revision) {
+        db.sql("""
+            insert into bb_purchase_decision(id,merchant_id,operation_id,order_id,line_id,order_revision,revision,shortage,reason)
+            select ?,1000,?,order_id,line_id,1,?,1,'Unavailable' from bb_draft_order_snapshot where order_id=?
+            """).params(randomUUID(),randomUUID(),revision,order).update();
+    }
+
+    @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
+    @Sql({"/db/migration/V75__merchant_request_units.sql","/db/migration/V77__merchant_purchase.sql","/db/migration/V82__merchant_receipts.sql",
+          "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql"})
+    @Test void summaryConfirmedShortages() {
+        long order = purchase(2,500).get(0).orderId();
+        assertThat(summary.summary(Set.of(),profile).lines().get(0).recorded()).isNull();
+        confirmShortage(order,1);
+        var partial = summary.summary(Set.of(),profile);
+        assertThat(partial.lines().get(0).recorded()).isNull();
+        assertThat(partial.recordings().get(0).pendingLines()).isOne();
+        confirmShortage(order,2);
+        var resolved = summary.summary(Set.of(),profile);
+        assertThat(resolved.lines().get(0).recorded()).isEqualByComparingTo("0");
+        assertThat(resolved.recordings().get(0).known()).isEqualByComparingTo("0");
+        assertThat(resolved.recordings().get(0).pendingLines()).isZero();
+    }
+
+    @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
+    @Sql({"/db/migration/V75__merchant_request_units.sql","/db/migration/V77__merchant_purchase.sql","/db/migration/V82__merchant_receipts.sql",
+          "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql"})
+    @Test void summaryMixedShortageRequiresConfirmedPrice() {
+        var ref = purchase(2,500).get(0);
+        long trip = attach(ref);
+        assertThat(summary.summary(Set.of(trip),profile).lines().get(0).recorded()).isNull();
+        confirmShortage(ref.orderId(),2);
+        var resolved = summary.summary(Set.of(trip),profile);
+        assertThat(resolved.recordings().get(0).known()).isEqualByComparingTo("500");
+        assertThat(resolved.recordings().get(0).pendingLines()).isZero();
+        db.sql("delete from bb_merchant_price_revision where allocation_id=? and state='CONFIRMED'")
+                .param(ref.allocationId()).update();
+        var estimated = summary.summary(Set.of(trip),profile);
+        assertThat(estimated.lines().get(0).recorded()).isNull();
+        assertThat(estimated.recordings().get(0).pendingLines()).isOne();
+    }
+
     @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
     @Sql({"/db/migration/V75__merchant_request_units.sql","/db/migration/V77__merchant_purchase.sql","/db/migration/V82__merchant_receipts.sql",
           "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql"})

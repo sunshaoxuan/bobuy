@@ -139,13 +139,20 @@ public class ProcurementSummary {
                     order.getId(),line.getId(),order.getTripId(),order.getMerchantProfileId())
                     .query(Boolean.class).optional().orElse(false)) picked++;
         }
-        var snapshot = line.getId() == null ? Optional.<String>empty() : db.sql("""
-            select s.sale_unit from bb_draft_order_snapshot s join bb_order_line_ref r
+        record Placement(String unit, int quantity, boolean inactive) {}
+        var snapshot = line.getId() == null ? Optional.<Placement>empty() : db.sql("""
+            select s.sale_unit,s.quantity,r.inactive from bb_draft_order_snapshot s join bb_order_line_ref r
             on r.order_id=s.order_id and r.line_id=s.line_id where r.merchant_id=? and s.order_id=? and s.line_id=?
-            """).params(merchant,order.getId(),line.getId()).query(String.class).optional();
+            """).params(merchant,order.getId(),line.getId())
+                .query((r,n) -> new Placement(r.getString(1),r.getInt(2),r.getBoolean(3))).optional();
+        Integer shortage = snapshot.isEmpty() ? null : db.sql("""
+            select coalesce(sum(shortage),0) from bb_purchase_decision where merchant_id=? and order_id=? and line_id=?
+            """).params(merchant,order.getId(),line.getId()).query(Integer.class).optional().orElse(null);
         BigDecimal amount = null;
         if (snapshot.isPresent()) {
-            if (stocks.size() == line.getQuantity()) {
+            var placement = snapshot.get();
+            if (!placement.inactive() && placement.quantity() == line.getQuantity()
+                    && shortage != null && (long) stocks.size() + shortage == placement.quantity()) {
                 amount = BigDecimal.ZERO;
                 for (Stock stock : stocks) {
                     var price = latest(merchant,stock).filter(p -> p.currency.equals(order.getCurrency())
@@ -158,9 +165,6 @@ public class ProcurementSummary {
                 && (line.getCurrency() == null || line.getCurrency().equals(order.getCurrency()))) {
             amount = BigDecimal.valueOf(line.getUnitPrice()).multiply(BigDecimal.valueOf(line.getQuantity()));
         }
-        Integer shortage = snapshot.isEmpty() ? null : db.sql("""
-            select coalesce(sum(shortage),0) from bb_purchase_decision where merchant_id=? and order_id=? and line_id=?
-            """).params(merchant,order.getId(),line.getId()).query(Integer.class).optional().orElse(null);
         // Order-level delivery is insufficient proof of an individual package handoff.
         Integer delivered = stocks.isEmpty() ? null : 0;
         for (var stock : stocks) {
@@ -169,7 +173,7 @@ public class ProcurementSummary {
             if (handoff.get()) delivered++;
         }
         return new Line(order.getId(),order.getTripId(),order.getMerchantProfileId(),line.getId(),
-                order.getStatus().name(),snapshot.orElse(line.getSaleUnit()),order.getCurrency(),line.getQuantity(),
+                order.getStatus().name(),snapshot.map(Placement::unit).orElse(line.getSaleUnit()),order.getCurrency(),line.getQuantity(),
                 amount,stocks.stream().map(Stock::allocationId).toList(),picked,shortage,delivered);
     }
 
