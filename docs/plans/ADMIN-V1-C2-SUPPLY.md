@@ -37,3 +37,9 @@
 [CI job 164775181704](https://github.com/sunshaoxuan/bobuy/actions/runs/53209580353/job/164775181704) 在 cea79028 同类 5 例中仅 amendedQuantityKeepsVerifiedNet 第 153 行确认报 RECEIPT_DISABLED。此前单例未覆盖同库顺序。lateReceiptAndIsolatedReview 的字节 1、2、3 编码即 AQID，与改量用例相同。两例商家相同、行程不同，先上传的图片按商家和摘要复用，后续确认按原票行程检查，当前行程准入无法覆盖旧票。仅将两例合成图片按行程和票号区分，不调整准入、清库或指定顺序。只在同一进程联跑这两例，复用其他 CI 结果。
 
 2027-01-02 07:42:18 JST，backend Maven 3.9.9 离线执行 `mvn -o -B -ntp -Dtest=MerchantPriceSupplyTest#lateReceiptAndIsolatedReview+amendedQuantityKeepsVerifiedNet test`，2/2 通过，零跳过。Surefire XML 记录先运行补票例，再运行改量例，覆盖原碰撞顺序。未修改生产代码。
+
+## #297 同步 #305
+
+原分支 6403cf2a 合入 origin/main d9b0ee43，无冲突。V89 后 StatementsTest 接口桩替换了 DeliveryLedger，复用 [#305 修复与验证](ADMIN-V1-D4-ORDERS.md) 中 ad1aa27a 的具体类桩及 2027-01-02 07:56 JST Maven StatementsTest 5/5，当前测试文件与主线一致。未重复实现或执行。
+
+直接交集为 MerchantPriceRevisions，保留主线对已释放份额的 V84 审计判断及已出账缺失保护。该分支只在当前分配未消费既有修订时进入，#297 原有用例没有释放份额。保留既有供货、核票、改单和同库验证，未新增业务改动或本地重跑。PM 跟踪自动门禁。
