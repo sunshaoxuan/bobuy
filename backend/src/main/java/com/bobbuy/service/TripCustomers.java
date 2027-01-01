@@ -156,6 +156,7 @@ public class TripCustomers {
             store.updateOrderStatus(orderId,input.status());
             return;
         }
+        writers.requireLegacyOrder(order);
         if (!editable(trip,order)) throw invalid();
         OrderLine addition = null;
         if (input.addition()!=null) {

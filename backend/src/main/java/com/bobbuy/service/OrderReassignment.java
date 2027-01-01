@@ -72,6 +72,7 @@ public class OrderReassignment {
         if (sourceTripId == null) throw invalid();
         Trip source = writers.trip(sourceTripId);
         authorize(source);
+        writers.requireLegacyOrder(order);
         if (order.getTripId() != null && source.isSettlementFrozen() && source.getStatus() != com.bobbuy.model.TripStatus.CANCELLED) throw invalid();
         if (Objects.equals(order.getTripId(), targetTripId)) throw invalid();
         if (targetTripId != null) {

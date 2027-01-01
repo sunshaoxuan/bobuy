@@ -60,6 +60,7 @@ public class MerchantTripCancellation {
                 || (action == null && affected.stream().anyMatch(this::open))) throw invalid();
         LocalDateTime now = LocalDateTime.now();
         TripStatus old = trip.getStatus();
+        writers.requireLegacyTrip(id);
         trip.cancel(reason.strip(), MerchantScope.current(), now);
         for (OrderHeader order : affected) {
             if (!open(order)) continue;
@@ -90,6 +91,7 @@ public class MerchantTripCancellation {
             throw invalid();
         }
         if (targetId == null) {
+            writers.requireLegacyOrder(order);
             if (!cancellable(order)) throw invalid();
             cancelOrder(order, LocalDateTime.now());
         } else {
