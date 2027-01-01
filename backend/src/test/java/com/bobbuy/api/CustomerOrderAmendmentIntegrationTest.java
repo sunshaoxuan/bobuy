@@ -1,6 +1,7 @@
 package com.bobbuy.api;
 
 import com.bobbuy.model.*;
+import com.bobbuy.test.ContextTestDatabase;
 import com.bobbuy.repository.*;
 import com.bobbuy.service.*;
 import com.bobbuy.security.JwtTokenService;
@@ -57,7 +58,7 @@ class CustomerOrderAmendmentIntegrationTest {
     void requireIsolatedDatasource() throws java.sql.SQLException {
         try(var connection=jdbc.getDataSource().getConnection()){
             var metadata=connection.getMetaData();String url=metadata.getURL();
-            boolean memory=url.matches("jdbc:h2:mem:bobbuy(?:;.*)?")&&"H2".equals(metadata.getDatabaseProductName());
+            boolean memory=ContextTestDatabase.isTestMemoryUrl(url,environment)&&"H2".equals(metadata.getDatabaseProductName());
             boolean hosted="jdbc:postgresql://127.0.0.1:5432/bobbuy".equals(url)&&"PostgreSQL".equals(metadata.getDatabaseProductName())
                 &&"bobbuy".equals(connection.getCatalog())&&"bobbuy".equals(metadata.getUserName())
                 &&"true".equals(System.getenv("GITHUB_ACTIONS"))&&"true".equals(System.getenv("CI"))

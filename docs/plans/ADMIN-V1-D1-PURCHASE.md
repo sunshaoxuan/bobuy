@@ -28,3 +28,9 @@ P1 指出 pgJDBC 无法推断 Instant 类型，既有 H2 用例不能证明兼�
 2027-01-02 02:43 JST，Maven 离线定向 MerchantPurchasesTest#purchaseTimeAcrossZones 1/1 通过，H2 检查 UTC 偏移及跨日微秒回读。JaCoCo 提示旧执行数据与部分重编译类不匹配，不引用覆盖率。
 
 独立临时 PostgreSQL 18.6、项目 pgJDBC 42.7.11 实测通过。执行 V71、V77，行程和快照只建外键目标，模拟商品、权限与准入，在同一 JDBC 事务内调用实际 MerchantPurchases.buy 和 stock。Asia/Tokyo 写入 2027-01-02T00:15:30.123456+09:00，America/Los_Angeles 读取 2027-01-01 07:15:30.123456-08，服务回读 2027-01-01T15:15:30.123456Z。已回滚、停库并清理临时目录。未验证完整迁移链、并发锁或生产环境。
+
+## PR #283 同步共享测试库修复
+
+PM 报告 [CI 53175138344](https://github.com/sunshaoxuan/bobuy/actions/runs/53175138344) 后端唯一失败为 CategoryMappingTransactionTest.setup:32 缺 BB_CATEGORY_TREE_NODE。合入 origin/main 6422d82c，无冲突。#279 已复现共享 H2 默认库在上下文淘汰时丢表，并验证按上下文隔离后通过，见 [B4 定向记录](ADMIN-V1-B4-REQUESTS.md)。该分类测试使用默认数据源，D1 显式指定 mem:d1_purchase，未受默认库名调整影响。
+
+合并带入 #277 和 #279，V75 已在 main，V76 仍待合入。相对 main 仅 D1 四个文件，采购服务、V77 与定向测试沿用 45a75282，未改前端或订单逻辑。复用已有通过结果，不重复运行。PM 跟踪原 PR 新 CI 与合并。
