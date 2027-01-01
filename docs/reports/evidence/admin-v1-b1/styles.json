@@ -1,0 +1,174 @@
+{"columns":["control","width","height","minWidth","minHeight","radius","borderColor","borderWidth","background","shadow","overflow"],"views":{
+  "zh-CN-390-search":[
+    ["ant-btn ant-btn-text mp-title", 259.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 257.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 116, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 63.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-input ant-input-outlined", 292.203125, 44, "0px", "44px", "8px", "rgb(121, 89, 8)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 57.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 350, 121, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(243, 243, 243)", "none", 0]
+  ],
+  "zh-CN-390-preview":[
+    ["ant-btn ant-btn-text mp-title", 259.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 257.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 116, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 63.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 82, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-primary", 82, 44, "44px", "44px", "8px", "rgb(37, 37, 41)", "1px", "rgb(37, 37, 41)", "none", 0]
+  ],
+  "zh-CN-1280-search":[
+    ["ant-btn ant-btn-text mp-title", 789.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 787.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 116, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 63.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-input ant-input-outlined", 622.203125, 44, "0px", "44px", "8px", "rgb(121, 89, 8)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 57.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 680, 97, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 680, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 680, 121, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0]
+  ],
+  "zh-CN-1280-preview":[
+    ["ant-btn ant-btn-text mp-title", 789.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 787.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 116, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 63.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 82, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-primary", 82, 44, "44px", "44px", "8px", "rgb(37, 37, 41)", "1px", "rgb(37, 37, 41)", "none", 0]
+  ],
+  "zh-TW-390-search":[
+    ["ant-btn ant-btn-text mp-title", 259.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 257.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 116, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 63.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-input ant-input-outlined", 292.203125, 44, "0px", "44px", "8px", "rgb(121, 89, 8)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 57.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 350, 121, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(243, 243, 243)", "none", 0]
+  ],
+  "zh-TW-390-preview":[
+    ["ant-btn ant-btn-text mp-title", 259.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 257.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 116, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 63.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 82, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-primary", 82, 44, "44px", "44px", "8px", "rgb(37, 37, 41)", "1px", "rgb(37, 37, 41)", "none", 0]
+  ],
+  "zh-TW-1280-search":[
+    ["ant-btn ant-btn-text mp-title", 789.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 787.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 116, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 63.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-input ant-input-outlined", 622.203125, 44, "0px", "44px", "8px", "rgb(121, 89, 8)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 57.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 680, 97, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 680, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 680, 121, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0]
+  ],
+  "zh-TW-1280-preview":[
+    ["ant-btn ant-btn-text mp-title", 789.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 787.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 116, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 63.796875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 82, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-primary", 82, 44, "44px", "44px", "8px", "rgb(37, 37, 41)", "1px", "rgb(37, 37, 41)", "none", 0]
+  ],
+  "en-US-390-search":[
+    ["ant-btn ant-btn-text mp-title", 236.34375, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 83.53125, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 234.234375, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 166.703125, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 68.421875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-input ant-input-outlined", 290.125, 44, "0px", "44px", "8px", "rgb(121, 89, 8)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 59.875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 350, 121, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(243, 243, 243)", "none", 0]
+  ],
+  "en-US-390-preview":[
+    ["ant-btn ant-btn-text mp-title", 236.34375, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 83.53125, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 234.234375, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 166.703125, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 68.421875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 121.640625, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-primary", 139.84375, 44, "44px", "44px", "8px", "rgb(37, 37, 41)", "1px", "rgb(37, 37, 41)", "none", 0]
+  ],
+  "en-US-1280-search":[
+    ["ant-btn ant-btn-text mp-title", 766.34375, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 83.53125, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 764.234375, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 166.703125, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 68.421875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-input ant-input-outlined", 620.125, 44, "0px", "44px", "8px", "rgb(121, 89, 8)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 59.875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 680, 97, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 680, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 680, 121, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0]
+  ],
+  "en-US-1280-preview":[
+    ["ant-btn ant-btn-text mp-title", 766.34375, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text", 83.53125, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-text mp-title", 764.234375, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn ant-btn-default", 166.703125, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 68.421875, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-default", 121.640625, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn ant-btn-primary", 139.84375, 44, "44px", "44px", "8px", "rgb(37, 37, 41)", "1px", "rgb(37, 37, 41)", "none", 0]
+  ],
+  "ja-JP-390-search":[
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text mp-title", 259.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text mp-title", 257.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 157.59375, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 74, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-input css-dev-only-do-not-override-kopd07 ant-input-outlined", 282, 44, "0px", "44px", "8px", "rgb(121, 89, 8)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 68, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 350, 121, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 350, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(243, 243, 243)", "none", 0]
+  ],
+  "ja-JP-390-preview":[
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text mp-title", 259.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text mp-title", 257.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 157.59375, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 74, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 96, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-primary", 96, 44, "44px", "44px", "8px", "rgb(37, 37, 41)", "1px", "rgb(37, 37, 41)", "none", 0]
+  ],
+  "ja-JP-1280-search":[
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text mp-title", 789.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text mp-title", 787.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 157.59375, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 74, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-input css-dev-only-do-not-override-kopd07 ant-input-outlined", 612, 44, "0px", "44px", "8px", "rgb(121, 89, 8)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 68, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 680, 97, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0],
+    ["mp-option", 680, 97, "44px", "44px", "8px", "rgb(45, 41, 38) rgb(45, 41, 38) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(255, 255, 255)", "none", 0],
+    ["mp-option", 680, 121, "44px", "44px", "8px", "rgb(89, 89, 89) rgb(89, 89, 89) rgba(0, 0, 0, 0.08)", "0px 0px 1px", "rgb(250, 249, 246)", "none", 0]
+  ],
+  "ja-JP-1280-preview":[
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text mp-title", 789.875, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text", 60, 44, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-text mp-title", 787.765625, 62.28125, "44px", "44px", "8px", "rgba(0, 0, 0, 0)", "1px", "rgba(0, 0, 0, 0)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 157.59375, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 74, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-default", 96, 44, "44px", "44px", "8px", "rgb(217, 217, 217)", "1px", "rgb(255, 255, 255)", "none", 0],
+    ["ant-btn css-dev-only-do-not-override-kopd07 ant-btn-primary", 96, 44, "44px", "44px", "8px", "rgb(37, 37, 41)", "1px", "rgb(37, 37, 41)", "none", 0]
+  ]
+}}

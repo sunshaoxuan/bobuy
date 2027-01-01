@@ -2,6 +2,7 @@ package com.bobbuy.livecart;
 
 import com.bobbuy.model.OrderHeader;
 import com.bobbuy.model.Product;
+import com.bobbuy.service.MerchantProductLookup;
 import com.bobbuy.model.Trip;
 import com.bobbuy.repository.OrderHeaderRepository;
 import com.bobbuy.repository.ProductRepository;
@@ -210,8 +211,8 @@ public class TextPurchaseService {
             throw LiveCartException.forbidden();
         }
         version(cartId, expectedVersion);
-        var row = db.sql("select product_id, original_request, settlement_id, quantity, unit_price from bb_live_cart_line where id=? and cart_id=? for update")
-            .params(lineId, cartId).query((result, index) -> new Object[]{result.getString(1), result.getString(2), result.getObject(3), result.getInt(4), result.getBigDecimal(5)})
+        var row = db.sql("select product_id, original_request, settlement_id, quantity, unit_price, currency from bb_live_cart_line where id=? and cart_id=? for update")
+            .params(lineId, cartId).query((result, index) -> new Object[]{result.getString(1), result.getString(2), result.getObject(3), result.getInt(4), result.getBigDecimal(5), result.getString(6)})
             .optional().orElseThrow(LiveCartException::forbidden);
         if (row[1] == null) throw LiveCartException.conflict("CART_LINE_SETTLED");
         if (row[2] != null) throw LiveCartException.conflict("CART_LINE_SETTLED");
@@ -223,6 +224,10 @@ public class TextPurchaseService {
             Product product = products.findById(productId).filter(item -> item.publiclyCartEnabled() && Objects.equals(merchantId, item.getMerchantId()))
                 .orElseThrow(() -> LiveCartException.invalid("CART_PRODUCT_UNAVAILABLE"));
             var quote = sales.quote(product);
+            if (!customer && (!MerchantProductLookup.enabled(product) || !Objects.equals(row[5],product.getCurrency())
+                    || !Objects.equals(row[5],quote.map(ProductSaleService.Quote::currency).orElse("JPY")))) {
+                throw LiveCartException.invalid("CART_PRODUCT_UNAVAILABLE");
+            }
             db.sql("update bb_live_cart_line set product_id=?, unit_price=?, currency=?, price_source='REFERENCE', resolution=null, version=version+1, updated_at=? where id=?")
                 .params(productId, quote.map(ProductSaleService.Quote::amount).orElse(null), quote.map(ProductSaleService.Quote::currency).orElse("JPY"), timestamp(clock.now()), lineId).update();
             db.sql("delete from bb_live_cart_line_candidate where line_id=?").param(lineId).update();

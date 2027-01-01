@@ -10,7 +10,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(classes = BobbuyApplication.class, properties = "bobbuy.seed.enabled=true")
+@SpringBootTest(classes = BobbuyApplication.class, properties = {
+    "bobbuy.seed.enabled=true",
+    "spring.datasource.url=jdbc:h2:mem:store_seed_enabled;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
+})
 class BobbuyStoreSeedEnabledIntegrationTest {
 
   @Autowired

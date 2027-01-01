@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Form, InputNumber, Modal, Select, Spin, Tag, message } from 'antd';
+import { Alert, Button, Form, InputNumber, Modal, Spin, Tag, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { merchantWorkflows, tripCustomers, type MerchantProfile,
-  type OrderLine, type TripChoice, type TripEntry, type TripView } from '../api';
+  type OrderLine, type TripEntry, type TripView } from '../api';
 import { localizedContent, useI18n } from '../i18n';
 import { usePollingTask } from '../hooks/usePollingTask';
 import ProcurementDashboard from '../components/ProcurementDashboard';
 import TripClientPicker from './TripClientPicker';
 import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
+import {MerchantProductField,MerchantProductRow} from '../components/MerchantProductPicker';
 import './mobile-trip.css';
 
 const tabs = ['trips','clients','people','items','manage'] as const;
@@ -134,7 +135,10 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
         return <section key={order.id} className="trip-order">
           <strong>#{order.id} · {t('enum.order_status.'+order.status)}</strong>
           {order.lines.map((line,index) => <div key={line.id ?? index} className="trip-line">
-            {describe(line)} <b>× {quantity(line.quantity,line.saleUnit || line.spec)}</b>
+            <MerchantProductRow rowKey={order.id+':'+(line.id??index)} tripId={id} currency={order.currency}
+              current={{id:line.skuId,name:describe(line),unit:line.saleUnit || line.spec}} quantity={line.quantity}>
+              <b>× {quantity(line.quantity,line.saleUnit || line.spec)}</b>
+            </MerchantProductRow>
             {editable && line.id!=null && <div className="trip-actions">
               <Button disabled={offline} onClick={() => setEdit({person,entry,line})}>{t('tripNav.change')}</Button>
               {order.lines.length>1 && <Button danger disabled={offline}
@@ -169,19 +173,14 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
 function OrderEditor({id,edit,description,close,saved}:{
   id:number;edit:Edit;description?:string;close:()=>void;saved:()=>Promise<void>
 }) {
-  const {t,locale} = useI18n();
+  const {t} = useI18n();
   const {entry,person,line,remove,status} = edit;
-  const [choices,setChoices] = useState<TripChoice[]>();
   const [failed,setFailed] = useState(false);
   const [busy,setBusy] = useState(false);
   const [requestId] = useState(() => crypto.randomUUID());
   const [form] = Form.useForm();
   const adding = !line && !status;
-  const load = useCallback(() => {
-    setFailed(false);
-    tripCustomers(id).products().then(setChoices).catch(() => setFailed(true));
-  },[id]);
-  useEffect(() => { if (adding) load(); },[adding,load]);
+  const count = Form.useWatch('quantity',form);
   const save = async (values:{productId:string;quantity:number;unitPrice:number}) => {
     setBusy(true);
     try {
@@ -205,10 +204,8 @@ function OrderEditor({id,edit,description,close,saved}:{
     <Form form={form} disabled={busy} onFinish={save} layout="vertical" initialValues={{quantity:line?.quantity ?? 1}}>
       {adding && <>
         <Form.Item name="productId" label={t('tripNav.product')} rules={[required]}>
-          <Select showSearch optionFilterProp="label" loading={!choices && !failed}
-            options={choices?.filter(p => !entry || p.currency===entry.order.currency).map(p => ({
-              value:p.id,label:[localizedContent(p.name,locale),p.number || p.id,p.unit,p.currency].filter(Boolean).join(' · ')
-            }))} onChange={value => form.setFieldValue('unitPrice',choices?.find(p => p.id===value)?.price)}/>
+          <MerchantProductField tripId={id} currency={entry?.order.currency} quantity={count}
+            onPick={product=>form.setFieldValue('unitPrice',product.price ?? undefined)}/>
         </Form.Item>
         <Form.Item name="unitPrice" label={t('tripNav.price')} rules={[required]}>
           <InputNumber min={0} controls={false}/>
@@ -217,8 +214,7 @@ function OrderEditor({id,edit,description,close,saved}:{
       {!status && !remove && <Form.Item name="quantity" label={t('tripNav.quantity')} rules={[required]}>
         <InputNumber min={1} max={99} precision={0} controls={false}/>
       </Form.Item>}
-      {failed && <Alert type="error" message={t('tripNav.failure')} action={adding && !choices &&
-        <Button onClick={load}>{t('tripNav.retry')}</Button>}/>}
+      {failed && <Alert type="error" message={t('tripNav.failure')}/>}
       <div className="trip-actions">
         <Button onClick={close}>{t('customers.cancel')}</Button>
         <Button type="primary" loading={busy} htmlType="submit">{t('tripNav.save')}</Button>

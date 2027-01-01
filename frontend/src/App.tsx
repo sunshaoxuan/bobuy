@@ -1,3 +1,4 @@
+import MerchantOperationNotice from './components/MerchantOperationNotice';
 import {deviceRegionRevision,subscribeDeviceRegion} from './storefrontRegion';
 import BrandLogo from './components/BrandLogo';
 import SiteMetadata from './components/SiteMetadata';
@@ -90,6 +91,7 @@ function Admin({passwordResetToken}:{passwordResetToken:string}) {
       <div className="merchant-header-tools"><LanguageSwitcher /><Tooltip title={t('admin.storefront')}><Link className="merchant-store-link" to="/" aria-label={t('admin.storefront')}><ShopOutlined /><span>{t('admin.storefront')}</span><ArrowUpOutlined rotate={45} /></Link></Tooltip>
       <Tooltip title={t('auth.logout')}><Button className="merchant-header-logout" icon={<LogoutOutlined />} aria-label={t('auth.logout')} onClick={() => void logout()} /></Tooltip></div></header>
     <main className="merchant-content">
+      {isMerchant && <MerchantOperationNotice key={user?.id} />}
       <Routes><Route index element={<Navigate to={user?.platformAdmin ? 'users' : 'dashboard'} replace />} />
         {isMerchant && <Route path="trips/:tripId" element={<TripDetail key={user?.id} />} />}
         {pages.map(([path, , Page]) => <Route key={path} path={path} element={<Page />} />)}

@@ -25,6 +25,7 @@ public class MerchantTripCancellation {
     public record Impact(Long tripId, TripStatus status, String reason, LocalDateTime cancelledAt, Long cancelledBy,
                          List<OrderImpact> orders) {}
 
+    private final OrderLineReferences lineReferences;
     private final OrderWriteCoordinator writers;
     private final OrderHeaderRepository orders;
     private final CustomerPaymentLedgerRepository payments;
@@ -32,9 +33,10 @@ public class MerchantTripCancellation {
     private final AuditLogService audit;
     private final OrderReassignment reassignment;
 
-    public MerchantTripCancellation(OrderWriteCoordinator writers, OrderHeaderRepository orders,
+    public MerchantTripCancellation(OrderLineReferences lineReferences, OrderWriteCoordinator writers, OrderHeaderRepository orders,
             CustomerPaymentLedgerRepository payments, ProcurementHudService procurement,
             AuditLogService audit, OrderReassignment reassignment) {
+        this.lineReferences = lineReferences;
         this.writers = writers;
         this.orders = orders;
         this.payments = payments;
@@ -130,6 +132,7 @@ public class MerchantTripCancellation {
         String previous = order.getStatus().name();
         order.releaseHold();
         order.setStatus(OrderStatus.CANCELLED);
+        lineReferences.afterWrite(order);
         order.setStatusUpdatedAt(now);
         audit.logStatusChange("ORDER", order.getId(), previous, OrderStatus.CANCELLED.name(), MerchantScope.current());
     }

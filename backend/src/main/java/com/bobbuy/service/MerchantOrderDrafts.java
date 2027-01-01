@@ -118,6 +118,15 @@ public class MerchantOrderDrafts {
         return profile(merchant, id);
     }
 
+    public void authorizeReceipt(Draft draft) {
+        long merchant = owner();
+        if (db.sql("""
+            select count(*) from bb_merchant_order_draft d join bb_trip t on t.id=d.trip_id
+            where d.id=? and d.merchant_id=? and d.trip_id=? and t.agent_id=?
+            """).params(draft.id(), merchant, draft.tripId(), merchant).query(Integer.class).single() != 1)
+            throw forbidden();
+    }
+
     @Transactional
     public Draft create(Create input) {
         return create(input, false);
@@ -180,7 +189,7 @@ public class MerchantOrderDrafts {
         Long account = current.profileId()==null ? current.accountId() : profile(merchant,current.profileId()).accountId();
         if (account!=null) requireAccount(merchant,account,current.profileId()!=null);
         if (productId==null || productId.isBlank()) throw invalid();
-        var product = store.getProduct(productId).filter(p -> Objects.equals(p.getMerchantId(),merchant)).orElseThrow(this::forbidden);
+        var product = store.getProduct(productId).filter(p -> Objects.equals(p.getMerchantId(),merchant) && MerchantProductLookup.enabled(p)).orElseThrow(this::forbidden);
         String name = product.getName().getOrDefault("ja-JP",product.getName().values().stream().findFirst().orElse(productId));
         OrderLine line = new OrderLine(productId,name,null,quantity,unitPrice);
         if (tripEntry && product.getSale()!=null) line.setSpec(product.getSale().unit());
