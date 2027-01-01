@@ -37,3 +37,7 @@ Vite 优化依赖导致 390px 详情截图在页面自动重载时为空白。�
 * Maven 定向 5 项通过。MerchantProductLookupTest、TextPurchaseIntegrationTest 的 merchantLookupAndLinkRespectScopeCurrencyAndRevision 和 failedRecognitionWritesNothingAndTheBuyerCanTargetACartOrOrder、MerchantWorkflowIntegrationTest 的 tripCustomers 和 offlineDraftCanBecomeAFormalOrderWithoutAUserOrPublicAlias。含 H2 模拟 PostgreSQL，330 条为仓库 mock。
 * Vitest 定向 4 项通过。LiveCarts.test.tsx 选择 buyer match、second row、switching customer，覆盖第二行、失败重试、原文、迟到、切客户、输入法及稍后处理。MerchantProductPicker.test.tsx 覆盖行程表单翻页重试、选择与提交分离。三个接入点及相关测试的定向 tsc 通过。
 * [Chromium 截图与计算值](../reports/evidence/admin-v1-b1/)为本地 Vite 的 LiveCarts、真实组件和合成接口。简中、繁中、日、英均通过 390×844、1280×800，清空与确认控件高 44px、圆角 8px，抽屉内无横向溢出。390×410 模拟键盘缩短，首条候选可见。未验真机键盘、安全区、生产账户和真实图片。无生产操作。保留证据，临时入口和缓存移至系统临时目录，本工作树依赖软链接已移除。
+
+## PR #272 同步主线
+
+据 PM 回报，[CI 53159549872](https://github.com/sunshaoxuan/bobuy/actions/runs/53159549872) 后端仅 BobbuyStoreSeedDisabledIntegrationTest 第 31 行因 BB_USER 缺表失败。合入 origin/main 的 f0eb4746，复用 [PR #268](https://github.com/sunshaoxuan/bobuy/pull/268) 的测试隔离修复。启用和停用种子数据的集成测试分别使用独立 H2 内存库，避免共享数据库结构相互干扰。本次同步未另改业务代码或测试，复用已通过的定向结果，由原 PR 的原生 CI 验证，PM 跟踪并负责合并。
