@@ -26,3 +26,13 @@
 MerchantWorkScope.merchant() 仅定位新作业商家，profile(UUID)、legacyTrip(long)、order(long) 按持久化目标解析。lockForPlacement 适配旧行程录单，lockForEdit 限单笔普通改单，两者要求调用方已有事务。Scope 中 tripId 与 heldFromTripId 分列。E 可读取订单来源，收款须另行核验，禁止用普通改单替代收款校验。未修改旧入口。
 
 2027-01-02 00:11 JST 在 backend 执行 Maven 3.9.9 mvn -B -ntp -Dtest=MerchantWorkScopeTest test，9 通过，0 失败、错误或跳过。H2 PostgreSQL 模式验证档案查询，Mockito 模拟仓库与锁协调器。未实测 PostgreSQL 并发、Spring 事务代理或生产。PM 接手合并发布验收。
+
+## PM 回派，共享测试隔离
+
+[CI 53156836586](https://github.com/sunshaoxuan/bobuy/actions/runs/53156836586/job/164608340191) 于 15:15:34 UTC 在 SeedDisabled 第 31 行查询 bb_user 报 H2 42102，PM 同报 #271 失败、#269 通过。测试 application.properties 第 1、5 行将不同 Spring 上下文指向同名 bobbuy 内存库并启用 create-drop。SeedEnabled 和 SeedDisabled 使用不同 seed 属性，前者在该 job 先运行。日志无法确定被逐出的具体上下文。
+
+只用这两个直接共享库的类，按反向字母顺序并将本次命令的 Spring 测试缓存容量设为 1，强制前一上下文关闭，验证是否删掉后一上下文的表。若复现，仅隔离两类测试数据源后同条件复测。保持全部断言、CI 和生产配置。回退仅撤销这两类的 URL 覆盖。
+
+修改前按上述条件复现。Enabled 通过，Disabled 同一方法第 31 行报 Table "BB_USER" not found (this database is empty)。改为各自专用 H2 名称后仅复测上述两类，保留原 PostgreSQL 模式、数据库生命周期及 create-drop。
+
+修改后在 backend 执行 `mvn -o -B -ntp -Dtest=BobbuyStoreSeedEnabledIntegrationTest,BobbuyStoreSeedDisabledIntegrationTest -Dsurefire.runOrder=reversealphabetical -Dspring.test.context.cache.maxSize=1 test`，2 通过，0 失败、错误或跳过。两次仅数据源名变化。其余 K 单测沿用既有结果，PM 跟踪新 CI。
