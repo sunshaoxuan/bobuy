@@ -774,7 +774,17 @@ public class BobbuyStore {
 
     @Transactional
     public OrderHeader upsertOrder(OrderHeader headerInput) {
+        return writeOrder(headerInput, false);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public OrderHeader insertDraftOrder(OrderHeader header) {
+        return writeOrder(header, true);
+    }
+
+    private OrderHeader writeOrder(OrderHeader headerInput, boolean insertOnly) {
         var located = orderHeaderRepository.findByBusinessId(headerInput.getBusinessId());
+        if (insertOnly && located.isPresent()) throw new MerchantMultiDrafts.Conflict("ORDER_ALREADY_EXISTS");
         Long locatedTripId = located.map(OrderHeader::getTripId).orElse(null);
         orderWriters.trips(java.util.Arrays.asList(headerInput.getTripId(), locatedTripId));
         if (com.bobbuy.security.MerchantScope.current() != null) {

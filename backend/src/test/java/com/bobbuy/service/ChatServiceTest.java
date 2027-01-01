@@ -23,7 +23,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 
-@SpringBootTest(classes = BobbuyApplication.class)
+@SpringBootTest(classes = BobbuyApplication.class, properties = {
+    "spring.datasource.url=jdbc:h2:mem:chat_service_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
+})
 @ActiveProfiles("test")
 class ChatServiceTest {
 
