@@ -99,6 +99,34 @@ class MerchantDraftSubmissionIntegrationTest {
 
     private UUID create() { return create(trip,line(1,Pricing.MANUAL,"large")); }
 
+    @Test void readOnlyCapability() throws Exception {
+        UUID id = create();
+        var before = drafts.get(id);
+        clear();
+        var response = mvc.perform(get(BASE+id+"/submission-capability").param("revision","1")
+            .header(RoleInjectionFilter.ROLE_HEADER,"AGENT").header(RoleInjectionFilter.USER_HEADER,"1000"))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        var data = json.readTree(response.getContentAsByteArray()).get("data");
+        assertThat(data.get("allowed").asBoolean()).isTrue();
+        assertThat(data.get("draftId").asText()).isEqualTo(id.toString());
+        assertThat(data.get("revision").asLong()).isOne();
+        login(1000);
+        assertThat(drafts.get(id)).isEqualTo(before);
+        assertThatThrownBy(() -> submit.capability(id,2)).isInstanceOf(Conflict.class).hasMessage("DRAFT_REVISION");
+        assertThat(submit.capability(create(null,line(1,Pricing.DEFAULT,"large")),1).allowed()).isFalse();
+        assertThat(submit.capability(create(trip,line(1,Pricing.DEFAULT,"box")),1).reason())
+            .isEqualTo("DRAFT_BASIS_MISMATCH");
+        assertThat(submit.capability(create(trip,line(1,Pricing.PENDING,"large")),1).reason())
+            .isEqualTo("DRAFT_PRICE_PENDING");
+        login(1002);
+        assertThatThrownBy(() -> submit.capability(id,1)).isInstanceOf(ApiException.class);
+        login(1000);
+        when(admission.allowed(anyLong(),any())).thenReturn(false);
+        assertThat(submit.capability(id,1).allowed()).isFalse();
+        db.sql("update bb_trip set status='COMPLETED' where id=?").param(trip).update();
+        assertThatThrownBy(() -> submit.capability(id,1)).hasMessage("error.trip.settlement_frozen");
+    }
+
     @Test void threeLinesAndLostResponse() throws Exception {
         UUID id = create();
         String body = json.writeValueAsString(input);

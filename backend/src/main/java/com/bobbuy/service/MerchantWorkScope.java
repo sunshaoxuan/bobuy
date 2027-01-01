@@ -55,7 +55,15 @@ public class MerchantWorkScope {
     @Transactional(propagation = Propagation.MANDATORY)
     public Scope lockForPlacement(long id) {
         long merchant = owner();
-        Trip trip = owned(merchant, writers.trip(id));
+        return placement(merchant, id, writers.trip(id));
+    }
+
+    Scope readPlacement(long id) {
+        return placement(owner(), id, trips.findById(id).orElseThrow(this::forbidden));
+    }
+
+    private Scope placement(long merchant, long id, Trip trip) {
+        owned(merchant, trip);
         requireMutable(trip);
         if (!TripCustomers.canPlaceOrder(trip)) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "error.merchant.draft_invalid");
