@@ -2,6 +2,10 @@ package com.bobbuy.api;
 
 import com.bobbuy.api.response.ApiResponse;
 import com.bobbuy.service.MerchantOrderDrafts;
+import com.bobbuy.service.MerchantOperations;
+import com.bobbuy.api.response.ApiError;
+import org.springframework.http.ResponseEntity;
+import static com.bobbuy.service.MerchantOperations.SAVE_DRAFT;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,7 +18,17 @@ import org.springframework.web.bind.annotation.*;
 public class MerchantOrderDraftController {
     private final MerchantOrderDrafts workflow;
 
-    public MerchantOrderDraftController(MerchantOrderDrafts workflow) { this.workflow = workflow; }
+    private final MerchantOperations operations;
+
+    public MerchantOrderDraftController(MerchantOrderDrafts workflow, MerchantOperations operations) {
+        this.workflow = workflow;
+        this.operations = operations;
+    }
+
+    @ExceptionHandler(MerchantOperations.Conflict.class)
+    ResponseEntity<ApiError> conflict() {
+        return ResponseEntity.status(409).body(new ApiError("OPERATION_CONFLICT", "Operation content changed"));
+    }
     public record LinkInput(Long accountId) {}
     public record SubmitInput(@NotBlank String productId, @NotNull Integer quantity, @NotNull Double unitPrice) {}
 
@@ -41,8 +55,24 @@ public class MerchantOrderDraftController {
     public ApiResponse<List<MerchantOrderDrafts.Draft>> drafts() { return ApiResponse.success(workflow.drafts()); }
 
     @PostMapping("/order-drafts")
-    public ApiResponse<MerchantOrderDrafts.Draft> createDraft(@RequestBody MerchantOrderDrafts.Create input) {
-        return ApiResponse.success(workflow.create(input));
+    public ApiResponse<MerchantOrderDrafts.Draft> createDraft(@RequestBody MerchantOrderDrafts.Create input,
+            @RequestHeader(value="X-Operation-Id", required=false) String key) {
+        if (key == null) return ApiResponse.success(workflow.create(input));
+        UUID id;
+        try {
+            id = UUID.fromString(key);
+            if (!id.toString().equalsIgnoreCase(key)) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException ex) {
+            throw new com.bobbuy.api.response.ApiException(com.bobbuy.api.response.ErrorCode.INVALID_REQUEST,
+                "error.merchant.draft_invalid");
+        }
+        return ApiResponse.success(operations.execute(SAVE_DRAFT, id, input, () -> workflow.create(input),
+            workflow::authorizeReceipt));
+    }
+
+    @GetMapping("/operations/save-draft/{id}")
+    public ApiResponse<MerchantOrderDrafts.Draft> result(@PathVariable UUID id) {
+        return ApiResponse.success(operations.result(SAVE_DRAFT, id, workflow::authorizeReceipt));
     }
     @PostMapping("/order-drafts/{id}/submit")
     public ApiResponse<com.bobbuy.model.OrderHeader> submit(@PathVariable UUID id, @Valid @RequestBody SubmitInput input) {

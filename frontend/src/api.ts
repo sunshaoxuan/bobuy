@@ -1,3 +1,4 @@
+import {maintenanceEvent, saveOperation} from './merchantOperation';
 import {applyRegionHeaders} from './storefrontRegion';
 import { message } from 'antd';
 import { retryRead, ReadRequestError, isTransientReadStatus } from './readRecovery';
@@ -895,6 +896,13 @@ export async function authorizedFetch(url: string, init?: RequestInit, options?:
             requestOptions.includeCsrfToken === true
         ))
     });
+    if (response.status === 503 && typeof window !== 'undefined' && window.location.pathname.startsWith('/admin/')) {
+        void response.clone().json().then(payload => {
+            if (payload?.errorCode === 'RELEASE_MAINTENANCE' || payload?.message === 'Release maintenance in progress') {
+                window.dispatchEvent(new CustomEvent(maintenanceEvent, {detail: payload.estimatedEnd}));
+            }
+        }).catch(() => {});
+    }
     if (response.status === 401 && requestOptions.retryOnUnauthorized !== false && !isAuthEndpoint(url)) {
         const refreshedSession = await refreshAuthSession();
         if (refreshedSession) {
@@ -1901,7 +1909,12 @@ export const merchantWorkflows = {
     linkProfile:(id:string,accountId:number)=>postJson<MerchantProfile,object>(`/api/merchant/customer-profiles/${id}/link`,{accountId}),
     drafts:()=>storeGet<MerchantOrderDraft[]>('/api/merchant/order-drafts'),
     createDraft:(body:{id:string;tripId:number;profileId?:string;accountId?:number;newAlias?:string})=>
-        postJson<MerchantOrderDraft,typeof body>('/api/merchant/order-drafts',body),
+        saveOperation<MerchantOrderDraft>(body.id, 'save-draft', '/api/merchant/order-drafts', body, {
+            request: (url, init) => authorizedFetch(url, init, {
+                retryOnUnauthorized: false, withJsonContentType: init.method === 'POST'
+            }),
+            refresh: refreshAuthSession
+        }, result => result.id === body.id && result.tripId === body.tripId),
     submitDraft:(id:string,body:{productId:string;quantity:number;unitPrice:number})=>
         postJson<Order,typeof body>(`/api/merchant/order-drafts/${id}/submit`,body)
 };
