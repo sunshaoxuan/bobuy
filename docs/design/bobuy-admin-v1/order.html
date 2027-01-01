@@ -1,0 +1,98 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bobuy · 手机录单交互样稿</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eae9e5;color:#242428;font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{max-width:430px;margin:auto;background:#faf9f6;min-height:100dvh;padding:0 18px 22px}header,.row,.flex,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}header{height:58px;border-bottom:1px solid #dedcd7;font-weight:650}em{font-style:normal;background:#eb3429;color:white;padding:3px 7px;border-radius:9px;margin-right:7px}h1{font-size:25px;margin:21px 0 4px}h2{font-size:18px;margin:24px 0 8px}p{margin:5px 0 14px}small,.sub{font-weight:400;font-size:14px;color:#63615d}button{color:inherit;cursor:pointer;min-height:44px;min-width:44px;border:0;background:transparent;font:inherit;padding:0 5px;border-radius:8px}button:hover{background:#ecebe7}button:focus-visible{outline:3px solid teal}button:active{opacity:.7}.row{width:100%;text-align:left;border-radius:0;border-bottom:1px solid #e3e1dc;padding:13px 1px;min-height:74px}.row b{font-size:18px}.row small{display:block;margin-top:4px}.side{font-size:15px;white-space:nowrap;color:#565552}.hot{color:#99420b;font-weight:600}.green{color:#126249}.box{background:#fff;border:1px solid #dedbd4;border-radius:12px;padding:12px 14px;margin:14px 0}.ask{background:#fff1df;border:1px solid #f3d4ad;border-radius:12px;padding:14px;margin:18px 0}.ask .flex button{background:#fff;border:1px solid #dfc39f;flex:1;margin-top:10px}.primary,.primary:hover{background:#252529;color:white;width:100%;padding:10px;margin-top:14px;font-weight:600}.qty{display:flex;align-items:center;gap:7px}.qty button{background:#efeeea;font-size:21px}footer{padding-top:18px}summary{cursor:pointer;min-height:44px;padding:11px 0;color:#60605c}details p{font-size:15px}a{color:inherit} .hint{background:#e4f1e9;color:#15523e;padding:11px;border-radius:9px;margin:10px 0}.count{font-size:15px;font-weight:600}
+dialog{position:fixed;inset:auto 0 0;margin:auto auto 0;width:min(430px,100%);max-width:100%;max-height:85dvh;overflow:auto;border:none;border-radius:20px 20px 0 0;padding:10px 20px max(24px,env(safe-area-inset-bottom));background:#fff;color:inherit;box-sizing:border-box;overscroll-behavior:contain}
+dialog::backdrop{background:#19191d65}dialog:before{content:"";display:block;width:36px;height:4px;border-radius:3px;background:#d7d6d3;margin:0 auto 5px}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:rise .22s ease-out}@keyframes rise{from{transform:translateY(100%)}}}
+body:has(dialog[open]){overflow:hidden}
+.link{flex:1;text-align:left;font-weight:650;padding:0 2px;font-size:17px}.link small{margin-top:2px}.link span{color:#696960}.lookup{padding:0 4px;text-decoration:underline;text-underline-offset:4px;font-size:15px;color:#70400e}
+input{width:100%;font:inherit;border:1px solid #bcbab7;border-radius:8px;padding:12px;background:#faf9f6}dialog h2{margin:12px 0 2px;font-size:23px}dialog .row{min-height:60px}dialog .row b{font-size:16px}dialog p{margin:4px 0 12px}dl{margin:8px 0 15px}dl div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #eee}dt{color:#666}dd{margin:0;font-weight:600;text-align:right}
+
+.swap{font-size:15px;font-weight:550;color:#176251;padding:0 6px;white-space:nowrap}.swap:hover{background:#e4f1e9}.link{min-width:0}.orderline{gap:5px}.orderline small{line-height:1.5}
+dialog.finder{height:min(74dvh,650px);display:none;padding:0 18px 12px}dialog.finder[open]{display:flex;flex-direction:column}dialog.finder:before{flex:none;margin-top:10px}.finder .flex,.finder .searchbar{flex:none}.searchbar{display:flex;align-items:center;gap:5px;border:1.5px solid #84847e;background:#faf9f6;border-radius:10px;padding:0 4px 0 12px}.searchbar:focus-within{border-color:#176251;box-shadow:0 0 0 2px #17625119}.searchbar input{flex:1;min-width:0;outline:none;border:0;padding:12px 4px;font-size:17px}.searchbar input::-webkit-search-cancel-button{display:none}.searchbar button{font-size:21px;color:#666}
+#matches{overflow:auto;overscroll-behavior:contain;flex:1}#matches .row{gap:6px;padding:12px 1px}#matches .row:disabled{color:#686863;cursor:default}#matches .row small{font-size:14px}#matches .side{font-weight:600;color:#176251}.finder p{font-size:14px}.meta{font-size:14px;color:#656561;padding:12px 0 5px}.before{background:#f6f5f2;padding:10px;border-radius:8px;margin:12px 0}mark{background:#fff0c7;color:inherit}
+</style>
+<main><header><span><em>B</em> Bobuy</span><a href="prototype.html#orders" style="font-size:14px">‹ 返回工作台</a></header><section id="app" aria-live="polite"></section></main>
+<dialog id="sheet" aria-label="商品信息"></dialog><script>
+const app=document.querySelector('#app'), people=[['陈女士','有一条请购消息','待核对'],['王先生','牛肋条 2 份','待称重'],['林女士','车厘子 4 盒','已录单'],['赵先生','椰子水 1 箱','已录单'],['许女士','抹茶套装 3 件','已录单'],['吴先生','车厘子 2 盒','已录单'],['李女士','牛肋条 1 份','待称重'],['周先生','椰子水 2 箱','已录单']];
+let q=[2,1],saved=false;
+function paint(html){app.innerHTML=html;window.scrollTo(0,0)}
+function home(note=''){paint('<h1>按人录单</h1><p class="sub">练马店 · 12 月 30 日 · 8 位客户</p>'+(note?'<div class="hint">'+note+'</div>':'')+people.map(([name,summary,status],i)=>'<button class="row" onclick="openPerson('+i+')"><span><b>'+name+'</b><small>'+(i===0&&saved?result():summary)+'</small></span><span class="side '+(i===0&&!saved?'hot':'')+'">'+(i===0&&saved?'已录单':status)+'　›</span></button>').join('')+'<footer><small>点客户查看明细</small><button onclick="reset()">重置样稿</button></footer>')}
+const sheet=document.querySelector('#sheet');
+const catalog=[
+ ['车厘子','盒','100101','900 g','¥2,980'],
+ ['椰子水','瓶','100202','330 mL','¥198'],
+ ['椰子水','箱','1495250','330 mL × 12 瓶','¥1,980'],
+ ['牛肋条','份','98109','按实际重量计价','待称重'],
+ ['抹茶套装','件','100303','茶粉与茶具组合','¥1,680'],
+ ['椰子水','箱','100205','1 L × 6 瓶','¥2,480'],
+ ['车厘子','盒','100102','500 g','¥1,680'],
+ ['车厘子','箱','100106','2 kg','¥5,580'],
+ ['车厘子','盒','100103','1 kg','¥3,180']
+];
+let ids=[0,null],query='',activeLine=0;
+function result(){return ids.map((id,i)=>catalog[id][0]+' '+q[i]+' '+catalog[id][1]).join(' · ')}
+function reset(){ids=[0,null];saved=false;q=[2,1];home()}
+function viewButton(id,count,action){
+ const [name,unit,no,spec]=catalog[id];
+ return '<button class="link" onclick="'+action+'">'+name+' · '+(count?count+' ':'')+unit+' <span>›</span><small>'+spec+' · '+no+'</small></button>'
+}
+function openPerson(i){
+ if(!i&&!saved)return edit();
+ const rows=i?[[0,3,0,2,4,0,3,2][i]]:ids;
+ paint('<button onclick="home()">‹ 返回名单</button><h1>'+people[i][0]+'</h1><p class="sub">'+(i?people[i][2]:'已录单 · 样例单 018')+'</p>'+rows.map((id,j)=>'<div class="row">'+viewButton(id,i?[0,2,4,1,3,2,1,2][i]:q[j],'detail('+id+',false)')+'</div>').join(''))
+}
+function item(i){
+ const name=catalog[ids[i]][0];
+ return '<div class="row orderline">'+viewButton(ids[i],0,'inspectLine('+i+')')+'<button class="swap" onclick="searchLine('+i+')">更换</button><div class="qty"><button aria-label="减少'+name+'" onclick="change('+i+',-1)">−</button><b>'+q[i]+'</b><button aria-label="增加'+name+'" onclick="change('+i+',1)">＋</button></div></div>'
+}
+function change(i,d){q[i]=Math.max(1,Math.min(99,q[i]+d));edit()}
+function choose(id){ids[1]=id;edit()}
+function edit(){paint(`<button onclick="home()">‹ 返回名单</button><h1>陈女士</h1><small>练马店 · 12 月 30 日</small><div class="box"><small>客户原话</small><p style="margin:6px 0">车厘子帮我拿两盒，椰子水也来一份。</p></div><h2>请核对商品</h2>`+item(0)+(ids[1]!==null?item(1)+'<button class="primary" onclick="save()">确认录入 2 种商品</button>':`<div class="ask"><b class="hot">椰子水要哪一种？</b><div class="flex"><button onclick="choose(1)">单瓶<br><small>330 mL</small></button><button onclick="choose(2)">整箱<br><small>330 mL × 12</small></button></div><button class="lookup" onclick="searchLine(1)">关联已有商品</button></div><button onclick="home('陈女士的消息已保留，确认规格后再录单。')">稍后核对</button>`))}
+function save(){saved=true;home('已录入陈女士的 2 种商品 · 样例单 018')}
+function inspectLine(i){activeLine=i;detail(ids[i])}
+function searchLine(i){activeLine=i;query=ids[i]==null?'椰子水':catalog[ids[i]][0];lookup()}
+function showSheet(title,html){
+ sheet.classList.remove("finder");sheet.setAttribute('aria-label',title);
+ sheet.innerHTML='<div class="flex"><strong>'+title+'</strong><button onclick="sheet.close()">关闭</button></div>'+html;
+ if(!sheet.open)sheet.showModal();sheet.scrollTop=0
+}
+function detail(id,preview=false){
+ const [name,unit,no,spec,price]=catalog[id],old=catalog[ids[activeLine]],n=q[activeLine];
+ const before=old?old[0]+' '+n+' '+old[1]+' · '+old[3]:'原文「椰子水也来一份」';
+ showSheet(preview?(old?'核对更换':'核对关联商品'):'商品信息',`<h2>${name}</h2><p class="sub">商品货号 ${no} · 模拟档案</p><dl><div><dt>规格</dt><dd>${spec}</dd></div><div><dt>销售单位</dt><dd>${unit}</dd></div><div><dt>参考售价</dt><dd>${price}</dd></div></dl>`+
+ (preview?`<div class="before">原来　${before}</div><b>现在　${name} ${n} ${unit} · ${spec}</b>${old&&old[1]!==unit?'<p class="hot">单位已变化，请核对数量。</p>':''}<button class="primary" onclick="bindItem(${id})">${old?'确认更换':'确认关联'}</button><button onclick="lookup(true)">‹ 返回搜索</button>`:''))
+}
+let scrollPos=0;
+function lookup(back=false){
+ const old=catalog[ids[activeLine]];
+ showSheet(old?'更换商品':'关联已有商品',`<p class="sub">${old?'当前　'+old[0]+' · '+old[3]+' · '+old[2]:'原文「椰子水也来一份」'}</p>
+ <div class="searchbar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#52524e" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="key" type="search" enterkeyhint="search" autocomplete="off" aria-label="商品名称、货号或规格" placeholder="名称、货号、规格，可组合" oninput="query=this.value;matchesList()"><button aria-label="清空搜索" onclick="clearKey()">×</button></div><div class="meta" role="status"></div><div id="matches"></div>`);
+ sheet.classList.add('finder');
+ const input=sheet.querySelector('input');input.value=query;matchesList();
+ if(back){sheet.querySelector('#matches').scrollTop=scrollPos}else{input.focus();input.select()}
+}
+function clearKey(){const k=sheet.querySelector('input');k.value=query='';matchesList();k.focus()}
+const synonyms={'车厘子':'樱桃 櫻桃 車厘子 cherry チェリー','椰子水':'椰汁 coconut ココナッツウォーター','牛肋条':'牛肋條 牛肉 beef','抹茶套装':'抹茶套裝 matcha'};
+function norm(x){return x.normalize('NFKC').toLowerCase().replace(/[×＊*]/g,'x').trim()}
+function previewItem(id){scrollPos=sheet.querySelector('#matches').scrollTop;detail(id,true)}
+function matchesList(){
+ const needle=norm(query),terms=needle.split(/\s+/);
+ const hits=catalog.map(([name,unit,no,spec],id)=>{
+ const fields=[name,no,unit,spec,synonyms[name]||''].map(x=>norm(x).replace(/\s/g,''));
+ if(!terms.every(t=>fields.some(f=>f.includes(t))))return null;
+ const rank=no===needle?0:needle&&no.startsWith(needle)?1:terms.includes(name)?2:3;
+ return {name,unit,no,spec,id,rank}
+ }).filter(Boolean).sort((a,b)=>a.rank-b.rank||a.no.localeCompare(b.no));
+ sheet.querySelector('.meta').textContent=(needle?'找到 ':'全部 ')+hits.length+' 件商品';
+ const list=sheet.querySelector('#matches');
+ list.innerHTML=hits.map(({id,name,unit,no,spec})=>{
+ const current=id===ids[activeLine];
+ return `<button class="row" ${current?'disabled':''} onclick="previewItem(${id})"><span><b>${name} · ${unit}</b><small>${spec} · 货号 ${no}</small></span><span class="side">${current?'当前':catalog[id][4]+' ›'}</span></button>`
+ }).join('')||'<p>没有匹配的商品，试试更短的名称或货号。</p><button class="lookup" onclick="clearKey()">查看全部商品</button>';
+ list.scrollTop=0
+}
+function bindItem(id){const y=window.scrollY;ids[activeLine]=id;sheet.close();edit();window.scrollTo(0,y);app.querySelectorAll('.swap')[activeLine]?.focus({preventScroll:true})}
+sheet.addEventListener('click',e=>{if(e.target===sheet&&e.clientY<sheet.getBoundingClientRect().top)sheet.close()})
+home()
+</script></html>
