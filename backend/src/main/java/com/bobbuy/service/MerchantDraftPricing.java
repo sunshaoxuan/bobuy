@@ -29,10 +29,13 @@ public class MerchantDraftPricing {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Trip trip(long tripId) {
         long owner = scope.legacyTrip(tripId).merchantId();
+        // Ordinary drafts have no per-share pricing. Only immutable V74 placements enter V79.
         var ids = db.sql("""
             select d.order_id from bb_merchant_multi_draft d
             join bb_order_header o on o.id=d.order_id and o.trip_id=d.trip_id
             where d.trip_id=? and d.merchant_id=? and d.state='SUBMITTED' and o.status <> 'CANCELLED'
+              and exists (select 1 from bb_draft_order_snapshot s
+                          where s.order_id=d.order_id and s.draft_id=d.id)
             order by d.order_id
             """).params(tripId, owner).query(Long.class).list();
         var orders = ids.stream().map(this::order).toList();

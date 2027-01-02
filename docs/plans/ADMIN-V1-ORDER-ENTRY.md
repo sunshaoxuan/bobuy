@@ -37,3 +37,10 @@ stop-trips 指定的商家行程从未激活时，stop 仅更新 ACTIVE，V85 �
 首次命令停在 backend/src，缺少 pom.xml，未运行用例。改从 backend 执行上述两项。
 
 Maven 离线 H2 定向 2/2 通过，0 跳过。TripAdmissionTest.configuredStopWithoutActivationBlocksBothDraftPathsAndKeepsReceipts 验证无激活行停用、异商家隔离、档案与账号草稿拒写、历史回执和同键重试、订单数量不变。MerchantRolloutTest.configuredSwitchAndHistoryIsolation 直接查 V85 已激活行持久化为 READ_ONLY。未接触生产或真实数据。
+
+## #329 普通成单后计价统计 500
+
+95cf/createqa 的 ADMIN-V1-CREATE-QA.md 第 28 行及 .qa/trace 记录普通行程 9095 一行和三行订单分别提交后，GET /api/merchant/multi-drafts/trips/9095/pricing 触发 MerchantPriceRevisions.load:144 No active placement。原查询按已提交草稿选择，普通订单无 V74，不能调用 V79。仅在 MerchantDraftPricing.trip 按订单及草稿匹配 V74 快照，保留权限、原行程、取消过滤及 V79 明细校验。普通订单按原订单读取金额，不生成份额，纯普通行程返回空 orders。无新增迁移或写入。停用时撤回统计读取变更，保留原数据和停用门禁。
+直接调用检查发现 MerchantPriceDesk 启用依赖准入和快照，库存和出账按分配目标读取。MerchantPreviewConfirmation.protectedOrder 对多行草稿来源限制预览改单，属于写保护，本次不放宽。仅新增 TripAdmissionTest 真实普通成单一行、三行后 GET 统计和回读金额；因统计选单变化，仅再验 MerchantDraftSubmissionIntegrationTest.tripPricing 的 V74 待价、未知金额、称重、赠送及越权。复用原停用测试。
+
+离线 Maven、Spring H2 和 MockMvc 上述 2/2 通过，零跳过。真实 LEGACY 准入下依次提交一行及三种商品各一件，两次 GET 均 200 且 orders 为空，订单回读分别 100、600 日元，行程两单。既有合成准入的 V74 用例 GET 200，待价 2、缺重 3、赠送 1，五份未知金额均为 null，异商家 403。未重复浏览器流程，未触及生产。

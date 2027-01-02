@@ -2,6 +2,12 @@ package com.bobbuy.service;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.bobbuy.security.RoleInjectionFilter;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 
 import com.bobbuy.api.response.ApiException;
 import com.bobbuy.model.*;
@@ -22,6 +28,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
 
+@AutoConfigureMockMvc
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:trip_admission;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
@@ -118,6 +125,38 @@ class TripAdmissionTest {
 
     private void denied(Runnable write) {
         assertThatThrownBy(write::run).isInstanceOf(ApiException.class).hasMessage("error.order.versioned_pricing");
+    }
+
+    @Test void legacyOrdersDoNotRequireSharePricing(@Autowired MockMvc mvc) throws Exception {
+        var lines = new ArrayList<Line>();
+        for (int i = 1; i <= 3; i++) {
+            String sku = UUID.randomUUID().toString();
+            var item = new Product(sku, Map.of("ja-JP","Sample "+i), Map.of(), "Test", i*100, null,
+                    null, List.of(), product.getStorageCondition(), OrderMethod.PRE_ORDER, product.getCategoryId(), Map.of());
+            item.setMerchantId(1000L);
+            item.setVisibilityStatus(ProductVisibility.PUBLIC);
+            item.setCartEnabled(true);
+            item.setCurrency("JPY");
+            products.saveAndFlush(item);
+            lines.add(new Line(UUID.randomUUID(),List.of(),sku,null,1,"box",Pricing.MANUAL,
+                    BigDecimal.valueOf(i*100),Match.MATCHED));
+        }
+        for (int count : List.of(1,3)) {
+            login(1000);
+            var content = new Content(Source.MANUAL,"JPY",List.of(),lines.subList(0,count));
+            var id = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+            var result = submit.submit(UUID.randomUUID(),id,input);
+            clear();
+            mvc.perform(get("/api/merchant/multi-drafts/trips/{trip}/pricing",trip)
+                    .header(RoleInjectionFilter.ROLE_HEADER,"AGENT").header(RoleInjectionFilter.USER_HEADER,"1000"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.orders").isArray())
+                    .andExpect(jsonPath("$.data.orders").isEmpty());
+            login(1000);
+            var order = store.getOrder(result.orderId()).orElseThrow();
+            assertThat(order.getLines()).hasSize(count);
+            assertThat(order.getTotalAmount()).isEqualTo(count == 1 ? 100 : 600);
+        }
+        assertThat(store.listOrders(trip)).hasSize(2);
     }
 
     @Test void legacyMultiProductOrderKeepsOriginalReceiptAfterEdit() {
