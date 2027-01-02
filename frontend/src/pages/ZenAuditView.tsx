@@ -146,7 +146,7 @@ export default function ZenAuditView() {
                             <div className="zen-audit-card-inner">
                                 <header>
                                     <Space direction="vertical" size={2}>
-                                        <Text type="secondary" style={{ fontSize: '10px' }}>
+                                        <Text type="secondary" style={{ fontSize: '13px' }}>
                                             {new Date(log.createdAt).toLocaleString(locale)}
                                         </Text>
                                         <Text strong className="serif-font" style={{ fontSize: '16px' }}>
@@ -165,7 +165,7 @@ export default function ZenAuditView() {
                                     </div>
                                 </div>
                                 <footer>
-                                    <Text type="secondary" italic style={{ fontSize: '11px' }}>
+                                    <Text type="secondary" italic style={{ fontSize: '13px' }}>
                                         {t('audit.by',{name:log.operatorName})}
                                     </Text>
                                 </footer>
@@ -177,22 +177,21 @@ export default function ZenAuditView() {
 
             <style>{`
                 .zen-audit-container {
-                    max-width: 600px;
+                    max-width: 980px;
                     width: 100%;
                     margin: 0 auto;
                     background: var(--zen-bg);
                     min-height: 100vh;
-                    padding: 2rem 1rem;
-                    overflow-x: hidden;
+                    padding: 0;
+                    overflow-wrap: anywhere;
                     box-sizing: border-box;
                 }
                 .zen-audit-header {
-                    margin-bottom: 2.5rem;
-                    text-align: center;
+                    margin-bottom: 24px;
                 }
                 .zen-audit-title {
-                    font-weight: 300 !important;
-                    letter-spacing: 0.15em;
+                    font-weight: 650;
+                    letter-spacing: 0;
                     margin-bottom: 0.5rem !important;
                 }
                 .serif-font {
@@ -209,11 +208,9 @@ export default function ZenAuditView() {
                     gap: 1.5rem;
                 }
                 .zen-audit-pill-card {
-                    background: #fffafa !important; /* Washi white */
-                    border: none !important;
-                    box-shadow: 0 4px 20px rgba(0,0,0,0.03);
-                    border-left: 2px solid #2d2926 !important;
-                    border-radius: 2px !important;
+                    background: white;
+                    font-variant-numeric: tabular-nums;
+                    border: 1px solid var(--admin-border);
                 }
                 .zen-audit-card-inner {
                     display: flex;

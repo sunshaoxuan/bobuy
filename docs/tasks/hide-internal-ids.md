@@ -37,3 +37,29 @@
 - 定向 Vitest 三批分别通过 40、13、11 例，含受改动影响的重复用例，不按总和计独立覆盖。重点见 TripDetail 四语、ProcurementHUD 21 单分币种/状态/待定、PickingMaster 原订单与商品请求、ClientOrders 四语改单、ClientBilling 确认、ClientChat 切换、MerchantCustomers 同名草稿、RequestList 回执、StorefrontCommerce 重试、displayLabels 与 API 错误。按文件取 TypeScript 语义和语法诊断，无遗留报错。
 - [Playwright 实拍](../reports/evidence/hide-internal-ids/) 使用 Chromium、本地 Vite、真实 TripDetail + I18nProvider + 内存路由和商家内容样式，拦截请求，仅返回合成数据。四语 × 390/767/1280 均通过，键盘展开切换和两组金额，链接及摘要最小高度 44px，文档与所测控件无水平溢出，名称无样例键且切换 href 仍指向目标。首语言加载的详情、金额、标签和两个局部 CSS 响应按接收顺序合计 SHA-256 为 33a5eaaab691bc9d2ca3e24678100546991827fc1606e1c1ea384a06fdbd0118。
 - 浏览器检查限行程详情关键区域。其他页面按风险静态检查或定向用例覆盖，未逐页实机操作。保留 URL、表单提交值、人工输入、可编辑批量交换 JSON 和核验来源凭据，不改导出内容。任意用户文字或第三方返回的自由文本不做全局清洗。无真实写入、合入或发版。
+
+## 追加范围 · 后台排版和功能设计
+
+同一 PR #328 继续，e61070de 已包含本次 fetch 核对的 main 1de8d5ed。不单独发布隐藏 ID 补丁。沿用上方第 8 节。仅改信息展示、层级、布局、可读标签及相关测试，不改权限、数据请求、计算、功能开关、路由或业务操作。
+
+|App.tsx 路由清单（/admin 下）|内容设计与最小验收|
+|---|---|
+|dashboard、trips、orders|指标与状态分布、行程工具和表单、录单及订单明细。检查列表和主操作换行|
+|order-desk、live-carts、support|识别/核对、文本与客户目标、会话及上下文。检查输入和长文本|
+|procurement、picking|行程范围、摘要、采购/收款/自送、筛选和拣货清单。含按开关显示的新增功能与手机分支，检查代表内容布局|
+|products、product-markers、category-path-import、category-tree|商品档案和回收、标记预览、文件校验与树维护。检查工具栏、行操作和层级|
+|recommendations、suppliers、regional-shelves、customers|内容目录与文章编辑、供应商清单、地区配置、同名客户档案。检查选择及表单分组|
+|basic-data/currencies、basic-data/geographic-areas|币种数值、地区搜索与层级。检查列表与状态|
+|users、settings、support-memory|账号权限、AI/邮件配置、记忆检索与确认。检查主要操作、空态与长标签|
+|trips/:tripId、audit/:tripId|五个详情分区和审计记录。合成 21 单 141634 JPY，状态/币种/待价、同名缺名、键盘展开收起和金额对齐。检查缺口、拣货、配送和对账代表行|
+|兼容入口|核对 stock-master、deleted-products、basic-data、currencies 重定向目标，登录及找回密码保持原有边界|
+
+按功能使用局部组件与页面作用域，不做全局 Ant 重置。定向用例只覆盖改动内容；Playwright 使用合成接口，禁止真实写入，代表页核对 390/767/1280，四语长文案及焦点，保留双视口截图并区分静态和运行时覆盖。仅跟踪 GitHub 原生 CI。
+
+追加验证记录：首批 10 例中 9 例通过，jsdom 未模拟 summary 键盘默认动作。仅该新增用例调整为原生点击验证收展，Enter、Space 与焦点移至真实 Chromium。调整详情样式加载顺序，确保列表基础样式先于分区布局。
+
+单例点击后 jsdom 未维持原生 summary 焦点，移除该环境的焦点断言，浏览器中验证键盘焦点样式与收起后焦点；只重跑该单例及新增受影响的页头、指标、表单和客户目标用例。首轮真实 App 五区简中正常，仪表板合成响应缺 status，补齐公共 API 外层后重查各路由，补充收起后焦点检查。
+
+第二轮发现币种与标记表、英文仪表板和订单明细在 390px 有表内横滑。调整局部行布局、分类导入间距、客服无会话状态和采购工具分组。修复合成数据的 live-carts 裸响应、执行日期、行程枚举及脚本收起焦点变量作用域。定向复测相应页面，补齐其他后台页面的合成检查。
+
+复核远端新增 main e279ec5d（#317）。在原 PR 分支同步，补查 Orders 内 PriceDesk 逐份价格、包价、历史与操作目标，抽屉标题复用安全订单名称，合成数据只读验证，不提交价格。

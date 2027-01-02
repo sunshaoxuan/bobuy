@@ -80,28 +80,36 @@ export default function RegionalShelves() {
     const trip = config?.kind === 'trip' ? config.value : undefined;
     return <div className="page-card">
         <h1>{t('region.title')}</h1>
-        <Card style={{maxWidth:760}}>
+        <Card className="shelf-config">
             <Space direction="vertical" size="middle" style={{width:'100%'}}>
+                <div className="shelf-scope">
+                <div><strong>{t('region.record_type')}</strong>
                 <Select<Kind> aria-label={t('region.record_type')} value={kind} disabled={saving}
                     style={{width:'100%', minHeight:44}}
                     options={(['product','supplier','trip'] as const).map(value => ({value,label:t('region.'+value)}))}
                     onChange={value => { setKind(value); setId(undefined); setConfig(undefined); setLoading(false); setNotice(undefined); }}/>
+                </div>
+                <div><strong>{t('region.'+kind)}</strong>
                 <Select aria-label={t('region.'+kind)} placeholder={t('region.'+kind)} value={id} disabled={saving || !catalog}
                     style={{width:'100%', minHeight:44}} showSearch optionFilterProp="label"
                     options={catalog?.[kind === 'product' ? 'products' : kind === 'supplier' ? 'suppliers' : 'trips']}
                     onChange={value => { setId(value); setConfig(undefined); setNotice(undefined); }}/>
+                </div></div>
                 {notice === 'error' && <Alert type="error" message={t('errors.request_failed')}
                     action={<Button onClick={() => { setNotice(undefined); setAttempt(n => n + 1); }}>{t('maintenance.retry')}</Button>}/>}
                 {notice === 'saved' && <Alert type="success" message={t('region.saved')}/>}
                 {loading && <Alert type="info" message={t("products.archive_loading")}/>}
                 {product && <>
+                    <div><strong>{t('region.supplier')}</strong>
                     <Select aria-label={t('region.supplier')} placeholder={t('region.supplier')} value={product.supplierId ?? undefined}
                         allowClear disabled={saving} options={catalog?.suppliers} style={{width:'100%', minHeight:44}}
                         onChange={value => setConfig({kind:'product',value:{...product,supplierId:value ?? null}})}/>
+                    </div><div><strong>{t('region.bound_trips')}</strong>
                     <Select mode="multiple" aria-label={t('region.bound_trips')} placeholder={t('region.bound_trips')}
                         value={product.tripIds.map(String)} options={catalog?.trips} disabled={saving}
                         style={{width:'100%', minHeight:44}} onChange={values =>
                             setConfig({kind:'product',value:{...product,tripIds:values.map(Number)}})}/>
+                    </div>
                     {picker('purchase_points',product.purchasePointAreas,purchasePointAreas =>
                         setConfig({kind:'product',value:{...product,purchasePointAreas}}))}
                     <label><Switch aria-label={t('region.override')} checked={product.shippingOverride !== null} disabled={saving}

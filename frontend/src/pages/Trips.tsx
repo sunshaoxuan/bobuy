@@ -69,7 +69,7 @@ export default function Trips() {
 
   return <div className="page-card">
     {dialogs}
-    <div className="section-title" data-testid="trips-title">{t('trips.title')}</div>
+    <h1 className="section-title" data-testid="trips-title">{t('trips.title')}</h1>
     <section className="trip-editor">
       <h2 className="trip-editor-heading">{t(editingId !== null ? 'trips.form.edit' : 'trips.form.create')}</h2>
       <Form className="trip-form-grid" form={form} layout="vertical" onFinish={handleSubmit} disabled={submitting}

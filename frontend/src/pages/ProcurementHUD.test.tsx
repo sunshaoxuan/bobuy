@@ -310,10 +310,10 @@ it('keeps orders during partial failure and ignores late results after scope cha
     render(<I18nProvider><BrowserRouter><ProcurementHUD/></BrowserRouter></I18nProvider>);
     const summary=await screen.findByText(/Active orders/);
     fireEvent.click(summary);
-    expect(screen.getByText(/fruit · 19 ·/)).toBeVisible();
+    expect(screen.getByText('7,634')).toBeVisible();
     expect(screen.getByText('Data unavailable')).toBeVisible();
     fireEvent.change(screen.getAllByTestId('trip-select')[0],{target:{value:'2001'}});
-    expect(screen.queryByText(/fruit · 19 ·/)).toBeNull();
+    expect(screen.queryByText('7,634')).toBeNull();
     const card=screen.getByText('Order amounts by line').closest('.ant-card') as HTMLElement;
     expect(await within(card).findByText('Data unavailable')).toBeVisible();
     await act(async()=>finish(hud));

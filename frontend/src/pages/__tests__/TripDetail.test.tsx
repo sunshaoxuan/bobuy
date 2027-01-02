@@ -93,15 +93,39 @@ it.each(['zh-CN','zh-TW','ja-JP','en-US'])('uses descriptive labels for generate
   get.mockResolvedValueOnce(response([{...trips[0],id:82731,deliveryDate:'2027-03-10'},trips[1]]))
     .mockResolvedValueOnce(response(orders));
   show('82731?section=orders');
-  expect(await screen.findByRole('heading',{level:1})).toHaveTextContent('North · 2027-03-10');
+  expect(await screen.findByRole('heading',{level:1})).toHaveTextContent('North 2027-03-10');
   const summary = await screen.findByText(/JPY/);
   await userEvent.click(summary.closest('summary')!);
   expect(summary.closest('summary')).toHaveTextContent('1,200');
-  expect(screen.getByText(/Mika · Tea · 1 ·/)).toHaveTextContent('240');
-  expect(screen.getByText(/Mika · Tea · 2 ·/)).toBeVisible();
-  expect(screen.getByText(/draft-Tea #42 · 3/)).toBeVisible();
-  expect(screen.getByText(/(订单|訂單|注文|Order) · 4/)).toBeVisible();
-  expect(screen.getByText(/(订单|訂單|注文|Order) · 5/)).toBeVisible();
+  const rows = screen.getAllByRole('listitem');
+  expect(rows).toHaveLength(5);
+  expect(rows[0]).toHaveTextContent(/01MikaTea240/);
+  expect(rows[1]).toHaveTextContent(/02MikaTea240/);
+  expect(rows[2]).toHaveTextContent('draft-Tea #42');
+  expect(rows[3]).toHaveTextContent(/未填写姓名|未填寫姓名|氏名未登録|Name unavailable/);
+  expect(rows[4]).toHaveTextContent('240');
   expect(document.body).not.toHaveTextContent(/119a502a|split-|multi-|WEB-|987654321|82731|9300|84321/);
   expect(get.mock.calls[1][0]).toBe('/api/orders?tripId=82731');
+});
+
+it('keeps the 21 order total in a single disclosure and flags pending prices', async () => {
+  const orders = Array.from({ length: 21 }, (_, i) => ({
+    id: 40001 + i, tripId: 1, status: 'CONFIRMED', currency: 'JPY', merchantCustomerAlias: 'Mika',
+    lines: [{ itemName: 'Tea', quantity: 1, unitPrice: i === 20 ? 7634 : 6700 }]
+  }));
+  orders[0].lines.push({ itemName: 'Cup', quantity: 1, unitPrice: 0 });
+  get.mockResolvedValueOnce(response(trips)).mockResolvedValueOnce(response(orders));
+  show('1?section=orders');
+  const summary = (await screen.findByText(/JPY/)).closest('summary')!;
+  expect(summary).toHaveTextContent('Orders: 21');
+  expect(summary).toHaveTextContent('141,634');
+  expect(summary.parentElement).not.toHaveAttribute('open');
+  await userEvent.click(summary);
+  expect(summary.parentElement).toHaveAttribute('open');
+  expect(screen.getAllByRole('listitem')).toHaveLength(21);
+  expect(screen.getAllByText(/Known amount/)).toHaveLength(1);
+  expect(screen.getAllByText('6,700')).toHaveLength(20);
+  expect(screen.getAllByText(/Lines to verify 1/)).toHaveLength(2);
+  await userEvent.click(summary);
+  expect(summary.parentElement).not.toHaveAttribute('open');
 });

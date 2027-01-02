@@ -1,12 +1,12 @@
 import { orderLabel, productSummary } from '../displayLabels';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Breadcrumb, Card, Checkbox, Empty, Grid, Radio, Select, Space, Spin, Table, Tag, Typography, message } from 'antd';
+import { Alert, Card, Checkbox, Empty, Grid, Radio, Select, Space, Spin, Table, Tag, Typography, message } from 'antd';
 import { api, type PickingChecklist, type Trip } from '../api';
 import MobilePicking, {loadPicking, type PickView} from './MobilePicking';
 import { pickText } from '../locales/mobilePicking';
 import { useI18n } from '../i18n';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 export default function PickingMaster() {
   const { t, locale } = useI18n();
@@ -122,23 +122,18 @@ export default function PickingMaster() {
   return (
     <div style={{ padding: '0 0 40px 0' }}>
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
-        <Breadcrumb style={{ marginBottom: 8 }} items={[{ title: t('nav.dashboard') }, { title: t('nav.picking') }]} />
-        <Space
-          direction={isMobile ? 'vertical' : 'horizontal'}
-          style={{ width: '100%', justifyContent: 'space-between' }}
-        >
+        <header className="pick-header">
           <div>
-            <Title level={4} style={{ margin: 0, fontFamily: "'Noto Serif JP', serif" }}>
+            <h1>
               {modern ? pickText[locale].title : t('picking.title')}
-            </Title>
+            </h1>
             {!modern && <Text type="secondary">
               {t('picking.subtitle')}
-
             </Text>}
           </div>
-          <Space wrap style={{ width: isMobile ? '100%' : undefined }}>
+          <Space className="pick-controls" wrap style={{ width: isMobile ? '100%' : undefined }}>
             <Select
-              data-testid="picking-trip-select"
+              aria-label={t('procurement.trip_selector')} data-testid="picking-trip-select"
               className={modern ? "d3-trip" : undefined}
               value={activeTripId}
               placeholder={t('procurement.trip_selector')}
@@ -162,7 +157,7 @@ export default function PickingMaster() {
               </Radio.Button>
             </Radio.Group>}
           </Space>
-        </Space>
+        </header>
         {failed && activeTripId ? <div className="d3-board" role="alert">{pickText[locale].error}
           <button onClick={()=>void loadTripData(activeTripId)}>{pickText[locale].refresh}</button>
         </div> : modern && activeTripId ?

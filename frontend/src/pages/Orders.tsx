@@ -79,16 +79,19 @@ export default function Orders() {
       render: (_value,record) => <OrderSpecification line={record}/>
     },
     {
-      title: t('orders.lines.quantity'),
+      title: t('orders.lines.quantity'), align: 'right',
+      onCell: () => ({ className: 'line-figure', 'data-label': t('orders.lines.quantity') }),
       dataIndex: 'quantity'
     },
     {
-      title: t('orders.lines.unit_price'),
+      title: t('orders.lines.unit_price'), align: 'right',
+      onCell: () => ({ className: 'line-figure', 'data-label': t('orders.lines.unit_price') }),
       dataIndex: 'unitPrice',
       render: (value) => (typeof value === 'number' ? value.toFixed(2) : '0.00')
     },
     {
-      title: t('orders.lines.total'),
+      title: t('orders.lines.total'), align: 'right',
+      onCell: () => ({ className: 'line-figure', 'data-label': t('orders.lines.total') }),
       render: (_value, record) => {
         const total = (record.unitPrice ?? 0) * (record.quantity ?? 0);
         return total.toFixed(2);
@@ -161,7 +164,7 @@ export default function Orders() {
           columns={lineColumns}
           pagination={false}
           locale={{ emptyText: t('table.empty') }}
-          scroll={{ x: 'max-content' }}
+          className="order-lines" tableLayout="fixed"
         />
       </div>
     )
@@ -169,16 +172,16 @@ export default function Orders() {
 
   return (
     <div className="page-card">
-      <div className="section-title" data-testid="orders-title">{t('orders.title')}</div>
+      <h1 className="section-title" data-testid="orders-title">{t('orders.title')}</h1>
       <Text className="helper-text">{t('orders.helper')}</Text>
 
       <Card style={{ marginTop: 16, marginBottom: 24 }} bordered={false} title={t('orders.trip.title')}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'center' }}>
-          <div style={{ minWidth: 200 }}>
+        <div className="order-context">
+          <div className="order-trip-choice">
             <Text type="secondary">{t('orders.trip.select.label')}</Text>
             <div>
               <Select
-                value={selectedTripId ?? undefined}
+                aria-label={t('orders.trip.select.label')} value={selectedTripId ?? undefined}
                 onChange={(value) => setSelectedTripId(value)}
                 placeholder={t('orders.trip.select.placeholder')}
                 options={[{value: -1, label: t('orders.no_trip')}, ...trips.map((trip) => ({
@@ -190,7 +193,7 @@ export default function Orders() {
             </div>
           </div>
           {selectedTrip ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'center', minWidth: 0 }}>
+            <div className="order-trip-facts">
               <div>
                 <Text type="secondary">{t('orders.trip.delivery_area')}</Text>
                 <div>{selectedTrip.deliveryArea}</div>
@@ -239,7 +242,7 @@ export default function Orders() {
               </div>
             </div>
           ) : (
-            <Text type="secondary">{t('table.empty')}</Text>
+            <p className="work-empty">{t('table.empty')}</p>
           )}
         </div>
       </Card>
@@ -248,7 +251,7 @@ export default function Orders() {
 
       <Card bordered={false} title={t('orders.list.title')}>
         {orders.length === 0 ? (
-          <Text type="secondary">{t('table.empty')}</Text>
+          <p className="work-empty">{t('table.empty')}</p>
         ) : (
           <Collapse items={orderPanels} defaultActiveKey={orders[0]?.businessId} />
         )}

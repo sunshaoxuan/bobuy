@@ -1,4 +1,5 @@
-import { orderLabel } from '../displayLabels';
+import { productSummary } from '../displayLabels';
+import './order-amounts.css';
 import type { Order } from '../api';
 import { useI18n } from '../i18n';
 
@@ -37,19 +38,49 @@ export function groupOrderAmounts(orders: Order[]) {
 
 export default function OrderAmounts({ orders }: { orders: Order[] }) {
   const { t, locale } = useI18n();
-  const amount = (cents: number, known: number, pending: number) =>
-    (known ? t('adminA.known') + ' ' + (cents / 100).toLocaleString(locale) : t('adminA.unknown')) +
-    (pending ? ' · ' + t('adminA.pending') + ' ' + pending : '');
-  if (!orders.length) return <span>{t('adminA.empty')}</span>;
-  return <div className="admin-read">
-    {groupOrderAmounts(orders).map(({ status, currency, rows }) =>
-      <details className="amount-group" key={status + ':' + currency}>
+  const format = (cents: number) => (cents / 100).toLocaleString(locale);
+  if (!orders.length) return <p className="work-empty">{t('adminA.empty')}</p>;
+  return <div className="admin-read amount-book">
+    {groupOrderAmounts(orders).map(({ status, currency, rows }) => {
+      const pending = rows.reduce((sum, row) => sum + row.pending, 0);
+      const total = rows.some(row => row.known) ? format(rows.reduce((sum, row) => sum + row.cents, 0)) : '—';
+      return <details className="amount-group" data-status={status} key={status + ':' + currency}>
         <summary>
-          <strong>{t('adminA.' + status)} ({rows.length}) · {currency || t('adminA.currency')}</strong>
-          {' · '}{amount(rows.reduce((n,r)=>n+r.cents,0), rows.reduce((n,r)=>n+r.known,0), rows.reduce((n,r)=>n+r.pending,0))}
+          <span className="amount-status">
+            <strong>{t('adminA.' + status)}</strong>
+            <span>{t('amount.orders', {count: rows.length})}</span>
+            {!!pending && <span className="amount-pending">{t('adminA.pending')} {pending}</span>}
+          </span>
+          <span className="amount-total">
+            <span>{t('adminA.known')} · {currency || t('adminA.currency')}</span>
+            <b>{total}</b>
+          </span>
         </summary>
-        {rows.map((row, i) => <div key={row.id} className="amount-row">{orderLabel(row.order, i, t('support.order'))} · {amount(row.cents,row.known,row.pending)}</div>)}
-      </details>
-    )}
+        <div className="amount-columns" aria-hidden="true">
+          <span>{t('procurement.customer_name')}</span><span>{t('orders.lines.item_name')}</span>
+          <span>{t('orders.lines.total')}</span>
+        </div>
+        <ol>
+          {rows.map(({ order, id, known, pending, cents }, i) => {
+            const lines = order.lines ?? [];
+            const first = lines.find(line => productSummary(line, line.names?.[locale]));
+            return <li key={id} className="amount-row">
+              <span className="amount-person">
+                <span className="amount-index">{String(i+1).padStart(2,'0')}</span>
+                {order.merchantCustomerAlias?.trim() || t('amount.noName')}
+              </span>
+              <span className="amount-product">
+                {productSummary(first, first?.names?.[locale]) || t('purchase.unnamed')}
+                {lines.length > 1 && <small> · {t('amount.lines', {count: lines.length})}</small>}
+              </span>
+              <span className="amount-value">
+                {known ? format(cents) : <span aria-label={t('adminA.unknown')}>—</span>}
+                {!!pending && <small className="amount-pending">{t('adminA.pending')} {pending}</small>}
+              </span>
+            </li>;
+          })}
+        </ol>
+      </details>;
+    })}
   </div>;
 }

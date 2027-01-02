@@ -6,7 +6,6 @@ import {OrderProductIdentity,type OrderIdentity} from './OrderProductIdentity';
 import { Component, lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   Alert,
-  Breadcrumb,
   Button,
   Card,
   Checkbox,
@@ -558,12 +557,13 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
   return (
     <>
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Breadcrumb items={[{ title: t('nav.dashboard') }, { title: t('nav.procurement') }]} />
-      <Card className="procurement-glass-card">
-        <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <h1 className="procurement-title">{t('nav.procurement')}</h1>
+      <Card className="procurement-glass-card procurement-tools">
+        <div className="procurement-scope">
+          {!trips && <strong>{selectedTrip.deliveryArea} · {selectedTrip.deliveryDate}</strong>}
           {trips && <><Text strong>{t('procurement.trip_selector')}</Text>
           <Select
-            data-testid="procurement-trip-select"
+            aria-label={t('procurement.trip_selector')} data-testid="procurement-trip-select"
             value={selectedTripId}
             placeholder={t('orders.trip.select.placeholder')}
             options={trips.map((trip) => ({
@@ -591,7 +591,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
               description={selectedTrip.settlementFreezeReason || t('procurement.freeze_banner_active')}
             />
           ) : null}
-        </Space>
+        </div>
       </Card>
 
       {import.meta.env.VITE_PROCUREMENT_SUMMARY === 'true' && <SummaryBoundary message={t('adminA.failed')}>

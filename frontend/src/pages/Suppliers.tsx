@@ -93,7 +93,7 @@ const Suppliers: React.FC = () => {
     {
       title: t('stock.item.brand'),
       key: 'name',
-      render: (_, record) => localizedContent(record.name,locale) || '—',
+      render: (_, record) => <strong>{localizedContent(record.name,locale) || '—'}</strong>,
     },
     {
       title: t('suppliers.rules_column'),
@@ -111,7 +111,7 @@ const Suppliers: React.FC = () => {
       key: 'actions',
       width: 100,
       render: (_, record) => (
-        <Button icon={<EditOutlined />} size="small" onClick={() => handleEdit(record)}>
+        <Button icon={<EditOutlined />} onClick={() => handleEdit(record)}>
           {t('common.edit')}
         </Button>
       ),
@@ -120,9 +120,9 @@ const Suppliers: React.FC = () => {
 
   return (
     <div className="page-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <div className="supplier-header">
         <div>
-          <div className="section-title" data-testid="suppliers-title">{t('suppliers.title')}</div>
+          <h1 className="section-title" data-testid="suppliers-title">{t('suppliers.title')}</h1>
           <Text type="secondary">{t('suppliers.helper')}</Text>
         </div>
         <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd} data-testid="suppliers-submit">
@@ -137,7 +137,7 @@ const Suppliers: React.FC = () => {
         rowKey="id"
         loading={loading}
         pagination={false}
-        scroll={{ x: 'max-content' }}
+        className="supplier-list" tableLayout="fixed"
       />
 
       <Modal
