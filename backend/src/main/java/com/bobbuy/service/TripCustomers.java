@@ -17,13 +17,14 @@ public class TripCustomers {
     public record Entry(OrderHeader order, UUID profileId, boolean editable) {}
     public record CategoryLabel(String id, Map<String,String> name) {}
     public record View(Trip trip, boolean bookable, List<UUID> members, List<Entry> entries,
-                       Map<String,CategoryLabel> categories, Map<Long,String> accounts) {}
+                       Map<String,CategoryLabel> categories, Map<Long,String> accounts, TripAdmission.Mode orderMode) {}
     public record Choice(String id, Map<String,String> name, String number, String unit, String currency, double price) {}
     public record Item(String productId, int quantity, Double unitPrice) {}
     public record Create(UUID requestId, UUID profileId, Long accountId, Item item) {}
     public record Change(UUID profileId, Long customerId, Long revision, Long lineId, Integer quantity,
                          Item addition, OrderStatus status) {}
 
+    private final TripAdmission admission;
     private final JdbcClient db;
     private final BobbuyStore store;
     private final OrderWriteCoordinator writers;
@@ -35,7 +36,8 @@ public class TripCustomers {
 
     public TripCustomers(JdbcClient db, BobbuyStore store, OrderWriteCoordinator writers,
                          MerchantOrderDrafts drafts, OrderReassignment reassignment, ProductRepository products, UserRepository users,
-                         MerchantProductLookup lookup) {
+                         MerchantProductLookup lookup, TripAdmission admission) {
+        this.admission = admission;
         this.lookup = lookup;
         this.db = db;
         this.store = store;
@@ -106,7 +108,7 @@ public class TripCustomers {
         var ids = entries.stream().map(e -> e.order().getCustomerId()).filter(Objects::nonNull).distinct().toList();
         Map<Long,String> accounts = new HashMap<>();
         users.findAllById(ids).forEach(user -> accounts.put(user.getId(),user.getName()));
-        return new View(trip,canPlaceOrder(trip),members(trip),entries,categories,accounts);
+        return new View(trip,canPlaceOrder(trip),members(trip),entries,categories,accounts,admission.effectiveMode(id));
     }
 
     public List<Choice> choices(long id) {

@@ -23,10 +23,10 @@ export default function EarlierOrder({owner,draft,content,catalog,disabled,revie
   const [blocked,setBlocked]=useState(false);
   const flight=useRef(false);
   async function send(){
-    if(flight.current||blocked||disabled)return;
+    if(flight.current||blocked||(disabled&&!pending))return;
     flight.current=true;setBusy(true);setError('');
     try{
-      await submitEarlier(owner,draft,pending);
+      await submitEarlier(owner,draft,pending,disabled);
       complete();
     }catch(e){
       const state=(e as {state?:string}).state;
@@ -44,7 +44,7 @@ export default function EarlierOrder({owner,draft,content,catalog,disabled,revie
         {error && <span role="alert">{error}</span>}
         <div className="md-bar">
           {!pending && <Button disabled={busy} onClick={()=>review(false)}>{t('common.cancel')}</Button>}
-          {!blocked && <Button type="primary" loading={busy} onClick={()=>void send()}>{pending?s.retry:s.submit}</Button>}
+          {!blocked && <Button type="primary" disabled={disabled&&!pending} loading={busy} onClick={()=>void send()}>{pending?s.retry:s.submit}</Button>}
         </div>
       </div>
     </Modal>

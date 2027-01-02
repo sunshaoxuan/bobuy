@@ -1929,6 +1929,7 @@ export const merchantWorkflows = {
 
 export type TripEntry = {order: Order; profileId?: string | null; editable: boolean};
 export type TripView = {
+    orderMode?: 'LEGACY' | 'ACTIVE' | 'READ_ONLY';
     trip: Trip; bookable: boolean; members: string[]; entries: TripEntry[];
     accounts?: Record<number,string>;
     categories: Record<string,{id:string; name:Record<string,string>}>;

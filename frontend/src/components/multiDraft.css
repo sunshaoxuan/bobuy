@@ -25,6 +25,7 @@
 }
 .multi-draft .ant-btn:not(:disabled):active,.md-entry .ant-btn:not(:disabled):active {opacity:.78}
 @media (max-width:767px) {
+  .multi-draft .ant-drawer-header {padding-top:calc(12px + env(safe-area-inset-top))}
   .md-context {grid-template-columns:minmax(0,1fr)}
   .multi-draft .ant-drawer-body {padding:12px}
   .multi-draft .mp-row>.ant-input-number {width:72px}

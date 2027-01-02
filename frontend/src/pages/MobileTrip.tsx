@@ -22,6 +22,7 @@ import {useStockAccess} from '../components/useStockAccess';
 import {subscribeToAuthChanges} from '../authStorage';
 import {currentOwner} from '../merchantOperation';
 import './mobile-trip.css';
+import MultiDraftEditor from '../components/MultiDraftEditor';
 import MobilePurchases from './MobilePurchases';
 
 const tabs = ['trips','clients','people','items','manage'] as const;
@@ -83,7 +84,7 @@ function TripHome({owner}:{owner:string|null}) {
   </section>;
 }
 
-type Edit = {person:Person; entry?:TripEntry; line?:OrderLine; status?:string; remove?:boolean};
+type Edit = {person:Person; entry:TripEntry; line?:OrderLine; status?:string; remove?:boolean};
 type Snapshot = {view:TripView; profiles:MerchantProfile[]};
 
 function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;switchTo:(key:Tab)=>void}) {
@@ -91,6 +92,7 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [offline,setOffline] = useState(!navigator.onLine);
   const [edit,setEdit] = useState<Edit>();
+  const [draft,setDraft] = useState<{profile?:MerchantProfile; account?:{accountId:number;name:string}; trigger:HTMLElement}>();
   const request = useRef(0);
   const foreground = useRef(0);
   const refresh = useCallback(async (priority = false) => {
@@ -144,18 +146,26 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
   if (!snapshot) return warning || <Spin/>;
   const {view,profiles} = snapshot;
   const active = !view.trip.settlementFrozen && ['PUBLISHED','IN_PROGRESS'].includes(view.trip.status);
+  const legacy = view.orderMode==='LEGACY' || view.orderMode===undefined;
+  const writable = view.orderMode==='ACTIVE' && active && view.trip.id===id;
+  const canPlace = (writable || (legacy && active && view.trip.id===id)) && view.bookable;
   const {people,categories} = tripGroups(view,profiles);
+  const byProfile = new Map(profiles.map(profile=>[profile.id,profile]));
+  function createButton(person:Person) {
+    if (!canPlace || !person.createAs) return null;
+    const profile = 'profileId' in person.createAs ? byProfile.get(person.createAs.profileId) : undefined;
+    const account = legacy && 'accountId' in person.createAs
+      ? {accountId:person.createAs.accountId,name:person.name} : undefined;
+    if (!profile && !account) return null;
+    return <Button type="primary" disabled={offline}
+      onClick={event=>setDraft({profile,account,trigger:event.currentTarget})}>{t('orders.form.submit')}</Button>;
+  }
   const describe = (line:OrderLine) => [
     productSummary(line,localizedContent(line.names ?? {},locale)),
     line.itemName!==line.skuId && line.itemNumber,
     line.model,line.packaging,line.spec!==line.saleUnit && line.spec,
     localizedContent(line.specifications ?? {},locale)
   ].filter(Boolean).join(' · ');
-  function createButton(person:Person) {
-    if (!active || !view.bookable || !person.createAs) return null;
-    return <Button type="primary" disabled={offline}
-      onClick={()=>setEdit({person})}>{t('tripNav.create')}</Button>;
-  }
   const targetLabel = ({orderId,lineId}:Target) => {
     for (const person of people.values()) {
       const i=person.orders.findIndex(e=>e.order.id===orderId);
@@ -189,9 +199,9 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
       </div>
       {person.orders.map((entry,i) => {
         const {order} = entry;
-        const editable = active && entry.editable;
+        const editable = legacy && active && entry.editable;
         const next = order.held || view.trip.status==='CANCELLED' ? [] :
-          (transitions[order.status] ?? []).filter(status => !view.trip.settlementFrozen || status==='SETTLED');
+          (transitions[order.status] ?? []).filter(status => legacy ? !view.trip.settlementFrozen || status==='SETTLED' : writable && status==='CONFIRMED');
         return <section key={order.id} className="trip-order">
           <strong>{t('support.order')} {i+1} · {t('enum.order_status.'+order.status)}</strong>
           {order.lines.map((line,index) => {
@@ -231,7 +241,16 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
     {!categories.size &&
       <Button onClick={() => switchTo(people.size?'people':'clients')}>{t(people.size?'tripNav.people':'tripNav.clients')}</Button>}
     </MobilePurchases>}
-    {edit && (active || edit.status) && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
+    {draft && <MultiDraftEditor orders={view.entries.map(e=>e.order)} profiles={draft.profile?[draft.profile]:[]} trips={[view.trip]} profileId={draft.profile?.id}
+      tripId={id} browse scoped={{account:draft.account,writable:canPlace && !offline &&
+        (draft.profile?byProfile.has(draft.profile.id):legacy && view.entries.some(e=>!e.order.held &&
+          e.order.tripId===id && e.order.customerId===draft.account?.accountId)),
+        submitted:()=>void refresh(true)}} amended={()=>void refresh(true)}
+      close={()=>{
+        setDraft(undefined);
+        draft.trigger.focus({preventScroll:true});
+      }}/>}
+    {edit && (legacy || (writable && edit.status==='CONFIRMED')) && (active || edit.status) && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
       close={() => setEdit(undefined)} saved={saved}/>}
   </div>;
 }
@@ -243,7 +262,6 @@ function OrderEditor({id,edit,description,close,saved}:{
   const {entry,person,line,remove,status} = edit;
   const [failed,setFailed] = useState(false);
   const [busy,setBusy] = useState(false);
-  const [requestId] = useState(() => crypto.randomUUID());
   const [form] = Form.useForm();
   const adding = !line && !status;
   const count = Form.useWatch('quantity',form);
@@ -251,10 +269,8 @@ function OrderEditor({id,edit,description,close,saved}:{
     setBusy(true);
     try {
       const api = tripCustomers(id);
-      if (entry) await api.change(entry,status ? {status} : line ?
+      await api.change(entry,status ? {status} : line ?
         {lineId:line.id,quantity:remove?0:values.quantity} : {addition:values});
-      else if (person.createAs) await api.create({requestId,...person.createAs,item:values});
-      else throw new Error(t('tripNav.failure'));
       await saved();
       close();
     } catch { setFailed(true); }
@@ -262,7 +278,7 @@ function OrderEditor({id,edit,description,close,saved}:{
   };
   const required = {required:true,message:t('customers.required')};
   const title = status ? t('enum.order_status.'+status) : remove ? t('customers.remove') :
-    t(line?'tripNav.change':entry?'tripNav.add':'tripNav.create');
+    t(line?'tripNav.change':'tripNav.add');
   return <Modal open title={title} wrapClassName="trip-edit" footer={null} closable={false}
     onCancel={() => !busy && close()} maskClosable={false}>
     <p>{person.name} {productSummary(entry?.order.lines[0])}</p>

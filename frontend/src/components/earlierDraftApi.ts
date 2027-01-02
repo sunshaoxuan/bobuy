@@ -3,13 +3,13 @@ import {checkOwner,DraftError,type Content} from './multiDraftApi';
 
 export type EarlierDraft=MerchantOrderDraft & {revision?:number;content?:Content|null};
 export type EarlierSave={
-  action:'saveItems'; id:string;tripId:number;accountId?:number;profileId?:string;
+  action:'saveItems';tripEntry?:boolean; id:string;tripId:number;accountId?:number;profileId?:string;
   create:boolean;revision:number;content:Content;
 };
 
-async function write<T>(owner:string|null,id:string,action:'content'|'submit',body:object):Promise<T>{
+async function write<T>(owner:string|null,path:string,action:'create'|'content'|'submit',body:object):Promise<T>{
   checkOwner(owner);
-  const response=await authorizedFetch('/api/merchant/order-drafts/'+encodeURIComponent(id)+'/'+action,{
+  const response=await authorizedFetch('/api/merchant/'+(action==='create'?'trips/'+path+'/customers/order-drafts':'order-drafts/'+encodeURIComponent(path)+'/'+action),{
     method:action==='content'?'PUT':'POST',signal:AbortSignal.timeout(12000),body:JSON.stringify(body)
   },{retryOnUnauthorized:false,withJsonContentType:true});
   checkOwner(owner);
@@ -26,9 +26,11 @@ async function write<T>(owner:string|null,id:string,action:'content'|'submit',bo
 export async function saveEarlier(owner:string|null,op:EarlierSave,created:(draft:EarlierDraft)=>void){
   checkOwner(owner);
   if(op.create){
-    const header=await merchantWorkflows.createDraft({id:op.id,accountId:op.accountId,tripId:op.tripId});
+    const header=op.tripEntry
+      ? await write<EarlierDraft>(owner,String(op.tripId),'create',{requestId:op.id,accountId:op.accountId})
+      : await merchantWorkflows.createDraft({id:op.id,accountId:op.accountId,tripId:op.tripId});
     checkOwner(owner);
-    if(header.orderId||header.accountId!==op.accountId||!header.bookable)throw new DraftError('conflict');
+    if(header.id!==op.id||header.tripId!==op.tripId||header.profileId!=null||header.orderId||header.accountId!==op.accountId||!header.bookable)throw new DraftError('conflict');
     created(header);
     op.create=false;
   }
@@ -40,13 +42,15 @@ export async function saveEarlier(owner:string|null,op:EarlierSave,created:(draf
   return saved;
 }
 
-export async function submitEarlier(owner:string|null,draft:EarlierDraft,retry:boolean){
+export async function submitEarlier(owner:string|null,draft:EarlierDraft,retry:boolean,lookupOnly=false){
   checkOwner(owner);
   if(retry){
     const record:EarlierDraft|undefined=(await merchantWorkflows.drafts()).find(d=>d.id===draft.id);
     checkOwner(owner);
-    if(!record||record.revision!==draft.revision)throw new DraftError('conflict');
+    if(!record||record.revision!==draft.revision||record.tripId!==draft.tripId||
+       (record.accountId??null)!==(draft.accountId??null)||(record.profileId??null)!==(draft.profileId??null))throw new DraftError('conflict');
     if(record.orderId)return;
+    if(lookupOnly)throw new DraftError('pending');
     if(!record.bookable)throw new DraftError('forbidden');
   }
   const result=await write<{id:number}>(owner,draft.id,'submit',{revision:draft.revision});

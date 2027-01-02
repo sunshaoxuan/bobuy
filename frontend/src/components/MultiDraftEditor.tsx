@@ -24,7 +24,7 @@ type Props={
   profiles:MerchantProfile[];trips:Trip[];profileId?:string;tripId?:number|null;
   orders?:Order[];accounts?:MerchantCustomer[];
   onProfile?:(p:MerchantProfile)=>void;
-  scoped?:{writable:boolean;submitted:()=>void};
+  scoped?:{account?:{accountId:number;name:string};writable:boolean;submitted:()=>void};
   browse:boolean;amended:(trip:number)=>void;close:()=>void;
 };
 type Filter='DRAFT'|'VOIDED';
@@ -36,7 +36,8 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
   const [input,setInput]=useState<DraftInput>({
     profileId:profileId??'',tripId:tripId??null,content:{source:'MANUAL',currency:'JPY',lines:[],fragments:[]}
   });
-  const [account,setAccount]=useState<number>();
+  const fixedAccount=scoped?.account;
+  const [account,setAccount]=useState<number|undefined>(fixedAccount?.accountId);
   const [earlier,setEarlier]=useState<EarlierDraft>();
   const [completed,setCompleted]=useState(false);
   const usesOrderDraft=!!earlier||!!account;
@@ -92,6 +93,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
 
   const populated=!!(input.content.lines.length||input.content.fragments.length);
   const accountName=(id?:number)=>{
+    if(fixedAccount && fixedAccount.accountId===id)return fixedAccount.name;
     const a=accounts.find(a=>a.customerId===id);
     return a?a.name+' · '+t('customers.number',{id:a.customerId}):l.profile;
   };
@@ -114,6 +116,19 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     if (!filter) return;
     const ticket=++generation.current;
     setRecords([]);setHistory([]);setFailed(false);setBusy(true);
+    if(fixedAccount){
+      merchantWorkflows.drafts().then(rows=>{
+        if(ticket!==generation.current)return;
+        if(owner!==currentOwner()){setFailed(true);return;}
+        const matches=rows.filter(d=>!d.orderId && d.profileId==null && d.tripId===tripId &&
+          d.accountId===fixedAccount.accountId && d.bookable);
+        setHistory(matches);
+        if(initialList.current&&!matches.length){setBusy(false);setFilter(undefined);}
+        initialList.current=false;
+      }).catch(()=>{if(ticket===generation.current)setFailed(true);})
+        .finally(()=>{if(ticket===generation.current)setBusy(false);});
+      return ()=>{generation.current++;};
+    }
     const older=!fixed && filter==='DRAFT'?merchantWorkflows.drafts():Promise.resolve([]);
     Promise.allSettled([listDrafts(owner,filter),older]).then(([current,previous])=>{
       if(ticket!==generation.current)return;
@@ -128,7 +143,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     }).catch(()=>{if(ticket===generation.current)setFailed(true);})
       .finally(()=>{if(ticket===generation.current)setBusy(false);});
     return ()=>{generation.current++;};
-  },[filter,owner,attempt,fixed,profileId,tripId]);
+  },[filter,owner,attempt,fixed,profileId,tripId,fixedAccount]);
 
   function edit(next:DraftInput) {
     setInput(next);setDirty(true);setStatus(undefined);
@@ -161,9 +176,9 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
   }
 
   async function save(voidText?:string,after?:typeof intent) {
-    if (flight.current || stopped || (locked && !pending) || (!pending && missing)) return false;
+    if (flight.current || stopped || (locked && (!pending || fixed)) || (!pending && missing)) return false;
     const op:Mutation|EarlierSave=pending??(usesOrderDraft?{
-      action:'saveItems',id:earlier?.id??crypto.randomUUID(),create:!earlier,
+      action:'saveItems',tripEntry:!!fixedAccount,id:earlier?.id??crypto.randomUUID(),create:!earlier,
       tripId:input.tripId!,accountId:account,profileId:earlier?.profileId,
       revision:earlier?.revision??0,content:input.content
     }:mutation(input,base,voidText));
@@ -213,7 +228,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     {reason!==undefined && <Input maxLength={500} disabled={disabled} aria-label={l.reason} placeholder={l.reason}
       value={reason} onChange={e=>setReason(e.target.value)}/>}
     <div className="md-bar">
-      {pending?<Button type="primary" loading={busy} onClick={()=>void save(undefined,intent)}>{l.check}</Button>
+      {pending?<Button type="primary" disabled={fixed&&locked} loading={busy} onClick={()=>void save(undefined,intent)}>{l.check}</Button>
         :stopped?null:reason!==undefined?<><Button disabled={busy} onClick={()=>setReason(undefined)}>{t('common.cancel')}</Button>
           <Button danger disabled={!reason.trim()} loading={busy} onClick={()=>void save(reason.trim())}>{l.confirm}</Button></>
         :<>
@@ -254,20 +269,21 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
           fragments:[{fragmentId:crypto.randomUUID(),text:original}]}});
       }}
       open={open} amended={id=>{setDirty(false);amended(id);}}/>:result?<OrderReceipt catalog={catalog} order={orders?.find(o=>o.id===result.orderId)} result={result} content={input.content}/>:filter?<div className="md-stack">
-      {fixed && person && trip && <div className="md-summary">{customer(person)} · {tripName(trip)}</div>}
+      {fixed && (person||fixedAccount) && trip && <div className="md-summary">{person?customer(person):accountName(account)} · {tripName(trip)}</div>}
       {fixed && filter==='DRAFT' && !busy && !failed && !locked &&
         <Button type="primary" onClick={()=>{
-          setInput({profileId:profileId!,tripId:tripId!,content:{source:'MANUAL',currency:'JPY',lines:[],fragments:[]}});
+          setEarlier(undefined);setAccount(fixedAccount?.accountId);
+          setInput({profileId:profileId??'',tripId:tripId!,content:{source:'MANUAL',currency:'JPY',lines:[],fragments:[]}});
           setBase(undefined);setStatus(undefined);setCatalog({});setFilter(undefined);
         }}>{l.start}</Button>}
-      <div className="md-bar">{(['DRAFT','VOIDED'] as const).map(state=><Button key={state}
+      {!fixedAccount && <div className="md-bar">{(['DRAFT','VOIDED'] as const).map(state=><Button key={state}
         aria-pressed={state===filter} type={state===filter?'primary':'default'} onClick={()=>setFilter(state)}>
-        {state==='DRAFT'?l.draft:l.voided}</Button>)}</div>
+        {state==='DRAFT'?l.draft:l.voided}</Button>)}</div>}
       {busy?t('browse.loading'):!records.length&&!failed&&(filter!=='DRAFT'||!history.length)?l.empty:null}
       {records.map(row=><Button className="md-record" key={row.draftId} onClick={()=>void open(row.draftId)}>
         {context(row)}
       </Button>)}
-      {!fixed && filter==='DRAFT' && history.length>0 && <>
+      {(!fixed||fixedAccount) && filter==='DRAFT' && history.length>0 && <>
         {history.map((d,i)=><Button className="md-record" key={d.id} disabled={busy||!d.bookable}
           onClick={()=>{
             setCatalog({});setEarlier(d);setAccount(d.accountId);setBase(undefined);setFilter(undefined);
@@ -278,7 +294,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
       </>}
     </div>:<div className="md-stack">
       {earlier?<div className="md-summary">{heading(earlier)}</div>:base?<div className="md-summary">{context(base)}{voidReason && <div>{voidReason}</div>}</div>
-      :fixed && person && trip?<div className="md-summary">{customer(person)} · {tripName(trip)}</div>
+      :fixed && (person||fixedAccount) && trip?<div className="md-summary">{person?customer(person):accountName(account)} · {tripName(trip)}</div>
       :<div className="md-context">
         <OrderCustomer owner={owner} profiles={profiles} accounts={accounts} onProfile={onProfile}
           disabled={disabled} profileId={input.profileId} accountId={account}
