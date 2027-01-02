@@ -49,3 +49,13 @@ CategoryPathImport 的 flags 测试导出未匹配行时，旧下载替身返回
 - 三入口及直接依赖的 TypeScript 检查通过。四语保留 CSV、JSON 原格式及校验，导出图集和多语模板下载 JSON 文件，不覆盖草稿。按模拟下载检查货号、商品及文章对应关系。非法 JSON、图集替换预览、未匹配禁确认、推迟编辑作废预览、禁删、解除关联取消均用本地数据。审核编号不渲染，原始商品版本只用于请求和校验。
 - [本地复验](../../frontend/scripts/visual-content.mjs)从 frontend 运行。复用 Vite 127.0.0.1 端口 5716 和匹配的 Chromium，可通过 CHROMIUM 指定浏览器。执行 node scripts/visual-content.mjs 后接单一目标，例如 en-US390 或 zh-CN1280。另用 --invalid 查看负例，--menu 查看平台菜单。默认覆盖主矩阵。脚本拦截接口，仅允许合成读取及预览。收尾合并分段选项并加入断言后做语法检查，截图和行为结果沿用对应分段执行。
 - 本地模拟不涵盖真实文件解析、真实账号授权、生产写入、真机和完整无障碍审计。未改商城、后端及全局样式。自动检查、二次视觉验收和统一发布由 PM 负责。停用时回退本批后台组件、四语及局部样式，无迁移。
+
+## 组合树导入复验
+
+组合基线 12655f13 合并 #344 后，图集及翻译共用 CatalogImportText 和 downloadCatalogText。#345 脚本原 103、156 行附近依赖旧文本框、按钮次序和 localization.json，已不适用。只适配脚本，新增独立入口，在 390×844 简中用合成粘贴事件验证两处异常提示、有效预览、下载 gallery.json 与 translations.json 字段及导出后输入保留。禁止读取系统剪贴板或提交业务写入。复用其他证据，不跑完整脚本，不改应用。仅本地增量提交，交 PM 组合。
+
+在 frontend 执行 node scripts/visual-content.mjs --imports 一次通过。两个入口均用 DataTransfer 和 ClipboardEvent 传递合成文本，未触发系统读取。无效 JSON 显示业务错误且无预览。有效内容导出后仍能预览图集替换和简中、繁中、英文译名，清除后预览消失并禁用。已核对 gallery.json 的商品匹配、货号、追加模式和空图片列表，以及 translations.json 的商品匹配、原文校验、所属文章、货号、原名、规格、描述及三语模板。图集未勾选时保存禁用。无真实写入，未跑完整矩阵。
+
+[图集异常](../reports/evidence/visual-content/after-zh-CN-390-gallery-invalid.png) · [图集预览](../reports/evidence/visual-content/after-zh-CN-390-gallery-preview.png) · [翻译异常](../reports/evidence/visual-content/after-zh-CN-390-translations-invalid.png) · [翻译预览](../reports/evidence/visual-content/after-zh-CN-390-translations-preview.png) · [计算样式](../reports/evidence/visual-content/imports.json)
+
+四张画面的页面横向溢出为 0，抽查控件均达到 44px。组合视觉待 PM 处理：翻译预览表可视宽度 328px，表内需横滑 322px 才能读齐各语言，超长原名首屏只见部分文字。当前 Chromium 的图集原生文件按钮显示英文 Choose Files，图集管理下拉选中长名省略。未改应用或作整体视觉通过结论。
