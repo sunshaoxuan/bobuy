@@ -55,7 +55,7 @@ export default function MobileTrip() {
       })}
     </> : <>
       {tab!=='clients' && <h2>#{id} · {trip.deliveryArea} · {trip.deliveryDate}</h2>}
-      {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip}/></div> :
+      {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip} summaryTrips={trips}/></div> :
         <Workspace key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
   </section>;
