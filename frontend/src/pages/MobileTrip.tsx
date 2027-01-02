@@ -1,10 +1,11 @@
+import {buyTabs} from '../components/buyTabLabels';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { RightOutlined } from '@ant-design/icons';
 import type {Target} from '../components/stockOrderApi';
 import { productSummary } from '../displayLabels';
 import { Alert, Button, Form, Grid, InputNumber, Modal, Spin, Tag, message } from 'antd';
 import MobileWorkNav, { editableTrip, requestedStep, workTarget } from './MobileWorkNav';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { merchantWorkflows, tripCustomers, type MerchantProfile,
   type OrderLine, type TripEntry, type TripView } from '../api';
 import { localizedContent, useI18n } from '../i18n';
@@ -266,6 +267,7 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
       </div>
     </details>)}
     {tab==='items' && <MobilePurchases view={view} profiles={profiles} offline={offline || !active}>
+    <Link className="pickup-entry" to={`/admin/procurement?trip=${id}&view=manage&section=deficit`}>{buyTabs[locale].deficit}<RightOutlined aria-hidden="true"/></Link>
     {Array.from(categories,([key,category]) => <article key={key}>
       <h3>{localizedContent(category.name,locale) || t('tripNav.other')}</h3>
       <p>{t('tripNav.subtotal')} · {Array.from(category.totals,([unit,n]) => quantity(n,unit)).join(' / ')}</p>

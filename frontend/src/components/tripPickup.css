@@ -1,0 +1,41 @@
+.pickup-list {display:grid;gap:10px;min-width:0}
+.pickup-row,.pickup-warning,.pickup-entry {
+  background:white;border:1px solid var(--zen-border,#deded9);border-radius:14px;padding:14px;
+  display:flex;align-items:center;gap:12px;justify-content:space-between;overflow-wrap:anywhere
+}
+.pickup-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,1fr) minmax(230px,1fr)}
+.pickup-item {display:grid;justify-items:start;gap:6px;font-weight:600;font-size:16px;line-height:1.4}
+.pickup-item small,.pickup-item>div>div:not(:first-child),.pickup-action>span {color:#59595e;font-size:14px;font-weight:400}
+.pickup-row dl {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;text-align:center;margin:0}
+.pickup-row dt {font-size:14px;color:#57575c}
+.pickup-row dd {font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;margin:0}
+.pickup-row dl>div:last-child {background:#f2f2ed;border-radius:8px}
+.pickup-action {display:grid;gap:5px}
+.pickup-buttons {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pickup-buttons .ant-input {flex:1 1 105px;width:0;font-size:16px;border-radius:8px}
+.pickup-buttons .ant-btn {flex:auto}
+.pickup-action strong,.pickup-action [role=status] {color:#1e6745}
+.pickup-warning,.pickup-action [role=alert] {color:#953810}
+.pickup-warning {flex-wrap:wrap}
+a.pickup-entry {color:#252529;min-height:44px;font-weight:600;margin-block:8px}
+a.pickup-entry:hover {color:#252529;background:#eeeee9}
+a.pickup-entry:focus-visible {outline:2px solid #795908;outline-offset:2px}
+@media(max-width:1000px){
+  .pickup-row {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 8px}
+  .pickup-action {grid-column:1/-1}
+  .pickup-item {font-size:15px}
+  .pickup-row dd {font-size:18px}
+}
+@media(max-width:480px){
+  .pickup-row {padding:8px 12px;gap:7px 8px;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+  .pickup-row:lang(en) {grid-template-columns:minmax(0,1fr)}
+  .pickup-row:lang(en) .pickup-item,.pickup-row:lang(en) .pickup-item>div {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .pickup-row:lang(en) .pickup-item {justify-content:space-between}
+  .pickup-row dt {font-size:13px}
+}
+.pickup-buttons .ant-input::placeholder {color:#6b6b72;opacity:1}
+.pickup-buttons .ant-btn-primary:not(:disabled) {color:white}
+@media(max-width:767px){
+  .pickup-list {padding-bottom:66px}
+  .pickup-row:last-child .pickup-buttons {padding-inline-end:56px}
+}
