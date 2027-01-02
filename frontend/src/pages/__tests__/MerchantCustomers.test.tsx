@@ -224,7 +224,7 @@ it('sorts profiles without losing expanded details, link target or selection on 
   expect(displayedNumbers()).toEqual(['C10', 'C2', 'C3', 'C4']);
 });
 
-it('shows business numbers and adds a new customer inside create order',async()=>{
+it('shows names without identifiers and binds a new customer inside create order',async()=>{
   localStorage.setItem('bobbuy_auth_user',JSON.stringify({id:1,name:'Demo',username:'demo',roles:['AGENT']}));
   vi.mocked(merchantWorkflows.profiles).mockResolvedValue([profile]);
   vi.spyOn(merchantWorkflows,'drafts').mockResolvedValue([]);
@@ -235,13 +235,21 @@ it('shows business numbers and adds a new customer inside create order',async()=
   try{
     render(<I18nProvider><RouterProvider router={router}/></I18nProvider>);
     click(/^创建订单$/);
-    await choose(/选择客户档案/,'Sam · 档案编号 C000025');
-    expect(screen.queryByText(/8b16cbfd/)).toBeNull();
+    await choose(/选择客户档案/,'Sam');
+    const customers=screen.getByRole('combobox',{name:/选择客户档案/});
+    expect(customers).toHaveValue(profile.id);
+    expect(document.body).not.toHaveTextContent(profile.id);
+    expect(document.body).not.toHaveTextContent(profile.profileNumber);
     await choose(/选择客户档案/,'新建客户资料');
     change(/客户名称/,' Alex ');
     click(/^新建客户资料$/);
     await waitFor(()=>expect(create).toHaveBeenCalledWith(expect.any(String),{alias:'Alex',addresses:[],phone:null,socials:[]}));
-    expect(await screen.findByRole('option',{name:/Alex.*C000026/})).toBeVisible();
+    expect(await screen.findByRole('option',{name:'Alex'})).toBeVisible();
+    const newId=create.mock.calls[0][0];
+    expect(newId).not.toBe(profile.id);
+    expect(customers).toHaveValue(newId);
+    expect(document.body).not.toHaveTextContent(newId);
+    expect(document.body).not.toHaveTextContent(/档案编号|C000025|C000026/);
     expect(screen.getByRole('combobox',{name:/选择行程/})).toHaveValue('1');
   }finally{localStorage.removeItem('bobbuy_auth_user');}
 });
