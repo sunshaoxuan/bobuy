@@ -1,0 +1,344 @@
+{
+  "columns": "width|height|min-width|min-height|border-radius|border-color|border-width|background-color|box-shadow",
+  "styles": {
+    "zh-CN390": [
+      "77.9375px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "79.8906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "80.25px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "98.6562px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "98.6719px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "126.672px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "180px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "152px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-CN1280": [
+      "77.9375px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "79.8906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "80.25px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "1222px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "82px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "110px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "124px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "96px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-TW390": [
+      "77.9375px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "79.8906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "80.25px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "98.6562px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "98.6719px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "126.672px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "180px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "152px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-TW1280": [
+      "77.9375px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "79.8906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "80.25px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "1222px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "82px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "110px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "124px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "96px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "ja-JP390": [
+      "77.9375px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "79.8906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "80.25px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "54px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "166px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "ja-JP1280": [
+      "77.9375px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "79.8906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "80.25px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "54px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "1222px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "96px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "151.172px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "123.172px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "en-US390": [
+      "110.312px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "97.5938px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "112.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "340px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "en-US1280": [
+      "110.312px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "97.5938px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "112.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "1222px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "189.281px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "172.562px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "252.297px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "223.641px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "165.25px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "transfer": [
+      "110.312px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "97.5938px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "112.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "342px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none",
+      "342px|60.2812px|44px|44px|8px|rgb(217, 54, 48)|1px|rgb(255, 255, 255)|none",
+      "95.9844px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "254.016px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none"
+    ],
+    "withdraw": [
+      "110.312px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "97.5938px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "112.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "342px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "342px|60.2812px|44px|44px|8px|rgb(217, 54, 48)|1px|rgb(255, 255, 255)|none",
+      "76.875px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "273.125px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none"
+    ],
+    "correction": [
+      "110.312px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "97.5938px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "112.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "342px|60.2812px|44px|44px|8px|rgb(217, 54, 48)|1px|rgb(255, 255, 255)|none",
+      "107.703px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "242.297px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none"
+    ],
+    "preview": [
+      "110.312px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "97.5938px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "112.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "125.172px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "224.828px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none"
+    ],
+    "conflict": [
+      "110.312px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "97.5938px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "112.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none",
+      "57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "186.328px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "171.672px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "82.8125px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "340px|44px|0px|44px|0px|rgb(45, 41, 38)|0px|rgba(0, 0, 0, 0)|none",
+      "168.578px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "181.422px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none"
+    ]
+  },
+  "posts": [
+    [
+      "/api/merchant/stock/dispositions",
+      {
+        "source": {
+          "orderId": 12,
+          "lineId": 4,
+          "orderRevision": 3,
+          "revision": 2
+        },
+        "unit": {
+          "stockUnitId": "stock-1",
+          "revision": 3
+        },
+        "allocationId": "allocation-1",
+        "action": "TRANSFER",
+        "reason": "Customer confirmed",
+        "destination": {
+          "orderId": 13,
+          "lineId": 4,
+          "orderRevision": 3,
+          "revision": 2
+        }
+      }
+    ],
+    [
+      "/api/merchant/stock/withdraw",
+      {
+        "source": {
+          "orderId": 12,
+          "lineId": 4
+        },
+        "orderRevision": 3,
+        "quantity": 1,
+        "evidence": "Customer confirmed",
+        "requestedAt": null
+      }
+    ],
+    [
+      "/api/merchant/stock/dispositions",
+      {
+        "source": {
+          "orderId": 12,
+          "lineId": 4,
+          "orderRevision": 3,
+          "revision": 2
+        },
+        "unit": {
+          "stockUnitId": "stock-1",
+          "revision": 3
+        },
+        "allocationId": "allocation-1",
+        "action": "CORRECTION",
+        "reason": "Customer confirmed"
+      }
+    ],
+    [
+      "/api/merchant/stock/entry/preview",
+      {
+        "tripId": 7,
+        "profileId": "a",
+        "units": [
+          {
+            "stockUnitId": "private",
+            "revision": 1
+          },
+          {
+            "stockUnitId": "common",
+            "revision": 1
+          }
+        ]
+      }
+    ],
+    [
+      "/api/merchant/stock/entry/confirm",
+      {
+        "selection": {
+          "tripId": 7,
+          "profileId": "a",
+          "units": [
+            {
+              "stockUnitId": "private",
+              "revision": 1
+            },
+            {
+              "stockUnitId": "common",
+              "revision": 1
+            }
+          ]
+        },
+        "rows": [
+          {
+            "unit": {
+              "stockUnitId": "private",
+              "revision": 1
+            },
+            "productId": "98109",
+            "spec": "1 L",
+            "saleUnit": "Box",
+            "target": {
+              "orderId": 12,
+              "lineId": 4,
+              "orderRevision": 3,
+              "revision": 2
+            },
+            "price": null,
+            "grams": null
+          },
+          {
+            "unit": {
+              "stockUnitId": "common",
+              "revision": 1
+            },
+            "productId": "98109",
+            "spec": "1 L",
+            "saleUnit": "Box",
+            "target": null,
+            "price": 400,
+            "grams": 450
+          }
+        ],
+        "matchedCount": 1,
+        "addedCount": 1,
+        "createOrder": true
+      }
+    ],
+    [
+      "/api/merchant/stock/entry/preview",
+      {
+        "tripId": 7,
+        "profileId": "a",
+        "units": [
+          {
+            "stockUnitId": "private",
+            "revision": 1
+          },
+          {
+            "stockUnitId": "common",
+            "revision": 1
+          }
+        ]
+      }
+    ],
+    [
+      "/api/merchant/stock/entry/confirm",
+      {
+        "selection": {
+          "tripId": 7,
+          "profileId": "a",
+          "units": [
+            {
+              "stockUnitId": "private",
+              "revision": 1
+            },
+            {
+              "stockUnitId": "common",
+              "revision": 1
+            }
+          ]
+        },
+        "rows": [
+          {
+            "unit": {
+              "stockUnitId": "private",
+              "revision": 1
+            },
+            "productId": "98109",
+            "spec": "1 L",
+            "saleUnit": "Box",
+            "target": {
+              "orderId": 12,
+              "lineId": 4,
+              "orderRevision": 3,
+              "revision": 2
+            },
+            "price": null,
+            "grams": null
+          },
+          {
+            "unit": {
+              "stockUnitId": "common",
+              "revision": 1
+            },
+            "productId": "98109",
+            "spec": "1 L",
+            "saleUnit": "Box",
+            "target": null,
+            "price": 400,
+            "grams": 450
+          }
+        ],
+        "matchedCount": 1,
+        "addedCount": 1,
+        "createOrder": true
+      }
+    ]
+  ]
+}
