@@ -587,7 +587,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
             <Alert
               type={settlementFrozen ? 'warning' : 'info'}
               showIcon
-              message={`${t('procurement.freeze_banner_title')}: ${selectedTrip.settlementFreezeStage ?? 'ACTIVE'}`}
+              message={`${t('procurement.freeze_banner_title')}: ${selectedTrip.settlementFreezeStage && selectedTrip.settlementFreezeStage !== 'ACTIVE' ? selectedTrip.settlementFreezeStage : t('orders.trip.freeze_active')}`}
               description={selectedTrip.settlementFreezeReason || t('procurement.freeze_banner_active')}
             />
           ) : null}

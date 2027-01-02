@@ -97,6 +97,15 @@
 /* Conversations and requests */
 .desk-columns, .request-layout { margin-top: var(--work-gap); }
 .request-targets { display: grid; gap: 16px; }
+.merchant-text-request :is(.request-compose, .request-targets > section) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+  line-height: 1.55;
+}
+.merchant-text-request .request-layout label { display: grid; gap: 8px; font-weight: 600; }
+.merchant-text-request .request-layout section > span { color: var(--work-sub); font-size: 14px; }
+.merchant-text-request .request-layout section > .ant-btn { justify-self: start; }
 [data-workspace] .merchant-text-request :is(.request-compose, .request-targets > section) { margin: 0; }
 [data-workspace] .request-line { padding-block: 16px; border-top: var(--work-rule); }
 [data-workspace] .support-workspace-grid nav h2 { font-size: 16px; padding: 12px; margin: 0; }
@@ -153,6 +162,8 @@
 [data-workspace] .mail-form-actions { padding-top: 16px; border-top: var(--work-rule); }
 [data-workspace] .ai-settings-page + .mail-settings-page { margin-top: 36px; border-top: var(--work-rule); padding-top: 32px; }
 [data-workspace] .memory-admin-search { margin-block: 20px; }
+[data-workspace] .memory-admin-search button:disabled { background: #eee; color: var(--work-sub); }
+[data-workspace] .memory-admin { margin-inline: auto; }
 .memory-results { list-style: decimal-leading-zero; padding-left: 40px; margin-bottom: 24px; }
 .memory-results li { padding: 14px 8px; border-bottom: var(--work-rule); }
 .memory-results li::marker { color: var(--work-sub); }

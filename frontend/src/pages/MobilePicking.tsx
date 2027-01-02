@@ -87,8 +87,11 @@ export default function MobilePicking({trip,initial}:{trip:number;initial:PickVi
       <h3>{mode==='person' ? rows[0].customer : mode==='category' ?
         localizedContent(rows[0].category ?? {},locale) || t.other : name(rows[0])}</h3>
       {rows.map((r,i)=><article key={r.orderId+'-'+r.lineId}>
-        <strong>{mode==='item' ? r.customer : name(r)}</strong>
-        <div>{mode==='category' && r.customer+' · '}{i+1}</div>
+        <div className="pick-identity">
+          <span>{String(i+1).padStart(2,'0')}</span>
+          <strong>{mode==='item' ? r.customer : name(r)}</strong>
+          {mode==='category' && <span>{r.customer}</span>}
+        </div>
         <div>{t.requested} {r.requested} · {t.pending} {r.pending} · {t.shortage} {r.shortage}</div>
         {r.portions.map((p,i)=>{
           const action = (picked:boolean)=><button className={picked?'d3-verify':''}

@@ -125,7 +125,7 @@ it('keeps the 21 order total in a single disclosure and flags pending prices', a
   expect(screen.getAllByRole('listitem')).toHaveLength(21);
   expect(screen.getAllByText(/Known amount/)).toHaveLength(1);
   expect(screen.getAllByText('6,700')).toHaveLength(20);
-  expect(screen.getAllByText(/Lines to verify 1/)).toHaveLength(2);
+  expect(screen.getAllByText(/Prices to verify 1/)).toHaveLength(2);
   await userEvent.click(summary);
   expect(summary.parentElement).not.toHaveAttribute('open');
 });

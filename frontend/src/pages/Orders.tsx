@@ -150,7 +150,7 @@ export default function Orders() {
             <Text type="secondary">{t('orders.header.payment_status')}</Text>
             <Tag color="blue">{t(`enum.payment_status.${order.paymentStatus ?? 'UNPAID'}`)}</Tag>
           </div>
-        {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order}/>}
+        {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order} label={orderLabel(order,i,t('support.order'))}/>}
         {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && <OrderReassignmentForm
           order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: productSummary(line), quantity: line.quantity, unitPrice: line.unitPrice}))}}
           trips={destinations} busy={bulkUpdating !== null}

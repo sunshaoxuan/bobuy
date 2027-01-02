@@ -3,6 +3,13 @@
   white-space:normal; overflow-wrap:anywhere; font-size:16px;
 }
 .price-launch.ant-btn {margin-bottom:12px}
+.price-desk {font-variant-numeric:tabular-nums}
+.price-desk .price-order {display:block; margin-top:6px; font-weight:400}
+.price-desk .price-item {display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; font-size:16px}
+.price-desk .price-item span {font-size:14px; color:#615e58}
+.price-desk .price-pair b {margin-inline-start:auto; text-align:end}
+.price-desk .price-audit {display:grid; gap:6px; line-height:1.6}
+.price-desk .price-audit small {margin-bottom:4px}
 .price-desk .ant-drawer-title,.price-desk .ant-drawer-body {overflow-wrap:anywhere;color:var(--zen-ink,#2d2926)}
 .price-desk .ant-drawer-body {background:var(--zen-bg,#faf9f6);padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
 .price-desk section {padding:16px;margin:0 0 12px;border:var(--zen-line,1px solid #ddd);border-radius:16px;background:white}

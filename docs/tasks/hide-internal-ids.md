@@ -63,3 +63,53 @@
 第二轮发现币种与标记表、英文仪表板和订单明细在 390px 有表内横滑。调整局部行布局、分类导入间距、客服无会话状态和采购工具分组。修复合成数据的 live-carts 裸响应、执行日期、行程枚举及脚本收起焦点变量作用域。定向复测相应页面，补齐其他后台页面的合成检查。
 
 复核远端新增 main e279ec5d（#317）。在原 PR 分支同步，补查 Orders 内 PriceDesk 逐份价格、包价、历史与操作目标，抽屉标题复用安全订单名称，合成数据只读验证，不提交价格。
+
+价格抽屉发现业务键、历史操作者号及修订号直出，改为当前订单描述、历史内人员序号与时间。复核订单显示及读取、客服切换、工作台列布局、采购工具及待核价文案；商品档案模拟数据更正为分页对象，拣货改用分份数据，客户图标改为 44px 后复测；文字请购增加字段间距。
+
+按改动文件定向 TS 诊断发现 PriceDesk.Editor 的异常分支仍使用 t，恢复该解构，仅复核该文件。
+
+终检仅重查改动过的审计过滤器、记忆检索说明、请购提示、逐份拣货标号和采购状态。采购桌面等待读取合成订单后再截图。
+
+开发模式 StrictMode 下采购桌面首批回调被旧请求隔离，8 秒内仍在加载，仅针对桌面将等待时间延至覆盖一次既有 15 秒轮询，未修改读取逻辑。
+
+审计空态已核对，补充财务审计专用路径合成记录，验证前后值同屏且无业务键。
+
+## 后台交付核对（替代首版行程截图）
+
+基线 e279ec5d，包含 #317。兼容路径 stock-master、deleted-products 仍走商品档案及回收视图，basic-data 与 currencies 仍指向币种；静态核对路由，未改变权限或跳转。18 个商家入口、3 个平台入口、行程五区、财务审计、核价抽屉均通过真实 App 本地 Chromium 分批打开。下表按入口列出本次检查的状态与截图。
+
+|/admin 下入口|检查内容|截图宽度|
+|---|---|---|
+|dashboard|经营指标、送货安排、订单、状态计数，手机分行|[390](../reports/evidence/admin-workspace/dashboard-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/dashboard-zh-CN-1280.png)|
+|trips|发布表单、执行日期、回收筛选、送货表行与操作|[390](../reports/evidence/admin-workspace/trips-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/trips-zh-CN-1280.png)|
+|orders|行程上下文、状态与批量操作、订单草稿、展开行的数量与单价|[390](../reports/evidence/admin-workspace/orders-page-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/orders-page-zh-CN-1280.png)|
+|order-desk|原文和识别结果双栏，移动端上下排列，空态|[390](../reports/evidence/admin-workspace/order-desk-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/order-desk-zh-CN-1280.png)|
+|procurement|移动行程清单与固定导航、桌面行程工具、导出与结算、金额组|[390](../reports/evidence/admin-workspace/procurement-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/procurement-zh-CN-1280.png)|
+|live-carts|原文预览、同名购物车、按订单核验三个区域|[390](../reports/evidence/admin-workspace/live-carts-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/live-carts-zh-CN-1280.png)|
+|support|会话搜索、无会话空态，选中后按需展示客户画像|[390](../reports/evidence/admin-workspace/support-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/support-zh-CN-1280.png)|
+|picking|行程选择、按人/类别/单品分组，合成只读份额与重量|[390](../reports/evidence/admin-workspace/picking-page-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/picking-page-zh-CN-1280.png)|
+|products|商品档案录入、筛选、商品卡片、目录号和操作|[390](../reports/evidence/admin-workspace/products-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/products-zh-CN-1280.png)|
+|product-markers|标记预览、排序、启用状态及编辑，手机表格转分行|[390](../reports/evidence/admin-workspace/product-markers-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/product-markers-zh-CN-1280.png)|
+|category-path-import|模板下载、推迟编号、文件和预览按钮分组，未上传|[390](../reports/evidence/admin-workspace/category-path-import-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/category-path-import-zh-CN-1280.png)|
+|category-tree|结构交换、层级节点、图片和操作组|[390](../reports/evidence/admin-workspace/category-tree-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/category-tree-zh-CN-1280.png)|
+|recommendations|列表、创建与翻页空态，文章编辑和上传队列样式静查|[390](../reports/evidence/admin-workspace/recommendations-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/recommendations-zh-CN-1280.png)|
+|suppliers|新增入口、名称、规则和编辑表格|[390](../reports/evidence/admin-workspace/suppliers-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/suppliers-zh-CN-1280.png)|
+|regional-shelves|配置类型与对应对象选择，初始未选状态|[390](../reports/evidence/admin-workspace/regional-shelves-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/regional-shelves-zh-CN-1280.png)|
+|customers|同名档案、客户编号、排序、编辑与已注册区|[390](../reports/evidence/admin-workspace/customers-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/customers-zh-CN-1280.png)|
+|basic-data/currencies|代码、符号、小数位、启用与保留状态换行|[390](../reports/evidence/admin-workspace/basic-data-currencies-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/basic-data-currencies-zh-CN-1280.png)|
+|basic-data/geographic-areas|层级选择、当前选择、地区列表空态|[390](../reports/evidence/admin-workspace/basic-data-geographic-areas-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/basic-data-geographic-areas-zh-CN-1280.png)|
+|users|平台用户数、角色筛选和账户表行|[390](../reports/evidence/admin-workspace/users-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/users-zh-CN-1280.png)|
+|settings|AI 与邮件配置分组、就绪和操作区，未测试外部连接|[390](../reports/evidence/admin-workspace/settings-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/settings-zh-CN-1280.png)|
+|support-memory|平台记忆检索、禁用态，未清空|[390](../reports/evidence/admin-workspace/support-memory-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/support-memory-zh-CN-1280.png)|
+|trips/:tripId 录单|展开 21 单、同名缺名、待核价与右对齐金额|[390](../reports/evidence/admin-workspace/orders-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/orders-zh-CN-1280.png)|
+|trips/:tripId 缺口|商品与缺口数量|[390](../reports/evidence/admin-workspace/deficit-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/deficit-zh-CN-1280.png)|
+|trips/:tripId 待拣|订单描述、商品与已拣/订购数量|[390](../reports/evidence/admin-workspace/picking-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/picking-zh-CN-1280.png)|
+|trips/:tripId 配送|自送核对概览、地址状态与自取，兼容概览分支|[390](../reports/evidence/admin-workspace/delivery-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/delivery-zh-CN-1280.png)|
+|trips/:tripId 对账|客户与应收、实收、待收分列|[390](../reports/evidence/admin-workspace/ledger-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/ledger-zh-CN-1280.png)|
+|audit/:tripId|返回、完整性、过滤器、前后值和操作人|[390](../reports/evidence/admin-workspace/audit-82731-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/audit-82731-zh-CN-1280.png)|
+|orders 核价抽屉|单份价格、整包选中、历史展开，未提交|[390](../reports/evidence/admin-workspace/price-zh-CN-390.png) · [1280](../reports/evidence/admin-workspace/price-zh-CN-1280.png)|
+
+- [折叠 390](../reports/evidence/admin-workspace/collapsed-390.png) · [折叠 1280](../reports/evidence/admin-workspace/collapsed-1280.png) · [四语订单及核价证据目录](../reports/evidence/admin-workspace/) · [逐视口测量](../reports/evidence/admin-workspace/widths.tsv)。每个入口测简中、英文 390/767/1280，金额与核价另有繁中、日文。以文档 scrollWidth 和选中控件/表格的内部宽度检查排版，合成界面在测量点无横向越界。截图为代表视区或长页面，不包含每个折叠项。
+- 订单组以 21 单、141,634 JPY、其中一单另有 1 项待核价演示。Enter 打开、Space 收起，确认焦点保留、可见轮廓、行程链接和摘要高度至少 44px、21 行金额右边界一致及 tabular-nums。无障碍快照排除 URL 后检查合成主键、UUID、拆单键。核价切换整包、展开记录，保留时间、来源、价格与原因。服务端只给操作者号，使用当前历史列表首次出现顺序区分，序号不跨列表关联。读历史仍使用原订单、行、分配三段标识。
+- 本轮 Vitest 分批验证：首批 9 例通过、1 例 jsdom 限制，改后该例随 8 例通过。同步 #317 后 7 例通过，含独立 PriceDesk 历史与读取目标、待价、订单、客服切换、标记、仪表板、采购工具。各批有重叠。变更文件定向 TypeScript 诊断及 git diff --check 通过。
+- 仅本地合成接口，拦截外站、非 GET 和 WebSocket，未提交真实业务操作。终端使用 Vite 开发模式，采购桌面在既有轮询后读取成功。未验证真实环境开关、收付款、上传、导入、外部服务、全部弹窗或每种数据组合。空态与有数据状态按表选取，未作全站四语逐状态实机验收。原有可编辑编号输入、业务编号、用户自由文本、URL、操作键与数据计算保留。交本机 PM 决定合入和发布。

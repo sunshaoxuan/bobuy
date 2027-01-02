@@ -67,7 +67,7 @@ export default function ZenAuditView() {
                         type="text" 
                         icon={<ArrowLeftOutlined />} 
                         onClick={() => navigate(-1)} 
-                        className="zen-back-button"
+                        aria-label={t('mobile.back')} className="zen-back-button"
                     />
                     <Title level={2} className="zen-audit-title serif-font" data-testid="zen-audit-title">
                         {t('zen_audit.scroll_title')}
@@ -88,43 +88,39 @@ export default function ZenAuditView() {
                 <Card className="zen-audit-pill-card">
                     <Space direction="vertical" size={12} style={{ width: '100%' }}>
                         <Text strong>{t('audit.search_title')}</Text>
-                        <Space wrap>
+                        <div className="audit-filters">
                             <Input
-                                placeholder={t('audit.operator')}
+                                aria-label={t('audit.operator')} placeholder={t('audit.operator')}
                                 value={operatorFilter}
                                 onChange={(event) => setOperatorFilter(event.target.value)}
-                                style={{ width: 160 }}
                                 data-testid="zen-audit-operator-filter"
                             />
                             <Select
-                                value={publishStatusFilter}
+                                aria-label={t('audit.all_statuses')} value={publishStatusFilter}
                                 onChange={setPublishStatusFilter}
-                                style={{ width: 220 }}
                                 options={[
                                     { label: t('audit.all_statuses'), value: 'ALL' },
                                     ...['PENDING_CONFIRMATION', 'MATCHED_EXISTING_PRODUCT', 'CANDIDATE_SELECTED', 'TEMP_PRODUCT_CREATED', 'PUBLISHED_TO_MARKET', 'PUBLISH_FAILED'].map(value => ({ label:t(`chat.image_status.${value}`), value }))
                                 ]}
                             />
                             <Select
-                                value={candidateDecisionFilter}
+                                aria-label={t('audit.all_decisions')} value={candidateDecisionFilter}
                                 onChange={setCandidateDecisionFilter}
-                                style={{ width: 220 }}
                                 options={[
                                     { label: t('audit.all_decisions'), value: 'ALL' },
                                     ...['EXACT_MATCH', 'SELECTED_CANDIDATE', 'CREATED_TEMP_PRODUCT'].map(value => ({ label:t(`audit.decision.${value}`), value }))
                                 ]}
                             />
                             <Select
-                                value={recordLimit}
+                                aria-label={t('audit.limit',{count:recordLimit})} value={recordLimit}
                                 onChange={setRecordLimit}
-                                style={{ width: 140 }}
                                 options={[
                                     { label: t('audit.limit',{count:20}), value: 20 },
                                     { label: t('audit.limit',{count:50}), value: 50 },
                                     { label: t('audit.limit',{count:100}), value: 100 }
                                 ]}
                             />
-                        </Space>
+                        </div>
                         <Text type="secondary">
                             {t('audit.hits',{count:filteredChatClosureRecords.length,total:chatClosureRecords.length})}
                         </Text>
@@ -238,11 +234,14 @@ export default function ZenAuditView() {
                     border-bottom: 1px dotted #e0e0e0;
                     overflow-wrap: anywhere;
                 }
-                .zen-back-button {
-                    position: absolute;
-                    left: 0;
-                    top: 0;
+                .audit-filters {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr));
+                    gap: 12px;
                 }
+                .audit-filters > * { min-width: 0; }
+                .zen-audit-values { display: flex; flex-wrap: wrap; gap: 16px; }
+                .zen-val-block { flex: 1 1 200px; }
             `}</style>
         </div>
     );
