@@ -10,7 +10,7 @@ import {pricingLabels} from './draftPricing';
 
 type Snapshot = {quantityUnit?:string; id?:string|null; name:string; description?:string; unit?:string|null};
 type Props = LookupScope & {
-  reviewBasis?:boolean;
+  reviewBasis?:boolean;addLabel?:string;
   rowKey:string; current:Snapshot; quantity?:number; disabled?:boolean;
   candidates?:{productId:string; name:Record<string,string>; itemNumber?:string|null}[];
   onChoose?:(choice:ProductChoice)=>void|Promise<void>;
@@ -61,7 +61,7 @@ function Row(props:Props) {
       onClick={()=>show({detail:false,candidate:c.productId})}>
       {[choiceName({id:c.productId,name:c.name},locale),c.itemNumber].filter(Boolean).join(' · ')}</Button>)}
     {onChoose && <Button disabled={disabled} type={current.id?'text':'default'} onClick={()=>show({detail:false})}>
-      {current.id ? l.change : current.name ? l.link : l.choose}</Button>}
+      {current.id ? l.change : current.name ? l.link : props.addLabel??l.choose}</Button>}
     {children}
     {mode && <Picker {...props} mode={mode} close={()=>{
       setMode(undefined);

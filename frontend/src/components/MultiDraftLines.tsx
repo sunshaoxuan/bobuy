@@ -12,12 +12,12 @@ import {PricingCounts} from './PricingCounts';
 import {multiLabels} from './multiDraftLabels';
 
 type Props={
-  content:Content; tripId:number|null; disabled:boolean; readonly:boolean;
+  pieceOnly?:boolean;content:Content; tripId:number|null; disabled:boolean; readonly:boolean;
   onChange:(content:Content)=>void;onCatalog:(products:Record<string,ProductChoice>)=>void;
 };
 
 // Keep source, unassigned fragments and stable identifiers intact across all input modes.
-export default function MultiDraftLines({content,tripId,disabled,readonly,onChange,onCatalog}:Props) {
+export default function MultiDraftLines({pieceOnly,content,tripId,disabled,readonly,onChange,onCatalog}:Props) {
   const {locale,t}=useI18n();
   const l=multiLabels[locale];
   const labels=submissionLabels[locale];
@@ -74,6 +74,7 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
       pricing:line && line.pricing!=='DEFAULT'?line.pricing:quoted?'DEFAULT':'PENDING',
       spec:localizedContent(p.specification??{},locale)||null
     };
+    if(pieceOnly)next.pricing=manual?'MANUAL':'PENDING';
     if(mode)next.priceMode=mode;
     else if(line?.productId && !manual)delete next.priceMode;
     onChange({...content,lines:line?lines.map(row=>row===line?next:row):[...lines,next]});
@@ -83,7 +84,7 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
     {fragments.length>0 && <div className="md-source"><b>{l.original}</b>
       {fragments.map(f=><div key={f.fragmentId}>{f.text}</div>)}</div>}
     <div className="md-bar"><strong>{l.lines} · {lines.length}</strong>
-      {!readonly && <MerchantProductRow {...scope} rowKey="add" current={{name:''}} disabled={disabled} onChoose={p=>choose(p)}/>}
+      {!readonly && <MerchantProductRow {...scope} addLabel={l.add} rowKey="add" current={{name:''}} disabled={disabled} onChoose={p=>choose(p)}/>}
     </div>
     {!!(counts.giftCount||counts.pendingCount||counts.missingWeightCount) && <PricingCounts counts={counts}/>}
     {lines.map((row,index)=>{
@@ -128,7 +129,7 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
         {!readonly && item && !catalogUnit && row.unit.trim() && <small>{labels.inputUnit}</small>}
         {!readonly && item?.merchantBasis===null && <small>{basisLabels[locale].unknown}</small>}
         {!readonly && conflict && <strong>{basisLabels[locale].conflict}</strong>}
-        {!readonly && mismatch && !conflict && <div className="md-stack">
+        {!pieceOnly && !readonly && mismatch && !conflict && <div className="md-stack">
           <span>{labels.spec}</span>
           {spec.trim() && <Button disabled={disabled}
             onClick={()=>changeBasis(basis?.mode??row.priceMode,{spec,unit:catalogUnit??row.unit})}>
@@ -138,17 +139,18 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
         <div className="md-fields">
           {(!row.unit || !catalogUnit) && <Input placeholder={t('pricing.unit')} aria-label={t('pricing.unit')}
             value={row.unit} disabled={disabled} onChange={e=>patch({unit:e.target.value})}/>}
-          <Select aria-label={price.mode} disabled={disabled || !!basis} placeholder={price.mode} value={row.priceMode??(basis===null?undefined:'PIECE')}
+          {!pieceOnly && <><Select aria-label={price.mode} disabled={disabled || !!basis} placeholder={price.mode} value={row.priceMode??(basis===null?undefined:'PIECE')}
             options={[{value:'PIECE',label:price.piece},{value:'PER_100G',label:price.weight}]}
             onChange={mode=>changeBasis(mode)}/>
           <Select aria-label={t('orders.form.unit_price.label')} disabled={disabled} value={row.pricing}
             options={[{value:'DEFAULT',label:l.auto},{value:'PENDING',label:l.pending},{value:'MANUAL',label:l.manual},{value:'GIFT',label:price.gift}]}
-            onChange={changePricing}/>
+            onChange={changePricing}/></>}
           {!readonly && <Button type="text" disabled={disabled} onClick={()=>onChange({...content,lines:lines.filter(r=>r!==row)})}>{l.remove}</Button>}
         </div>
-        {row.pricing==='MANUAL' && <label className="md-rate">{rateLabel}
+        {pieceOnly && weighted && <strong>{price.disabled}</strong>}
+        {(pieceOnly||row.pricing==='MANUAL') && <label className="md-rate">{rateLabel}
           <InputNumber prefix={currency} aria-label={rateLabel} disabled={disabled}
-            value={row.unitPrice} onChange={unitPrice=>patch({unitPrice})}/></label>}
+            value={row.unitPrice} onChange={unitPrice=>patch({unitPrice,...(pieceOnly?{pricing:unitPrice==null?'PENDING':'MANUAL'}:{})})}/></label>}
         {row.pricing==='GIFT' && <label className="md-gift">{price.reason}
           <Input.TextArea rows={2} maxLength={500} disabled={disabled} value={row.giftReason??''}
             onChange={e=>patch({giftReason:e.target.value})}/></label>}
