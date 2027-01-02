@@ -142,6 +142,8 @@ export function useMemberStock(tripId:number, members:string[],profiles:Merchant
         </div>
       </Drawer>}
     </>,
+    countsFor:(id:string)=>enabled && members.includes(id) && counts && counts.reserved[id]!=null
+      ? {reserved:counts.reserved[id],shared:counts.shared} : undefined,
     buttons:(id:string)=>enabled && members.includes(id) && counts && counts.reserved[id]!=null &&
       <div className="stock-counts">{[false,true].map(shared=>{
         const count=shared?counts.shared:counts.reserved[id];

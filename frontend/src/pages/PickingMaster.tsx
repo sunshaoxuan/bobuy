@@ -8,7 +8,10 @@ import { useI18n } from '../i18n';
 
 const { Text } = Typography;
 
-export default function PickingMaster() {
+export default function PickingMaster({ scope }: {
+  scope?: { trip: Trip; choices: Trip[]; select: (id: number) => void };
+}) {
+  const fixedTrip = scope?.trip;
   const { t, locale } = useI18n();
   const [board,setBoard] = useState<PickView>();
   const [failed,setFailed] = useState(false);
@@ -41,12 +44,12 @@ export default function PickingMaster() {
     const bootstrap = async () => {
       setLoading(true);
       try {
-        const tripList = await api.trips();
+        const tripList = fixedTrip ? [fixedTrip] : await api.trips();
         if (cancelled) {
           return;
         }
         setTrips(tripList);
-        const requested = Number(new URLSearchParams(window.location.search).get('trip'));
+        const requested = fixedTrip?.id ?? Number(new URLSearchParams(window.location.search).get('trip'));
         const firstTripId = requested ? tripList.find(row=>row.id===requested)?.id : tripList[0]?.id;
         setActiveTripId(firstTripId);
         if (firstTripId) {
@@ -67,7 +70,7 @@ export default function PickingMaster() {
     return () => {
       cancelled = true;
     };
-  }, [loadTripData]);
+  }, [loadTripData, fixedTrip]);
 
   const selectedTrip = useMemo(() => trips.find((trip) => trip.id === activeTripId), [activeTripId, trips]);
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
@@ -137,12 +140,13 @@ export default function PickingMaster() {
               className={modern ? "d3-trip" : undefined}
               value={activeTripId}
               placeholder={t('procurement.trip_selector')}
-              options={trips.map((trip) => ({
+              options={(scope?.choices ?? trips).map((trip) => ({
                 value: trip.id,
                 label: `${trip.deliveryArea} · ${trip.deliveryDate}`
               }))}
               style={{ minWidth: isMobile ? '100%' : 220, width: isMobile ? '100%' : undefined }}
               onChange={(tripId) => {
+                if (scope) return scope.select(tripId);
                 setActiveTripId(tripId);
                 void loadTripData(tripId);
               }}

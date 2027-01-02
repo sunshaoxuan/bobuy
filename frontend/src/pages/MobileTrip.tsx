@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type {Target} from '../components/stockOrderApi';
 import { productSummary } from '../displayLabels';
 import { Alert, Button, Form, InputNumber, Modal, Spin, Tag, message } from 'antd';
-import { useSearchParams } from 'react-router-dom';
+import MobileWorkNav, { editableTrip, requestedStep, workTarget } from './MobileWorkNav';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { merchantWorkflows, tripCustomers, type MerchantProfile,
   type OrderLine, type TripEntry, type TripView } from '../api';
 import { localizedContent, useI18n } from '../i18n';
@@ -10,6 +11,7 @@ import { usePollingTask } from '../hooks/usePollingTask';
 import ProcurementDashboard from '../components/ProcurementDashboard';
 import MobileReceipts from './MobileReceipts';
 import TripClientPicker from './TripClientPicker';
+import TripPersonSummary from './TripPersonSummary';
 import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
 import {MerchantProductField,MerchantProductRow} from '../components/MerchantProductPicker';
@@ -37,23 +39,27 @@ export default function MobileTrip() {
 function TripHome({owner}:{owner:string|null}) {
   const { t } = useI18n();
   const [params,setParams] = useSearchParams();
+  const navigate = useNavigate();
   const { trips, deleted, loading, failed, filter, dialogs, actions } = useTripList();
-  const id = Number(params.get('trip'));
-  const trip = deleted ? undefined : trips.find(row => row.id===id);
-  const tab = trip ? tabs.find(key => key===params.get('view')) ?? 'people' : 'trips';
-  const select = (trip:number, view:Tab) => setParams({trip:String(trip),view});
-  useEffect(() => {
-    if (deleted || loading || failed || trip) return;
-    const first = trips.find(row => row.status==='IN_PROGRESS') ?? trips.find(row => row.status==='PUBLISHED') ?? trips[0];
-    if (first) setParams({trip:String(first.id),view:'trips'},{replace:true});
-    else if (params.has('trip')) setParams({view:'trips'},{replace:true});
-  },[trips,trip,deleted,loading,failed,params,setParams]);
+  const raw = params.get('trip');
+  const id = Number(raw);
+  const trip = deleted || String(id) !== raw || !Number.isSafeInteger(id) || id <= 0
+    ? undefined : trips.find(row => row.id === id);
+  const tab = trip ? tabs.find(key => key === params.get('view')) ?? 'people' : 'trips';
+  const select = (trip: number, view: Tab) => {
+    const next = new URLSearchParams(params);
+    next.set('trip', String(trip));
+    next.set('view', view);
+    setParams(next);
+  };
+  const step = requestedStep(params);
+  if (trip && tab !== 'trips' && !editableTrip(trip)) {
+    return <Navigate replace to={workTarget(params, tab === 'items' ? 'buy' : 'work', trip)} />;
+  }
   return <section className="mobile-trip">
     {dialogs}
-    <nav aria-label={t('nav.procurement')}>
-      {tabs.map(key => <Button key={key} disabled={!trip && key!=='trips'} aria-pressed={tab===key}
-        onClick={() => { if (trip) select(id,key); window.scrollTo(0,0); }}>{t('tripNav.'+key)}</Button>)}
-    </nav>
+    {!loading && !failed && !deleted && raw !== null && !trip &&
+      <Alert type="error" message={t('tripDetail.denied')} />}
     {tab==='trips' || !trip ? <>
       <div className="trip-list-tools"><h2>{t('procurement.trip_selector')}</h2>{filter}</div>
       {loading && <Spin/>}
@@ -62,7 +68,7 @@ function TripHome({owner}:{owner:string|null}) {
       {trips.map(row => {
         const text = `${row.deliveryArea} · ${row.deliveryDate} · ${t('enum.trip_status.'+row.status)}`;
         return <article className="trip-row" key={row.id}>
-          {deleted ? <strong>{text}</strong> : <Button onClick={() => select(row.id,'people')}>{text}</Button>}
+          {deleted ? <strong>{text}</strong> : <Button onClick={() => navigate(workTarget(params, step, row))}>{text}</Button>}
           <div className="trip-row-actions">{actions(row)}</div>
         </article>;
       })}
@@ -71,6 +77,9 @@ function TripHome({owner}:{owner:string|null}) {
       {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip} summaryTrips={trips}/></div> :
         <Workspace owner={owner} key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
+    {trip ? <MobileWorkNav trip={trip}
+      active={tab === 'items' ? 'buy' : tab === 'manage' || tab === 'trips' ? 'work' : 'entry'} /> :
+      !deleted && trips.length > 0 && <MobileWorkNav active={step} />}
   </section>;
 }
 
@@ -142,6 +151,11 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
     line.model,line.packaging,line.spec!==line.saleUnit && line.spec,
     localizedContent(line.specifications ?? {},locale)
   ].filter(Boolean).join(' · ');
+  function createButton(person:Person) {
+    if (!active || !view.bookable || !person.createAs) return null;
+    return <Button type="primary" disabled={offline}
+      onClick={()=>setEdit({person})}>{t('tripNav.create')}</Button>;
+  }
   const targetLabel = ({orderId,lineId}:Target) => {
     for (const person of people.values()) {
       const i=person.orders.findIndex(e=>e.order.id===orderId);
@@ -154,7 +168,10 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
   };
   const quantity = (n:number,unit?:string) => n+' '+(unit || t('tripNav.units'));
   return <div className="merchant-customers">
-    {tab!=='clients' && <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>}
+    {tab==='people' ? <div className="trip-people-tools">
+      <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>
+      {active && <Button type={people.size?'default':'primary'} onClick={() => switchTo('clients')}>{t('tripNav.choose')}</Button>}
+    </div> : tab!=='clients' && <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>}
     {warning}
     {tab==='items' && active && <MobileReceipts trip={id} offline={offline}
       customers={new Map(Array.from(people.values()).flatMap(p => p.orders.map(e => [e.order.id,p.name] as const)))}/>}
@@ -163,13 +180,13 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
     {stock.panel}
     {session && session.owner===owner && <StockOrderDrawer targetLabel={targetLabel} authorized={authorized} session={session} owner={owner} profiles={profiles}
       close={()=>setSession(undefined)} refresh={()=>{setInvalidated(snapshot);void refresh(true);}}/>}
-    {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
+    {tab==='people' && Array.from(people.values(),person => <details className="trip-person" key={person.key}>
+      <summary><TripPersonSummary person={person} counts={stock.countsFor(person.key)} describe={describe} /></summary>
+      <div className="trip-person-content">
       <div className="trip-actions">
-        <h3>{person.name}</h3>
-        {active && view.bookable && person.createAs &&
-          <Button type="primary" disabled={offline} onClick={() => setEdit({person})}>{t('tripNav.create')}</Button>}
+        {createButton(person)}
+        {stock.buttons(person.key)}
       </div>
-      {stock.buttons(person.key)}
       {person.orders.map((entry,i) => {
         const {order} = entry;
         const editable = active && entry.editable;
@@ -200,7 +217,8 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
           </div>
         </section>;
       })}
-    </article>)}
+      </div>
+    </details>)}
     {tab==='items' && <MobilePurchases view={view} profiles={profiles} offline={offline || !active}>
     {Array.from(categories,([key,category]) => <article key={key}>
       <h3>{localizedContent(category.name,locale) || t('tripNav.other')}</h3>
@@ -213,8 +231,6 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
     {!categories.size &&
       <Button onClick={() => switchTo(people.size?'people':'clients')}>{t(people.size?'tripNav.people':'tripNav.clients')}</Button>}
     </MobilePurchases>}
-    {tab==='people' && !people.size && active &&
-      <div className="trip-actions"><Button type="primary" onClick={() => switchTo('clients')}>{t('tripNav.choose')}</Button></div>}
     {edit && (active || edit.status) && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
       close={() => setEdit(undefined)} saved={saved}/>}
   </div>;
