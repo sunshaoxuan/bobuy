@@ -103,7 +103,8 @@ public class MobileReceiptController {
     @PostMapping("/upload")
     public ApiResponse<Saved> upload(@PathVariable long trip, @RequestHeader("X-Operation-Id") UUID key,
                                      @RequestBody Upload input) {
-        admitted(trip);
+        // The domain checks admission after operation replay. Always authorize the URL first.
+        scope.legacyTrip(trip);
         var t = input.ticket();
         String image = input.imageBase64();
         if (t == null || !Objects.equals(t.tripId(),trip) || t.soldAt()==null || t.store()==null || t.store().isBlank()
@@ -119,7 +120,6 @@ public class MobileReceiptController {
     @PostMapping("/recognize")
     public ApiResponse<Candidate> recognize(@PathVariable long trip, @RequestHeader("X-Operation-Id") UUID key,
                                              @RequestBody UUID id) {
-        admitted(trip);
         requireTrip(trip,id);
         return ApiResponse.success(receipts.recognize(key,id));
     }
@@ -127,7 +127,6 @@ public class MobileReceiptController {
     @PostMapping("/confirm")
     public ApiResponse<Result> confirm(@PathVariable long trip, @RequestHeader("X-Operation-Id") UUID key,
                                         @RequestBody Review review) {
-        admitted(trip);
         requireTrip(trip,review.receiptId());
         if (review.lines().isEmpty() || review.lines().size()>500 || review.lines().stream().anyMatch(l ->
                 l.shares().stream().anyMatch(s -> s.unit()==null || s.unit().stockUnitId()==null)))

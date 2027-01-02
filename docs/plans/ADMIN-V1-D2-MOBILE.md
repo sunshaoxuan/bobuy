@@ -54,3 +54,13 @@ cad307a3 的 [P1](https://github.com/sunshaoxuan/bobuy/pull/302#discussion_r5118
 6506c3fa 合入 origin/main d9b0ee43。唯一冲突为共享 UI 标准末尾追加，完整保留主线，将 D2 核票条款移到本文件第 8 节下，按本文件位置调整证据链接。核对第 8 节原文、相对链接、未解决冲突及相对主线差异。
 
 主线录单组件未改本次按品页与核票抽屉。核对 MerchantOperations 新增锁仅用于 MerchantPurchases.Change，MerchantWorkScope 的变更在录单及订单编辑路径，D2 使用的 legacyTrip、batchUnits 和 lockStock 未变。保留原准入，复用 #302 的 HTTP、回执恢复及界面验证。自动门禁由 PM 跟踪。
+
+## #302 同步 #308 与 D2 真实准入
+
+ba0f4bad 无冲突合入 origin/main 37f6cbc7。主线尚无 MerchantReceipts.Admission 实现，HTTP 写前准入又会阻断停用后原号重放。仅接 D2 主体、V85 实际模式、持锁 requireActive 与无行程独立库存权限。HTTP 保留路径归属，新增写入在已有操作回执分流后校验。无配置默认关闭，撤销授权或停用后保留同商家原号回执和相同内容重放，不改 D1 写方、迁移或生产设置。
+
+核对 #293 d26b1e86 的 MobileTrip.tsx 补丁，D1 包裹分类内容，D2 在状态提示之后独立挂载。只检查两处合并兼容性。限新增 ReceiptAdmissionTest 合成验证真实 D1 登记至 D2 核票、未转换行程、跨商家、独立库存、停用、迟到识别、同号回放与不同内容冲突。沿用既有前端与金额验证。
+
+首次合成联调 purchaseToNetAndReplayAfterStop 通过。另两例共用同商家相同图片字节，按图复用返回先前票据，导致独立库存期望新票却复用、另一行程归属检查 404。给独立测试票加入各自合成行程编号，保留同例原号原图，限定重跑 onlyConvertedAndPermittedTripsCanWrite 和 stopDuringRecognitionRejectsLateCandidate。未调整业务去重。
+
+2027-01-02 09:00 JST，Maven 3.9.9 离线 H2 合成联调，复用首例及两例定向重跑通过，共 3 个用例，无跳过。D1 购入 420 日元，D2 核折扣 20、实付 400。停用后上传、识别和确认同号重放成功，新号拒绝，异主体无权读取。未转换、撤销许可、识别时停用及无行程库存隔离通过。实际 TripAdmission 与 D1/D2 服务和控制器，模拟 SyntheticPermit 与 OCR。JaCoCo 旧执行数据不匹配，不引用覆盖率。#293 的 MobileTrip 补丁 git apply --check 通过，无组合页面实测。未验证真实 PostgreSQL 并发、网关、生产配置或现场 OCR，未部署。
