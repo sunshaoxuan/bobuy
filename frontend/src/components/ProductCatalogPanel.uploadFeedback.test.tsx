@@ -23,7 +23,8 @@ it('suppresses a bulk save callback after the editor has unmounted',async()=>{
  let finish!:(rows:unknown[])=>void;mock.save.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
  const onSaved=vi.fn();const view=render(<I18nProvider><ProductCatalogPanel entries={[]} onChoose={vi.fn()} onSaved={onSaved}/></I18nProvider>);
  fireEvent.click(screen.getByRole('button',{name:'Review and complete product masters'}));
- fireEvent.change(screen.getByRole('textbox',{name:'Product-master batch JSON'}),{target:{value:JSON.stringify([value])}});
+ const batch=within(await screen.findByRole('group',{name:'Product-master batch JSON'}));
+ fireEvent.paste(batch.getByRole('button',{name:'Paste full contents'}),{clipboardData:{getData:()=>JSON.stringify([value])}});
  fireEvent.click(screen.getByRole('button',{name:'Validate and preview'}));
  await screen.findByRole('checkbox',{name:'Select all'});fireEvent.click(screen.getByRole('checkbox',{name:'Select all'}));
  fireEvent.click(screen.getByRole('checkbox',{name:/I reviewed the data/}));
