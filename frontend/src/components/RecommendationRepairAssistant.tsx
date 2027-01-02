@@ -24,7 +24,7 @@ export default function RecommendationRepairAssistant({postId,mode,open,onClose,
    <div className="rec-repair-toolbar"><Checkbox checked={overwrite} onChange={e=>setOverwrite(e.target.checked)}>{t('repair.overwrite')}</Checkbox><Button onClick={()=>acceptAll()}>{t('repair.accept_all')} ({sourceCount})</Button></div>
    <div className="rec-repair-list">{[...groups.values()].map((ids,index)=><section key={index} aria-label={t('repair.group').replace('{count}',String(ids.length))}>
     <div className="rec-repair-toolbar"><h3>{t('repair.group').replace('{count}',String(ids.length))}</h3><Button onClick={()=>acceptAll(ids)}>{t('repair.accept_group')}</Button></div>
-    {source.items.filter(row=>ids.includes(row.itemId)).map(row=><div key={row.itemId}><h4>{row.itemName??t('repair.product_number').replace('{number}',String(row.itemId))}</h4>{row.fields.map(field=>{
+    {source.items.filter(row=>ids.includes(row.itemId)).map(row=><div key={row.itemId}><h4>{row.itemName??t('purchase.unnamed')}</h4>{row.fields.map(field=>{
      const value=field.suggestedValue,retained=!!field.currentValue&&!overwrite;
      const initial=original?.items.find(item=>item.itemId===row.itemId)?.fields.find(f=>f.field===field.field);
      return <div className="rec-repair-field" key={field.field}><strong>{fieldLabel(field.field)}</strong>

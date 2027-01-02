@@ -1,3 +1,4 @@
+import {choiceName} from './choiceName';
 import {Button, Drawer, Input, type InputRef} from 'antd';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {localizedContent, useI18n, type Locale} from '../i18n';
@@ -17,7 +18,7 @@ type Props = LookupScope & {
 };
 
 function describe(p:ProductChoice, locale:Locale) {
-  return [p.number,p.brand,localizedContent(p.specification ?? {},locale),p.model,p.packaging,p.unit].filter(Boolean).join(' · ');
+  return [p.number===choiceName(p,locale)?null:p.number,p.brand,localizedContent(p.specification ?? {},locale),p.model,p.packaging,p.unit].filter(Boolean).join(' · ');
 }
 
 function ProductInfo({p,detail=false}:{p:ProductChoice;detail?:boolean}) {
@@ -25,7 +26,7 @@ function ProductInfo({p,detail=false}:{p:ProductChoice;detail?:boolean}) {
   const l = labels[locale];
   const [open,setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
-  const name = localizedContent(p.name,locale) || t('purchase.unnamed');
+  const name = choiceName(p,locale) || t('purchase.unnamed');
   return <span className="mp-info">
     {detail && p.image && <><button type="button" ref={opener} onClick={()=>setOpen(true)}><img src={p.image} alt={name}/></button>
       {open && <ImageLightbox open pictures={[{id:p.id,url:p.image}]} index={0} name={name}
@@ -58,7 +59,7 @@ function Row(props:Props) {
     </Button> : current.name && <strong>{current.name}</strong>}
     {!current.id && onChoose && candidates?.map(c=><Button key={c.productId} disabled={disabled}
       onClick={()=>show({detail:false,candidate:c.productId})}>
-      {[localizedContent(c.name,locale),c.itemNumber].filter(Boolean).join(' · ')}</Button>)}
+      {[choiceName({id:c.productId,name:c.name},locale),c.itemNumber].filter(Boolean).join(' · ')}</Button>)}
     {onChoose && <Button disabled={disabled} type={current.id?'text':'default'} onClick={()=>show({detail:false})}>
       {current.id ? l.change : current.name ? l.link : l.choose}</Button>}
     {children}
@@ -215,6 +216,6 @@ export function MerchantProductField({value,onChange,onPick,quantity,...scope}:L
   const [product,setProduct] = useState<ProductChoice>();
   const selected = product?.id===value ? product : undefined;
   return <MerchantProductRow {...scope} rowKey="field" quantity={quantity}
-    current={selected ? {id:value,name:localizedContent(selected.name,locale),description:describe(selected,locale),unit:selected.unit} : {name:''}}
+    current={selected ? {id:value,name:choiceName(selected,locale),description:describe(selected,locale),unit:selected.unit} : {name:''}}
     onChoose={p=>{setProduct(p);onChange?.(p.id);onPick?.(p);}}/>;
 }

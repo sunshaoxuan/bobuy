@@ -36,14 +36,14 @@ function Filters({trip,trips,merchant,onSettlement}:Props & {merchant:number}) {
   const scope = {merchantId:merchant,profileId:profile,tripIds:history && profile ? [] : [trip.id,...extra]};
   const other = trips?.filter(r => r.agentId === merchant && r.id !== trip.id);
   return <section className="e2-panel" aria-label={text('title')}>
-    <header><h2>{text('title')}</h2><span>{history ? text('history') : text('trip')+' #'+scope.tripIds.join(', #')}</span></header>
+    <header><h2>{text('title')}</h2><span>{history ? text('history') : [trip,...(other ?? []).filter(r=>extra.includes(r.id))].map(r=>[r.deliveryArea,r.deliveryDate].filter(Boolean).join(' · ')).join(' / ')}</span></header>
     <div className="e2-tools">
       {namesFailed ? <Button onClick={()=>setReload(n=>n+1)}>{text('profiles')} · {t('tripNav.retry')}</Button> :
         <Select showSearch optionFilterProp="label" aria-label={text('all')} loading={!names}
           value={profile ?? ''} onChange={v=>{setProfile(v || null);setHistory(false);}}
           options={[{value:'',label:text('all')},...Array.from(names ?? [],([value,label])=>({value,label}))]}/>}
       {!!other?.length && !history && <Select mode="multiple" aria-label={text('trips')} placeholder={text('trips')}
-        value={extra} onChange={setExtra} options={other.map(r=>({value:r.id,label:'#'+r.id+' · '+r.deliveryDate}))}/>}
+        value={extra} onChange={setExtra} options={other.map(r=>({value:r.id,label:[r.deliveryArea,r.deliveryDate].filter(Boolean).join(' · ')}))}/>}
       {profile && <Button aria-pressed={history} onClick={()=>setHistory(v=>!v)}>{text('history')}</Button>}
     </div>
     <Snapshot key={JSON.stringify(scope)} scope={scope} names={names} onSettlement={onSettlement}/>
@@ -87,7 +87,7 @@ function Report({scope,names,onSettlement,data,signal,refresh}:View & {data:Summ
   const money = (value:number|null,currency='JPY') => Number.isFinite(value) && /^[A-Z]{3}$/.test(currency)
     ? new Intl.NumberFormat(locale,{style:'currency',currency,maximumFractionDigits:8}).format(value!) : text('check');
   const stamp = (value:string) => new Date(value).toLocaleString(locale,{dateStyle:'short',timeStyle:'short'});
-  const name = (id:string) => names?.get(id) ?? '#'+id.slice(0,8);
+  const name = (id:string) => names?.get(id) ?? text('check');
   function settle(id:string,statementId?:string) {
     if (!onSettlement || signal.aborted || !names?.has(id)) return;
     onSettlement({merchantId:scope.merchantId,profileId:id,statementId,name:name(id),locale,
@@ -97,7 +97,11 @@ function Report({scope,names,onSettlement,data,signal,refresh}:View & {data:Summ
       },
       onRecorded:receipt=>{if (!signal.aborted && receipt.profile===id) refresh();}});
   }
-  const order = (id:number) => text('order')+' #'+id;
+  const orderIds = [...new Set([
+    ...data.lines.map(l=>l.orderId), ...s.bills.flatMap(b=>b.shares.map(r=>r.orderId)),
+    ...data.pendingRequests.map(r=>r.orderId)
+  ])];
+  const order = (id:number) => text('order')+' '+(orderIds.indexOf(id)+1);
   const open = s.bills.filter(b=>s.unsettled.includes(b.statementId));
   const pending = data.lines.filter(l=>s.ordersWithoutStatement.includes(l.orderId) ||
     l.allocated.some(id=>s.unbilledAllocations.includes(id)));
@@ -105,13 +109,13 @@ function Report({scope,names,onSettlement,data,signal,refresh}:View & {data:Summ
   const detail = (b:Bill) => <details key={b.statementId} className="e2-bill">
     <summary><span>{name(b.profileId)}<small>{stamp(b.issuedAt)} · {paymentState(b)}</small></span>
       <strong>{money(b.outstanding)}</strong></summary>
-    <small>{text('bills')} #{b.statementId}</small>
-    {b.shares.map(row=><Pair key={row.allocationId} title={order(row.orderId)+' · '+text('trip')+' #'+row.tripId}>
+    <small>{text('bills')} {s.bills.indexOf(b)+1}</small>
+    {b.shares.map(row=><Pair key={row.allocationId} title={order(row.orderId)}>
       {money(row.yen)}</Pair>)}
     {(['goods','fees','debtAdded','creditUsed','due','received','outstanding'] as const).map(k=>
       <Pair key={k} title={text(k)}>{money(b[k])}</Pair>)}
-    {b.payments.map(p=><Pair key={p.ledgerId} title={<>{text('payment')} #{p.ledgerId}
-      <small>{stamp(p.occurredAt)} {p.originalLedgerId && text('original')+' #'+p.originalLedgerId}</small></>}>
+    {b.payments.map(p=><Pair key={p.ledgerId} title={<>{text('payment')} {b.payments.indexOf(p)+1}
+      <small>{stamp(p.occurredAt)} {p.originalLedgerId && text('original')}</small></>}>
       {money(p.netYen)}</Pair>)}
     {onSettlement && names?.has(b.profileId) && s.unsettled.includes(b.statementId) &&
       <Button onClick={()=>settle(b.profileId,b.statementId)}>{text('settle')}</Button>}
@@ -127,7 +131,7 @@ function Report({scope,names,onSettlement,data,signal,refresh}:View & {data:Summ
     </div>
     {metric && <div className="e2-source"><strong>{text(metric)} · {text('source')}</strong>
       {!s.bills.length && <p>{text('empty')}</p>}
-      {s.bills.map(b=><Pair key={b.statementId} title={<>{name(b.profileId)} · #{b.statementId.slice(0,8)}
+      {s.bills.map(b=><Pair key={b.statementId} title={<>{name(b.profileId)} · {stamp(b.issuedAt)}
         <small>{paymentState(b)}</small></>}>{money(b[metric])}</Pair>)}
     </div>}
     {scope.profileId && !scope.tripIds.length && <>
@@ -153,10 +157,10 @@ function Report({scope,names,onSettlement,data,signal,refresh}:View & {data:Summ
           <summary><span>{g.currency}{g.pending>0 && <small>{text('check')} · {g.pending}</small>}</span>
             <strong>{money(g.known,g.currency)}</strong></summary>
           {data.tickets.filter(r=>r.currency===g.currency).map(r=><Pair key={r.receiptId}
-            title={<>{text('receipt')} #{r.receiptId.slice(0,8)}<small>{text('personal')} {money(r.personal,r.currency)}</small></>}>
+            title={<>{text('receipt')} {data.tickets.indexOf(r)+1}<small>{text('personal')} {money(r.personal,r.currency)}</small></>}>
             {money(r.paid,r.currency)}</Pair>)}
           {data.purchases.filter(p=>p.currency===g.currency && (scope.profileId || !p.receiptId)).map(p=>
-            <Pair key={p.stockId} title={'#'+p.stockId.slice(0,8)}>{money(p.paid,p.currency)}</Pair>)}
+            <Pair key={p.stockId} title={String(data.purchases.indexOf(p)+1)}>{money(p.paid,p.currency)}</Pair>)}
         </details>)}
         <details><summary>{text('items')}</summary>
           {Object.entries(data.quantities).map(([unit,counts])=><div key={unit}><strong>{unit}</strong>

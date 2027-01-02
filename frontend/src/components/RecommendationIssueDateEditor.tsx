@@ -105,7 +105,7 @@ export default function RecommendationIssueDateEditor({post,actorKey,sessionKey,
    {view.review.source==='UNKNOWN'?<dd>{copy.unknownHint}</dd>:<>
     <dt>{copy.date}</dt><dd><time dateTime={view.review.issueDate!}>{view.review.issueDate}</time></dd>
     <dt>{copy.reference}</dt><dd><code>{view.review.sourceRef}</code></dd><dt>{copy.hash}</dt><dd><code>{view.review.sourceHash}</code></dd>
-    <dt>{copy.reviewer}</dt><dd>{view.review.reviewedBy}</dd><dt>{copy.reviewedAt}</dt><dd><time dateTime={view.review.reviewedAt!}>{view.review.reviewedAt}</time></dd>
+    <dt>{copy.reviewedAt}</dt><dd><time dateTime={view.review.reviewedAt!}>{view.review.reviewedAt}</time></dd>
    </>}
   </dl>
   <label htmlFor={id+'-date'}>{copy.date}</label><Input id={id+'-date'} type="date" value={view.draft.issueDate} status={touched.issueDate&&!validDate(view.draft.issueDate)?'error':undefined} disabled={saving} onChange={e=>edit({issueDate:e.target.value})}/>

@@ -1,7 +1,8 @@
 import {Button,Input,Modal} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductChoice} from './merchantProductLookup';
-import {localizedContent,useI18n} from '../i18n';
+import {choiceName} from './choiceName';
+import {useI18n} from '../i18n';
 import {capability,DraftError,submission,submitOrder,type Capability,type Content,type Submission,
   type SubmissionResult,type Summary} from './multiDraftApi';
 import {multiLabels} from './multiDraftLabels';
@@ -17,13 +18,11 @@ export function OrderReceipt({result,content}:{result:SubmissionResult;content:C
   const {locale}=useI18n();
   const l=submissionLabels[locale];
   return <div className="md-stack md-receipt" role="status">
-    <strong>{l.order} #{result.orderId}</strong>
-    <div>{result.businessId}</div>
-    <div>{l.draft} · {result.draftId} · v{result.revision}</div>
+    <strong>{l.order}</strong>
+    <div>{l.draft} · v{result.revision}</div>
     <strong>{l.mapping}</strong>
     {content.lines.map((line,i)=><div key={line.draftLineId}>
       <b>{i+1}. {line.spec} × {line.quantity} {line.priceMode==='PER_100G'?pricingLabels[locale].packages:line.unit}</b>
-      <div>{line.draftLineId} → {result.lineIds[line.draftLineId]}</div>
     </div>)}
     <div>{l.next} · {result.nextActions.map(action=>action==='CONFIRM_ORDER'?l.confirm:action).join(' · ')}</div>
   </div>;
@@ -98,7 +97,7 @@ export default function DraftSubmission({catalog,loading,owner,base,content,revi
       maskClosable={false} keyboard={false} footer={null}>
       <div className="md-stack">
         {content.lines.map((line,i)=><div key={line.draftLineId}>
-          {i+1}. {localizedContent(catalog[line.productId!]?.name??{},locale)||line.productId} · {line.spec} × {line.quantity} {line.priceMode==='PER_100G'?pricingLabels[locale].packages:line.unit} · {linePrice(line,content.currency,locale)}
+          {i+1}. {choiceName(catalog[line.productId!],locale)||t('purchase.unnamed')} · {line.spec} × {line.quantity} {line.priceMode==='PER_100G'?pricingLabels[locale].packages:line.unit} · {linePrice(line,content.currency,locale)}
         </div>)}
         {unused.length>0 && <strong>{l.unused}</strong>}
         {unused.map(({fragmentId,text})=><label key={fragmentId}>{text}

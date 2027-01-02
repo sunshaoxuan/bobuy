@@ -1,3 +1,4 @@
+import {choiceName} from './choiceName';
 import {Button,Input,InputNumber,Modal,Select} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import {localizedContent,useI18n} from '../i18n';
@@ -52,7 +53,7 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
       const prompt=modal.confirm({
         title:checkUnit?labels.checkUnit:labels.manual,className:'md-submit',
         content:<div className="md-stack">
-          <strong>{localizedContent(p.name,locale)} · × {line.quantity} {mode==='PER_100G'?price.packages+' · '+price.weight:catalogUnit}</strong>
+          <strong>{choiceName(p,locale)||t('purchase.unnamed')} · × {line.quantity} {mode==='PER_100G'?price.packages+' · '+price.weight:catalogUnit}</strong>
           {checkUnit && <Input aria-label={t('pricing.unit')} placeholder={t('pricing.unit')}
             defaultValue={unit} onChange={event=>{
               unit=event.target.value.trim();
@@ -97,7 +98,7 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
       const mismatch=item && (!row.spec?.trim() || !Object.values(item.specification??{}).includes(row.spec) ||
         (catalogUnit && row.unit!==catalogUnit) || (basis && basis.mode!==(row.priceMode??'PIECE')));
       const original=fragments.filter(f=>row.fragmentIds.includes(f.fragmentId)).map(f=>f.text).join(' · ');
-      const name=item?localizedContent(item.name,locale):row.productId||original||row.spec||l.review;
+      const name=item?choiceName(item,locale)||l.review:original||row.spec||l.review;
       const patch=(fields:Partial<Line>)=>onChange({...content,lines:lines.map(r=>r===row?{...row,...fields}:r)});
       async function changeBasis(mode:Line['priceMode'],fields:Partial<Line>={}){
         if(row.pricing==='MANUAL' && row.unitPrice!=null){
@@ -116,7 +117,7 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
       }
       return <section className="md-line" key={row.draftLineId} aria-label={l.lines+' '+(index+1)}>
         {original && row.productId && <small>{original}</small>}
-        <MerchantProductRow {...scope} current={{id:row.productId,name,quantityUnit:weighted?price.packages:undefined,description:[item?.number,row.spec,row.unit].filter(Boolean).join(' · '),unit:row.unit}}
+        <MerchantProductRow {...scope} current={{id:row.productId,name,quantityUnit:weighted?price.packages:undefined,description:[item?.number===name?null:item?.number,row.spec,row.unit].filter(Boolean).join(' · '),unit:row.unit}}
           rowKey={row.draftLineId} quantity={row.quantity} disabled={disabled && !readonly}
           onChoose={readonly?undefined:p=>choose(p,row)}>
           <div className="md-packages">{weighted && <span>{price.packages}</span>}

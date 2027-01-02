@@ -23,11 +23,11 @@ function MarkerManagement(){
   setBusy(true);setFormError('');try{const result=original?await productMarkerApi.update(original.id,{...draft,version:original.version}):await productMarkerApi.create(draft);setRows(values=>orderedMarkers([...values.filter(value=>value.id!==result.id),result]));setDraft(undefined);setSuccess(true);}catch(e){setFormError((e as Error).message);}finally{setBusy(false);}}
  return <section className="marker-management"><header className="marker-heading"><h1>{t('marker.title')}</h1><div className="marker-actions"><Popconfirm title={t('marker.defaults_confirm')} onConfirm={()=>void defaults()}><Button icon={<TagsOutlined aria-hidden/>} disabled={busy||loading||!!draft}>{t('marker.defaults')}</Button></Popconfirm><Button type="primary" icon={<PlusOutlined aria-hidden/>} disabled={busy||loading} onClick={()=>open()}>{t('marker.create')}</Button><Tooltip title={t('marker.reload')}><Button icon={<ReloadOutlined aria-hidden/>} aria-label={t('marker.reload')} disabled={busy||!!draft} onClick={()=>setAttempt(v=>v+1)}/></Tooltip></div></header>
   {error&&<Alert showIcon type="error" message={t(error)}/>}{success&&<Alert showIcon type="success" message={t('marker.saved')}/>}
-  {loading?<Spin/>:<Table rowKey="id" dataSource={rows} scroll={{x:650}} pagination={{pageSize:20}} columns={[
+  {loading?<Spin/>:<Table rowKey="id" dataSource={rows} tableLayout="fixed" pagination={{pageSize:20}} columns={[
    {title:t('marker.badge'),key:'badge',render:(_,row)=><ProductMarkerBadges markers={[{...row,enabled:true}]}/>},
    {title:t('marker.name'),key:'name',render:(_,row)=><><strong>{localizedContent(row.name,locale)}</strong><small className="marker-code">{row.code}</small></>},
-   {title:t('marker.order'),dataIndex:'sortOrder',key:'sortOrder'},
-   {title:t('marker.enabled'),key:'enabled',render:(_,row)=>t(row.enabled?'marker.enabled':'marker.disabled')},
+   {title:t('marker.order'),dataIndex:'sortOrder',onCell:()=>({className:'marker-rank','data-label':t('marker.order')}),key:'sortOrder',align:'center'},
+   {title:t('marker.enabled'),key:'enabled',render:(_,row)=><span className="marker-availability" data-enabled={row.enabled}>{t(row.enabled?'marker.enabled':'marker.disabled')}</span>},
    {title:t('marker.edit'),key:'edit',render:(_,row)=><Tooltip title={t('marker.edit')}><Button icon={<EditOutlined aria-hidden/>} aria-label={t('marker.edit')+' '+localizedContent(row.name,locale)} disabled={busy} onClick={()=>open(row)}/></Tooltip>}
   ]}/>}
   <Drawer className="marker-drawer" width="min(100vw,680px)" title={t(original?'marker.edit':'marker.create')} open={!!draft} onClose={close} maskClosable={false} destroyOnClose>

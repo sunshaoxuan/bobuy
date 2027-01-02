@@ -15,6 +15,7 @@ const words = {
   MANUAL:['人工价','人工價','Manual price','手動価格'],
   base:['默认价','預設價','Default','既定価格'],
   delta:['默认价差额','預設價差額','Default difference','既定価格の差額'],
+  operator:['本组操作员','本組操作員','Operator in this list','履歴内の担当者'],
   history:['价格记录','價格紀錄','Price history','価格履歴'],
   empty:['暂无修订','暫無修訂','No revisions yet','変更履歴なし'],
   rate:['每件售价','每件售價','Price per item','1点あたりの価格'],
