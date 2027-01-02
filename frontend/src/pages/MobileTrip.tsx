@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { RightOutlined } from '@ant-design/icons';
 import type {Target} from '../components/stockOrderApi';
 import { productSummary } from '../displayLabels';
 import { Alert, Button, Form, Grid, InputNumber, Modal, Spin, Tag, message } from 'antd';
@@ -68,9 +69,17 @@ function TripHome({owner}:{owner:string|null}) {
       {!loading && !failed && !trips.length && (deleted ? <p>{t('table.empty')}</p> :
         <Button href="/admin/trips">{t('trips.form.create')}</Button>)}
       {trips.map(row => {
-        const text = `${row.deliveryArea} · ${row.deliveryDate} · ${t('enum.trip_status.'+row.status)}`;
+        const details = <span className="trip-choice-details">
+          <strong>{row.deliveryArea}</strong>
+          <span className="trip-choice-meta">
+            <time dateTime={row.deliveryDate}>{row.deliveryDate}</time>
+            <span>{t('enum.trip_status.'+row.status)}</span>
+          </span>
+        </span>;
         return <article className="trip-row" key={row.id}>
-          {deleted ? <strong>{text}</strong> : <Button onClick={() => navigate(workTarget(params, step, row))}>{text}</Button>}
+          {deleted ? details : <Button className="trip-choice" onClick={() => navigate(workTarget(params, step, row))}>
+            {details}<RightOutlined aria-hidden="true"/>
+          </Button>}
           <div className="trip-row-actions">{actions(row)}</div>
         </article>;
       })}
