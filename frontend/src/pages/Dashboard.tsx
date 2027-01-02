@@ -1,12 +1,11 @@
+import { homeStatus } from '../homeStatus';
 import { productSummary } from '../displayLabels';
-import { Card, Divider, Table, Tag, Typography } from 'antd';
+import { Card, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import { api, Metrics, Order, Trip } from '../api';
 import StatCard from '../components/StatCard';
 import { useI18n } from '../i18n';
-
-const { Text } = Typography;
 
 export default function Dashboard() {
   const { t, locale } = useI18n();
@@ -20,7 +19,7 @@ export default function Dashboard() {
     {
       title: t('dashboard.trips.status'),
       dataIndex: 'status',
-      render: (status: Trip['status']) => <Tag color="blue">{t(`enum.trip_status.${status}`)}</Tag>
+      render: (status: Trip['status']) => <Tag color="blue">{t(homeStatus('trip', status))}</Tag>
     }
   ];
 
@@ -31,17 +30,19 @@ export default function Dashboard() {
     },
     {
       title: t('dashboard.orders.quantity'), align: 'right',
-      render: (_, record) => record.lines?.[0]?.quantity || 0
+      render: (_, record) => record.lines?.[0]?.quantity ?? t('common.unknown')
     },
     {
       title: t('dashboard.orders.amount'), align: 'right',
       dataIndex: 'totalAmount',
-      render: (val) => `¥ ${val?.toFixed(2) || '0.00'}`
+      render: (val, row) => Number.isFinite(val)
+        ? [row.currency, val.toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2})].filter(Boolean).join(' ')
+        : t('common.unknown')
     },
     {
       title: t('dashboard.orders.status'),
       dataIndex: 'status',
-      render: (status: Order['status']) => <Tag color="gold">{t(`enum.order_status.${status}`)}</Tag>
+      render: (status: Order['status']) => <Tag color="gold">{t(homeStatus('order', status))}</Tag>
     }
   ];
 
@@ -108,10 +109,8 @@ export default function Dashboard() {
         <div className="section-title">{t('dashboard.status_distribution.title')}</div>
         {metrics?.orderStatusCounts && Object.keys(metrics.orderStatusCounts).length
           ? <dl>{Object.entries(metrics.orderStatusCounts).map(([status,count]) =>
-              <div key={status}><dt>{t('enum.order_status.'+status)}</dt><dd>{count}</dd></div>)}</dl>
+              <div key={status}><dt>{t(homeStatus('order', status))}</dt><dd>{count}</dd></div>)}</dl>
           : <p className="work-empty">{metrics ? t('table.empty') : t('browse.loading')}</p>}
-        <Divider />
-        <Text className="helper-text">{t('dashboard.ai_insight')}</Text>
       </Card>
     </div>
   );
