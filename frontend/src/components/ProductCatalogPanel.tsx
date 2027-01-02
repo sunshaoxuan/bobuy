@@ -64,6 +64,7 @@ function CatalogEditor({currencies={},entries,id,onChoose,onSaved,searchEntries,
  const [treeNodes,setTreeNodes]=useState<CategoryTreeNode[]>([]),[categoryNodeId,setCategoryNodeId]=useState<string|null>(null),[categoryNodeIds,setCategoryNodeIds]=useState<string[]>([]);const savedCategories=useRef<{ids:string[];primary:string|null;revision:number}>({ids:[],primary:null,revision:0});
 
  const [recoveryId,setRecoveryId]=useState<string>(),[restoreOpen,setRestoreOpen]=useState(false),[sourceItems,setSourceItems]=useState<number[]>([]);
+ const [pasteRevision,setPasteRevision]=useState(0);
  const [bulk,setBulk]=useState(false),[json,setJson]=useState(''),[rows,setRows]=useState<CatalogProposal[]>([]),[validated,setValidated]=useState(false),[selected,setSelected]=useState<React.Key[]>([]);
  const [source,setSource]=useState<string|undefined>(),[pendingFiles,setPendingFiles]=useState<File[]>([]),[imageReviewed,setImageReviewed]=useState(false);const fileInput=useRef<HTMLInputElement>(null);
  const selectionSequence=useRef(0);const [currentUploadFailed,setCurrentUploadFailed]=useState(false);
@@ -225,8 +226,8 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
   <Modal title={t('products.unsaved')} open={discardOpen} onOk={()=>{setDiscardOpen(false);onChoose(undefined);}} onCancel={keepEditing} okText={t('products.discard')} cancelText={t('products.keep_editing')} zIndex={1200}>{t('products.unsaved_hint')}</Modal>
   <Drawer rootClassName="catalog-editor catalog-bulk-editor" title={t('master.bulk')} open={bulk} width={1050} onClose={()=>setBulk(false)} destroyOnClose>
    <p>{t('master.bulk_hint')}</p><Button onClick={()=>void readAudit()} disabled={busy}>{t('master.audit')}</Button>{error&&<Alert type="error" message={warning(error)}/>}<Button loading={busy} onClick={()=>void suggestions()}>{t('master.suggestions')}</Button>
-   <CatalogFileTransfer ids={entries.map(row=>row.key)} getExportIds={getExportIds} disabled={busy} onLoad={text=>{setJson(text);setRows([]);setSelected([]);setValidated(false);setReviewed(false);}}/>
-   <CatalogImportText disabled={busy} label={t('master.json')} loaded={!!json} onReplace={text=>{setJson(text);setError('');setValidated(false);setReviewed(false);}}/>
+   <CatalogFileTransfer pasteRevision={pasteRevision} ids={entries.map(row=>row.key)} getExportIds={getExportIds} disabled={busy} onLoad={text=>{setJson(text);setRows([]);setSelected([]);setValidated(false);setReviewed(false);}}/>
+   <CatalogImportText disabled={busy} label={t('master.json')} loaded={!!json} onReplace={text=>{setPasteRevision(n=>n+1);setJson(text);setRows([]);setSelected([]);setError('');setValidated(false);setReviewed(false);}}/>
    <Button loading={busy} disabled={!json.trim()} onClick={()=>void preview()}>{t('rec.batch_preview')}</Button>
    {!!rows.length&&<Table rowKey={row=>row.value.productId} dataSource={rows} scroll={compactTranslationPreview?undefined:{x:700}} pagination={{pageSize:10}} rowSelection={{selectedRowKeys:selected,onChange:setSelected}} columns={compactTranslationPreview?[
     {title:t('products.language_copy'),render:(_,row)=><><strong>{row.value.itemNumber||t('rec.not_stated')} · {localizedContent(row.value.name,locale)}</strong>{translationPreview(row)}{row.warnings.map(key=><Alert key={key} type="warning" message={warning(key)}/>)}</>}
