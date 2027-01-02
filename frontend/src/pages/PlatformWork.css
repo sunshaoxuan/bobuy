@@ -45,3 +45,16 @@
   .support-workspace .support-messages { padding:0; max-height:38vh; }
   .accounts-page .accounts-heading h1 { margin:4px 0 0; }
 }
+
+.accounts-page .accounts-toolbar .ant-input-affix-wrapper,
+.support-workspace .support-search.ant-input-affix-wrapper {
+  padding-inline-end: 4px;
+}
+.accounts-page .accounts-toolbar .ant-input-clear-icon,
+.support-workspace .support-search .ant-input-clear-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
