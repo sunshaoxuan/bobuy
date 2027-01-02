@@ -8,6 +8,9 @@ import com.bobbuy.security.BobbuyAuthenticatedUser;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,6 +36,9 @@ public class FeeRules {
     public record Change(@JsonDeserialize(using = WholeNumber.class) Long expectedVersion, Rate rate) {}
     public record Revision(long version, Instant effectiveAt, long actorId, Rate rate) {}
     public record Selection(String areaCode, Revision base, Revision agreement, Revision effective) {}
+    public record FreightRow(String areaCode, @JsonDeserialize(using = WholeNumber.class) Long version,
+                             @JsonDeserialize(using = WholeNumber.class) Long yen) {}
+    public record FreightSheet(String prefecture, List<FreightRow> rows) {}
     record Owner(long id, boolean admin) {}
 
     private final JdbcTemplate db;
@@ -131,6 +137,64 @@ public class FeeRules {
             throw stale();
         }
         return select(actor.id, profile, area, now);
+    }
+
+    @Transactional(readOnly = true)
+    public FreightSheet freight(String prefecture) {
+        return freight(owner().id, prefecture);
+    }
+
+    private FreightSheet freight(long merchant, String prefecture) {
+        require(prefecture != null && prefecture.matches("JP-[0-9]{2}"));
+        var rows = db.query("""
+                select code, version, amount from (
+                    select a.code, f.version, f.amount,
+                           row_number() over (partition by a.code order by f.version desc) as position_in_area
+                    from bb_geographic_area a
+                    left join bb_fee_freight f on f.area_code=a.code and f.merchant_id=?
+                        and f.target_key='BASE' and f.effective_at<=?
+                    where a.parent_code=? and a.level=3
+                ) ranked where position_in_area=1 order by code
+                """, (rs, n) -> new FreightRow(rs.getString("code"), rs.getLong("version"),
+                        rs.getObject("amount", Long.class)), merchant, java.sql.Timestamp.from(Instant.now()), prefecture);
+        require(!rows.isEmpty());
+        return new FreightSheet(prefecture, rows);
+    }
+
+    @Transactional
+    public FreightSheet saveFreight(FreightSheet changes) {
+        var actor = owner();
+        if (!actor.admin) throw forbidden();
+        require(changes != null && changes.rows != null && !changes.rows.isEmpty());
+        var sheet = freight(actor.id, changes.prefecture);
+        require(changes.rows.size() <= sheet.rows.size());
+        var current = new HashMap<String, FreightRow>();
+        for (var row : sheet.rows) current.put(row.areaCode, row);
+        // Consistent insert order for overlapping batches. The existing primary key also
+        // guards against a concurrent single-area edit after this snapshot.
+        var updates = new TreeMap<String, FreightRow>();
+        for (var row : changes.rows) {
+            require(row != null && row.areaCode != null && row.version != null && row.version >= 0
+                    && row.yen != null && row.yen >= 0);
+            var prior = current.remove(row.areaCode);
+            require(prior != null);
+            if (!prior.version.equals(row.version)) throw stale();
+            if (!row.yen.equals(prior.yen)) updates.put(row.areaCode, row);
+        }
+        if (updates.isEmpty()) return sheet;
+        var time = java.sql.Timestamp.from(Instant.now().truncatedTo(ChronoUnit.MICROS));
+        var args = updates.values().stream().map(row -> new Object[]{
+                actor.id, row.areaCode, row.version + 1, time, actor.id, row.yen
+        }).toList();
+        try {
+            db.batchUpdate("""
+                    insert into bb_fee_freight(merchant_id,target_key,area_code,version,effective_at,actor_id,amount)
+                    values(?,'BASE',?,?,?,?,?)
+                    """, args);
+        } catch (DuplicateKeyException concurrentChange) {
+            throw stale();
+        }
+        return freight(actor.id, changes.prefecture);
     }
 
     private static ApiException stale() {

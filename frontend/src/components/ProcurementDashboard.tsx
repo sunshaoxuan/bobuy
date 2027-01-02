@@ -1,3 +1,8 @@
+import {buyDisplay} from './buyStatus';
+import {localTime} from './merchantDisplay';
+import {useSearchParams} from 'react-router-dom';
+import BuyTabs from './BuyTabs';
+import {currentTask,buyTabs} from './buyTabLabels';
 import { ledgerStatusLabel, tripFreezeNotice } from './tripFreezeNotice';
 import AuditEntry from './AuditEntry';
 import { orderLabel, productSummary } from '../displayLabels';
@@ -5,7 +10,7 @@ import '../pages/adminEntry.css';
 import type { OpenSettlement } from '../procurementSummary/api';
 import OrderAmounts from './OrderAmounts';
 import {OrderProductIdentity,type OrderIdentity} from './OrderProductIdentity';
-import { Component, lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Component, lazy, Suspense, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   Alert,
   Button,
@@ -77,7 +82,13 @@ export default function ProcurementDashboard({ fixedTrip, summaryTrips, onSettle
   const [trips, setTrips] = useState<Trip[]>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [selected, setSelected] = useState<number>();
+  const [params,setParams]=useSearchParams();
+  const selected=Number(params.get('boardTrip'));
+  const setSelected=(id:number)=>{
+    const next=new URLSearchParams(params);
+    next.set('boardTrip',String(id));
+    setParams(next);
+  };
   useEffect(() => {
     if (fixedTrip) return;
     let current = true;
@@ -104,6 +115,23 @@ type ReadState = Partial<Record<Source, 'ready' | 'failed'>>;
 
 function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement }: SummaryProps & { selectedTrip: Trip; trips?: Trip[]; select: (id: number) => void }) {
   const { t, locale } = useI18n();
+  const [params]=useSearchParams();
+  const {status,label,translated,trackingNote}=buyDisplay(locale,t);
+  const expenseInput=useRef<HTMLInputElement>(null);
+  const receiptInput=useRef<HTMLInputElement>(null);
+  const [readingExpense,setReadingExpense]=useState(false);
+  const [readingReceipts,setReadingReceipts]=useState(false);
+  const task=currentTask(params.get('section'));
+  const activeTask=useRef<typeof task|null>(task);
+  const dialog=useRef<{destroy:()=>void}>();
+  useLayoutEffect(()=>{
+    activeTask.current=task;
+    return ()=>{
+      activeTask.current=null;
+      dialog.current?.destroy();
+      dialog.current=undefined;
+    };
+  },[task]);
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md !== true;
   const selectedTripId = selectedTrip.id;
@@ -114,8 +142,10 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
   const [auditLogs, setAuditLogs] = useState<FinancialAuditLog[]>([]);
   const [ledgerEntries, setLedgerEntries] = useState<CustomerBalanceLedgerEntry[]>([]);
   const [profitSharing, setProfitSharing] = useState<ProfitSharingConfig>();
-  const [purchaserRatio, setPurchaserRatio] = useState<number>(70);
-  const [promoterRatio, setPromoterRatio] = useState<number>(30);
+  const [shareDraft,setShareDraft]=useState<{purchaser:number;promoter:number}>();
+  const purchaserRatio=shareDraft?.purchaser ?? profitSharing?.purchaserRatioPercent ?? 70;
+  const promoterRatio=shareDraft?.promoter ?? profitSharing?.promoterRatioPercent ?? 30;
+  const pendingReceipts=useRef(new Set<number>());
   const [logisticsTrackings, setLogisticsTrackings] = useState<LogisticsTracking[]>([]);
   const [deliveryPreparations, setDeliveryPreparations] = useState<DeliveryPreparation[]>([]);
   const [pickingChecklist, setPickingChecklist] = useState<PickingChecklist[]>([]);
@@ -133,6 +163,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
   const [paymentNote, setPaymentNote] = useState<string>('');
   const [reads, setReads] = useState<ReadState>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
+  useEffect(()=>{if(task!=='reconcile')setIsModalOpen(false);},[task]);
   const [editingRow, setEditingRow] = useState<ReconcileDetailRow>();
   const [targetBusinessId, setTargetBusinessId] = useState<string>();
   const [transferQuantity, setTransferQuantity] = useState<number>(1);
@@ -181,12 +212,14 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
       read('shares', config => {
         if (config.tripId !== tripId || !Array.isArray(config.shares)) throw new Error();
         setProfitSharing(config);
-        setPurchaserRatio(config.purchaserRatioPercent);
-        setPromoterRatio(config.promoterRatioPercent);
       }),
       read('logistics', setLogisticsTrackings), read('deficit', setDeficitItems),
       read('receipts', list => {
-        setProcurementReceipts(list);
+        // Polling continues across tasks. Keep edits only for receipts still in this trip.
+        setProcurementReceipts(previous=>list.map(row=>{
+          const draft=pendingReceipts.current.has(row.id)&&previous.find(item=>item.id===row.id);
+          return draft ? {...row,reconciliationResult:draft.reconciliationResult} : row;
+        }));
         setSelectedReceiptId(id => list.some(row => row.id === id) ? id : list[0]?.id);
       }),
       read('delivery', setDeliveryPreparations), read('picking', setPickingChecklist)
@@ -274,6 +307,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
   };
 
   const submitManualReconcile = async () => {
+    if(activeTask.current!=='reconcile')return;
     if (!selectedTripId || !editingRow || !targetBusinessId || transferQuantity <= 0) {
       return;
     }
@@ -297,6 +331,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
       return;
     }
     const values = await expenseForm.validateFields();
+    if(activeTask.current!=='expenses')return;
     await api.createProcurementExpense(selectedTripId, {
       category: values.category,
       cost: values.cost,
@@ -316,6 +351,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
       promoterRatioPercent: promoterRatio
     });
     setProfitSharing(config);
+    setShareDraft(undefined);
     message.success(t('procurement.profit_share_updated'));
     await refreshTripData(selectedTripId);
   };
@@ -345,10 +381,11 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
     if (!selectedTripId) {
       return;
     }
-    Modal.confirm({
+    dialog.current=Modal.confirm({
       title: t('procurement.finalize_confirm_title'),
       content: t('procurement.finalize_confirm_content'),
       onOk: async () => {
+        if(activeTask.current!=='settlement')return;
         try {
           await api.finalizeProcurementSettlement(selectedTripId);
           message.success(t('procurement.finalize_success'));
@@ -365,26 +402,31 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
       return;
     }
     const preview = await api.expenseReceiptPreview(selectedTripId, expense.id);
-    if (preview.previewUrl) {
-      Modal.info({title:t('procurement.preview_receipt'),width:880,icon:null,
+    if (preview.previewUrl && activeTask.current==='expenses') {
+      dialog.current=Modal.info({title:t('procurement.preview_receipt'),width:880,icon:null,
         content:<StoredImage src={preview.previewUrl} alt={t('procurement.preview_receipt')} style={{width:'100%',maxHeight:'75vh',objectFit:'contain'}} />});
     }
   };
 
   const onSelectExpenseReceipt = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) {
-      setExpenseReceiptBase64(undefined);
-      return;
-    }
-    const base64 = await toBase64(file);
-    setExpenseReceiptBase64(base64);
+    if (!file || settlementFrozen || readingExpense) return;
+    event.target.value='';
+    setReadingExpense(true);
+    try { setExpenseReceiptBase64(await toBase64(file)); }
+    catch { message.error(label('readFailed')); }
+    finally { setReadingExpense(false); }
   };
 
   const onSelectProcurementReceipts = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
-    const next = await Promise.all(files.map(async (file) => ({ imageBase64: await toBase64(file), fileName: file.name })));
-    setReceiptFilesBase64(next);
+    if (!files.length || settlementFrozen || readingReceipts) return;
+    event.target.value='';
+    setReadingReceipts(true);
+    try {
+      setReceiptFilesBase64(await Promise.all(files.map(async file=>({imageBase64:await toBase64(file),fileName:file.name}))));
+    } catch { message.error(label('readFailed')); }
+    finally { setReadingReceipts(false); }
   };
 
   const uploadProcurementReceipts = async () => {
@@ -397,6 +439,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
   };
 
   const updateSelectedReceipt = (updater: (receipt: ProcurementReceipt) => ProcurementReceipt) => {
+    if(selectedReceiptId!=null) pendingReceipts.current.add(selectedReceiptId);
     setProcurementReceipts((current) =>
       current.map((receipt) => (receipt.id === selectedReceiptId ? updater(receipt) : receipt))
     );
@@ -437,6 +480,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
       processingStatus: 'RECONCILED',
       reconciliationResult: selectedReceipt.reconciliationResult
     });
+    pendingReceipts.current.delete(selectedReceipt.id);
     message.success(t('procurement.receipt_reconcile_saved'));
     await refreshTripData(selectedTripId);
   };
@@ -446,6 +490,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
       return;
     }
     await api.rerecognizeProcurementReceipt(selectedTripId, selectedReceipt.id);
+    pendingReceipts.current.delete(selectedReceipt.id);
     message.success(t('procurement.receipt_rerecognized'));
     await refreshTripData(selectedTripId);
   };
@@ -532,22 +577,18 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
   };
 
   const tableScroll = { x: 'max-content' as const };
-  const formatConfidencePercent = (confidence?: number) => `${Math.round((confidence ?? 0) * 100)}%`;
-  const receiptTraceSummary = (receipt?: ProcurementReceipt) => {
-    const trace = receipt?.reconciliationResult?.trace;
-    if (!trace) {
-      return '';
-    }
-    const fragments = [
-      trace.activeProvider || trace.provider,
-      trace.model,
-      trace.stage,
-      trace.errorCode,
-      trace.fallbackReason ? `fallback:${trace.fallbackReason}` : undefined,
-      typeof trace.attemptNo === 'number' ? `attempt:${trace.attemptNo}` : undefined
-    ].filter(Boolean);
-    return fragments.join(' · ');
+  const receiptState = (receipt: ProcurementReceipt) => {
+    const result=receipt.reconciliationResult;
+    if (result?.reviewStatus==='REVIEWED' || receipt.processingStatus==='RECONCILED') return 'REVIEWED';
+    return result?.recognitionStatus || result?.reviewStatus || receipt.processingStatus;
   };
+
+  const review = selectedReceipt?.reconciliationResult;
+  const reviewer=review?.reviewedBy?.trim();
+  const showReviewer=reviewer&&!/^(?:\d+|[a-f0-9-]{24,}|SYSTEM|(?:user|admin|agent|merchant)[-_: ]?\d+)$/i.test(reviewer);
+  const notes=review?.summary?.trim();
+  const showNotes=notes && review?.recognitionMode!=='RULE_FALLBACK' &&
+    !/^(?:AI extracted receipt items\.|[\[{])|[A-Z]{2,}_[A-Z_]+|attempt:|ollama|llava|provider:|trace:/i.test(notes);
   const receiptStatusColor = (status?: string) => {
     if (status === 'REVIEWED' || status === 'CONFIRMED' || status === 'PUBLISHABLE') {
       return 'green';
@@ -560,10 +601,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
 
   return (
     <>
-      <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <section className="buy-workspace">
       <h1 className="procurement-title">{t('nav.procurement')}</h1>
-      <Card className="procurement-glass-card procurement-tools">
-        <div className="procurement-scope">
+      <div className="buy-context">
           {!trips && <strong>{selectedTrip.deliveryArea} · {selectedTrip.deliveryDate}</strong>}
           {trips && <><Text strong>{t('procurement.trip_selector')}</Text>
           <Select
@@ -577,23 +617,22 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
             style={{ width: isMobile ? '100%' : undefined }}
             onChange={select}
           /></>}
-          <Space wrap>
-            <Button onClick={() => exportSettlement('csv')}>{t('procurement.export_csv')}</Button>
-            <Button onClick={() => exportSettlement('pdf')}>{t('procurement.export_pdf')}</Button>
-            {selectedTrip?.status !== 'SETTLED' ? (
-              <Button type="text" danger
-                style={{minHeight:44,height:'auto',whiteSpace:'normal',color:'#a3322a'}} onClick={finalizeSettlement}>{t('procurement.finalize_settlement')}</Button>
-            ) : (
-              <Tag color="gold" style={{ padding: '4px 12px', fontSize: '14px' }}>{t('procurement.status_settled')}</Tag>
-            )}
+          {selectedTrip.status === 'SETTLED' && <Tag color="gold">{t('procurement.status_settled')}</Tag>}
             {selectedTrip.status === 'CANCELLED' && <Tag>{t('enum.trip_status.CANCELLED')}</Tag>}
             {freezeNotice
               ? <Tag color="red" style={{whiteSpace:'normal'}}>{freezeNotice}</Tag>
               : !billingFrozen && <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
+      </div>
+      <BuyTabs task={task}/>
+      {task==='settlement' && <Card title={buyTabs[locale].settlement} className="procurement-glass-card">
+          <Space wrap>
+            <Button onClick={() => exportSettlement('csv')}>{t('procurement.export_csv')}</Button>
+            <Button onClick={() => exportSettlement('pdf')}>{t('procurement.export_pdf')}</Button>
+            {selectedTrip.status !== 'SETTLED' &&
+              <Button type="text" danger onClick={finalizeSettlement}>{t('procurement.finalize_settlement')}</Button>}
           </Space>
-        </div>
-      </Card>
-
+      </Card>}
+      {task==='overview' && <div className="buy-overview">
       {import.meta.env.VITE_PROCUREMENT_SUMMARY === 'true' && <SummaryBoundary message={t('adminA.failed')}>
         <Suspense fallback={null}>
           <SummaryPanel trip={selectedTrip} trips={summaryTrips ?? trips} onSettlement={onSettlement}/>
@@ -631,8 +670,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
           </Card>
         </Col>
       </Row>
+      </div>}
 
-      <Card title={t('procurement.profit_share')} className="procurement-glass-card">
+      {task==='shares' && <Card title={t('procurement.profit_share')} className="procurement-glass-card">
         {reads.shares !== 'ready' ? unavailable('shares') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Space wrap>
@@ -641,7 +681,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
               max={100}
               precision={2}
               value={purchaserRatio}
-              onChange={(value) => setPurchaserRatio(value ?? 0)}
+              onChange={(value) => setShareDraft({purchaser:value ?? 0,promoter:promoterRatio})}
               placeholder={t('procurement.purchaser_ratio')}
             />
             <InputNumber
@@ -649,7 +689,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
               max={100}
               precision={2}
               value={promoterRatio}
-              onChange={(value) => setPromoterRatio(value ?? 0)}
+              onChange={(value) => setShareDraft({purchaser:purchaserRatio,promoter:value ?? 0})}
               placeholder={t('procurement.promoter_ratio')}
             />
             <Button type="primary" onClick={updateProfitSharing} disabled={settlementFrozen}>{t('procurement.update_ratio')}</Button>
@@ -661,16 +701,16 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
             dataSource={profitSharing?.shares ?? hudStats?.partnerShares ?? []}
             scroll={tableScroll}
             columns={[
-              { title: t('procurement.partner_role'), dataIndex: 'partnerRole', key: 'partnerRole' },
+              { title: t('procurement.partner_role'), dataIndex: 'partnerRole', key: 'partnerRole', render: status },
               { title: t('procurement.ratio_percent'), dataIndex: 'ratioPercent', key: 'ratioPercent' },
               { title: t('procurement.share_amount'), dataIndex: 'amount', key: 'amount' }
             ]}
           />
         </Space>
         </>}
-      </Card>
+      </Card>}
 
-      <Card title={t('procurement.extra_expenses')} className="procurement-glass-card">
+      {task==='expenses' && <Card title={t('procurement.extra_expenses')} className="procurement-glass-card">
         {reads.expenses !== 'ready' ? unavailable('expenses') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Form form={expenseForm} layout={isMobile ? 'vertical' : 'inline'}>
@@ -688,18 +728,15 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
             >
               <InputNumber min={0.01} precision={2} placeholder={t('procurement.expense_cost_placeholder')} />
             </Form.Item>
-            <Button type="primary" onClick={submitExpense} disabled={settlementFrozen}>
+            <Button type="primary" onClick={submitExpense} disabled={settlementFrozen || readingExpense}>
               {t('procurement.add_expense')}
             </Button>
           </Form>
-          <Text>{t('procurement.upload_receipt')}</Text>
-            <Input
-              type="file"
-              accept="image/*"
-              aria-label={t('procurement.upload_receipt')}
-              onChange={onSelectExpenseReceipt}
-              disabled={settlementFrozen}
-            />
+          <input hidden type="file" accept="image/*" ref={expenseInput} disabled={settlementFrozen || readingExpense}
+            onChange={onSelectExpenseReceipt} aria-label={label('chooseOne')}/>
+          <Button onClick={()=>expenseInput.current?.click()} disabled={settlementFrozen} loading={readingExpense}>
+            {label('chooseOne')}
+          </Button>
           {expenseReceiptBase64 ? <Text type="secondary">{t('procurement.receipt_selected')}</Text> : null}
           <Text strong>
             {t('procurement.total_expenses')}: {hudStats?.totalTripExpenses.toFixed(2) ?? t(reads.hud ? 'adminA.failed' : 'browse.loading')}
@@ -716,7 +753,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
               columns={[
                 { title: t('procurement.expense_category'), dataIndex: 'category', key: 'category' },
                 { title: t('procurement.expense_cost'), dataIndex: 'cost', key: 'cost' },
-                { title: t('procurement.expense_created_at'), dataIndex: 'createdAt', key: 'createdAt' },
+                { title: t('procurement.expense_created_at'), dataIndex: 'createdAt', key: 'createdAt', render: (value:string)=>localTime(value,locale) },
                 {
                   title: t('procurement.receipt'),
                   key: 'receipt',
@@ -724,36 +761,34 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                     <Button type="link" onClick={() => previewReceipt(row)}>{t('procurement.preview_receipt')}</Button>
                   ) : '-'
                 },
-                { title: t('procurement.ocr_status'), dataIndex: 'ocrStatus', key: 'ocrStatus' }
+                { title: label('ocr'), dataIndex: 'ocrStatus', key: 'ocrStatus', render: status }
               ]}
             />
           )}
         </Space>
         </>}
-      </Card>
+      </Card>}
 
-      <Card title={t('procurement.receipt_workbench_title')} className="procurement-glass-card">
+      {task==='receipts' && <Card title={t('procurement.receipt_workbench_title')} className="procurement-glass-card">
         {reads.receipts !== 'ready' ? unavailable('receipts') : <>
         <Space direction="vertical" style={{ width: '100%' }} size={12}>
-          <Space wrap>
-            <Input
-              type="file"
-              multiple
-              accept="image/*"
-              aria-label={t('procurement.receipt_workbench_upload')}
-              onChange={onSelectProcurementReceipts}
-              disabled={settlementFrozen}
-            />
-            <Button type="primary" onClick={uploadProcurementReceipts} disabled={settlementFrozen || receiptFilesBase64.length === 0}>
+          <div className="buy-receipt-actions">
+            <input hidden type="file" multiple accept="image/*" ref={receiptInput} disabled={settlementFrozen || readingReceipts}
+              onChange={onSelectProcurementReceipts} aria-label={label('choose')}/>
+            <Button disabled={settlementFrozen} loading={readingReceipts} onClick={()=>receiptInput.current?.click()}>
+              {label('choose')}
+            </Button>
+            <Button type="primary" onClick={uploadProcurementReceipts} disabled={settlementFrozen || readingReceipts || receiptFilesBase64.length === 0}>
               {t('procurement.receipt_workbench_upload')}
             </Button>
+            {!!receiptFilesBase64.length && <span role="status">{receiptFilesBase64.map(file=>file.fileName).join(' · ')}</span>}
             <Button onClick={rerecognizeReceiptWorkbench} disabled={!selectedReceipt || settlementFrozen}>
               {t('procurement.receipt_workbench_rerecognize')}
             </Button>
             <Button onClick={saveReceiptWorkbench} disabled={!selectedReceipt || settlementFrozen}>
               {t('procurement.receipt_workbench_save')}
             </Button>
-          </Space>
+          </div>
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={10}>
               <Space direction="vertical" style={{ width: '100%' }}>
@@ -761,42 +796,15 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                   <Empty description={t('procurement.receipt_workbench_empty')} />
                 ) : (
                   procurementReceipts.map((receipt,i) => (
-                    <Card
-                      key={receipt.id}
-                      size="small"
-                      hoverable
-                      onClick={() => setSelectedReceiptId(receipt.id)}
-                      style={{ borderColor: selectedReceiptId === receipt.id ? '#1677ff' : undefined }}
-                    >
-                      <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                        <Space wrap>
-                          <Text strong>{receipt.fileName || `${t('procurement.receipt')} ${i+1}`}</Text>
-                          <Tag color={receipt.processingStatus === 'RECONCILED' ? 'green' : 'gold'}>{receipt.processingStatus}</Tag>
-                          <Tag color={receipt.reconciliationResult?.recognitionMode === 'AI' ? 'blue' : 'default'}>
-                            {receipt.reconciliationResult?.recognitionMode ?? 'UNKNOWN'}
-                          </Tag>
-                          <Tag color={receiptStatusColor(receipt.reconciliationResult?.recognitionStatus)}>
-                            {receipt.reconciliationResult?.recognitionStatus ?? 'PENDING'}
-                          </Tag>
-                          <Tag color={receipt.reconciliationResult?.reviewStatus === 'REVIEWED' ? 'green' : 'gold'}>
-                            {receipt.reconciliationResult?.reviewStatus ?? 'PENDING_REVIEW'}
-                          </Tag>
-                        </Space>
-                        {receipt.thumbnailUrl ? (
-                          <StoredImage
-                            src={receipt.thumbnailUrl}
-                            alt={receipt.fileName || t('procurement.receipt')+' '+(i+1)}
-                            style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 8 }}
-                          />
-                        ) : null}
-                        <Text type="secondary">{receipt.uploadedAt}</Text>
-                        <Text type="secondary">
-                          {t('procurement.receipt_confidence')}: {formatConfidencePercent(receipt.reconciliationResult?.confidence as number | undefined)}
-                        </Text>
-                        {receiptTraceSummary(receipt) ? <Text type="secondary">{receiptTraceSummary(receipt)}</Text> : null}
-                        <Text>{receipt.reconciliationResult?.summary || t('procurement.receipt_workbench_ai_notice')}</Text>
-                      </Space>
-                    </Card>
+                    <button type="button" key={receipt.id} className="buy-receipt"
+                      aria-pressed={selectedReceiptId===receipt.id} onClick={()=>setSelectedReceiptId(receipt.id)}>
+                      <strong>{receipt.fileName || `${t('procurement.receipt')} ${i+1}`}</strong>
+                      <Tag color={receiptStatusColor(receiptState(receipt))}>{status(receiptState(receipt))}</Tag>
+                      {receipt.thumbnailUrl && <StoredImage src={receipt.thumbnailUrl} alt="" />}
+                      <time dateTime={receipt.uploadedAt}>{localTime(receipt.uploadedAt,locale)}</time>
+                      {typeof receipt.reconciliationResult?.confidence==='number' &&
+                        <span>{t('procurement.receipt_confidence')} · {Math.round(receipt.reconciliationResult.confidence*100)}%</span>}
+                    </button>
                   ))
                 )}
               </Space>
@@ -808,16 +816,16 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                     type={selectedReceipt.reconciliationResult?.recognitionMode === 'RULE_FALLBACK' ? 'warning' : 'info'}
                     showIcon
                     message={t('procurement.receipt_workbench_left')}
-                    description={[
-                      selectedReceipt.reconciliationResult?.summary || t('procurement.receipt_workbench_ai_notice'),
-                      selectedReceipt.reconciliationResult?.recognitionStatus
-                        ? `status: ${selectedReceipt.reconciliationResult.recognitionStatus}`
-                        : '',
-                      receiptTraceSummary(selectedReceipt),
-                      selectedReceipt.reconciliationResult?.reviewedBy
-                        ? `${t('procurement.receipt_reviewed_by')}: ${selectedReceipt.reconciliationResult.reviewedBy} · ${selectedReceipt.reconciliationResult.reviewedAt ?? '-'}`
-                        : t('procurement.receipt_pending_review_hint')
-                    ].filter(Boolean).join(' / ')}
+                    description={<>
+                      <div>{selectedReceipt.reconciliationResult?.recognitionMode==='RULE_FALLBACK'
+                        ? label('fallback') : label('check')}</div>
+                      {showNotes && <div>{notes}</div>}
+                      {showReviewer && <div>{t('procurement.receipt_reviewed_by')} · {reviewer}</div>}
+                      {selectedReceipt.reconciliationResult?.reviewedAt &&
+                        <time dateTime={selectedReceipt.reconciliationResult.reviewedAt}>
+                          {label('REVIEWED')} · {localTime(selectedReceipt.reconciliationResult.reviewedAt,locale)}
+                        </time>}
+                    </>}
                   />
                   <Table
                     size="small"
@@ -839,7 +847,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                     dataSource={orders}
                     columns={[
                       orderColumn,
-                      { title: t('orders.header.status'), dataIndex: 'status', key: 'status' },
+                      { title: t('orders.header.status'), dataIndex: 'status', key: 'status', render:(value:string)=>translated('enum.order_status',value) },
                       {
                         title: t('procurement.freeze_banner_title'),
                         key: 'freeze',
@@ -863,6 +871,8 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                         render: (_, row, index) => (
                           <Select
                             value={row.disposition}
+                            labelRender={({label:caption})=>caption??label('unknown')}
+                            aria-label={t('procurement.receipt_manual_disposition')}
                             style={{ minWidth: 180 }}
                             disabled={settlementFrozen}
                             onChange={(value) => setReceiptDisposition('unmatchedReceiptItems', index, value)}
@@ -891,6 +901,8 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                         render: (_, row, index) => (
                           <Select
                             value={row.disposition}
+                            labelRender={({label:caption})=>caption??label('unknown')}
+                            aria-label={t('procurement.receipt_manual_disposition')}
                             style={{ minWidth: 180 }}
                             disabled={settlementFrozen}
                             onChange={(value) => setReceiptDisposition('missingOrderedItems', index, value)}
@@ -915,9 +927,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
           </Row>
         </Space>
         </>}
-      </Card>
+      </Card>}
 
-      <Card title={t('procurement.logistics_tracking')} className="procurement-glass-card">
+      {task==='logistics' && <Card title={t('procurement.logistics_tracking')} className="procurement-glass-card">
         {reads.logistics !== 'ready' ? unavailable('logistics') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Space wrap>
@@ -941,8 +953,8 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
               value={logisticsProvider}
               disabled={settlementFrozen}
               options={[
-                { label: 'MOCK', value: 'MOCK' },
-                { label: '17TRACK', value: 'TRACK17' }
+                { label: status('MOCK'), value: 'MOCK' },
+                { label: status('TRACK17'), value: 'TRACK17' }
               ]}
               onChange={setLogisticsProvider}
               style={{ minWidth: 120 }}
@@ -957,10 +969,10 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
             scroll={tableScroll}
             columns={[
               { title: t('procurement.logistics_number'), dataIndex: 'trackingNumber', key: 'trackingNumber' },
-              { title: t('procurement.logistics_channel'), dataIndex: 'channel', key: 'channel' },
-              { title: t('procurement.logistics_provider'), dataIndex: 'provider', key: 'provider' },
-              { title: t('procurement.logistics_status'), dataIndex: 'status', key: 'status' },
-              { title: t('procurement.logistics_message'), dataIndex: 'lastMessage', key: 'lastMessage' },
+              { title: t('procurement.logistics_channel'), dataIndex: 'channel', key: 'channel', render: status },
+              { title: t('procurement.logistics_provider'), dataIndex: 'provider', key: 'provider', render: status },
+              { title: t('procurement.logistics_status'), dataIndex: 'status', key: 'status',render: status },
+              { title: t('procurement.logistics_message'), dataIndex: 'lastMessage', key: 'lastMessage', render: trackingNote },
               {
                 title: t('procurement.settlement_reminder'),
                 key: 'settlementReminderTriggered',
@@ -979,9 +991,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
           />
         </Space>
         </>}
-      </Card>
+      </Card>}
 
-      <Card title={t('procurement.customer_ledger')} className="procurement-glass-card">
+      {task==='ledger' && <Card title={t('procurement.customer_ledger')} className="procurement-glass-card">
         {reads.ledger !== 'ready' ? unavailable('ledger') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Space wrap>
@@ -1061,7 +1073,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                     ) : (
                       (row.paymentRecords ?? []).map((record) => (
                         <Text key={record.id} type="secondary">
-                          {record.paymentMethod} · {record.amount}
+                          {status(record.paymentMethod)} · {record.amount}
                         </Text>
                       ))
                     )}
@@ -1082,9 +1094,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
         )}
         </Space>
         </>}
-      </Card>
+      </Card>}
 
-      <Card title={t('procurement.delivery_preparation')} className="procurement-glass-card">
+      {task==='delivery' && <Card title={t('procurement.delivery_preparation')} className="procurement-glass-card">
         {reads.delivery !== 'ready' ? unavailable('delivery') : <>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Space wrap>
@@ -1106,7 +1118,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                   title: t('procurement.delivery_status'),
                   dataIndex: 'deliveryStatus',
                   key: 'deliveryStatus',
-                  render: (value: string) => <Tag color={value === 'READY_FOR_DELIVERY' ? 'green' : 'blue'}>{t(`delivery.status.${value}`)}</Tag>
+                  render: (value: string) => <Tag color={value === 'READY_FOR_DELIVERY' ? 'green' : 'blue'}>{translated('delivery.status',value)}</Tag>
                 },
                 { title: t('procurement.address_summary'), dataIndex: 'addressSummary', key: 'addressSummary' },
                 { title: t('procurement.route_coordinates'), key: 'coordinates', render: (_, row) => `${row.latitude ?? '-'}, ${row.longitude ?? '-'}` },
@@ -1120,9 +1132,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
           )}
         </Space>
         </>}
-      </Card>
+      </Card>}
 
-      <Card title={t('procurement.picking_checklist')} className="procurement-glass-card">
+      {task==='picking' && <Card title={t('procurement.picking_checklist')} className="procurement-glass-card">
         {reads.picking !== 'ready' ? unavailable('picking') : <>
         {pickingChecklist.length === 0 ? (
           <Empty description={t('procurement.no_picking_data')} />
@@ -1133,7 +1145,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                 key={entry.businessId}
                 type="inner"
                 title={orderLabel(entry,i,t('support.order'))}
-                extra={<Tag color={entry.readyForDelivery ? 'green' : 'gold'}>{t(`delivery.status.${entry.deliveryStatus}`)}</Tag>}
+                extra={<Tag color={entry.readyForDelivery ? 'green' : 'gold'}>{translated('delivery.status',entry.deliveryStatus)}</Tag>}
               >
                 <Space direction="vertical" style={{ width: '100%' }}>
                   <Text type="secondary">{entry.addressSummary || t('procurement.no_address')}</Text>
@@ -1168,7 +1180,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                         render: (_, row) => (
                           <Space wrap>
                             {row.labels.length === 0 ? <Text type="secondary">-</Text> : row.labels.map((label) => (
-                              <Tag key={label}>{t(`picking.label.${label}`)}</Tag>
+                              <Tag key={label}>{translated('picking.label',label)}</Tag>
                             ))}
                           </Space>
                         )
@@ -1181,9 +1193,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
           </Space>
         )}
         </>}
-      </Card>
+      </Card>}
 
-      <Card title={t('procurement.procurement_deficit') || 'Procurement Deficit'} className="procurement-glass-card">
+      {task==='deficit' && <Card title={t('procurement.procurement_deficit') || 'Procurement Deficit'} className="procurement-glass-card">
         {reads.deficit !== 'ready' ? unavailable('deficit') : <>
         <Table<ProcurementDeficitItemResponse>
           rowKey="skuId"
@@ -1198,7 +1210,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                title: t('procurement.priority') || 'Priority',
                dataIndex: 'priority',
                key: 'priority',
-               render: (value: string) => <Tag color={value === 'CRITICAL' ? 'red' : 'orange'}>{value}</Tag>
+               render: (value: string) => <Tag color={value === 'CRITICAL' ? 'red' : 'orange'}>{status(value)}</Tag>
              },
              { 
                title: t('common.actions') || 'Actions', 
@@ -1216,9 +1228,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
           ]}
         />
         </>}
-      </Card>
+      </Card>}
 
-      <Card title={t('procurement.operation_history')} className="procurement-glass-card">
+      {task==='history' && <Card title={t('procurement.operation_history')} className="procurement-glass-card">
         {reads.audit !== 'ready' ? unavailable('audit') : <>
         {auditLogs.length === 0 ? (
           <Empty description={t('procurement.no_audit_logs')} />
@@ -1230,8 +1242,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
           />
         )}
         </>}
-      </Card>
+      </Card>}
 
+      {task==='reconcile' && <>
       <Card title={t('procurement.reconcile_detail')} className="procurement-glass-card">
         {reads.orders !== 'ready' ? unavailable('orders') : <>
         {reconcileRows.length === 0 ? (
@@ -1287,7 +1300,9 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
           />
         </Space>
       </Modal>
-    </Space>
+      </>}
+
+      </section>
       {selectedTripId ? <ChatWidget tripId={selectedTripId} senderId="PURCHASER" recipientId="DEMO-CUST" /> : null}
     </>
   );

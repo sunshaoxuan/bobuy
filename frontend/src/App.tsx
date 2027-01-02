@@ -4,14 +4,16 @@ import {deviceRegionRevision,subscribeDeviceRegion} from './storefrontRegion';
 import BrandLogo from './components/BrandLogo';
 import SiteMetadata from './components/SiteMetadata';
 import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
-import { Button, Drawer, Menu, Spin, Tooltip } from 'antd';
-import { MenuOutlined, LogoutOutlined, AppstoreOutlined, CalendarOutlined, ShoppingOutlined, InboxOutlined, ScanOutlined, CheckSquareOutlined, TagsOutlined, TeamOutlined, ShopOutlined, ArrowUpOutlined } from '@ant-design/icons';
+import { Button, Drawer, Spin, Tooltip } from 'antd';
+import { MenuOutlined, LogoutOutlined, ShopOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useUserRole } from './context/UserRoleContext';
 import Storefront from './pages/Storefront';
 import './storefront.css';
 import './merchant.css';
 import './admin-workspace.css';
+import AdminNavigation from './AdminNavigation';
+import {adminNavLabels} from './adminNavLabels';
 import { useI18n } from './i18n';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import LegacyProductRoute from './components/LegacyProductRoute';
@@ -43,38 +45,50 @@ const SupportWorkspace = lazy(() => import('./pages/SupportWorkspace'));
 const MemoryAdmin = lazy(() => import('./pages/MemoryAdmin'));
 
 const adminPages = [
-  ['dashboard', 'nav.dashboard', Dashboard, AppstoreOutlined], ['trips', 'nav.trips', Trips, CalendarOutlined], ['orders', 'nav.orders', Orders, ShoppingOutlined],
-  ['order-desk', 'nav.order_desk', OrderDesk, ScanOutlined], ['procurement', 'nav.procurement', ProcurementHUD, InboxOutlined],
-  ['live-carts', 'nav.live_carts', LiveCarts, ShoppingOutlined],
-  ['support', 'support.workspace', SupportWorkspace, InboxOutlined],
-  ['picking', 'nav.picking', PickingMaster, CheckSquareOutlined], ['products', 'products.title', ProductArchive, TagsOutlined],
-  ['product-markers', 'marker.title', ProductMarkers, TagsOutlined],
-  ['category-path-import', 'categoryImport.title', CategoryPathImport, TagsOutlined],
-  ['category-tree', 'categoryTree.title', CategoryTreeManagement, TagsOutlined],
-  ['recommendations', 'rec.title', Recommendations, ShopOutlined],
-  ['suppliers', 'nav.suppliers', Suppliers, ShopOutlined], ['regional-shelves', 'region.title', RegionalShelves, ShopOutlined], ['customers', 'nav.customers', MerchantCustomers, TeamOutlined],
-  ['basic-data/currencies', 'currency.title', Currencies, TagsOutlined],
-  ['basic-data/geographic-areas', 'geo.title', GeographicAreas, TagsOutlined]
+  ['dashboard', 'nav.dashboard', Dashboard, 'home'],
+  ['trips', 'nav.trips', Trips, 'operations'],
+  ['orders', 'nav.orders', Orders, 'operations'],
+  ['procurement', 'nav.procurement', ProcurementHUD, 'operations'],
+  ['picking', 'nav.picking', PickingMaster, 'operations'],
+  ['order-desk', 'nav.order_desk', OrderDesk, 'customers'],
+  ['live-carts', 'nav.live_carts', LiveCarts, 'customers'],
+  ['support', 'support.workspace', SupportWorkspace, 'customers'],
+  ['customers', 'nav.customers', MerchantCustomers, 'customers'],
+  ['products', 'products.title', ProductArchive, 'catalog'],
+  ['product-markers', 'marker.title', ProductMarkers, 'catalog'],
+  ['category-path-import', 'categoryImport.title', CategoryPathImport, 'catalog'],
+  ['category-tree', 'categoryTree.title', CategoryTreeManagement, 'catalog'],
+  ['recommendations', 'rec.title', Recommendations, 'store'],
+  ['suppliers', 'nav.suppliers', Suppliers, 'store'],
+  ['regional-shelves', 'region.title', RegionalShelves, 'store'],
+  ['basic-data/currencies', 'currency.title', Currencies, 'basic'],
+  ['basic-data/geographic-areas', 'geo.title', GeographicAreas, 'basic']
+] as const;
+
+const platformPages = [
+  ['users', 'accounts.title', Users, 'platform'],
+  ['settings', 'ai.settings_title', MailSettings, 'platform'],
+  ['support-memory', 'memory.admin_title', MemoryAdmin, 'platform']
 ] as const;
 
 function Admin({passwordResetToken}:{passwordResetToken:string}) {
   const { isAuthenticated, isMerchant, logout, user } = useUserRole();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const pages = [...(isMerchant ? adminPages : []), ...(user?.platformAdmin&&!isMerchant?adminPages.filter(([path])=>path==='products'||path==='category-path-import'||path==='category-tree'):[]), ...(user?.platformAdmin ? [['users', 'accounts.title', Users, TeamOutlined] as const, ['settings', 'ai.settings_title', MailSettings, TagsOutlined] as const, ['support-memory', 'memory.admin_title', MemoryAdmin, InboxOutlined] as const] : [])];
-  const menuItems = pages.filter(([path]) => !path.startsWith('basic-data/')).map(([path, label, , Icon]) => ({
-    key: `/admin/${path}`, icon: <Icon />, label: <Link to={`/admin/${path}`} onClick={() => setOpen(false)}>{t(label)}</Link>
-  }));
+  const pages = [
+    ...(isMerchant ? adminPages : user?.platformAdmin
+      ? adminPages.filter(([path])=>path==='products'||path==='category-path-import'||path==='category-tree')
+      : []),
+    ...(user?.platformAdmin ? platformPages : [])
+  ];
   const tripDetail = /^\/admin\/trips\/[^/]+\/?$/.test(location.pathname);
-  const menuPath = tripDetail ? '/admin/trips' : location.pathname;
-  const menu = <Menu mode="inline" selectedKeys={[menuPath]} items={[...menuItems, ...(isMerchant ? [{
-    type: 'group' as const, key: 'basic-data', label: t('nav.basic_data'), children: [{
-      key: '/admin/basic-data/currencies', icon: <TagsOutlined />, label: <Link to="/admin/basic-data/currencies" onClick={() => setOpen(false)}>{t('currency.title')}</Link>
-    },{
-      key: '/admin/basic-data/geographic-areas', icon: <TagsOutlined />, label: <Link to="/admin/basic-data/geographic-areas" onClick={() => setOpen(false)}>{t('geo.title')}</Link>
-    }]
-  }] : [])]} />;
+  const menuPath = tripDetail ? '/admin/trips' : location.pathname.replace(/\/$/, '');
+  const workspace = isMerchant ? t('admin.workspace') : adminNavLabels[locale].platform;
+  const identity = isMerchant ? t('admin.merchant') : t('accounts.platform_admin');
+  const menu = <AdminNavigation key={location.key} pages={pages} label={workspace}
+    current={/^\/admin\/audit\/[^/]+$/.test(menuPath) ? '/admin/trips' : menuPath}
+    onNavigate={()=>setOpen(false)} />;
   if (!isAuthenticated) {
     if (location.pathname === '/admin/forgot-password') return <ForgotPassword surface="admin" />;
     if (location.pathname === '/admin/reset-password') return <ResetPassword surface="admin" token={passwordResetToken} />;
@@ -82,14 +96,14 @@ function Admin({passwordResetToken}:{passwordResetToken:string}) {
   }
   if (tripDetail && !isMerchant) return <div role="alert">{t('tripDetail.denied')}</div>;
   if (!isMerchant && !user?.platformAdmin) return <Navigate to="/" replace />;
-  const brand = <Link className="merchant-brand" to="/admin"><BrandLogo/></Link>;
+  const brand = <Link className="merchant-brand" to="/admin" onClick={()=>setOpen(false)}><BrandLogo/></Link>;
   const current = pages.find(([path]) => menuPath === `/admin/${path}`);
   return <div className="merchant-shell">
-    <aside className="merchant-sidebar">{brand}<div className="merchant-nav-label">{t('admin.workspace')}</div>{menu}
-      <div className="merchant-identity"><span className="merchant-avatar"><ShopOutlined /></span><div><strong>{user?.name}</strong><small>{t('admin.merchant')}</small></div></div>
+    <aside className="merchant-sidebar">{brand}<div className="merchant-nav-label">{workspace}</div>{menu}
+      <div className="merchant-identity"><span className="merchant-avatar"><ShopOutlined /></span><div><strong title={user?.name}>{user?.name}</strong><small>{identity}</small></div></div>
     </aside>
     <div className="merchant-workspace"><header className="merchant-header"><Button className="merchant-menu-toggle" icon={<MenuOutlined />} aria-label={t('app.open_menu')} onClick={() => setOpen(true)} />
-      <div className="merchant-breadcrumb"><span>{t('admin.workspace')}</span>{current?.[0]!=='products'&&<span>/</span>}<Link className="merchant-mobile-brand" to="/admin"><BrandLogo compact/></Link>{current?.[0].startsWith('basic-data/')&&<><span>{t('nav.basic_data')}</span><span>/</span></>}{current?.[0]!=='products'&&<strong>{tripDetail ? t('home.trip') : current ? t(current[1]) : t('zen_audit.scroll_title')}</strong>}</div>
+      <div className="merchant-breadcrumb"><span>{workspace}</span>{current?.[0]!=='products'&&<span>/</span>}<Link className="merchant-mobile-brand" to="/admin"><BrandLogo compact/></Link>{current?.[0].startsWith('basic-data/')&&<><span>{t('nav.basic_data')}</span><span>/</span></>}{current?.[0]!=='products'&&<strong>{tripDetail ? t('home.trip') : current ? t(current[1]) : t('zen_audit.scroll_title')}</strong>}</div>
       <div className="merchant-header-tools"><LanguageSwitcher /><Tooltip title={t('admin.storefront')}><Link className="merchant-store-link" to="/" aria-label={t('admin.storefront')}><ShopOutlined /><span>{t('admin.storefront')}</span><ArrowUpOutlined rotate={45} /></Link></Tooltip>
       <Tooltip title={t('auth.logout')}><Button className="merchant-header-logout" icon={<LogoutOutlined />} aria-label={t('auth.logout')} onClick={() => void logout()} /></Tooltip></div></header>
     <main className="merchant-content" data-workspace={tripDetail ? 'trip-detail' : current?.[0] ?? 'audit'}>
@@ -102,8 +116,8 @@ function Admin({passwordResetToken}:{passwordResetToken:string}) {
         <Route path="audit/:tripId" element={<ZenAuditView />} />
         <Route path="*" element={<Navigate to="/admin" replace />} /></Routes>
     </main></div>
-    <Drawer className="merchant-drawer" title={brand} placement="left" width={280} open={open} onClose={() => setOpen(false)}>{menu}<div className="merchant-drawer-store-link"><Link className="merchant-store-link" to="/" onClick={()=>setOpen(false)}><ShopOutlined/><span>{t('admin.storefront')}</span></Link></div>
-      <div className="merchant-identity"><span className="merchant-avatar"><ShopOutlined /></span><div><strong>{user?.name}</strong><small>{t('admin.merchant')}</small></div><Tooltip title={t('auth.logout')}><Button icon={<LogoutOutlined />} aria-label={t('auth.logout')} onClick={() => void logout()} /></Tooltip></div>
+    <Drawer destroyOnClose className="merchant-drawer" title={brand} placement="left" width={280} open={open} onClose={() => setOpen(false)}>{menu}<div className="merchant-drawer-store-link"><Link className="merchant-store-link" to="/" onClick={()=>setOpen(false)}><ShopOutlined/><span>{t('admin.storefront')}</span></Link></div>
+      <div className="merchant-identity"><span className="merchant-avatar"><ShopOutlined /></span><div><strong title={user?.name}>{user?.name}</strong><small>{identity}</small></div><Tooltip title={t('auth.logout')}><Button icon={<LogoutOutlined />} aria-label={t('auth.logout')} onClick={() => void logout()} /></Tooltip></div>
     </Drawer>
   </div>;
 }
