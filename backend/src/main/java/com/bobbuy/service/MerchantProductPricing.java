@@ -55,8 +55,14 @@ public class MerchantProductPricing {
     public void apply(Product p,MerchantProductBasis value){
         if(value==null)return;
         Long owner=MerchantScope.current();
-        if(!permitted(owner) || !owner.equals(p.getMerchantId()))throw new ApiException(ErrorCode.FORBIDDEN,"error.auth.forbidden");
+        if(owner==null || !owner.equals(p.getMerchantId()))throw new ApiException(ErrorCode.FORBIDDEN,"error.auth.forbidden");
         var prior=p.getMerchantBasis();
+        // Ordinary edits echo the read-only basis. JSON clients may drop trailing decimal zeros.
+        if(prior!=null && prior.revision()==value.revision() && prior.mode()==value.mode()
+                && Objects.equals(prior.unit(),value.unit()) && Objects.equals(prior.currency(),value.currency())
+                && Objects.compare(prior.referenceCost(),value.referenceCost(),
+                        Comparator.nullsFirst(BigDecimal::compareTo))==0)return;
+        if(!permitted(owner))throw new ApiException(ErrorCode.FORBIDDEN,"error.auth.forbidden");
         long revision=prior==null?0:prior.revision();
         if(value.revision()!=revision)throw new ApiException(ErrorCode.INVALID_STATUS,"pricing.conflict");
         var cost=value.referenceCost();
@@ -66,7 +72,7 @@ public class MerchantProductPricing {
                 cost.signum()>0 && cost.compareTo(BigDecimal.valueOf(1_000_000_000))<=0
                 && cost.stripTrailingZeros().scale()<=c.fractionDigits).isEmpty())
             throw new ApiException(ErrorCode.INVALID_REQUEST,"pricing.invalid");
-        if(!value.equals(prior))p.setMerchantBasis(new MerchantProductBasis(value.mode(),value.unit(),cost,value.currency(),revision+1));
+        p.setMerchantBasis(new MerchantProductBasis(value.mode(),value.unit(),cost,value.currency(),revision+1));
     }
     void fromLabel(Product p,FieldLabelService.Facts f){
         if(!permitted(MerchantScope.current()) || p.getMerchantBasis()!=null)return;

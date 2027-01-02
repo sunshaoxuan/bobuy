@@ -29,11 +29,25 @@ class MerchantProductPricingTest {
                 new MerchantProductPricing(repo,false,Set.of("42"),Set.of("42")))){
             assertThat(policy.options()).isEmpty();
             assertThat(policy.read(p)).isEqualTo(old);
-            assertThatThrownBy(()->policy.apply(p,old)).isInstanceOf(com.bobbuy.api.response.ApiException.class)
+            policy.apply(p,old);
+            for(var changed:List.of(
+                    new MerchantProductBasis(old.mode(),"bag",null,"JPY",1),
+                    new MerchantProductBasis(old.mode(),"box",null,"USD",1),
+                    new MerchantProductBasis(MerchantProductBasis.Mode.PER_100G,"box",null,"JPY",1),
+                    new MerchantProductBasis(old.mode(),"box",BigDecimal.ONE,"JPY",1),
+                    new MerchantProductBasis(old.mode(),"box",null,"JPY",0))){
+                assertThatThrownBy(()->policy.apply(p,changed)).hasMessage("error.auth.forbidden");
+            }
+            assertThat(p.getMerchantBasis()).isSameAs(old);
+            var empty=new Product();empty.setMerchantId(42L);
+            assertThatThrownBy(()->policy.apply(empty,new MerchantProductBasis(old.mode(),"box",null,"JPY",0)))
                     .hasMessage("error.auth.forbidden");
+            assertThat(empty.getMerchantBasis()).isNull();
         }
         p.setMerchantId(99L);
         assertThat(new MerchantProductPricing(repo,true,Set.of("42"),Set.of()).read(p)).isNull();
+        assertThatThrownBy(()->new MerchantProductPricing(repo,true,Set.of("42"),Set.of()).apply(p,old))
+                .hasMessage("error.auth.forbidden");
         verifyNoInteractions(repo);
         assertThat(new FieldLabelPilot(true,Set.of()).allowed(42)).isFalse();
         assertThat(new FieldLabelPilot(false,Set.of("42")).allowed(42)).isFalse();

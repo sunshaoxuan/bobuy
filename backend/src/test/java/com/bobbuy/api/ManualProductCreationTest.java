@@ -104,6 +104,39 @@ class ManualProductCreationTest {
   assertThat(product.getSale()).isNull();assertThat(product.getBasePrice()).isZero();assertThat(product.getCurrency()).isEqualTo("JPY");
   assertThat(create(input(),auth).path("merchantBasis").isNull()).isTrue();
  }
+ @Test void ordinaryEditsAfterPricingRevocation() throws Exception {
+  String id=create(input(),other).at("/product/id").asText();
+  var product=products.findById(id).orElseThrow();
+  var history=new MerchantProductBasis(MerchantProductBasis.Mode.PIECE,"box",new java.math.BigDecimal("398.00"),"JPY",3);
+  product.setMerchantBasis(history);
+  products.saveAndFlush(product);
+  String url="/api/mobile/products/"+id, catalog="/api/merchant/product-catalog", bearer="Bearer "+other;
+  var edit=json.createObjectNode().put("storageCondition","CHILLED");
+  var basis=edit.putObject("merchantBasis").put("mode","PIECE").put("unit","box")
+    .put("currency","JPY").put("referenceCost",398).put("revision",3);
+  mvc.perform(patch(url).header("Authorization",bearer).contentType(MediaType.APPLICATION_JSON).content(edit.toString()))
+    .andExpect(status().isOk()).andExpect(jsonPath("$.data.merchantBasis.revision").value(3));
+  assertThat(products.findById(id).orElseThrow().getStorageCondition()).isEqualTo(StorageCondition.CHILLED);
+  var profile=(ObjectNode)json.readTree(mvc.perform(get(catalog+"/"+id).header("Authorization",bearer))
+    .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).at("/data/value");
+  profile.put("brand","Ordinary edit");
+  var batch=json.createObjectNode().put("reviewed",true);batch.putArray("rows").add(profile);
+  mvc.perform(put(catalog).header("Authorization",bearer).contentType(MediaType.APPLICATION_JSON).content(batch.toString()))
+    .andExpect(status().isOk());
+  assertThat(products.findById(id).orElseThrow().getBrand()).isEqualTo("Ordinary edit");
+  for(var denied:List.of(basis.deepCopy().put("revision",2),basis.deepCopy().putNull("referenceCost"),
+                         basis.deepCopy().put("referenceCost",399))){
+   edit.set("merchantBasis",denied);
+   mvc.perform(patch(url).header("Authorization",bearer).contentType(MediaType.APPLICATION_JSON).content(edit.toString()))
+     .andExpect(status().isForbidden());
+  }
+  edit.putNull("merchantBasis");
+  mvc.perform(patch(url).header("Authorization",bearer).contentType(MediaType.APPLICATION_JSON).content(edit.toString()))
+    .andExpect(status().isOk());
+  var saved=products.findById(id).orElseThrow().getMerchantBasis();
+  assertThat(saved.revision()).isEqualTo(3);
+  assertThat(saved.referenceCost()).isEqualByComparingTo("398");
+ }
  private String weightedProduct() throws Exception {
   var x=input();
   x.putObject("merchantBasis").put("mode","PER_100G").put("unit","100g").put("currency","JPY")

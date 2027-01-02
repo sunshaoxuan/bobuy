@@ -25,3 +25,11 @@ backend 目录 Maven 3.9.9 离线执行以下定向选择，共 12 项通过，0
 ```sh
 mvn -o '-Dtest=MerchantProductPricingTest,FieldLabelIntegrationTest#pilotRevokedKeepsReceiptAndRejectsAllWrites+activeReductionReplayOwnershipAndTokyoExpiry+listingConcurrentPrivatePromotionAndFailedLookup+listingIndependentFrontOnly+listingRequiresCompleteIdentityAndAllowsOriginalOperationSupplement,ManualProductCreationTest#merchantBasis,MobilePurchasesTest#listingCategoriesRequireTripAdmission+weightedAndFrozen+partialReplayAndStop,MobilePickingTest#giftDelivery' test
 ```
+
+## #334 评审回修
+
+3c577a83 的 apply 在比对前检查名单，已有计价的商家撤权后，StockMaster 原样回传计价的手机 PATCH /api/mobile/products/{id} 和目录 PUT /api/merchant/product-catalog 均可误报 403。原单测也将相同回传当成越权，证据失效。仅修共用判定，先校验归属，版本、模式、单位、币种和成本一致才按未改处理，数值等价的小数不改存储。省略或 null 沿用原有不更新语义，不能清空历史。
+
+最小重跑 MerchantProductPricingTest 两项及 ManualProductCreationTest 的 merchantBasis 和新增撤权后两接口用例。覆盖普通编辑确实保存、版本不变、禁止新增、变更、过期覆盖、跨商家和清空。复用前次价签、采购、拣货及 Compose 通过项。
+
+回修实测 Maven 3.9.9 离线 `-Dtest=MerchantProductPricingTest,ManualProductCreationTest#ordinaryEditsAfterPricingRevocation+merchantBasis` 4 项通过，0 失败、错误及跳过。名单外合成商家已有历史计价，PATCH 保存冷藏条件，PUT 保存品牌。PATCH 修改成本、清空成本、回传旧版均返回 403，整个字段为 null 时仍保留版本 3 和成本 398。未访问生产。
