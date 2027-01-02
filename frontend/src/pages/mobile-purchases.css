@@ -29,3 +29,10 @@
 .d1 .d1-fields img {width:104px;height:104px;object-fit:contain}
 .d1 .d1-fields .ant-btn,.d1 .d1-fields select {max-width:100%}
 .d1 .d1-promotion {display:block}
+.d1 .d1-sources {margin:10px 0;padding:0 12px;border:var(--zen-line);border-radius:8px;overflow-wrap:anywhere}
+.d1 .d1-sources summary {cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}
+.d1 .d1-sources summary:hover {background:var(--zen-bg)}
+.d1 .d1-sources summary:focus-visible {outline:2px solid var(--zen-ink);outline-offset:2px}
+.d1 .d1-sources summary:active {opacity:.75}
+.d1 .d1-sources .mp-row {margin-top:8px}
+.d1 .d1-sources .mp-row strong {display:none}
