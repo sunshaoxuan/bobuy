@@ -10,7 +10,7 @@
 
 两个 GET 共用独立开关 `bobbuy.procurement.summary.enabled=true`，默认不注册。未更改 V86 写接口开关。均使用当前 AGENT 和 MerchantWorkScope，响应为 ApiResponse.success，禁止缓存。服务以只读 REPEATABLE_READ 读取，不调用物流、附件、分成、识别或资格写锁。
 
-* `/api/merchant/statements/{profile}/candidates` 对应 #307 的 Candidates。按档案跨行程，每个当前分配一行，orderId、allocationId、name、purchaseDate（东京日期）、finalYen、eligible。未确认或非整日元返回空金额。可选 reason 省略，使用手机端四语禁选提示。已出账、冻结实物和无资格行保留禁选。未来由 CandidateProof 提供当前计价、准入、收据、拣货和交付的只读核验，写入仍由原 StatementEligibility.lock 独立复核。当前未提供生产适配，所有行禁选。
+* `/api/merchant/statements/{profile}/candidates` 对应 #307 的 Candidates。按档案跨行程，每个当前分配一行，orderId、allocationId、name、purchaseDate（东京日期）、finalYen、eligible。未确认或非整日元返回空金额。可选 reason 省略，使用手机端四语禁选提示。已出账和无资格行保留禁选。通过 #315 的 StatementCandidateEvidence 只读核验当前版本、准入、收据、拣货和交付，缺适配时禁选，写入仍由 StatementEligibility.lock 独立复核。
 * `/api/merchant/procurement/summary?tripIds=1,2&profileId=UUID` 至少指定一类范围，同时指定取交集。响应保留 tripIds、profileId、merchantId、asOf。recordings 按状态和币种汇总 lines，known 仅加已知行，pendingLines 为待核行。drafts 单列。quantities 按单位，不明单位只列行。shortage 为明确缺货，pendingRequests 为目前待买的逐件请购，行程仅纳入有来源单的请购。reserved 取当前留货，delivered 缺逐件交付证据为空。
 * purchases 按购买批次原行程归属，各实物一次。客户过滤只取当前分配或专属留货，按 V82 已确认份额净额统计。纯行程取 tickets 已对平票头，含 personal 私人部分，不叠加实物净额。storePaid 按币种，缺票或未对平保留待核，不以原成本冒充实付。
 * statements 是 V86 日元账单范围。按 bills 的 shares、fees、payments 反查，ledgerId 唯一，occurredAt 供实际到账日期分组，退款和冲正保留 originalLedgerId。应收见每单 due，旧欠 debtAdded、抵扣 creditUsed 只作解释，商品和费用只入账一次。unsettled 为当前有未收的账单 ID，历史已结转单未收归零。客户跨次查询只取一次最新余额，余款和负债分别返回。行程不展示客户全局余额。跨次账单只选部分行程时标 CROSS_TRIP，保留所选商品额，费用、收款与未收汇总为空。ordersWithoutStatement 和 unbilledAllocations 供核对未出账范围，未认领旧流水不并入 V86。
@@ -19,7 +19,7 @@
 
 backend 下 Maven 3.9.9 离线执行 `mvn -o -Dtest='StatementsTest#summary*' test`，H2 PostgreSQL 模式 4/4 通过，无跳过。首次断言修正后按 ID 验得第二次带入旧欠 400，合计商品 1000、费用 100、实收 1100，退回 50 后净收 1050、未收 50、期末负 50。跨次合账单查一趟仅归商品 500，两趟合看实收 1000。小票 400 含私人 20，客户已核实付 380。未核票为空，缺交付资格禁选。验证了无身份、未知档案和行程拒绝，以及响应封装和东京日期。
 
-未测真实 PostgreSQL、线上账号、真实 D3/F2 资格、整页联调和大行程性能。现有明细按订单行、实物和账单分别读取，未做批量性能承诺。未新增迁移或写入接口。交 PM 跟踪 CI 和发布。
+未测真实 PostgreSQL、线上账号、现场交付、整页联调和大行程性能。现有明细按订单行、实物和账单分别读取，未做批量性能承诺。未新增迁移或写入接口。交 PM 跟踪 CI 和发布。
 
 ## PR #309 缺货回派
 
@@ -44,3 +44,9 @@ H2 PostgreSQL 模式 `StatementsTest#summaryAmendedQuantity+summaryGiftAndUnknow
 #315 25ad4ab3 的 StatementCandidateEvidence 与此前嵌套 CandidateProof 无类型关系，即便适配已注册也会保持关闭。仅改用 #315 的只读接口，保留可选依赖，不调用写锁。直接验证 verified 收到同客、同分配的价格版本和实物版本，delivered 的真、假与未知独立于可结资格，并检查缺适配禁选及合并后的赠送分支。临时使用 #315 原接口声明编译，运行后移除，不提交其文件，不合入候选。等 PM 通知再同步推送。
 
 H2 PostgreSQL 模式定向 `StatementsTest#summaryCandidateEvidence+summaryCandidatesAndUnknownEvidence+summaryGiftAndUnknownPrice` 3/3 通过。临时接口已移除，使用模拟证据验证读端契约，未实接 #315 服务。JaCoCo 历史数据不匹配，未采用覆盖率。预备提交依赖 #315，独立检出需先同步该接口后方可编译。未推送。
+
+## 正式接入 #315
+
+从 19d95ea8 合入 origin/main cfe58d66，合并提交 df0a4684。主线提供 StatementEvidence 实现，复用上述模拟 3/3。仅新增并执行 StatementEvidenceTest#summaryCandidateBeforeAndAfterIssue，复用核票、计价版本及交付夹具，验证真实候选在单份出账前后按分配隔离。停用沿用查询开关，保留出账记录。
+
+H2 PostgreSQL 模式离线定向 1/1 通过，失败、错误、跳过均为 0。真实 MerchantReceipts 上传核票、MerchantPriceRevisions 改价确认、StatementEvidence 核验和 Statements 预览出账。两份商品的价格和实物版本均为 2，按 allocationId 断言出账前均可选，第一份出账后仍在列表且禁选，第二份仍可选。行程许可和核票准入使用桩，拣货和送达记录由夹具写入。JaCoCo 历史数据不匹配，未采用覆盖率。未运行全量或 CI，未开启生产。
