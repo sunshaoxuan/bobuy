@@ -190,3 +190,32 @@
 
 .product-archive .product-catalog-panel .ant-btn {min-height:44px}
 .product-records-workspace .product-records-onboarding {margin-block-start:16px}
+
+/* Keep archive actions reachable without shortening product names. */
+.product-archive .record-view-bar .ant-segmented-item,
+.product-archive .record-view-bar .ant-segmented-item-label {min-height:44px;display:flex;align-items:center;justify-content:center;white-space:normal;line-height:1.35}
+.product-archive .record-view-bar .ant-segmented {max-width:100%}
+.product-archive .record-view-bar .ant-segmented-item-selected {background:#252529;color:white}
+.product-archive .record-meta {flex-wrap:wrap;gap:4px;color:#55554f;font-size:12px}
+.product-archive .record-title h3,.product-archive .stock-mobile-card .stock-mobile-title {overflow-wrap:anywhere;display:block;white-space:normal;max-height:none;height:auto;overflow:visible}
+.product-archive .stock-mobile-card .stock-mobile-main .ant-space {flex-wrap:wrap;overflow:visible}
+.product-archive .record-card-actions .ant-btn,.catalog-trash .ant-btn,.catalog-editor .ant-btn,.stock-drawer .ant-btn {min-height:44px;height:auto;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.product-archive .record-card-actions .ant-btn {min-width:44px;padding-inline:4px;line-height:1.35}
+.product-archive .catalog-trash .ant-input,.catalog-trash .ant-checkbox-wrapper,
+.catalog-editor .ant-checkbox-wrapper,.stock-drawer .ant-checkbox-wrapper,
+.stock-drawer .ant-input,.stock-drawer .ant-select-single,.catalog-editor .ant-select-single,
+.stock-drawer .ant-input-number-input,.stock-drawer .ant-tabs-tab {min-height:44px}
+.catalog-trash .ant-checkbox-wrapper,.catalog-editor .ant-checkbox-wrapper,.stock-drawer .ant-checkbox-wrapper {display:inline-flex;align-items:center;min-width:44px}
+.stock-drawer .ant-drawer-close,.catalog-editor .ant-drawer-close,.catalog-editor .catalog-image-actions button {min-width:44px;min-height:44px}
+.catalog-editor .catalog-editor-heading h2,.catalog-trash .ant-table-cell,.stock-drawer .ant-drawer-title {overflow-wrap:anywhere}
+.product-archive .record-caption,.stock-drawer .ant-drawer-body,.catalog-editor .ant-drawer-body {min-width:0;overflow-wrap:anywhere}
+@media(max-width:767px){
+  .product-archive .stock-mobile-card .stock-compact-actions {display:flex;flex-wrap:wrap;width:100%;margin-top:8px}
+  .product-archive .stock-mobile-card .stock-compact-actions>.ant-space-item:last-child {margin-left:auto}
+  .product-archive .record-view-bar {gap:8px;flex-wrap:wrap}
+  .product-archive .record-caption {padding:10px}
+  .product-archive .record-card-actions {gap:8px}
+  .stock-drawer .ant-drawer-header {padding:10px 12px}
+  .stock-drawer .ant-drawer-extra .ant-space {flex-wrap:wrap}
+  .catalog-trash .ant-space-item {max-width:100%}
+}

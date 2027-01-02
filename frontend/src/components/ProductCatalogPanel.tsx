@@ -1,3 +1,4 @@
+import {CatalogImportText,downloadCatalogText} from './CatalogImportText';
 import ProductBasisFields,{basisError} from './ProductBasisFields';
 import ProductPhotoHistory from './ProductPhotoHistory';
 import CatalogFileTransfer from './CatalogFileTransfer';
@@ -61,7 +62,7 @@ function CatalogEditor({currencies={},entries,id,onChoose,onSaved,searchEntries,
  },[lookup,searchEntries,locale]);
  const [options,setOptions]=useState<{categories:RecommendationChoice[];suppliers:RecommendationChoice[]}>({categories:[],suppliers:[]});
  const [treeNodes,setTreeNodes]=useState<CategoryTreeNode[]>([]),[categoryNodeId,setCategoryNodeId]=useState<string|null>(null),[categoryNodeIds,setCategoryNodeIds]=useState<string[]>([]);const savedCategories=useRef<{ids:string[];primary:string|null;revision:number}>({ids:[],primary:null,revision:0});
- const [audit,setAudit]=useState('');
+
  const [recoveryId,setRecoveryId]=useState<string>(),[restoreOpen,setRestoreOpen]=useState(false),[sourceItems,setSourceItems]=useState<number[]>([]);
  const [bulk,setBulk]=useState(false),[json,setJson]=useState(''),[rows,setRows]=useState<CatalogProposal[]>([]),[validated,setValidated]=useState(false),[selected,setSelected]=useState<React.Key[]>([]);
  const [source,setSource]=useState<string|undefined>(),[pendingFiles,setPendingFiles]=useState<File[]>([]),[imageReviewed,setImageReviewed]=useState(false);const fileInput=useRef<HTMLInputElement>(null);
@@ -124,7 +125,7 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
  const compactTranslationPreview=narrow&&translationBatch;
  const canSaveBulk=validated&&selectedRows.length>0&&(reviewed||directSave);
  async function saveBulk(){if(busy||!canSaveBulk)return;const current=beginOperation();setBusy(true);setError('');try{const values=selectedRows.map(row=>row.value);const result=await (directSave?productCatalogApi.save(values,true):productCatalogApi.save(values));if(!current())return;onSaved(result.map(row=>row.value));const remaining=rows.filter(row=>!result.some(saved=>saved.value.productId===row.value.productId));setValidated(false);setReviewed(false);setRows(remaining);setJson(remaining.length?JSON.stringify(remaining.map(row=>row.value),null,2):'');setSelected([]);}catch(e){if(current())setError((e as Error).message);}finally{if(current())setBusy(false);}}
- async function readAudit(){if(busy)return;const current=beginOperation();setBusy(true);setError('');try{const rows=await productCatalogApi.audit();if(current())setAudit(JSON.stringify(rows,null,2));}catch(e){if(current())setError((e as Error).message);}finally{if(current())setBusy(false);}}
+ async function readAudit(){if(busy)return;const current=beginOperation();setBusy(true);setError('');try{const rows=await productCatalogApi.audit();if(current())downloadCatalogText(JSON.stringify(rows,null,2),'product-audit.json');}catch(e){if(current())setError((e as Error).message);}finally{if(current())setBusy(false);}}
  async function upload(files:File[]){
   if(busy||uploadPending.current||!draft||!imageReviewed||!uploadSource||!files.length||!currentScope())return;
   const current=beginOperation(),productId=draft.productId,sourceUrl=uploadSource,pictures=[...draft.gallery],selection=selectionSequence.current;
@@ -152,14 +153,15 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
  }
  function openFilePicker(){fileInput.current?.click();setEditorTab('media');}
  function reorder(index:number,next:number){if(!draft)return;const gallery=[...draft.gallery];const [picture]=gallery.splice(index,1);gallery.splice(next,0,picture);patch({gallery});}
- const warning=(value:string)=>{const index=value.indexOf(':');const key=index<0?value:value.slice(0,index);const translated=t(key);return translated===key?value:translated+(index<0?'':' · '+value.slice(index+1));};
+ const warning=(value:string)=>{const index=value.indexOf(':');const key=index<0?value:value.slice(0,index);const translated=t(key);if(value.startsWith(t('categoryImport.row')+' '))return value;
+   return translated===key?t('master.invalid'):translated;};
  const translationPreview=(row:CatalogProposal)=><dl className="catalog-translation-preview">{languages.map(({key,label})=><div key={key}><dt>{label}</dt><dd lang={key}>{[row.value.name[key],row.value.specification[key],row.value.description[key]].filter(Boolean).join(' · ')}</dd></div>)}</dl>;
  const cover=draft?.gallery[Math.min(activeImage,(draft?.gallery.length??1)-1)];
  const hasCurrentUploadFailure=currentUploadFailed;
  const hasUnsavedUpload=uploads.some(row=>row.asset&&draft?.gallery.some(p=>sameAsset(p,row.asset!))&&!savedGallery.current.some(p=>sameAsset(p,row.asset!)));
  const uploadNextStep=!pendingFiles.length?'master.upload_select':!validCatalogImageSource(uploadSource)?'master.upload_source_required':!imageReviewed?'master.upload_verify':uploadPending.current?'master.upload_in_progress':'master.upload_ready';
  return <section className="product-catalog-panel"><details className="catalog-utility-disclosure" open={!narrow}><summary><div className="catalog-utility-heading"><span className="catalog-utility-icon"><PictureOutlined/></span><div><h2>{t('master.title')}</h2><p>{t('master.hint')}</p></div></div></summary>
-  <div className="product-catalog-actions"><Select aria-label={t('master.choose')} showSearch optionFilterProp="label" filterOption={searchEntries?false:undefined} onSearch={searchEntries?setLookup:undefined} notFoundContent={lookupFailed?t('products.archive_failed'):undefined} value={id} placeholder={t('master.choose')} onChange={onChoose} options={(searchEntries&&lookup.trim()?(matches??[]):entries).map(row=>({value:row.key,label:row.name}))}/>{quickPublishMerchantSubject!==undefined&&<PhotoQuickPublishModal merchantSubject={quickPublishMerchantSubject}/>}<Button onClick={()=>{setBulk(true);setError('');setReviewed(false);}}>{t('master.bulk')}</Button></div></details>
+  <div className="product-catalog-actions"><Select aria-label={t('master.choose')} showSearch optionFilterProp="label" filterOption={searchEntries?false:undefined} onSearch={searchEntries?setLookup:undefined} notFoundContent={lookupFailed?t('products.archive_failed'):undefined} value={entries.some(row=>row.key===id)?id:undefined} placeholder={t('master.choose')} onChange={onChoose} options={(searchEntries&&lookup.trim()?(matches??[]):entries).map(row=>({value:row.key,label:row.name}))}/>{quickPublishMerchantSubject!==undefined&&<PhotoQuickPublishModal merchantSubject={quickPublishMerchantSubject}/>}<Button onClick={()=>{setBulk(true);setError('');setReviewed(false);}}>{t('master.bulk')}</Button></div></details>
   <Drawer rootClassName={'catalog-editor'+(narrow?' catalog-editor-sheet':'')} title={t('master.title')} placement={narrow?'bottom':'right'} height={narrow?sheetHeight:undefined} width={narrow?undefined:1120} open={!!id} onClose={closeEditor} destroyOnClose footer={draft?<div className="catalog-review-bar"><Checkbox disabled={busy} checked={reviewed} onChange={e=>setReviewed(e.target.checked)}>{t('master.review')}</Checkbox><Button type="primary" loading={busy} disabled={!reviewed||busy} onClick={()=>void saveOne()}>{t('master.save')}</Button>{recoveryId&&<Button disabled={busy||dirty} onClick={()=>setRestoreOpen(true)}>{t('master.restore')}</Button>}</div>:null}>
    {error&&!draft&&<Alert type="error" message={warning(error)}/>}<div className="catalog-state-strip"><CheckCircleOutlined/>{t(canonical?'master.active':'master.not_adopted')}</div>
    {draft&&<fieldset className="product-catalog-form" disabled={busy}>
@@ -184,14 +186,14 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
       <label>{t('master.model')}<Input maxLength={300} value={draft.model??''} onChange={e=>patch({model:e.target.value||null})}/></label>
       <label>{t('master.packaging')}<Input maxLength={1000} value={draft.packaging??''} onChange={e=>patch({packaging:e.target.value||null})}/></label>
       <label>{t('master.categories')}<CategoryTreeMultiPicker nodes={treeNodes} disabled={busy} values={categoryNodeIds} primary={categoryNodeId} onChange={(values,primary)=>{setCategoryNodeIds(values);setCategoryNodeId(primary);setReviewed(false);}}/></label>
-      <label>{t('master.supplier')}<Select disabled={busy} aria-label={t('master.supplier')} allowClear value={draft.supplierId??undefined} onChange={supplierId=>patch({supplierId:supplierId??null})} options={options.suppliers.map(c=>({value:c.id,label:localizedContent(c.name,locale)}))}/></label>
+      <label>{t('master.supplier')}<Select disabled={busy} aria-label={t('master.supplier')} labelRender={({label})=>label??t('rec.not_stated')} allowClear value={draft.supplierId??undefined} onChange={supplierId=>patch({supplierId:supplierId??null})} options={options.suppliers.map(c=>({value:c.id,label:localizedContent(c.name,locale)}))}/></label>
       <div className="catalog-management-note">
        <label>{t('master.management_note')}<Input.TextArea className="catalog-management-note-input" rows={1} placeholder={t('master.management_note_placeholder')} value={note} onChange={e=>{setNote(e.target.value);setNoteError('');setNoteSaved(false);}}/></label>
        <Button type="primary" disabled={!noteDirty||busy} onClick={()=>void saveNote()}>{t('master.note_save')}</Button>
        {noteError&&<Alert type="error" message={warning(noteError)}/>}
        {noteSaved&&<p role="status">{t('master.note_saved')}</p>}
       </div>
-     </div><small>{t('master.version')}: {draft.version}</small><p>{t('master.references')} ({sourceItems.length})</p></div>},
+     </div><p>{t('master.references')} ({sourceItems.length})</p></div>},
      {key:'rating',label:t('review.title'),children:<ProductReviewEditor key={draft.productId} id={draft.productId} onDirtyChange={setRatingDirty} onBusyChange={setRatingBusy}/>},
      {key:'copy',label:t('products.language_copy'),children:<div className="catalog-tab-content">{error&&editorTab==='copy'&&<Alert type="error" message={warning(error)}/>}<Segmented className="catalog-language-switch" aria-label={t('products.language_copy')} value={language} onChange={value=>setLanguage(String(value))} options={languages.map(l=>({value:l.key,label:l.label}))}/><div className="product-catalog-language">
       <label>{t('master.names')}<Input ref={nameInput} maxLength={400} aria-label={t('master.names')+' '+language} aria-invalid={error==='master.japanese_required'&&language==='ja-JP'} value={draft.name[language]??''} onChange={e=>text('name',language,e.target.value)}/></label>
@@ -222,9 +224,9 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
   <Modal zIndex={1200} title={t('master.restore')} open={restoreOpen} onOk={()=>void restoreOne()} onCancel={()=>setRestoreOpen(false)} confirmLoading={busy} okButtonProps={{disabled:dirty}}><p>{t('master.restore_hint')}</p></Modal>
   <Modal title={t('products.unsaved')} open={discardOpen} onOk={()=>{setDiscardOpen(false);onChoose(undefined);}} onCancel={keepEditing} okText={t('products.discard')} cancelText={t('products.keep_editing')} zIndex={1200}>{t('products.unsaved_hint')}</Modal>
   <Drawer rootClassName="catalog-editor catalog-bulk-editor" title={t('master.bulk')} open={bulk} width={1050} onClose={()=>setBulk(false)} destroyOnClose>
-   <p>{t('master.bulk_hint')}</p><Button onClick={()=>void readAudit()} disabled={busy}>{t('master.audit')}</Button>{audit&&<Input.TextArea readOnly aria-label={t('master.audit')} rows={8} value={audit}/>}{error&&<Alert type="error" message={warning(error)}/>}<Button loading={busy} onClick={()=>void suggestions()}>{t('master.suggestions')}</Button>
+   <p>{t('master.bulk_hint')}</p><Button onClick={()=>void readAudit()} disabled={busy}>{t('master.audit')}</Button>{error&&<Alert type="error" message={warning(error)}/>}<Button loading={busy} onClick={()=>void suggestions()}>{t('master.suggestions')}</Button>
    <CatalogFileTransfer ids={entries.map(row=>row.key)} getExportIds={getExportIds} disabled={busy} onLoad={text=>{setJson(text);setRows([]);setSelected([]);setValidated(false);setReviewed(false);}}/>
-   <Input.TextArea disabled={busy} aria-label={t('master.json')} rows={9} value={json} onChange={e=>{setJson(e.target.value);setValidated(false);setReviewed(false);}}/>
+   <CatalogImportText disabled={busy} label={t('master.json')} loaded={!!json} onReplace={text=>{setJson(text);setError('');setValidated(false);setReviewed(false);}}/>
    <Button loading={busy} disabled={!json.trim()} onClick={()=>void preview()}>{t('rec.batch_preview')}</Button>
    {!!rows.length&&<Table rowKey={row=>row.value.productId} dataSource={rows} scroll={compactTranslationPreview?undefined:{x:700}} pagination={{pageSize:10}} rowSelection={{selectedRowKeys:selected,onChange:setSelected}} columns={compactTranslationPreview?[
     {title:t('products.language_copy'),render:(_,row)=><><strong>{row.value.itemNumber||t('rec.not_stated')} · {localizedContent(row.value.name,locale)}</strong>{translationPreview(row)}{row.warnings.map(key=><Alert key={key} type="warning" message={warning(key)}/>)}</>}

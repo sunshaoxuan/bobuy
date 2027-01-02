@@ -212,9 +212,10 @@ const mapEntriesToMerchantSkus = (entries?: MerchantSkuEntry[]): Record<string, 
 
 const getFieldLabel = (field: CategoryAttributeTemplateField, translate: (key: string) => string) => {
   if (field.labelKey) {
-    return translate(field.labelKey);
+    const label=translate(field.labelKey);
+    if(label!==field.labelKey)return label;
   }
-  return field.label ?? field.key;
+  return field.label || translate('stock.item.category');
 };
 
 const CATEGORY_FIELD_TYPE_OPTIONS: readonly CategoryAttributeTemplateField['type'][] = ['text', 'number', 'select'];
@@ -439,8 +440,16 @@ export default function StockMaster({
     };
     setDataSource(prior=>[...prior,newData]);
     openDrawer(newData);
-    void categoryTreeApi.list().then(setCreateTree).catch(error=>message.error(error.message));
+    void categoryTreeApi.list().then(setCreateTree).catch(error=>message.error(t('stock.msg.update_failed')));
   };
+
+  const confirmDelete = (item: StockItem) => Modal.confirm({
+    title:t('catalog.confirmDelete'),
+    content:<div style={{overflowWrap:'anywhere'}}>{getLocalizedFallback(item.nameL10n,item.name)}
+      {item.sku && <div>{t('stock.item.sku')} · {item.sku}</div>}</div>,
+    okText:t('catalog.delete'),cancelText:t('common.cancel'),okButtonProps:{danger:true,style:{minHeight:44}},cancelButtonProps:{style:{minHeight:44}},
+    autoFocusButton:'cancel',onOk:()=>handleDelete(item.key)
+  });
 
   const handleDelete = async (key: string) => {
     try {
@@ -602,7 +611,7 @@ export default function StockMaster({
     } catch (err) {
       console.error('[Sync] Failed:', err);
       setSyncStatus('idle');
-      message.error((err as Error).message||t('stock.msg.update_failed'));
+      message.error(t('stock.msg.update_failed'));
       return false;
     } finally {
       savingKeys.current.delete(item.key);
@@ -633,7 +642,7 @@ export default function StockMaster({
       if(!selected||ticket!==detailRequest.current)return;
       setEditingItem(current=>current?.key===record.key?{...current,categoryNodeId:selected.categoryNodeId,categoryNodeIds:selected.categoryNodeIds,categoryRevision:selected.revision}:current);
       form.setFieldsValue({categoryNodeId:selected.categoryNodeId,categoryNodeIds:selected.categoryNodeIds,categoryRevision:selected.revision});
-    }).catch(error=>message.error(error.message));
+    }).catch(error=>message.error(t('stock.msg.update_failed')));
     form.setFieldsValue({
       ...record,
       nameL10n: record.nameL10n ?? { 'zh-CN': record.name, 'ja-JP': record.name, 'en-US': record.name },
@@ -654,7 +663,7 @@ export default function StockMaster({
       const details=await api.product(record.key);
       if(ticket===detailRequest.current)openDrawer(stockItemFromResponse(details));
     } catch(error) {
-      if(ticket===detailRequest.current)message.error(t((error as Error).message));
+      if(ticket===detailRequest.current)message.error(t('products.archive_failed'));
     }
   };
 
@@ -825,7 +834,7 @@ export default function StockMaster({
           {actionButton(t('pricing.title')+' '+record.name, <DollarOutlined aria-hidden/>, {disabled:record.isNew,onClick:()=>setPricingId(record.key)})}
           {actionButton(t('marker.assigned')+' '+record.name, <TagsOutlined aria-hidden/>, {disabled:record.isNew,onClick:()=>openMarkers(record.key)})}
           {actionButton(t('stock.master.edit_detail')+' '+record.name, <EditOutlined aria-hidden/>, {onClick:()=>record.catalogDriven?setCatalogId(record.key):void openExistingDrawer(record)})}
-          {actionButton(t('stock.master.discard')+' '+record.name, <DeleteOutlined aria-hidden/>, {danger:true,onClick:()=>handleDelete(record.key)})}
+          {actionButton(t('catalog.delete')+' '+record.name, <DeleteOutlined aria-hidden/>, {danger:true,onClick:()=>confirmDelete(record)})}
         </Space>
       )
     }
@@ -864,7 +873,7 @@ export default function StockMaster({
                   {actionButton(t('pricing.title')+' '+localizedTitle, <DollarOutlined aria-hidden/>, {disabled:item.isNew,onClick:()=>setPricingId(item.key)})}
                   {actionButton(t('marker.assigned')+' '+localizedTitle, <TagsOutlined aria-hidden/>, {disabled:item.isNew,onClick:()=>openMarkers(item.key)})}
                   {actionButton(t('stock.master.edit_detail')+' '+localizedTitle, <EditOutlined aria-hidden/>, {onClick:()=>item.catalogDriven?setCatalogId(item.key):void openExistingDrawer(item)})}
-                  {actionButton(t('stock.master.discard')+' '+localizedTitle, <DeleteOutlined aria-hidden/>, {danger:true,onClick:()=>handleDelete(item.key)})}
+                  {actionButton(t('catalog.delete')+' '+localizedTitle, <DeleteOutlined aria-hidden/>, {danger:true,onClick:()=>confirmDelete(item)})}
                 </Space>
               </div>
             </div>
@@ -969,12 +978,12 @@ export default function StockMaster({
             {image?<img src={image} alt={name} loading="lazy" onError={event=>{event.currentTarget.onerror=null;event.currentTarget.src=DEFAULT_STOCK_THUMBNAIL;}}/>:<span className="record-no-image"><InboxOutlined/>{t('gallery.pending')}</span>}
             {!!item.mediaCount&&<span className="record-image-count"><PictureOutlined/> {item.mediaCount}</span>}
           </button>
-          <div className="record-caption"><div className="record-meta"><span>{item.sku||t('rec.not_stated')}</span><span>{t(item.isNew?'stock.status.new':'stock.status.modified')}</span></div>
+          <div className="record-caption"><div className="record-meta"><span>{t('stock.item.sku')} · {item.sku||t('rec.not_stated')}</span><span>{t(item.isNew?'stock.status.new':'stock.status.modified')}</span></div>
             <button className="record-title" onClick={()=>setCatalogId(item.key)}><h3>{name}</h3></button>
             <ProductBrand brand={item.brand}/><p>{item.categoryPath||(category?getLocalizedFallback(category.name):t('master.title'))}</p>{item.specification&&<p className="record-specification">{item.specification}</p>}
             <ProductStars value={item.rating} productId={item.isNew||item.visibilityStatus==='DRAFTER_ONLY'?undefined:item.key}/><div className="record-sale-state">{item.actualSale?<CardPrice amount={item.actualSale.amount} currency={item.actualSale.currency}/>:t('sale.pending')}</div>
             {renderCartSwitch(item, name)}
-            <div className="record-card-actions marker-product-actions"><Tooltip title={t('marker.assigned')}><Button className="marker-product-trigger" icon={<TagsOutlined aria-hidden/>} aria-label={t('marker.assigned')+' '+name} disabled={item.isNew} onClick={()=>openMarkers(item.key)}/></Tooltip><Button onClick={()=>setCatalogId(item.key)}>{t('master.title')}</Button><Button type="text" onClick={()=>setPricingId(item.key)}>{t('pricing.title')}</Button><Button type="text" danger icon={<DeleteOutlined/>} aria-label={t('trash.remove')+' '+name} onClick={()=>handleDelete(item.key)}/></div>
+            <div className="record-card-actions marker-product-actions"><Tooltip title={t('marker.assigned')}><Button className="marker-product-trigger" icon={<TagsOutlined aria-hidden/>} aria-label={t('marker.assigned')+' '+name} disabled={item.isNew} onClick={()=>openMarkers(item.key)}/></Tooltip><Button aria-label={t('master.title')+' '+name} onClick={()=>setCatalogId(item.key)}>{t('catalog.detailsShort')}</Button><Button type="text" aria-label={t('pricing.title')+' '+name} onClick={()=>setPricingId(item.key)}>{t('catalog.priceShort')}</Button><Button type="text" danger icon={<DeleteOutlined/>} aria-label={t('catalog.delete')+' '+name} onClick={()=>confirmDelete(item)}/></div>
           </div>
         </article>;
       })}{filteredData.length===0&&<div className="record-empty"><InboxOutlined/><p>{t('stock.empty')}</p></div>}</div>:isMobile ? (
@@ -1053,8 +1062,8 @@ export default function StockMaster({
                 label: t('stock.tabs.basic'),
                 children: (
                   <>
-                    <Form.Item name="nameL10n" label={`${t('stock.item.name')} (L10n)`} rules={[{validator:(_,value)=>!editingItem?.isNew||value?.['ja-JP']?.trim()?Promise.resolve():Promise.reject(new Error(t('master.japanese_required')))}]}>
-                      <L10nInput
+                    <Form.Item name="nameL10n" label={`${t('stock.item.name')}`} rules={[{validator:(_,value)=>!editingItem?.isNew||value?.['ja-JP']?.trim()?Promise.resolve():Promise.reject(new Error(t('master.japanese_required')))}]}>
+                      <L10nInput displayLanguages
                          locales={['zh-CN', 'ja-JP', 'en-US']}
                         requestTranslation={editingItem?.isNew?undefined:requestTranslationSuggestion}
                         placeholder={t('stock.l10n.name_placeholder')}
@@ -1077,10 +1086,18 @@ export default function StockMaster({
                           onChange={(categoryNodeIds,categoryNodeId)=>setFieldsValue({categoryNodeIds,categoryNodeId})}/>
                       </Form.Item>}
                     </Form.Item>
-                    {!editingItem?.isNew&&<Form.Item name="category" label={t('stock.item.category')}><Input/></Form.Item>}
+                    {!editingItem?.isNew&&<Form.Item name="category" label={t('stock.item.category')}
+                      getValueProps={value=>{
+                        const category=categories.find(row=>row.id===value);
+                        const label=category ? getLocalizedFallback(category.name) :
+                          value===editingItem?.category ? editingItem?.categoryPath : value;
+                        return {value:label??''};
+                      }}>
+                      <Input placeholder={t('stock.item.category_input_placeholder')}/>
+                    </Form.Item>}
                     {editingItem?.isNew?<>
                       <Form.Item name="specificationL10n" label={t('master.specifications')}>
-                        <L10nInput locales={['zh-CN','ja-JP','en-US']}/>
+                        <L10nInput displayLanguages locales={['zh-CN','ja-JP','en-US']}/>
                       </Form.Item>
                     </>:null}
                     {activeCategoryAttributes.length > 0 && (
@@ -1157,8 +1174,8 @@ export default function StockMaster({
                     {!editingItem?.isNew&&<Form.Item name="stock" label={t('stock.item.quantity')}>
                       <InputNumber style={{ width: '100%' }} />
                     </Form.Item>}
-                    <Form.Item name="descriptionL10n" label={`${t('stock.item.description')} (L10n)`}>
-                      <L10nInput
+                    <Form.Item name="descriptionL10n" label={`${t('stock.item.description')}`}>
+                      <L10nInput displayLanguages
                          locales={['zh-CN', 'ja-JP', 'en-US']}
                         requestTranslation={editingItem?.isNew?undefined:requestTranslationSuggestion}
                         placeholder={t('stock.l10n.description_placeholder')}
@@ -1249,6 +1266,7 @@ export default function StockMaster({
                               >
                                 <Select
                                   placeholder={t('stock.merchant_codes.merchant_placeholder')}
+                                  labelRender={({label})=>label??t('rec.not_stated')}
                                   options={suppliers.map(s => ({
                                     value: s.id,
                                     label: getLocalizedFallback(s.name, '—')
