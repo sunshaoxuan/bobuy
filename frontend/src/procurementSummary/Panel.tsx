@@ -103,7 +103,7 @@ function Report({scope,names,onSettlement,data,signal,refresh}:View & {data:Summ
     onSettlement({merchantId:scope.merchantId,profileId:id,statementId,name:name(id),locale,
       loadCandidates:profile=>{
         if (profile!==id || signal.aborted) return Promise.reject(new ReadFailure(true));
-        return loadCandidates(scope.merchantId,profile,signal,s.bills);
+        return loadCandidates(scope.merchantId,profile,signal,s.bills,data.lines);
       },
       onRecorded:receipt=>{if (receipt.profile===id) refresh();}});
   }

@@ -4,6 +4,7 @@ import { authorizedFetch } from '../api';
 export type Candidate = {
   orderId: number; allocationId: string; name: string; purchaseDate: string;
   finalYen: number | null; eligible: boolean; billed?: boolean;
+  blockedBy?: 'gift' | 'cancelled' | 'unassigned' | 'currency' | 'pick' | 'delivery';
 };
 export type Candidates = { profileId: string; merchantId: number; currency: 'JPY'; rows: Candidate[] };
 export type Method = 'CASH' | 'BANK_TRANSFER' | 'OTHER';

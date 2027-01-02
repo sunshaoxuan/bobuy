@@ -1,0 +1,56 @@
+{
+  "buttons": [
+    [
+      "代建订单",
+      88,
+      44
+    ],
+    [
+      "专属 · 1",
+      78,
+      44
+    ],
+    [
+      "公用 · 4",
+      80,
+      44
+    ],
+    [
+      "红茶 · A201",
+      282,
+      44
+    ],
+    [
+      "逐件处理",
+      88,
+      44
+    ],
+    [
+      "修改数量",
+      88,
+      44
+    ],
+    [
+      "添加商品",
+      88,
+      44
+    ],
+    [
+      "→ 已确认",
+      90,
+      44
+    ],
+    [
+      "→ 已取消",
+      90,
+      44
+    ]
+  ],
+  "hashes": {
+    "/src/pages/MobileTrip.tsx": "363d874f49a334cbe608d87c27f524d830ae16925cdc4b7a4e99000fb536789f",
+    "/src/pages/MobileWorkNav.tsx": "c9fc0b2c80fa7a48de3d8c088f3c7fe6c20f50d43fff2d9acb7db47895f6c3fe",
+    "/src/pages/TripPersonSummary.tsx": "a2f6a36d80a1c6de9314736d7de3e0954daa938d7d47cefd879a43a7ddd6d06a",
+    "/src/components/StockList.tsx": "3420990430409fe634ddcc339d45d408f364dfca95fc8403527745489a568f15",
+    "/src/pages/mobile-trip.css": "39ab68a8b2436f7d775f46e8b5a4b1cddc2159d6bd9593b9035bd120454d0164"
+  }
+}

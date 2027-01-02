@@ -240,6 +240,8 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
         }
       }}/>;
 
+  const blockedReason = (row:Candidate) => text(row.billed ? 'billed' :
+    row.blockedBy ?? (row.finalYen == null || row.finalYen===0 ? 'price' : 'blocked'));
   const canPay = !statement || (detail && detail.outstanding>0 && !detail.carriedForward);
   return <section className="e-settle" aria-busy={busy}>
     <h2>{statement ? text('collect') : text('title')} · {name}</h2>
@@ -254,7 +256,14 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
         {error!=='noStorage' && <Button disabled={busy} onClick={()=>void load()}>{text('refresh')}</Button>}
       </div>}
       {busy && <div role="status">{text('loading')}</div>}
-      {(rows || detail) && <>
+      {!statement && rows && !rows.some(available) ? <div className="es-block">
+        <strong role="status">{text(rows.length && rows.every(r=>r.billed) ? 'allBilled' : 'empty')}</strong>
+        {rows.some(r=>r.billed) && <span>{text('billHint')}</span>}
+        {rows.map(r=><div className="es-reason" key={r.allocationId}>
+          <span>{r.name}<small>{r.purchaseDate}</small></span>
+          <b>{blockedReason(r)}</b>
+        </div>)}
+      </div> : (statement ? detail : rows) && <>
         <div className="es-metrics">
           <div>{text('total')}<b>{money(a?.total)}</b></div>
           <div>{text(statement?'balance':'previous')}<b>{signed(balance ?? a?.opening)}</b></div>
@@ -317,14 +326,13 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
               disabled={busy} onChange={e=>{invalidate();setApply(e.target.value);}}/>}
             <div className="es-block">
               <strong>{text('goods')} · {selected.length}</strong>
-              {!rows?.length && text('empty')}
               {rows?.map(r=><Button className="es-item" key={r.allocationId} disabled={busy || !available(r)}
                 aria-pressed={chosen.includes(r.allocationId)} onClick={()=>{
                   invalidate();setEditing(false);setFreight({});setService(null);
                   setChosen(ids=>ids.includes(r.allocationId)?ids.filter(i=>i!==r.allocationId):[...ids,r.allocationId]);
                 }}>
                 <span>{r.name}<small>{r.purchaseDate}</small></span>
-                <b>{available(r)?money(r.finalYen):text(r.billed?'billed':'blocked')}</b>
+                <b>{available(r)?money(r.finalYen):blockedReason(r)}</b>
               </Button>)}
             </div>
             {review && <div className="es-block">

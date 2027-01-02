@@ -45,3 +45,10 @@
   .es-sheet .e-settle, .es-sheet .es-block { row-gap:8px; }
   .es-sheet .es-metrics { padding:12px; row-gap:8px; }
 }
+
+.e-settle .es-reason {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:12px; background:var(--zen-bg,#faf9f6); border-radius:8px;
+}
+.e-settle .es-reason b { max-width:48%; text-align:right; }
+.e-settle .es-reason small { display:block; font-size:13px; color:#606069; }

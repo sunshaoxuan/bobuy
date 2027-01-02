@@ -1,11 +1,11 @@
 import { orderLabel, productSummary } from '../displayLabels';
 import PriceDesk from "../components/PriceDesk";
-import { OrderPayments, OrderPaymentStatus } from '../statements/OrderPayments';
+import { OrderPayments, OrderPaymentStatus, useOrderPayments } from '../statements/OrderPayments';
 import SettlementEntry from '../statements/SettlementEntry';
 import {OrderProductIdentity,OrderSpecification} from '../components/OrderProductIdentity';
 import { Button, Card, Collapse, Select, Space, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { api, merchantWorkflows, Order, OrderLine, Trip } from '../api';
 import { useI18n } from '../i18n';
 import {currentOwner} from '../merchantOperation';
@@ -25,6 +25,28 @@ const snapshotLabels = {
 };
 
 const statusOptions = ['NEW', 'CONFIRMED', 'PURCHASED', 'DELIVERED', 'SETTLED', 'CANCELLED'] as const;
+
+function TripAdjustment(props:ComponentProps<typeof OrderReassignmentForm>) {
+  const {t}=useI18n();
+  const {data}=useOrderPayments() ?? {};
+  const [expanded,setExpanded]=useState(false);
+  const id=props.order.id;
+  // The legacy move endpoint excludes submitted versioned drafts, even before collection.
+  if (data?.lines.some(line=>line.orderId===id && line.shortage!=null) ||
+      data?.statements.bills.some(bill=>bill.shares.some(share=>share.orderId===id))) return null;
+  return <div style={{marginBlock:'8px 12px'}}>
+    <Button aria-expanded={expanded} disabled={props.busy} onClick={()=>setExpanded(!expanded)}
+      style={{minHeight:44,height:'auto',borderRadius:8,whiteSpace:'normal'}}>
+      {t(expanded?'common.cancel':'orders.reassign')}
+    </Button>
+    {expanded && <div style={{marginTop:8}}>
+      <OrderReassignmentForm {...props} onSubmit={async input=>{
+        await props.onSubmit(input);
+        setExpanded(false);
+      }}/>
+    </div>}
+  </div>;
+}
 
 export default function Orders() {
   const { t,locale } = useI18n();
@@ -153,7 +175,7 @@ export default function Orders() {
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
   const bulkDisabled = typeof selectedTripId !== 'number' || selectedTripId < 0 || orders.length === 0 || settlementFrozen;
   const today = new Date().toISOString().slice(0, 10);
-  const destinations = trips.filter((trip) => trip.id !== selectedTripId && trip.status === 'PUBLISHED' && trip.deliveryDate >= today)
+  const destinations = trips.filter((trip) => trip.id !== selectedTripId && !trip.settlementFrozen && trip.status === 'PUBLISHED' && trip.deliveryDate >= today)
     .map((trip) => ({id: trip.id, label: `${trip.deliveryArea} · ${trip.deliveryDate}`}));
 
   const orderPanels = orders.map((order,i) => ({
@@ -189,7 +211,10 @@ export default function Orders() {
         <Typography.Paragraph type="secondary">{snapshot.note}</Typography.Paragraph>
         {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order} label={orderLabel(order,i,t('support.order'))}/>}
         <SettlementEntry order={order} trip={selectedTrip} label={orderLabel(order,i,t('support.order'))}/>
-        {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && <OrderReassignmentForm
+        {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && !counts.has(order.id)
+          && (!settlementFrozen || selectedTrip?.status==='CANCELLED')
+          && (order.tripId!=null ? order.tripId===selectedTripId : selectedTripId===-1 && destinations.length>0)
+          && <TripAdjustment key={"move:"+order.id}
           order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: productSummary(line), quantity: line.quantity, unitPrice: line.unitPrice}))}}
           trips={destinations} busy={bulkUpdating !== null}
           onSubmit={async (input) => {

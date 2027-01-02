@@ -1,0 +1,9 @@
+.stock-counts {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+.stock-counts .ant-btn {min-height:44px;height:auto;border-radius:8px;box-shadow:none;white-space:normal}
+.stock-counts .ant-btn:focus-visible {outline:2px solid #795908;outline-offset:2px}
+.stock-counts .ant-btn:disabled {color:#656565}
+.rq-panel .stock-summary {background:white;padding:12px;border-radius:8px;line-height:1.6}
+.rq-panel .stock-summary ol {padding-left:24px;max-height:160px;overflow:auto;margin:4px 0}
+.rq-panel .stock-form label {display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+.rq-panel .stock-form .rq-tools label {flex:1 1 120px}
+.rq-panel .stock-form fieldset {display:contents}

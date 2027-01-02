@@ -12,7 +12,7 @@ import Panel from '../procurementSummary/Panel';
 import { MobileSettlement } from './MobileSettlement';
 import { copy } from './labels';
 
-type Account = {profileId:string; name:string; bills:Bill[]};
+type Account = {profileId:string; name:string; bills:Bill[]; lines:Summary['lines']};
 
 function useMerchant() {
   const {loading,isAuthenticated,isMerchant,user} = useUserRole();
@@ -74,7 +74,7 @@ async function account(entry:Entry, merchantId:number, signal:AbortSignal, tripS
   const data = await loadSummary({merchantId,profileId,tripIds:[]},signal);
   if ('order' in entry && !data.lines.some(l=>l.orderId===entry.order.id && l.tripId===entry.trip?.id))
     throw new ReadFailure(true);
-  return {profileId,name,bills:data.statements.bills};
+  return {profileId,name,bills:data.statements.bills,lines:data.lines};
 }
 
 function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
@@ -96,7 +96,7 @@ function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
   function start(owner:Account, signal:AbortSignal, statementId?:string) {
     const {profileId,name} = owner;
     setSession({merchantId:merchant,profileId,name,locale,statementId,
-      loadCandidates:id=>id===profileId && !signal.aborted ? loadCandidates(merchant,id,signal,owner.bills)
+      loadCandidates:id=>id===profileId && !signal.aborted ? loadCandidates(merchant,id,signal,owner.bills,owner.lines)
         : Promise.reject(new ReadFailure(true)),
       onRecorded:receipt=>{
         if (signal.aborted || receipt.profile!==profileId) return;

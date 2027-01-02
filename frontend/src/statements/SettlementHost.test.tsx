@@ -177,3 +177,24 @@ it('references the original payment by display position only',async()=>{
   expect(await screen.findByText(/Original payment 1 · duplicate/)).toBeVisible();
   expect(document.body).not.toHaveTextContent(/78541|99432/);
 });
+
+it('explains blocked packages using only matched evidence, never inferring a piece from partial counts',async()=>{
+  const data=summary(true);
+  const rows=['gift','missing','picked','unknown','handoff','other'].map((name,i)=>({
+    name,orderId:8,allocationId:name,purchaseDate:'2027-01-02',eligible:false,finalYen:i===1?null:500
+  }));
+  const lines=rows.map(r=>({profileId:'p',tripId:7,orderId:8,allocated:[r.allocationId],
+    gift:r.name==='gift',picked:r.name==='picked'?0:1,delivered:r.name==='handoff'?0:1}));
+  lines[5].orderId=9;
+  lines[5].picked=0;
+  api.mockResolvedValueOnce(ok({...data,lines,statements:{...data.statements,bills:[]}}))
+    .mockResolvedValueOnce(ok({profileId:'p',merchantId:1000,currency:'JPY',rows}));
+  render(view(true));
+  fireEvent.click(screen.getByText('Settle account'));
+  expect(await screen.findByText('Gift · no charge')).toBeVisible();
+  expect(screen.getByText('Check final price')).toBeVisible();
+  expect(screen.getByText('Check picking')).toBeVisible();
+  expect(screen.getByText('Check handoff')).toBeVisible();
+  expect(screen.getAllByText('Needs review')).toHaveLength(2);
+  expect(screen.queryByRole('textbox')).toBeNull();
+});

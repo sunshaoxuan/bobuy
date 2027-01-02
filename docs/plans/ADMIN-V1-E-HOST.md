@@ -70,3 +70,13 @@ d9934ce4 与主线在 Orders.tsx 首行导入、支付状态后组件位置冲�
 3ea28294 与主线在 Orders.tsx 支付状态行及下单金额说明处冲突。保留 OrderPaymentStatus、OrderPayments、SettlementEntry 和主线 snapshot.note、四语下单金额、计价统计及可读摘要。仅核合并差异、冲突标记、订单挂点和已出账提示来源，复用已有功能、类型和视觉证据。
 
 静态核对通过。订单支付、补价、结算入口与金额说明各一处，主线摘要、下单时单价、小计、总额与行程统计挂点保留。statements 和 procurementSummary 相对 3ea28294 无变化，已出账凭证判断及未知原因回退沿用。
+
+## #324 手机作业纠偏，基线 8c73eb72 同步 4798e55c
+
+按定稿 §7 和本文 §8。此前 blocked-zh-CN.png 中两份均不可选仍显示空金额、现金、找零、核对按钮。QA 已出账后订单仍 CONFIRMED，页面仍常驻灰色调整表单。仅修改商家前端。空候选或全阻断的新结算收起收款区域，按授权范围内命中订单及分配的证据解释阻断。不可调整时隐藏原调整表单，可调整时按需展开。复用原接口和后端校验，不改权限、旧单、商城或开关。
+
+只验证无候选、全阻断与混合、未决优先、原账单补收和冲正、调整入口条件与折叠。定向类型和差异检查，实拍四语 390、767、1280 受影响区域及控件计算样式。复用已有真实收款、版本、隔离及断线重放证据。停用按原开关或回退本次 UI。§8 原文与上文一致，CI、发布归 PM。
+
+首轮 10 项通过，严格类型无诊断。可调整的绑定订单 3001 在同级 PriceDesk 和 TripAdjustment 产生重复 React key 警告；给后者添加专用前缀，仅复验绑定订单展开、确认和收起用例。其他项复用。
+
+绑定订单单例复验通过，重复 key 警告消失。Chromium 本地商家订单页使用合成响应，简中、繁中、日语、英语均点开调整、取消、打开结算，核对四项阻断且无收款输入。390、767、1280 两个区域共 24 组无横向溢出，调整和关闭按钮高 44px。见[计算样式](../reports/evidence/admin-v1-e-host/empty-styles.json)、[手机阻断](../reports/evidence/admin-v1-e-host/no-selection-zh-CN.png)、[手机调整](../reports/evidence/admin-v1-e-host/adjust-zh-CN.png)、[桌面阻断](../reports/evidence/admin-v1-e-host/no-selection-en-US.png)、[桌面调整](../reports/evidence/admin-v1-e-host/adjust-en-US.png)。无确切凭证保留待核对，未使用真机或生产数据。

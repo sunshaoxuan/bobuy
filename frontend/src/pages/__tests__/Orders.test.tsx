@@ -171,9 +171,23 @@ describe('Orders page', () => {
     }]);
     renderOrders();
     await screen.findByText('Tea · 1');
+    expect(screen.queryByRole('checkbox',{name:'Split selected quantities'})).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Move order'}));
     fireEvent.click(screen.getByRole('checkbox', {name: 'Split selected quantities'}));
     expect(screen.getByRole('checkbox', {name: 'Keep payment and vouchers on this order'})).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('collapse')).getByRole('button',{name:'Cancel'}));
+    expect(screen.queryByRole('checkbox',{name:'Split selected quantities'})).toBeNull();
   });
+
+  it.each([['SETTLED',false],['CANCELLED',false],['CONFIRMED',true]] as const)(
+    'hides trip adjustment for %s with freeze %s',async(status,settlementFrozen)=>{
+      mockApi.trips.mockReset().mockResolvedValue([{id:2000,agentId:1000,deliveryDate:'2099-02-01',status:'PUBLISHED',settlementFrozen}]);
+      mockApi.orders.mockResolvedValue([{id:9,businessId:'A',tripId:2000,status,lines:[]}]);
+      renderOrders();
+      await screen.findByText('Order · 1');
+      expect(screen.queryByRole('button',{name:'Move order'})).toBeNull();
+      expect(screen.queryByRole('checkbox',{name:'Split selected quantities'})).toBeNull();
+    });
 
   it('loads unassigned orders from the merchant trip filter', async () => {
     const user = userEvent.setup();
