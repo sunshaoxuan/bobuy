@@ -13,9 +13,9 @@ it.each([['translation',RecommendationLocalization],['gallery',RecommendationGal
   const {container}=render(<I18nProvider><Component detail={detail} onChange={onChange}/></I18nProvider>);
   const file=container.querySelector('input[type=file]');
   if(file)fireEvent.change(file,{target:{files:[new File(['sample'],'tea.jpg',{type:'image/jpeg'})]}});
-  const field=container.querySelector('textarea')!;
-  fireEvent.change(field,{target:{value:'[{"itemId":71821,"sourceHash":"synthetic"'}});
-  expect(field).toHaveValue('');
+  const field=screen.getByText('粘贴完整内容').closest('button')!;
+  fireEvent.paste(field,{clipboardData:{getData:()=>'[{"itemId":71821,"sourceHash":"synthetic"'}});
+  expect(container.querySelector('textarea')).toBeNull();
   fireEvent.click(screen.getByText('校验并加入预览'));
   expect(container.textContent).toMatch(/请用最新|请核对商品货号/);
   expect(container.textContent).not.toMatch(/71821|sourceHash|SyntaxError|itemId/);
