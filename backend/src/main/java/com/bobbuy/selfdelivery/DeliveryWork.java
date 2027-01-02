@@ -94,7 +94,7 @@ public class DeliveryWork {
                 var e = latest.get(p.token().allocationId());
                 if (e == null) return new Package(p,0,null,null);
                 var current = e.outcome()==Outcome.FAILED ? p : new Portion(p.token(),p.purchaseLineId(),
-                        p.packageId(),p.grams(),p.receipt(),MerchantPicking.State.FROZEN,false);
+                        p.packageId(),p.grams(),p.receipt(),MerchantPicking.State.FROZEN,p.priceConfirmed(),false);
                 return new Package(current,e.attempt(),e.outcome(),e.reason());
             }).toList();
             var address = o.getDeliverySnapshot();
