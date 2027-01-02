@@ -1,3 +1,5 @@
+import ProcurementDashboard from '../components/ProcurementDashboard';
+import {ledgerStatusLabel, tripFreezeNotice} from '../components/tripFreezeNotice';
 import { groupOrderAmounts } from '../components/OrderAmounts';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -249,6 +251,29 @@ describe('ProcurementHUD Component', () => {
 
     afterEach(() => {
         window.localStorage.removeItem('bobbuy_locale');
+    });
+
+    it('localizes the settled trip lock and payment hint without service text', async () => {
+        render(<I18nProvider><BrowserRouter><ProcurementDashboard fixedTrip={{
+            id:2000, agentId:1, deliveryArea:'Shanghai', deliveryDate:'2026-01-01', executionDate:'2026-01-01',
+            status:'SETTLED', settlementFrozen:true, settlementFreezeStage:'SETTLED_FROZEN',
+            settlementFreezeReason:'Trip already settled and frozen.'
+        }}/></BrowserRouter></I18nProvider>);
+        expect(await screen.findByText('This trip is frozen. Offline payment actions are read-only.')).toBeVisible();
+        expect(screen.getByText('Trip locked')).toBeVisible();
+        expect(screen.queryByText(/SETTLED_FROZEN|Trip already settled and frozen/)).toBeNull();
+    });
+
+    it('localizes freeze stages and handles unexpected service values safely', () => {
+        expect(tripFreezeNotice('zh-CN','DELIVERY_PENDING_SETTLEMENT',true)).toBe('待结算，行程已锁定');
+        expect(tripFreezeNotice('zh-TW','SETTLED_FROZEN',true)).toBe('行程已鎖定');
+        expect(tripFreezeNotice('ja-JP','CANCELLED',true)).toBe('行程は変更できません');
+        expect(tripFreezeNotice('en-US','ACTIVE',false)).toBeNull();
+        expect(tripFreezeNotice('en-US',undefined,true)).toBe('Trip locked');
+        expect(tripFreezeNotice('en-US','UNKNOWN_CODE',true)).toBe('Trip locked');
+        expect(tripFreezeNotice('en-US','UNKNOWN_CODE',false)).toBe('Status unconfirmed');
+        expect(ledgerStatusLabel('en-US','PENDING_CONFIRMATION',key=>key)).toBe('billing.status.PENDING_CONFIRMATION');
+        expect(ledgerStatusLabel('en-US','UNKNOWN_CODE',key=>key)).toBe('Status unconfirmed');
     });
 
     it('renders profit/load/reconcile sections', async () => {

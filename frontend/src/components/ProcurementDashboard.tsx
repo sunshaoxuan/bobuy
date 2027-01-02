@@ -1,3 +1,4 @@
+import { ledgerStatusLabel, tripFreezeNotice } from './tripFreezeNotice';
 import AuditEntry from './AuditEntry';
 import { orderLabel, productSummary } from '../displayLabels';
 import '../pages/adminEntry.css';
@@ -102,7 +103,7 @@ type Source = keyof ReturnType<typeof sources>;
 type ReadState = Partial<Record<Source, 'ready' | 'failed'>>;
 
 function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement }: SummaryProps & { selectedTrip: Trip; trips?: Trip[]; select: (id: number) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md !== true;
   const selectedTripId = selectedTrip.id;
@@ -228,8 +229,8 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
     [procurementReceipts, selectedReceiptId]
   );
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
-  const showFreezeNotice = settlementFrozen || selectedTrip.settlementFreezeReason ||
-    (selectedTrip.settlementFreezeStage && selectedTrip.settlementFreezeStage !== 'ACTIVE');
+  const freezeNotice = tripFreezeNotice(locale, selectedTrip.settlementFreezeStage, settlementFrozen,
+    Boolean(selectedTrip.settlementFreezeReason));
   const billingFrozen = selectedTrip?.status === 'SETTLED';
 
   const grossMarginRate = useMemo(() => {
@@ -585,17 +586,11 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
             ) : (
               <Tag color="gold" style={{ padding: '4px 12px', fontSize: '14px' }}>{t('procurement.status_settled')}</Tag>
             )}
-            {!showFreezeNotice && !billingFrozen &&
-              <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
+            {selectedTrip.status === 'CANCELLED' && <Tag>{t('enum.trip_status.CANCELLED')}</Tag>}
+            {freezeNotice
+              ? <Tag color="red" style={{whiteSpace:'normal'}}>{freezeNotice}</Tag>
+              : !billingFrozen && <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
           </Space>
-          {showFreezeNotice ? (
-            <Alert
-              type={settlementFrozen ? 'warning' : 'info'}
-              showIcon
-              message={[t('procurement.freeze_banner_title'), selectedTrip.settlementFreezeStage].filter(Boolean).join(': ')}
-              description={selectedTrip.settlementFreezeReason}
-            />
-          ) : null}
         </div>
       </Card>
 
@@ -849,7 +844,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                         title: t('procurement.freeze_banner_title'),
                         key: 'freeze',
                         render: (_, row) =>
-                          row.tripId === selectedTripId && settlementFrozen ? <Tag color="red">{selectedTrip?.settlementFreezeStage}</Tag> : '-'
+                          row.tripId === selectedTripId && settlementFrozen ? <Tag color="red">{freezeNotice}</Tag> : null
                       }
                     ]}
                   />
@@ -1028,7 +1023,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
               {t('procurement.record_offline_payment')}
             </Button>
           </Space>
-          {billingFrozen ? <Text type="secondary">{selectedTrip?.settlementFreezeReason || t('procurement.payment_readonly_hint')}</Text> : null}
+          {billingFrozen ? <Text type="secondary">{t('procurement.payment_readonly_hint')}</Text> : null}
         {ledgerEntries.length === 0 ? (
           <Empty description={t('procurement.no_ledger_data')} />
         ) : (
@@ -1051,8 +1046,8 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
                 key: 'settlementStatus',
                 render: (value: string, row) => (
                   <Space wrap>
-                    <Tag color={row.settlementFrozen ? 'red' : 'blue'}>{value}</Tag>
-                    {row.settlementFrozen ? <Tag color="warning">{row.settlementFreezeStage}</Tag> : null}
+                    <Tag color={row.settlementFrozen ? 'red' : 'blue'}>{ledgerStatusLabel(locale, value, t)}</Tag>
+                    {row.settlementFrozen ? <Tag color="warning">{tripFreezeNotice(locale, row.settlementFreezeStage, true)}</Tag> : null}
                   </Space>
                 )
               },
