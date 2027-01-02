@@ -21,9 +21,11 @@ export type Stop = {
 };
 export type Route = { tripId: number; revision: number; remainingStops: number; stops: Stop[] };
 export type EventRow = {
-  operationId: string; actorId: number; profileId: string; tripId: number; orderId: number; allocationId: string;
+  visitId?: string | null; operationId: string; actorId: number; profileId: string; tripId: number; orderId: number; allocationId: string;
   outcome: Outcome; occurredAt: string; address?: Address; reason?: string;
 };
+type Unit = { token: Token; attempt: number; supplementId: string | null };
+type Companion = { tripId: number; orderId: number; window?: string; units: Unit[] };
 export type Command = {
   kind: 'addresses' | 'sort' | 'attempts'; id: string; body: object; orderId?: number;
 };
@@ -103,7 +105,8 @@ export function client(owner: string, trip: number, lifetime: AbortSignal) {
       if (!entry || entry.profileId !== stop.profileId || entry.order.tripId !== trip ||
         stop.packages.some(p => p.portion.token.target.orderRevision !== entry.order.orderRevision)) throw new Error();
     }
-    return { ...data, orders, readonly: view.trip.settlementFrozen ||
+    const tripLabel = [view.trip.deliveryArea,view.trip.deliveryDate].filter(Boolean).join(' · ');
+    return { ...data, orders, tripLabel, readonly: view.trip.settlementFrozen ||
       !['PUBLISHED','IN_PROGRESS'].includes(view.trip.status) };
   }
 
@@ -123,6 +126,48 @@ export function client(owner: string, trip: number, lifetime: AbortSignal) {
     const result = await request<{ tripId: number; operationId: string }>(base + path, lookup ? undefined : cmd.body);
     if (result.tripId !== trip || result.operationId !== cmd.id) throw new Error();
   }
-  return { load, history, submit };
+  function companions(order: number) {
+    return request<Companion[]>(base + 'trips/' + trip + '/orders/' + order + '/companions');
+  }
+  return { load, history, submit, companions };
 }
 export type Board = Awaited<ReturnType<ReturnType<typeof client>['load']>>;
+
+export function sameDestination(a: Stop, b: Stop) {
+  return !a.missing && !b.missing && a.profileId === b.profileId && a.address && b.address &&
+    a.address.countryRegion === b.address.countryRegion && a.address.city === b.address.city &&
+    a.address.addressLine === b.address.addressLine && a.address.postalCode === b.address.postalCode &&
+    a.address.areaCode === b.address.areaCode;
+}
+
+export async function loadCompanions(owner: string, board: Board, anchor: Stop, signal: AbortSignal) {
+  const rows = await client(owner,board.tripId,signal).companions(anchor.orderId);
+  const seen = new Set(board.stops.flatMap(s => s.packages.map(p => p.portion.token.allocationId)));
+  const sources = new Map<number,Promise<Board>>();
+  return Promise.all(rows.map(async row => {
+    const {tripId,orderId,units} = row;
+    if (!Number.isSafeInteger(tripId) || tripId <= 0 || tripId === board.tripId || !units.length) throw new Conflict();
+    if (!sources.has(tripId)) sources.set(tripId,client(owner,tripId,signal).load());
+    const source = await sources.get(tripId)!;
+    const stop = source.stops.find(s => s.orderId === orderId);
+    if (source.readonly || !stop || !sameDestination(anchor,stop)) throw new Conflict();
+    // Resolve the original parcel number and weight without replacing discovery tokens.
+    const parcels = units.map(unit => {
+      const token = unit.token;
+      const index = stop.packages.findIndex(p => p.portion.token.allocationId === token.allocationId);
+      const parcel = stop.packages[index];
+      if (!parcel?.portion.deliverable || (parcel.outcome && parcel.outcome !== 'FAILED') ||
+          seen.has(token.allocationId) || unit.attempt !== parcel.attempt ||
+          (unit.supplementId ?? null) !== (stop.supplementId ?? null)) throw new Conflict();
+      const current = parcel.portion.token;
+      if (token.tripId !== tripId || token.profileId !== anchor.profileId || token.target.orderId !== orderId ||
+          token.target.lineId !== current.target.lineId || token.target.revision !== current.target.revision ||
+          token.target.orderRevision !== current.target.orderRevision || token.reviewRevision !== current.reviewRevision ||
+          token.unit.stockUnitId !== current.unit.stockUnitId || token.unit.revision !== current.unit.revision) throw new Conflict();
+      seen.add(token.allocationId);
+      return {unit,parcel,index};
+    });
+    return {source,stop,parcels};
+  }));
+}
+export type Companions = Awaited<ReturnType<typeof loadCompanions>>;

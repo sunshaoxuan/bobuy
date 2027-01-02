@@ -1,12 +1,10 @@
 import { authorizedFetch } from '../api';
 import type { Locale } from '../i18n';
 
+import type { Candidates } from '../statements/api';
+export type { Candidates } from '../statements/api';
+
 type Amount = number | null;
-type Candidate = {
-  orderId: number; allocationId: string; name: string; purchaseDate: string;
-  finalYen: Amount; eligible: boolean; reason?: string;
-};
-export type Candidates = { merchantId: number; profileId: string; currency: 'JPY'; rows: Candidate[] };
 export type Settlement = {
   merchantId: number; profileId: string; name: string; locale: Locale; statementId?: string;
   loadCandidates: (profile: string) => Promise<Candidates>;
@@ -54,9 +52,15 @@ export async function profileNames(signal:AbortSignal) {
   return new Map(rows.map(r => [r.id, r.alias+' · '+r.profileNumber]));
 }
 
-export async function loadCandidates(merchant:number, profile:string, signal?:AbortSignal) {
+export async function loadCandidates(merchant:number, profile:string, signal?:AbortSignal, bills:Bill[] = []) {
   const data = await read<Candidates>('statements/'+encodeURIComponent(profile)+'/candidates',signal);
   if (data.merchantId !== merchant || data.profileId !== profile) throw new ReadFailure(true);
+  // A blocked candidate alone does not prove billing. Only trust shares in this customer's statements.
+  const billed = new Map<string,number>();
+  for (const bill of bills) {
+    if (bill.profileId!==profile || !bill.statementId) continue;
+    for (const share of bill.shares) billed.set(share.allocationId,share.orderId);
+  }
   const ids = new Set<string>();
   if (data.currency !== 'JPY' || !Array.isArray(data.rows)) throw new ReadFailure();
   for (const row of data.rows) {
@@ -65,6 +69,10 @@ export async function loadCandidates(merchant:number, profile:string, signal?:Ab
         || (row.finalYen !== null && (!Number.isSafeInteger(row.finalYen) || row.finalYen < 0))
         || (row.eligible && !row.finalYen)) throw new ReadFailure();
     ids.add(row.allocationId);
+    if (billed.get(row.allocationId)===row.orderId) {
+      row.billed = true;
+      row.eligible = false;
+    } else delete row.billed;
   }
   return data;
 }

@@ -4,6 +4,7 @@ import {authorizedFetch, refreshAuthSession, type Order} from '../api';
 import {useI18n} from '../i18n';
 import {currentOwner, saveOperation} from '../merchantOperation';
 import {priceLabels} from './priceDeskLabels';
+import {productSummary} from '../displayLabels';
 import './priceDesk.css';
 
 const path = '/api/merchant/share-prices';
@@ -25,7 +26,7 @@ async function read<T>(owner:string|null, suffix:string):Promise<T> {
   return payload.data;
 }
 
-export default function PriceDesk({order}:{order:Order}) {
+export default function PriceDesk({order,label}:{order:Order;label:string}) {
   const {locale}=useI18n();
   const l=priceLabels(locale);
   const [owner]=useState(currentOwner);
@@ -39,12 +40,12 @@ export default function PriceDesk({order}:{order:Order}) {
   if (!enabled || owner!==currentOwner()) return null;
   return <>
     <Button className="price-launch" onClick={()=>setOpen(true)}>{l('open')}</Button>
-    {open && <Desk order={order} owner={owner} close={()=>setOpen(false)}/>}
+    {open && <Desk label={label} order={order} owner={owner} close={()=>setOpen(false)}/>}
   </>;
 }
 
-function Desk({order,owner,close}:{order:Order;owner:string|null;close:()=>void}) {
-  const {locale}=useI18n();
+function Desk({order,label,owner,close}:{order:Order;label:string;owner:string|null;close:()=>void}) {
+  const {locale,t}=useI18n();
   const l=priceLabels(locale);
   const [view,setView]=useState<View>();
   const [reload,setReload]=useState(0);
@@ -63,7 +64,7 @@ function Desk({order,owner,close}:{order:Order;owner:string|null;close:()=>void}
   const refresh=()=>setReload(n=>n+1);
   const money=(amount:number)=>amount.toLocaleString(locale,{style:'currency',currency:view!.currency,maximumFractionDigits:8});
   return <Drawer open width={520} rootClassName="price-desk" closable={false} maskClosable={!busy} keyboard={!busy}
-    onClose={close} title={<>{l('open')} · {order.businessId}</>}
+    onClose={close} title={<>{l('open')}<small className="price-order">{label}</small></>}
     extra={<Button disabled={busy} onClick={close}>{l('closed')}</Button>}>
     <div role="status">{notice}</div>
     {error ? <p role="alert">{l('failed')} <Button onClick={refresh}>{l('retry')}</Button></p>
@@ -74,7 +75,11 @@ function Desk({order,owner,close}:{order:Order;owner:string|null;close:()=>void}
         const detail=row.detail;
         const price=detail?.finalPrice;
         return <section key={id}>
-          <strong>{line?.names?.[locale]||line?.itemName} · {row.spec} · #{index+1}</strong>
+          <div className="price-item">
+            <small>{String(index+1).padStart(2,'0')}</small>
+            <strong>{productSummary(line,line?.names?.[locale]) || t('purchase.unnamed')}</strong>
+            {row.spec && <span>{row.spec}</span>}
+          </div>
           <div className="price-pair">
             <span>{row.grams!=null ? row.grams+' g' : row.unit}</span>
             {row.gift ? <b>{l('gift')}</b> : price && detail && detail.state!=='PENDING'
@@ -103,6 +108,7 @@ function Editor({row,owner,busy,setBusy,money,refresh,saved}:{row:Row;owner:stri
   const [rate,setRate]=useState('');
   const [reason,setReason]=useState('');
   const [history,setHistory]=useState<Audit[]>();
+  const operators=[...new Set(history?.map(entry=>entry.actor))];
   const [error,setError]=useState('');
   const last=useRef({body:'',id:''});
   const valid=/^(?:0|[1-9]\d{0,15})(?:\.\d{1,8})?$/.test(rate)&&Number(rate)>0;
@@ -162,7 +168,8 @@ function Editor({row,owner,busy,setBusy,money,refresh,saved}:{row:Row;owner:stri
     <Button disabled={busy} aria-expanded={!!history} onClick={()=>history?setHistory(undefined):showHistory()}>{l('history')}</Button>
     {history?.length===0 && l('empty')}
     {history?.map(h=><div key={h.revision} className="price-audit">
-      <strong>#{h.revision} · {new Date(h.at).toLocaleString(locale)} · @{h.actor}</strong>
+      <strong>{new Date(h.at).toLocaleString(locale)}</strong>
+      <small>{l('operator')} {operators.indexOf(h.actor)+1}</small>
       <div>{h.reason} · {h.evidence.detail.state==='PENDING' ? l('pending') : l(h.evidence.detail.state)}</div>
       {h.evidence.override && <div>{l(h.evidence.override.packageTotal?'pack':weighted?'weight':'rate')} · {money(h.evidence.override.rate.unitPrice)}</div>}
       {h.evidence.detail.finalPrice && <div>{money(h.evidence.detail.finalPrice.amount)} · {l(h.evidence.detail.finalPrice.source)}</div>}

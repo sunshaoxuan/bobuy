@@ -1,3 +1,4 @@
+import { productSummary } from '../displayLabels';
 import {Alert,Button,Input,Space} from 'antd';
 import {useEffect,useState} from 'react';
 import './adminEntry.css';
@@ -76,29 +77,35 @@ export default function LiveCarts() {
  return <section className="merchant-text-request"><h1>{t('nav.live_carts')}</h1>
   {error&&<Alert type="error" message={error}/>}
   {notice&&<Alert type="info" message={notice}/>}
+  <div className="request-layout">
+  <section className="request-compose">
   <label>{t('purchase.original')}
    <Input.TextArea disabled={busy} value={text} aria-label={t('purchase.original')} placeholder={t('purchase.example')} autoSize={{minRows:3,maxRows:8}} onChange={event=>{setText(event.target.value);setPreview(undefined);resetFeedback();}}/>
   </label>
   {!text.trim()&&<span>{t('purchase.err.CART_REQUEST_TEXT_INVALID')}</span>}
   <Button type="primary" disabled={busy||!text.trim()} onClick={recognize}>{t('adminA.preview')}</Button>
   {preview&&<div role="status">{preview.length?preview.map((line,i)=><div key={i}>{line}</div>):t('order_desk.no_item_detected')}</div>}
+  </section>
+  <div className="request-targets"><section>
   {load==='pending'&&<span>{t('browse.loading')}</span>}
   {load==='failed'&&<Alert type="error" message={t('purchase.refresh')} action={<Button disabled={busy} onClick={()=>setReload(n=>n+1)}>{t('tripNav.retry')}</Button>}/>}
   {load==='ready'&&!carts.length&&<p>{t('purchase.empty')}</p>}
   {!!carts.length&&<>
-   <strong>{cart?t('purchase.customer')+' · '+(cart.customerName||'')+' #'+cart.id:t('adminA.pick')}</strong>
+   <strong>{cart?t('purchase.customer')+' · '+(cart.customerName||'')+' · '+(carts.indexOf(cart)+1):t('adminA.pick')}</strong>
    <div className="request-cart-picker" role="group" aria-label={t('purchase.customer')}>
-    {carts.map(item=><button type="button" disabled={busy} key={item.id} aria-pressed={cart?.id===item.id} onClick={()=>{setSelected(item.id);setOrderId('');setTargetOrder(undefined);resetFeedback();}}>{item.customerName||t('purchase.customer')} #{item.id}</button>)}
+    {carts.map((item,i)=><button type="button" disabled={busy} key={item.id} aria-pressed={cart?.id===item.id} onClick={()=>{setSelected(item.id);setOrderId('');setTargetOrder(undefined);resetFeedback();}}>{item.customerName||t('purchase.customer')} · {i+1}</button>)}
    </div>
    <Button disabled={busy||!text.trim()||!cart} onClick={()=>void submit(true,'cart')}>{t('adminA.cart')}</Button>
   </>}
+  </section><section>
   <label>{t('purchase.order')}<Input disabled={busy} value={orderId} inputMode="numeric" aria-label={t('purchase.order')} onChange={event=>{setOrderId(event.target.value);setTargetOrder(undefined);setSelected(undefined);resetFeedback();}}/></label>
   {!targetOrder&&<span>{t('adminA.number')}</span>}
   <Button disabled={busy||!validId} onClick={checkOrder}>{t('adminA.lookup')}</Button>
   {targetOrder&&<>
-   <strong>{t('purchase.customer')} · {targetOrder.merchantCustomerAlias} #{targetOrder.customerId} · {targetOrder.businessId} · {t('tripNav.trips')} {targetOrder.tripId??t('adminA.noTrip')}</strong>
+   <strong>{[t('purchase.customer'),targetOrder.merchantCustomerAlias,productSummary(targetOrder.lines?.[0])].filter(Boolean).join(' · ')}</strong>
    <Button disabled={busy||!text.trim()} onClick={()=>void submit(true,'order')}>{t('purchase.order_add')}</Button>
   </>}
+  </section></div></div>
   {cart?.openLines.filter(line=>line.originalRequest).map(line=><article className="request-line" key={line.id}>
    <TagText line={line}/>
    <MerchantProductRow rowKey={[cart.id,cart.version,line.id].join(':')} currency={line.currency}

@@ -270,14 +270,17 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
         {review && <div>{text('apply')} · {money(review.quote.snapshot.amounts.creditUsed + review.quote.snapshot.amounts.debtAdded)}</div>}
         {detail && <div className="es-block"><strong>{text('history')} · {money(detail.received)}</strong>
           {detail.payments.map((p,i)=>{
+            const original = p.originalLedgerId == null ? -1 :
+              detail.payments.findIndex(e=>e.ledgerId===p.originalLedgerId);
             const remainder = detail.payments.filter(e=>e.originalLedgerId===p.ledgerId)
               .reduce((value,e)=>value+e.netYen,p.netYen);
             const allowed = p.netYen>0 && Number.isSafeInteger(p.ledgerId) && yen(remainder) && remainder>0
               && ['CASH','BANK_TRANSFER','OTHER'].includes(p.method);
             return <div key={p.ledgerId ?? i} className="es-row">
               <span>{new Date(p.occurredAt).toLocaleString(locale)} · {money(p.netYen)}
-                {p.ledgerId && ' #'+p.ledgerId}
-                {p.originalLedgerId && ' · '+text('original')+' #'+p.originalLedgerId+' · '+p.reason}</span>
+                {' · '+text('paymentRow')+' '+(i+1)}
+                {p.originalLedgerId != null && ' · '+text('original')+(original<0 ? '' : ' '+(original+1))}
+                {p.reason && ' · '+p.reason}</span>
               {allowed && reversing==null && <Button disabled={busy || !!error} onClick={()=>{
                 invalidate(); setReversing(p.ledgerId); setReason('');
               }}>{text('reverse')}</Button>}
@@ -321,7 +324,7 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
                   setChosen(ids=>ids.includes(r.allocationId)?ids.filter(i=>i!==r.allocationId):[...ids,r.allocationId]);
                 }}>
                 <span>{r.name}<small>{r.purchaseDate}</small></span>
-                <b>{available(r)?money(r.finalYen):r.reason || text('blocked')}</b>
+                <b>{available(r)?money(r.finalYen):text(r.billed?'billed':'blocked')}</b>
               </Button>)}
             </div>
             {review && <div className="es-block">

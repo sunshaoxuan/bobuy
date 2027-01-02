@@ -61,8 +61,8 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
   function context(row:Summary) {
     const person=profiles.find(p=>p.id===row.profileId);
     const trip=trips.find(r=>r.id===row.tripId);
-    return <span>{person?customer(person):l.profile} · {trip?tripName(trip):row.tripId??l.noTrip}
-      <small>{new Date(row.updatedAt).toLocaleString(locale)} · {row.draftId.slice(0,8)} · v{row.revision}</small>
+    return <span>{person?customer(person):l.profile} · {trip?tripName(trip):row.tripId ? '—' : l.noTrip}
+      <small>{new Date(row.updatedAt).toLocaleString(locale)} · v{row.revision}</small>
     </span>;
   }
   const available=(trip:Trip)=>trip.status==='PUBLISHED' && !trip.settlementFrozen && trip.deliveryDate>=new Date().toLocaleDateString('sv-SE');
@@ -196,9 +196,9 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
       {base?<div className="md-summary">{context(base)}{voidReason && <div>{voidReason}</div>}</div>
       :<div className="md-context">
         <Select showSearch optionFilterProp="label" aria-label={l.profile} placeholder={l.profile}
-          disabled={disabled} value={input.profileId||undefined} onChange={profileId=>void changeScope({...input,profileId})}
+          disabled={disabled} value={person?.id} onChange={profileId=>void changeScope({...input,profileId})}
           options={profiles.map(p=>({value:p.id,label:customer(p)}))}/>
-        <Select aria-label={t('orders.trip.select.label')} disabled={disabled} value={input.tripId??-1}
+        <Select aria-label={t('orders.trip.select.label')} disabled={disabled} value={input.tripId==null?-1:tripOptions.some(o=>o.value===input.tripId)?input.tripId:undefined}
           onChange={id=>void changeScope({...input,tripId:id===-1?null:id})}
           options={[{value:-1,label:l.noTrip},...tripOptions]}/>
       </div>}

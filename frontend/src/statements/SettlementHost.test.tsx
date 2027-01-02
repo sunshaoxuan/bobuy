@@ -144,3 +144,36 @@ it.each(['profile','trip'])('ignores old receipts after switching %s',async(kind
   expect(document.querySelector('.e2-metrics')).toHaveTextContent('3,000');
   await expect(session.loadCandidates('p')).rejects.toThrow();
 });
+
+it('labels only exact billed shares and keeps hidden references out of the order sheet',async()=>{
+  const data=summary(true);
+  const share={tripId:7,orderId:8,allocationId:'internal-A'};
+  const full={...data,statements:{...data.statements,bills:[{...bill,shares:[share]}]}};
+  const item={orderId:8,purchaseDate:'2027-01-01',finalYen:500,eligible:false};
+  api.mockResolvedValueOnce(ok(summary(false))).mockResolvedValueOnce(ok([profile]))
+    .mockResolvedValueOnce(ok(full)).mockResolvedValueOnce(ok({profileId:'p',merchantId:1000,currency:'JPY',rows:[
+      {...item,name:'Tea',allocationId:'internal-A'},
+      {...item,name:'Unknown',allocationId:'internal-B',reason:'UNKNOWN_FAILURE',billed:true},
+      {...item,name:'Coffee',allocationId:'internal-C',eligible:true}]}));
+  render(view());
+  fireEvent.click(screen.getByText('Settle account'));
+  await screen.findByText(/Includes this order/);
+  expect(document.body).not.toHaveTextContent(/A08|#8/);
+  fireEvent.click(screen.getAllByText('Settle account').slice(-1)[0]);
+  expect(await screen.findByRole('button',{name:/Tea.*Already billed/})).toBeDisabled();
+  expect(screen.getByRole('button',{name:/Unknown.*Needs review/})).toBeDisabled();
+  expect(screen.getByRole('button',{name:/Coffee.*500/})).toBeEnabled();
+  expect(document.body).not.toHaveTextContent(/internal-|UNKNOWN_FAILURE/);
+});
+
+it('references the original payment by display position only',async()=>{
+  api.mockResolvedValueOnce(ok(summary(true))).mockResolvedValueOnce(ok({statementId:'bill',snapshot,received:0,
+    outstanding:3625,current:{version:2,yen:-3625},carriedForward:false,payments:[
+      {netYen:2000,ledgerId:78541,method:'CASH',occurredAt:'2027-01-01'},
+      {netYen:-2000,ledgerId:99432,originalLedgerId:78541,method:'CASH',occurredAt:'2027-01-02',reason:'duplicate'}]}));
+  render(view(true));
+  fireEvent.click(screen.getByText('Settle account'));
+  fireEvent.click(await screen.findByText(/Partially paid/));
+  expect(await screen.findByText(/Original payment 1 · duplicate/)).toBeVisible();
+  expect(document.body).not.toHaveTextContent(/78541|99432/);
+});

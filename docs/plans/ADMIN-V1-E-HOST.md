@@ -54,3 +54,13 @@ d9934ce4 与主线在 Orders.tsx 首行导入、支付状态后组件位置冲�
 结果。订单页按已授权商家、当前行程共享统计。V74 录单快照在 E2 行记录中有 shortage 数值，旧行无此字段值且无分配或账单时保留原订单支付口径。仅依据账单与覆盖范围展示新版状态，不改写旧订单。跨行程不分摊净收，按客户进入完整账单核实；部分出账与混合收款不标整单已清。读取失败或档案矛盾显示待核。订单入口复用已取到的行程映射，按需取客户明细。补收或冲正回执刷新整批，关抽屉不取消订单页刷新。
 
 定向 Vitest 的 OrderPayments.test.tsx 四项、SettlementHost.test.tsx 两项合计通过 6 项。A8 关闭后已清且不再显示待支付，A9 未出账。两单合计两次行程统计读取，包含补收后刷新。跨行程、部分分配、原单、错客及角色隔离通过。定向 tsc --noEmit --strict 无诊断，后续仅修复测试定位。Playwright Chromium 1255 实际 Orders 页面、隔离合成接口，四语 390、767、1280 的部分出账支付行无溢出。[手机](../reports/evidence/admin-v1-e-host/order-zh-CN.png) · [桌面](../reports/evidence/admin-v1-e-host/order-en-US.png) · [标签计算样式](../reports/evidence/admin-v1-e-host/order-styles.json)。未改价格标签、生产开关、后端或无关测试。
+
+## 同步 #328 与已出账提示
+
+1264a6db 合入主线 cb5c6848，Orders.tsx 支付行、核价和订单列表发生冲突。保留主线 orderLabel、productSummary、工作区样式和 #324 支付范围、刷新、权限，不改价格标签或商城。复用 ADMIN-V1-PAY-QA 的本地真实收款结果。blocked.png 中出账后同份额 eligible=false，界面只有待核对。仅用已授权账单内同档案、同订单、同分配的份额佐证已出账，不凭禁用状态推断；其余保留待核对。订单摘要和流水改用可读上下文与显示序号，内部引用仅用于匹配和请求。
+
+第 8 节与上文一致。只核对合并挂点、定向类型和同份额、非匹配份额、流水显示的交互及手机视觉，复用收款、重放、刷新与其余已通过项。不启动 CI 或操作其他工作树。
+
+合并结果。保留主线 orderLabel 核价和结算共用摘要、工作区布局、原支付状态批量读取与多回执刷新。账单列表显示序号、订单数及是否含本单，冲正用当前账单内原流水位置标识，内部键只用于定位及请求。授权范围内已有账单份额与候选匹配时显示已出账并保持禁用；当前统计未覆盖的其他行程份额或无证据时仍待核对，不额外拉取越界数据。沿用后端候选商品名字段，后端缺名时回退商品键的历史情况未调整。
+
+定向 Vitest 的 Panel.test.tsx、SettlementHost.test.tsx 共 4 项通过，覆盖统计入口证据、不同客户或订单、候选混合状态及原流水序号。Orders、ProcurementDashboard、上述测试及依赖 tsc --noEmit --strict 通过。Playwright Chromium 1255 在合成接口上从实际订单页点开账单列表再进入新结算，客户编号保留，订单与业务内部引用未显示。四语 390、767、1280 均无横向溢出，抽检控件高至少 44px。已出账和待核对两行均不可选。[手机](../reports/evidence/admin-v1-e-host/blocked-zh-CN.png) · [桌面](../reports/evidence/admin-v1-e-host/blocked-en-US.png) · [计算样式](../reports/evidence/admin-v1-e-host/blocked-styles.json)。未重复运行真实收款和外部 CI。

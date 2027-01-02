@@ -3,7 +3,7 @@ import { authorizedFetch } from '../api';
 // E2 provides one row per physical allocation, including explicitly blocked rows.
 export type Candidate = {
   orderId: number; allocationId: string; name: string; purchaseDate: string;
-  finalYen: number | null; eligible: boolean; reason?: string;
+  finalYen: number | null; eligible: boolean; billed?: boolean;
 };
 export type Candidates = { profileId: string; merchantId: number; currency: 'JPY'; rows: Candidate[] };
 export type Method = 'CASH' | 'BANK_TRANSFER' | 'OTHER';

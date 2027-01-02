@@ -32,7 +32,7 @@ function sample(id:number):Summary {
           payments:[{ledgerId:33,originalLedgerId:null,occurredAt:'2027-01-02T03:00:00',netYen:1000}]}]}};
 }
 function ui(id=1, onSettlement?:OpenSettlement,agentId=10) {
-  return <I18nProvider><Panel trip={{id,agentId} as Trip} onSettlement={onSettlement}/></I18nProvider>;
+  return <I18nProvider><Panel trip={{id,agentId,deliveryArea:id===2?'South':'North',deliveryDate:'2027-01-03'} as Trip} onSettlement={onSettlement}/></I18nProvider>;
 }
 function route(summary:()=>Promise<Response>) {
   send.mockImplementation(url=>url.endsWith('customer-profiles') ? Promise.resolve(ok(names)) :
@@ -49,12 +49,12 @@ it('drills into the statement and hands a scoped loader and refresh callback to 
   fireEvent.click(await screen.findByRole('button',{name:/净收/}));
   expect(screen.getByText(/净收 · 来源明细/)).toBeVisible();
   fireEvent.click(screen.getAllByText(/部分收款/)[0].closest('summary') ?? document.querySelector('.e2-bill summary')!);
-  expect(screen.getAllByText(/收款流水 #33/)[0]).toBeVisible();
+  expect(screen.getAllByText(/收款流水 1/)[0]).toBeVisible();
   fireEvent.click(screen.getAllByText('客户结算')[0]);
   const session = open.mock.calls[0][0];
   expect(session.statementId).toBe('bill01');
   await expect(session.loadCandidates('another')).rejects.toThrow();
-  await expect(session.loadCandidates(profile)).resolves.toEqual(candidates);
+  await expect(session.loadCandidates(profile)).resolves.toEqual({...candidates,rows:[{...candidate,billed:true}]});
   act(()=>session.onRecorded({profile,statementId:'bill01'}));
   await waitFor(()=>expect(get).toHaveBeenCalledTimes(2));
   await expect(session.loadCandidates(profile)).rejects.toThrow();
@@ -70,7 +70,7 @@ it('drops the first trip even if its response arrives late',async()=>{
   stale.statements.received=77777;
   await act(async()=>resolve(ok(stale)));
   expect(screen.queryByText(/77,777/)).toBeNull();
-  expect(screen.getByText('行程 #2')).toBeVisible();
+  expect(screen.getByText('South · 2027-01-03')).toBeVisible();
 });
 it('does not fabricate totals on failure and retries independently',async()=>{
   route(vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(ok(sample(1))));
@@ -114,4 +114,14 @@ it('keeps unattributed cross-trip payments unknown and offers no payment on the 
   expect(await screen.findByText('未结明细 · 待核')).toBeVisible();
   expect(screen.getByRole('button',{name:/净收/})).toHaveTextContent('待核');
   expect(screen.queryByText('客户结算')).toBeNull();
+});
+
+it('does not infer billed status across profiles or orders',async()=>{
+  const source=sample(1).statements.bills[0];
+  send.mockResolvedValueOnce(ok(candidates));
+  const result=await loadCandidates(10,profile,undefined,[
+    {...source,profileId:'other'},
+    {...source,shares:[{...source.shares[0],orderId:9}]}
+  ]);
+  expect(result.rows[0].billed).toBeUndefined();
 });

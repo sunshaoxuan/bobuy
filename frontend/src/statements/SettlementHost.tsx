@@ -88,7 +88,7 @@ function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
   const batch = useOrderPayments();
   const latest = useRef(0);
   const controller = useRef<AbortController>();
-  const context = 'order' in entry ? entry.order.businessId+' · '+entry.trip!.deliveryDate : text('history');
+  const context = 'order' in entry ? [entry.label ?? entry.order.merchantCustomerAlias,entry.trip!.deliveryDate].join(' · ') : text('history');
   function close() {
     controller.current?.abort();
     setOpen(false); setSession(undefined); setData(undefined);
@@ -96,7 +96,7 @@ function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
   function start(owner:Account, signal:AbortSignal, statementId?:string) {
     const {profileId,name} = owner;
     setSession({merchantId:merchant,profileId,name,locale,statementId,
-      loadCandidates:id=>id===profileId && !signal.aborted ? loadCandidates(merchant,id,signal)
+      loadCandidates:id=>id===profileId && !signal.aborted ? loadCandidates(merchant,id,signal,owner.bills)
         : Promise.reject(new ReadFailure(true)),
       onRecorded:receipt=>{
         if (signal.aborted || receipt.profile!==profileId) return;
@@ -141,10 +141,11 @@ function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
         <h2>{data.name}</h2>
         <Button type="primary" onClick={()=>start(data,controller.current!.signal)}>{text('settle')}</Button>
         <strong>{text('history')} · {text('bills')}</strong>
-        {data.bills.map(b=><Button key={b.statementId} className="es-bill"
+        {data.bills.map((b,index)=><Button key={b.statementId} className="es-bill"
           onClick={()=>start(data,controller.current!.signal,b.statementId)}>
           <span>{new Date(b.issuedAt).toLocaleString(locale)} · {text(b.carriedForward?'carried':b.state as Label)}
-            <small>{[...new Set(b.shares.map(s=>s.orderId))].map(id=>text('order')+' #'+id).join(' · ')}</small></span>
+            <small>{text('bills')} {index+1} · {text('order')} × {new Set(b.shares.map(s=>s.orderId)).size}
+              {'order' in entry && b.shares.some(s=>s.orderId===entry.order.id) && ' · '+copy(locale)('thisOrder')}</small></span>
           <b>{text('outstanding')} {b.outstanding==null ? text('check') : '¥'+b.outstanding.toLocaleString(locale)}</b>
         </Button>)}
       </div>}

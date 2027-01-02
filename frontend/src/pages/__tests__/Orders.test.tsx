@@ -160,7 +160,7 @@ describe('Orders page', () => {
     await waitFor(() => expect(mockApi.orders).toHaveBeenCalledWith(2000));
 
     const collapse = await screen.findByTestId('collapse');
-    expect(within(collapse).getByText('BIZ-001')).toBeInTheDocument();
+    expect(within(collapse).getByText('Matcha Kit · 1')).toBeInTheDocument();
   });
 
   it('asks for confirmation when the server marks an unpaid order as bound', async () => {
@@ -170,7 +170,7 @@ describe('Orders page', () => {
       lines: [{id: 9, skuId: 'SKU', itemName: 'Tea', quantity: 2, unitPrice: 3}]
     }]);
     renderOrders();
-    await screen.findByText('LEDGER-ONLY');
+    await screen.findByText('Tea · 1');
     fireEvent.click(screen.getByRole('checkbox', {name: 'Split selected quantities'}));
     expect(screen.getByRole('checkbox', {name: 'Keep payment and vouchers on this order'})).toBeInTheDocument();
   });
@@ -183,7 +183,7 @@ describe('Orders page', () => {
     renderOrders();
     await user.selectOptions(await screen.findByRole('combobox', {name: 'Select a trip'}), '-1');
     await waitFor(() => expect(mockApi.unassignedOrders).toHaveBeenCalled());
-    expect(await screen.findByText('PARKED')).toBeInTheDocument();
+    expect(await screen.findByText('Order · 1')).toBeInTheDocument();
   });
 
   it('does not offer a completed trip as a draft destination', async () => {
