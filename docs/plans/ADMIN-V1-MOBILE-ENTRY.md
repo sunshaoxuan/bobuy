@@ -34,3 +34,9 @@ multiDraftApi.deliver 在查无回执时会按原号重发。核对中已发请�
 * 一次性 Playwright 使用本分支 Vite、合成接口和 12 个同名档案。390 中文按 C108 进入 #71，保存一次，重开时仅同档案同行程草稿可选，跨档详情拒绝。按段测试保存与续录，续录使用独立合成已存行。关闭焦点返回原按钮，提交一次刷新显示 #1024 及唯一确认操作。停用、冻结无代建，旧行程仍开原弹窗。核对中停用禁止提交，503 后两次回执 404 再成功，原提交计数仍为 1。
 * [四语截图](../reports/evidence/admin-v1-mobile-entry/) 390、767、1280 无横向溢出。767 抽屉按钮高 44px，草稿行 70px，圆角 8px。1280 仅在浏览器模拟手机组件断点预览，正式桌面仍走原看板。合成导航过渡空白页的存储权限告警仅来自注入脚本。未做真实设备、真实服务联调或生产验收。
 * NEW 到 CONFIRMED 保留 tripCustomers.change 的状态分支及原订单版本。已启用行程屏蔽旧增删改、取消及后续旧状态迁移。#313 的 MerchantAmendment、#317 的 PriceDesk 当前候选位于 Orders.tsx，若手机按人需直达，应以 order.id 和刷新后的 orderRevision 接入相同组件并刷新当前列表。未复制其能力。#296、#318 涉及 MobileTrip，#310 涉及编辑器，合入时保留各自独立入口和校验。
+
+## #323 回派
+
+8508f28e 的 GitHub job 164861289556 在 MobileTrip.tsx(127,41) 报 TS2740，Ant Button.currentTarget 仅保证 HTMLElement，焦点引用按实际类型保存。评审发现 ACTIVE 且 PUBLISHED 的行程过配送日后 bookable=false，错误隐藏已有 NEW 的确认按钮和弹窗。BobbuyStore.applyOrderStatusTransition 对确认要求 requireWritableFlow，保留未封存、未取消、未挂起、当前行程及商家权限，只有新建与草稿写入要求可下单。仅验证改动文件 TypeScript 诊断、手机过期确认交互及 TripAdmissionTest 新增过期行程真实服务用例，复用其他通过项。无样式变化。
+
+TypeScript 按项目配置仅取 MobileTrip.tsx、MobileTripPolling.test.tsx 语法和语义诊断，均为 0。Vitest 用 -t 'confirms an existing NEW' 验证无新建、打开确认弹窗并调用 change，1/1 通过，原轮询用例未选。Maven 离线 TripAdmissionTest#expiredPublishedTripStillConfirmsExistingOrder 1/1 通过，在 H2 合成行程先成单再将配送日期设为昨日，确认 ACTIVE 且不可预订、草稿创建被拒，按原档案与版本调用 TripCustomers.change 后回读 CONFIRMED。CI 交 PM 跟踪。

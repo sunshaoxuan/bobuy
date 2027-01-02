@@ -5,11 +5,11 @@ import { I18nProvider } from '../../i18n';
 import type { TripView } from '../../api';
 import MobileTrip from '../MobileTrip';
 
-const {view, join, profiles, trips} = vi.hoisted(() => ({
-  view:vi.fn(), join:vi.fn(), profiles:vi.fn(), trips:vi.fn()
+const {view, join, change, profiles, trips} = vi.hoisted(() => ({
+  view:vi.fn(), join:vi.fn(), change:vi.fn(), profiles:vi.fn(), trips:vi.fn()
 }));
 vi.mock('../../api', () => ({
-  api:{trips}, merchantWorkflows:{profiles}, tripCustomers:() => ({view, join})
+  api:{trips}, merchantWorkflows:{profiles}, tripCustomers:() => ({view, join, change})
 }));
 vi.mock('../../components/ProcurementDashboard', () => ({default:() => null}));
 
@@ -53,4 +53,21 @@ it('protects both membership checks from polling and ignores a late older read',
   } finally {
     scroll.mockRestore();
   }
+});
+
+it('confirms an existing NEW order after booking closes without offering creation', async () => {
+  localStorage.setItem('bobbuy_locale','en-US');
+  const trip = {id:72,agentId:1,status:'PUBLISHED',deliveryDate:'2020-01-01',deliveryArea:'Tokyo'};
+  const entry = {profileId:'a',editable:true,order:{id:10,tripId:72,status:'NEW',orderRevision:3,lines:[]}};
+  trips.mockResolvedValue([trip]);
+  profiles.mockResolvedValue([{id:'a',alias:'Lin',profileNumber:'C1'}]);
+  view.mockResolvedValue({trip,orderMode:'ACTIVE',bookable:false,members:['a'],entries:[entry],categories:{}});
+  render(<I18nProvider><MemoryRouter initialEntries={['/admin/procurement?trip=72&view=people']}>
+    <MobileTrip/>
+  </MemoryRouter></I18nProvider>);
+  const confirm = await screen.findByRole('button',{name:/Confirmed/});
+  expect(screen.queryByRole('button',{name:'New order'})).toBeNull();
+  fireEvent.click(confirm);
+  fireEvent.click(await screen.findByRole('button',{name:'Save'}));
+  await waitFor(()=>expect(change).toHaveBeenCalledWith(entry,{status:'CONFIRMED'}));
 });

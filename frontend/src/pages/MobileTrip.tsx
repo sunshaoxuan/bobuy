@@ -70,7 +70,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [offline,setOffline] = useState(!navigator.onLine);
   const [edit,setEdit] = useState<Edit>();
-  const [draft,setDraft] = useState<{profile:MerchantProfile; trigger:HTMLButtonElement}>();
+  const [draft,setDraft] = useState<{profile:MerchantProfile; trigger:HTMLElement}>();
   const request = useRef(0);
   const foreground = useRef(0);
   const refresh = useCallback(async (priority = false) => {
@@ -114,7 +114,8 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   const {view,profiles} = snapshot;
   const active = !view.trip.settlementFrozen && ['PUBLISHED','IN_PROGRESS'].includes(view.trip.status);
   const legacy = view.orderMode==='LEGACY' || view.orderMode===undefined;
-  const writable = view.orderMode==='ACTIVE' && active && view.bookable && view.trip.id===id;
+  const writable = view.orderMode==='ACTIVE' && active && view.trip.id===id;
+  const canPlace = writable && view.bookable;
   const {people,categories} = tripGroups(view,profiles);
   const byProfile = new Map(profiles.map(profile=>[profile.id,profile]));
   function createButton(person:Person) {
@@ -122,7 +123,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     if (legacy) return <Button type="primary" disabled={offline}
       onClick={()=>setEdit({person})}>{t('tripNav.create')}</Button>;
     const profile = 'profileId' in person.createAs && byProfile.get(person.createAs.profileId);
-    if (!writable || !profile) return null;
+    if (!canPlace || !profile) return null;
     return <Button type="primary" disabled={offline}
       onClick={event=>setDraft({profile,trigger:event.currentTarget})}>{t('tripNav.create')}</Button>;
   }
@@ -185,7 +186,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     {tab==='people' && !people.size && active &&
       <div className="trip-actions"><Button type="primary" onClick={() => switchTo('clients')}>{t('tripNav.choose')}</Button></div>}
     {draft && <MultiDraftEditor profiles={[draft.profile]} trips={[view.trip]} profileId={draft.profile.id}
-      tripId={id} browse scoped={{writable:writable && !offline && byProfile.has(draft.profile.id),
+      tripId={id} browse scoped={{writable:canPlace && !offline && byProfile.has(draft.profile.id),
         submitted:()=>void refresh(true)}} amended={()=>void refresh(true)}
       close={()=>{
         setDraft(undefined);

@@ -172,6 +172,22 @@ class TripAdmissionTest {
         assertThat(legacy(trip).getId()).isPositive();
     }
 
+    @Test void expiredPublishedTripStillConfirmsExistingOrder() {
+        activate(trip);
+        var placed = submit.submit(key,draft(),input);
+        db.sql("update bb_trip set delivery_date=? where id=?")
+                .params(LocalDate.now().minusDays(1),trip).update();
+        var view = customers.view(trip);
+        assertThat(view.orderMode()).isEqualTo(TripAdmission.Mode.ACTIVE);
+        assertThat(view.bookable()).isFalse();
+        assertThatThrownBy(this::draft).isInstanceOf(ApiException.class).hasMessage("error.merchant.draft_invalid");
+        var order = view.entries().get(0).order();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.NEW);
+        customers.change(trip,placed.orderId(),new TripCustomers.Change(profile,order.getCustomerId(),
+                order.getOrderRevision(),null,null,null,OrderStatus.CONFIRMED));
+        assertThat(customers.view(trip).entries().get(0).order().getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+    }
+
     @Test void realSubmissionAllocationStopAndReplay() {
         assertThat(flow.review(trip).eligible()).isTrue();
         assertThat(customers.view(trip).orderMode()).isEqualTo(TripAdmission.Mode.LEGACY);
