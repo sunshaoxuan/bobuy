@@ -26,3 +26,9 @@
 * Chromium 使用本地 Vite 与模拟 GET，四语 320、390、767 各五个同排 44px 高链接，无横向溢出。简中 390 走通五入口、选客户后返回、拣货刷新、交付后退、切换关闭行程、返回分页、关闭管理链接、不可见编号和无行程编号选拣货。补测旧 view=trips 指定行程、拣货切换到关闭行程只读、后退刷新、拒绝未知编号，1280 桌面无手机底栏和管理链接。见[截图](../reports/evidence/af-shell/)、[计算样式和资源摘要](../reports/evidence/af-shell/styles.json)、[拣货切换修订](../reports/evidence/af-shell/switch.json)。
 * 作业列表未选行程时按 nextStep 选择目标。旧 clients、people、items、manage 链接仍在 /admin/procurement。原管理移至可编辑行程详情。关闭行程的录单、采购和拣货分别进入只读订单、缺口与待拣。无可见行程时保留建行程与原管理入口，不展示无目标的底栏。
 * 候选只读参考 #293 d26b1e86、#304 0088f1f7、#306 75f4dbe7、#314 07b7c72e。本次只验证基线页面。合入时保留 MobileTrip 的 items 与 manage 业务内容、PickingMaster 的 URL 行程选择及范围约束、TripDetail 的配送状态文案和 F2 服务端只读判定。PM 接续合并后联合验收。未验证真实账户、实体安全区、候选业务写入及生产。
+
+## 合入 0d8af6c4
+
+#304 引入 D3 逐份装载、语言与失败状态，和本分支 PickingMaster 的行程参数在组件入口冲突。保留两边，手机按路由已核验行程加载，桌面沿用 D3 选择规则。旧证据未覆盖实际 D3 接入，仅补拣货装载定向类型检查、旧清单分支与手机路由直达、三视角、切换返回、权限和只读检查。其余沿用。
+
+PickingRoute 定向 TypeScript 通过，PickingMaster.test.tsx 旧清单 3 例通过。Chromium 390×844 合成 GET 验证指定第二趟直达、按人/按类/按单品、五入口行程与分页参数、切换只读无复核按钮、刷新和后退、关闭行程转只读待拣、403 不降级及不可见行程不请求 D3。未执行复核写入或生产验证。[D3 接入截图](../reports/evidence/af-shell/d3-route.png)。所加载 PickingMaster.tsx 的 Vite 响应 SHA256 为 ccc7b0bfec071bc3ab450ffd12ac3225dd66f779a3e774e52ab5aff9782cdd15。

@@ -88,7 +88,7 @@ public class StockDispositions {
         } else {
             int quantity=original.getLines().stream().filter(l -> Objects.equals(l.getId(),source.lineId()))
                     .findFirst().orElseThrow().getQuantity();
-            var released=stock.move(UUID.randomUUID(),new Move(from.tripId(),from.profileId(),source,
+            var released=stock.releaseForDisposition(UUID.randomUUID(),new Move(from.tripId(),from.profileId(),source,
                     List.of(unit),Action.KEEP_FOR_CUSTOMER,in.reason()));
             var shared=stock.assign(UUID.randomUUID(),new Assign(released.units().get(0),null,in.reason()));
             if (shared.requests()!=null) requests.change(UUID.randomUUID(),new MerchantRequests.Change(
@@ -98,8 +98,9 @@ public class StockDispositions {
             port.removeUnbought(key,new RequestLineBridge.Withdraw(new Key(source.orderId(),source.lineId()),
                     source.orderRevision(),1,in.reason(),null));
             var updated=writers.order(source.orderId());
-            check(updated.getOrderRevision()>source.orderRevision() && updated.getLines().stream()
-                    .filter(l -> Objects.equals(l.getId(),source.lineId())).mapToInt(l -> l.getQuantity()).sum()==quantity-1);
+            check(updated.getOrderRevision()>source.orderRevision() &&
+                    (updated.getStatus()==com.bobbuy.model.OrderStatus.CANCELLED ? quantity==1 : updated.getLines().stream()
+                    .filter(l -> Objects.equals(l.getId(),source.lineId())).mapToInt(l -> l.getQuantity()).sum()==quantity-1));
             if (in.action()==Kind.RETURN_STORE) {
                 check(db.sql("""
                     update bb_stock_unit set state='FROZEN',revision=revision+1

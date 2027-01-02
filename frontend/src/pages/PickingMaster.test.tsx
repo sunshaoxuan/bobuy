@@ -32,6 +32,7 @@ vi.mock('antd', async () => {
 });
 
 vi.mock('../api', () => ({
+  authorizedFetch: async () => ({ok:true,json:async()=>({data:{legacy:true,rows:[]}})}),
   api: {
     trips: tripsMock,
     procurementPickingChecklist: checklistMock,

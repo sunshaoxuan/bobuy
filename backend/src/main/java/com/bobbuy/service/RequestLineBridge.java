@@ -65,6 +65,11 @@ public class RequestLineBridge {
             entities.flush();
             entities.refresh(order);
             OrderLine after = find(order,source);
+            if (order.getStatus()==OrderStatus.CANCELLED) {
+                if (remaining!=0 || after==null || order.getLines().size()!=1 || after.getQuantity()!=input.quantity()
+                        || !entities.find(com.bobbuy.model.OrderLineRef.class,source).inactive()) throw new Conflict(source);
+                after=null;
+            }
             if (order.getOrderRevision() <= input.orderRevision() || !profile.equals(order.getMerchantProfileId())
                     || (remaining == 0 ? after != null : after == null || after.getQuantity() != remaining
                         || after.getPurchasedQuantity() != purchased || !create.productId().equals(after.getSkuId())

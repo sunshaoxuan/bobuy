@@ -81,6 +81,7 @@ public class StatementSelection {
             for (UUID id : grouped.get(order.getId())) {
                 var item = current.items().stream().filter(i -> i.target() != null && id.equals(i.target().allocationId()))
                         .findFirst().orElseThrow(() -> new Statements.Conflict("UNKNOWN_SHARE"));
+                check(!item.gift(), "GIFT_NOT_CHARGEABLE");
                 check(item.billable(), "SHARE_NOT_CONFIRMED");
                 UUID stock = item.evidence().unit().stockUnitId();
                 check(stocks.add(stock) && db.queryForObject("""
