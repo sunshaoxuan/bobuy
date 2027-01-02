@@ -64,3 +64,9 @@ d9934ce4 与主线在 Orders.tsx 首行导入、支付状态后组件位置冲�
 合并结果。保留主线 orderLabel 核价和结算共用摘要、工作区布局、原支付状态批量读取与多回执刷新。账单列表显示序号、订单数及是否含本单，冲正用当前账单内原流水位置标识，内部键只用于定位及请求。授权范围内已有账单份额与候选匹配时显示已出账并保持禁用；当前统计未覆盖的其他行程份额或无证据时仍待核对，不额外拉取越界数据。沿用后端候选商品名字段，后端缺名时回退商品键的历史情况未调整。
 
 定向 Vitest 的 Panel.test.tsx、SettlementHost.test.tsx 共 4 项通过，覆盖统计入口证据、不同客户或订单、候选混合状态及原流水序号。Orders、ProcurementDashboard、上述测试及依赖 tsc --noEmit --strict 通过。Playwright Chromium 1255 在合成接口上从实际订单页点开账单列表再进入新结算，客户编号保留，订单与业务内部引用未显示。四语 390、767、1280 均无横向溢出，抽检控件高至少 44px。已出账和待核对两行均不可选。[手机](../reports/evidence/admin-v1-e-host/blocked-zh-CN.png) · [桌面](../reports/evidence/admin-v1-e-host/blocked-en-US.png) · [计算样式](../reports/evidence/admin-v1-e-host/blocked-styles.json)。未重复运行真实收款和外部 CI。
+
+## 同步 #310 主线 5b036416
+
+3ea28294 与主线在 Orders.tsx 支付状态行及下单金额说明处冲突。保留 OrderPaymentStatus、OrderPayments、SettlementEntry 和主线 snapshot.note、四语下单金额、计价统计及可读摘要。仅核合并差异、冲突标记、订单挂点和已出账提示来源，复用已有功能、类型和视觉证据。
+
+静态核对通过。订单支付、补价、结算入口与金额说明各一处，主线摘要、下单时单价、小计、总额与行程统计挂点保留。statements 和 procurementSummary 相对 3ea28294 无变化，已出账凭证判断及未知原因回退沿用。

@@ -1,6 +1,7 @@
-import {authorizedFetch} from '../api';
+import {authorizedFetch,type ProductBasis} from '../api';
 
 export type ProductChoice = {
+  merchantBasis?:Pick<ProductBasis,'mode'|'unit'>|null;
   id:string; name:Record<string,string>; number?:string|null; specification?:Record<string,string>|null;
   brand?:string|null; model?:string|null; packaging?:string|null; unit?:string|null;
   currency:string; price:number|null; image?:string|null; reason?:'disabled'|'currency'|null;
