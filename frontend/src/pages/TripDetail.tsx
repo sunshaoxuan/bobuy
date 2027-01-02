@@ -1,3 +1,4 @@
+import { homeStatus } from '../homeStatus';
 import MobileWorkNav, { editableTrip, workTarget } from './MobileWorkNav';
 import { orderLabel, productSummary } from '../displayLabels';
 import { Component, useEffect, useState, type ReactNode } from 'react';
@@ -117,7 +118,7 @@ function TripSection({ trip, section }: { trip: Trip; section: Section }) {
     </ReadRows>;
     case 'ledger': return <ReadRows<CustomerBalanceLedgerEntry> requireId path={path} tripId={id}>
       {rows => rows.length ? rows.map((row,i) => <article key={row.businessId}>
-        <strong>{orderLabel(row,i,t('support.order'))}</strong>
+        <strong>{row.customerName?.trim() || t('support.order')} <small>{t('home.entry', {count:i+1})}</small></strong>
         <span>{t('procurement.amount_due_this_trip')} <b>{number(row.amountDueThisTrip)}</b></span>
         <span>{t('procurement.amount_received_this_trip')} <b>{number(row.amountReceivedThisTrip)}</b></span>
         <span>{t('procurement.amount_pending_this_trip')} <b>{number(row.amountPendingThisTrip)}</b></span>
@@ -175,8 +176,9 @@ export default function TripDetail() {
         return <>
           <header>
             <div>
+              <div className="trip-view-name">{t('home.trip')}</div>
               <h1>{trip.deliveryArea} {trip.deliveryDate && <time dateTime={trip.deliveryDate}>{trip.deliveryDate}</time>}</h1>
-              <div className="trip-state"><strong>{t('enum.trip_status.' + trip.status)}</strong></div>
+              <div className="trip-state"><strong>{t(homeStatus('trip', trip.status))}</strong></div>
             </div>
             {trips.length > 1 && <details key={section}>
               <summary>{t('tripDetail.switch')}</summary>
@@ -194,7 +196,7 @@ export default function TripDetail() {
           {!mobile && <nav aria-label={t('nav.trips')}>{links}</nav>}
           <section key={section} className="trip-results" data-section={section}>
             {section !== 'delivery' && <div className="trip-read-label">{t('tripDetail.readonly')}</div>}
-            {section !== 'orders' && section !== 'delivery' && <h2>{t('tripDetail.' + section)}</h2>}
+            {section !== 'orders' && section !== 'delivery' && <h2>{t(section === 'ledger' ? 'home.ledger' : 'tripDetail.' + section)}</h2>}
             <PanelBoundary fallback={<p role="alert">{t('adminA.failed')}</p>}>
               <TripSection section={section} trip={trip} />
             </PanelBoundary>

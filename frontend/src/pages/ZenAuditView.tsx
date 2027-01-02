@@ -69,7 +69,7 @@ export default function ZenAuditView() {
                         onClick={() => navigate(-1)} 
                         aria-label={t('mobile.back')} className="zen-back-button"
                     />
-                    <Title level={2} className="zen-audit-title serif-font" data-testid="zen-audit-title">
+                    <Title level={1} className="zen-audit-title" data-testid="zen-audit-title">
                         {t('zen_audit.scroll_title')}
                     </Title>
                     {integrity?.isValid ? (
@@ -164,9 +164,10 @@ export default function ZenAuditView() {
                     letter-spacing: 0;
                     margin-bottom: 0.5rem !important;
                 }
-                .serif-font {
-                    font-family: 'Playfair Display', "Noto Serif SC", serif;
-                }
+                .zen-audit-header .zen-audit-title { font-size: clamp(24px, 3vw, 32px); }
+                .zen-audit-header .zen-status-tag.ant-tag-success { color: #24543c; }
+                .zen-audit-header .zen-status-tag.ant-tag-error { color: #a42823; }
+                .zen-audit-container .ant-tag { white-space: normal; max-width: 100%; }
                 .zen-status-tag {
                     border: none;
                     background: transparent;

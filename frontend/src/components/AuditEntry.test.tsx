@@ -34,3 +34,8 @@ it('falls back safely for unknown events, malformed payloads and numeric operato
   expect(screen.getAllByText('No details available')).toHaveLength(2);
   expect(document.body).not.toHaveTextContent(/93217|13579|123456|KEY/);
 });
+
+it.each(['operator-79321', 'AGENT_8877', 'v4321', 'INTERNAL_ACTOR'])('omits generated actor %s', operatorName => {
+  render(<I18nProvider><AuditEntry log={{...log,operatorName}}/></I18nProvider>);
+  expect(document.body).not.toHaveTextContent(operatorName);
+});

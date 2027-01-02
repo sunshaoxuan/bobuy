@@ -1,0 +1,53 @@
+:is(.merchant-sidebar,.merchant-drawer) .ant-menu-item .ant-menu-title-content {
+  white-space: normal;
+  overflow: visible;
+}
+:is(.merchant-sidebar,.merchant-drawer) .ant-menu-title-content > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.merchant-shell .merchant-sidebar .ant-menu-item,
+.merchant-drawer .ant-menu.ant-menu-inline .ant-menu-item {
+  height: auto;
+  padding-block: 0;
+}
+.merchant-drawer .ant-drawer-close {
+  min-height: 44px;
+  min-width: 44px;
+}
+.merchant-drawer .merchant-identity strong,
+.merchant-sidebar .merchant-identity strong { overflow-wrap: anywhere; }
+[data-workspace=trips] .regional-trips-table .trip-row-actions { gap: 12px; }
+[data-workspace=trips] .regional-trips-table .ant-pagination-item a {
+  min-height: 44px;
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+}
+.trip-detail .trip-view-name { font-weight: 600; color: #605e56; margin-bottom: 6px; }
+.trip-detail [data-section=ledger] strong small { color: #605e56; font-weight: 450; }
+@media (max-width: 767px) {
+  .merchant-shell .merchant-content[data-workspace=dashboard] .dashboard-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  [data-workspace=dashboard] .dashboard-grid > :last-child { grid-column: 1/-1; }
+  [data-workspace=dashboard] .dashboard-lists section:last-child .ant-table-row {
+    grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);
+  }
+}
+.trip-risk .ant-modal-body { overflow-wrap: anywhere; }
+.trip-risk .ant-space, .trip-risk .ant-space-item { min-width: 0; max-width: 100%; }
+.trip-risk summary {
+  display: list-item;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 8px;
+  border-radius: 8px;
+}
+.trip-risk summary:focus-visible { outline: 2px solid #795908; outline-offset: 2px; }
+.trip-risk summary:active, .trip-risk details[open] summary { background: var(--zen-bg); }
+@media (hover:hover) and (pointer:fine) {
+  .trip-risk summary:hover { background: #f3f3f3; }
+}
+[data-workspace=trips] .regional-trips-table .trip-mobile-open { min-width: 44px; justify-content: center; }
