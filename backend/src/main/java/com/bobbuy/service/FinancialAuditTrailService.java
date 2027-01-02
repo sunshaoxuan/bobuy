@@ -25,6 +25,11 @@ public class FinancialAuditTrailService {
   }
 
   @Transactional
+  public void logTripPickup(Long tripId, long actor, String before, String after) {
+    append(tripId, "TRIP_PICKUP", Long.toString(actor), before, after);
+  }
+
+  @Transactional
   public void logManualReconcile(Long tripId, String originalValue, String modifiedValue) {
     append(tripId, "MANUAL_RECONCILE", originalValue, modifiedValue);
   }
