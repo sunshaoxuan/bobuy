@@ -1,0 +1,126 @@
+{
+  "assets": {
+    "/src/pages/ProcurementHUD.tsx": "1da5e0e9988f4c2ff635ff5883857e0cab7eb11654820d9edcb431bc461843f5",
+    "/src/pages/MobileTrip.tsx": "54079aaad80a2732fd40bc52311da6105053ab4c01310b99c33184e76d7630ae",
+    "/src/pages/MobilePurchases.tsx": "8eab6daa6e4d2b34c30976f9b7e55f4c692074e7e2a6fb5fd1e4318be93a031a",
+    "/src/locales/mobilePurchases.ts": "1517b53ca07f9bdf97a6aa12ff0c3bac7306806ecf489c4a7628f252f68ef5b2",
+    "/src/pages/PurchaseLabels.tsx": "4eced4735ae320828d5e06792be4774a62a62157dbc45e0e55a215b419647d04",
+    "/src/pages/mobile-purchases.css": "743552684e1bcf44f1fa5af8d80184ccfc2d7cd6c758dc942ec038ce849dbce1",
+    "/src/pages/PurchaseListing.tsx": "5d8a2290640096833420b1251c60c885867d2d37c731b371dc2a6963bff68f1b"
+  },
+  "overflow": 0,
+  "controls": [
+    [
+      "拍新品价签",
+      {
+        "width": "102px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "选择供应商コストコ",
+      {
+        "width": "582.203px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "拍 照",
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(37, 37, 41)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "A",
+      {
+        "width": "48px",
+        "height": "48px",
+        "minWidth": "auto",
+        "minHeight": "auto",
+        "borderRadius": "0px",
+        "borderColor": "rgb(0, 0, 238)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "另拍商品正面",
+      {
+        "width": "630px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "查看原图",
+      {
+        "width": "630px",
+        "height": "104px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "0px",
+        "borderColor": "rgb(103, 75, 8)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "确认是同款商品正面，无价格、价签、小票、人物或个人信息",
+      {
+        "width": "630px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "0px",
+        "borderColor": "rgb(45, 41, 38)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "提交补图",
+      {
+        "width": "630px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(37, 37, 41)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ]
+  ]
+}

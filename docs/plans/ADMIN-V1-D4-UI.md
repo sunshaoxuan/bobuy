@@ -71,3 +71,19 @@ PM 指定 GET /api/merchant/stock/trips/{tripId}/access。#293 d26b1e86 的 Mobi
 核对 853d 的 ADMIN-V1-D4-ENTRY.md「宿主授权快照」和 MerchantStockAccess.Snapshot。真实 MobileTrip 在按人且在线、有已加入成员或订单时，按每次行程视图读取授权，无单成员也可接入。写后立即撤下旧授权，刷新行程、成员计数和授权。主体变化重建工作区，行程或视图变化不接受旧响应。停用、失败、错主体、版本失效不开放对应写操作。已打开抽屉在授权失效后保留输入，未决请求只可核对回执，查无回执不允许无授权重发。写时准入和锁由服务端继续执行。
 
 2027-01-02 JST，frontend 的 vitest run src/components/useStockAccess.test.ts 3/3 通过，覆盖主体/成员/行版本、延迟与失败、撤权后移回和移请购均不重发。临时 tsconfig 仅含 MobileTrip、该测试、声明和导入依赖，tsc 通过。[手机与桌面证据](../reports/evidence/admin-v1-d4-ui/access/) 和 [请求顺序及计算样式](../reports/evidence/admin-v1-d4-ui/access/checks.json)。Chromium 1255、真实 MobileTrip 与 createBrowserRouter，合成 HTTP。按品不请求；无单成员可选货；一次移请购后第二次读取为空，逐件入口消失。延迟行程 8 响应后切回 7 并返回 503，旧响应不放行；主体 42 切换 43 后晚到的旧授权也不放行。复用原四语控件验证。本批未合入 #293 或 #316、未跑全量或生产。发布仍依赖 #316 及其服务端准入，未验证真实账号、数据库锁或真机。
+
+## #296 原生前端失败调查，交 PM
+
+2027-01-02 JST，原分支 c0918121，按 PM 要求仅读原生记录和相关源码，未重跑 CI 或本地测试，未改推荐组件、测试或工作流。以下为本机交接记录，不推送触发新检查。
+
+* [失败 job 164797077822](https://github.com/sunshaoxuan/bobuy/actions/runs/53216465543/job/164797077822) 检出 c0918121 合入 b55e7ae6 的临时提交 17476d4b。Vitest 1251/1252，唯一失败为 RecommendationIssueDateEditor.test.tsx:83:282。该文件 46/47。D4 相关 useStockAccess 3、stockOrderApi 9、stockApi 4、requestApi 4、RequestList.navigation 2 均通过。
+* [前一轮 job 164792372817](https://github.com/sunshaoxuan/bobuy/actions/runs/53214956802/job/164792372817) 检出 2badde17，树与 251466a8 相同，期次文件 47/47，总计 1249/1249。两轮均为 runner 镜像 20261220.41.1、Node 20.20.2、npm ci、npm test、Vitest 1.6.1。[检出差异](https://github.com/sunshaoxuan/bobuy/compare/2badde171861cc1dd5464e792e0843bf72669d54...17476d4bb40b6117fdd2f97f3e9ce734fdfadb8e) 的前端文件仅 StockOrderDrawer、stockApi、stockOrderApi、useStockAccess 及其测试、MobileTrip。期次组件和测试、锁文件、Vitest 配置、setup 及工作流相同。全套多了 3 个测试，不能推定两轮调度相同。
+* [第 83 行](https://github.com/sunshaoxuan/bobuy/blob/c0918121a233c0061a9a4028507b59bf4bf17b52/frontend/src/components/RecommendationIssueDateEditor.test.tsx#L82-L84) 模拟提交 11 月 2 日却收到 11 月 3 日。已等到不一致提示，onSaved 未调用和原日期保留断言已通过。随后同步 getByRole 精确匹配 Save issue date，尚未执行最后的 toBeDisabled。失败日志的可访问角色列表显示按钮名为 loading Save issue date，DOM 有 disabled、ant-btn-loading 和 aria-label="loading" 图标，按钮文字仍在。
+* [组件第 86 至 94、121 行](https://github.com/sunshaoxuan/bobuy/blob/c0918121a233c0061a9a4028507b59bf4bf17b52/frontend/src/components/RecommendationIssueDateEditor.tsx#L86-L121) 拒绝错配，清除 busy 并要求重读。锁定的 Ant Design 5.15.3 的 es/button/button.js 第 79 至 102 行由 effect 同步 innerLoading，图标仍在时可访问名称包含 loading。错误提示出现与按钮名称恢复之间有时序窗口。相邻 409 和网络失败测试已分别在 56ab94aa、44f355d1 改为 await screen.findByRole 后断言禁用。该用例独立渲染 Editor，使用注入的模拟读写，组件仅导入 React、antd。未见与 D4 的直接调用、样式或共享测试配置关联。
+* 结论为本次快照命中了精确名称查询的时序窗口，未确定具体调度诱因。原门禁仍失败，历史通过不替代本轮。PM 可将第 83 行交推荐测试维护方按相邻用例等待名称恢复并保留禁用断言，本批不越界修改。
+
+### #296 同步主线 75aa1f26
+
+PM 已确认 c0918121 原门禁转绿。上节调查记录随本次必要合并保留。#314 合入后 MobileTrip.tsx 与 D4 共改手机行程宿主，需解决内容冲突。范围限双方挂接，最小验证为宿主定向类型检查及对照两侧差异核查汇总行程、商品采购和小票、客户库存准入与切换隔离，检查本次文档及宿主空白。复用原功能通过记录，不重跑 CI。
+
+唯一冲突在管理页和工作区相邻两行。保留 ProcurementDashboard 的 summaryTrips={trips} 与 Workspace 的 owner={owner}、key={id}。以共同祖先为基准，分别比对合并结果相对两父版本的增删行及次数，均与另一侧改动一致。核对 MobileReceipts、MobilePurchases 及 useStockAccess 的主体、行程和页面条件均保留。复用锁文件相同的依赖，以临时配置继承 frontend/tsconfig.json，入口仅 MobileTrip.tsx 与 src/*.d.ts，tsc -p d4-tsconfig.json 退出 0。未重跑既有功能集或浏览器验收。

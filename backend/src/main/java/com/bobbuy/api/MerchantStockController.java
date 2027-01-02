@@ -16,9 +16,37 @@ public class MerchantStockController {
 
     private final StockDispositions dispositions;
 
-    public MerchantStockController(MerchantStock stock, StockDispositions dispositions) {
+    private final MerchantStockEntry entry;
+
+    private final MerchantStockAccess access;
+
+    @GetMapping("/trips/{tripId}/access")
+    public ApiResponse<MerchantStockAccess.Snapshot> access(@PathVariable long tripId) {
+        return ApiResponse.success(access.snapshot(tripId));
+    }
+
+    public MerchantStockController(MerchantStock stock, StockDispositions dispositions, MerchantStockEntry entry,
+                                   MerchantStockAccess access) {
+        this.access=access;
+        this.entry=entry;
         this.stock=stock;
         this.dispositions=dispositions;
+    }
+
+    @PostMapping("/entry/preview")
+    public ApiResponse<MerchantStockEntry.Preview> preview(@RequestBody MerchantStockEntry.SelectionInput input) {
+        return ApiResponse.success(entry.preview(input));
+    }
+
+    @PostMapping("/entry/confirm")
+    public ApiResponse<MerchantStockEntry.Result> confirm(@RequestHeader("X-Operation-Id") UUID key,
+            @RequestBody MerchantStockEntry.Preview expected) {
+        return ApiResponse.success(entry.confirm(key,expected));
+    }
+
+    @GetMapping("/operations/entry/{key}")
+    public ApiResponse<MerchantStockEntry.Result> entryResult(@PathVariable UUID key) {
+        return ApiResponse.success(entry.result(key));
     }
 
     @PostMapping("/dispositions")
@@ -92,7 +120,7 @@ public class MerchantStockController {
     }
 
     @ExceptionHandler({MerchantPurchases.Conflict.class,MerchantRequests.Conflict.class,
-            MerchantPicking.Conflict.class,MerchantPriceRevisions.Conflict.class,MerchantAmendments.Conflict.class})
+            MerchantMultiDrafts.Conflict.class,MerchantPicking.Conflict.class,MerchantPriceRevisions.Conflict.class,MerchantAmendments.Conflict.class})
     ResponseEntity<ApiError> conflict(RuntimeException conflict) {
         return ResponseEntity.status(409).body(new ApiError("STOCK_CONFLICT",conflict.getMessage()));
     }

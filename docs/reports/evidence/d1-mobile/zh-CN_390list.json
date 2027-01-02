@@ -1,0 +1,125 @@
+{
+  "assets": {
+    "/src/pages/ProcurementHUD.tsx": "68307b3d764fb25080d52f7085b1252180b4f8e5ed835ff430d681e1e6970a21",
+    "/src/pages/MobileTrip.tsx": "19d117faa16a94aaa4b0741dd30cc4f3b77cacae316f36c614c29f811d95be38",
+    "/src/pages/MobilePurchases.tsx": "83ddc4678f6b74bbd263c972476eb4675354bb0df1ec8f69a641af9210e69552",
+    "/src/locales/mobilePurchases.ts": "da1168b6cdc204d35a3f3d0f6c5c0640f8ccea8800480a97d1d9e1d2a308c5e9",
+    "/src/pages/PurchaseLabels.tsx": "789a6c26d3d7bd37dde1868a85fe1e78f4556c8dff5cfd8903306cb3670dda0b",
+    "/src/pages/mobile-purchases.css": "6c9e2510fca963cce040c74da403f1cb3c8fff3f92cdecb652c251ef04790d6a"
+  },
+  "overflow": 0,
+  "controls": [
+    [
+      "全 部",
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(37, 37, 41)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "肉 类",
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "水 果",
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "刷 新",
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "输 入",
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "拍照",
+      {
+        "width": "82px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(37, 37, 41)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "输 入",
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "拍照",
+      {
+        "width": "82px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(37, 37, 41)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ]
+  ]
+}

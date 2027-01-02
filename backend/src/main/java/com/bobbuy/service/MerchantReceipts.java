@@ -26,7 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
 /** D2. Only explicitly reviewed shares can supply purchase price A. */
 @Service
 public class MerchantReceipts {
-    public interface Admission { boolean allowed(long merchantId, Long tripId); }
+    public interface Admission {
+        boolean allowed(long merchantId, Long tripId);
+        void requireActive(long tripId);
+    }
     public static class Conflict extends RuntimeException {
         Conflict(String reason) { super(reason); }
     }
@@ -90,7 +93,9 @@ public class MerchantReceipts {
                         && target.getStatus() != null && !target.isSettlementFrozen(), "RECEIPT_TRIP");
             }
         }
-        check(admission.isPresent() && admission.get().allowed(owner, trip), "RECEIPT_DISABLED");
+        Admission gate = admission.orElseThrow(() -> new Conflict("RECEIPT_DISABLED"));
+        check(gate.allowed(owner, trip), "RECEIPT_DISABLED");
+        if (lock && trip != null) gate.requireActive(trip);
     }
 
     private record Header(Ticket ticket, long revision) {}

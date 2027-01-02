@@ -15,7 +15,16 @@ public class ManualProductCreationService {
     public record Input(UUID requestId, Map<String,String> name, Map<String,String> description,
         Map<String,String> specification, String itemNumber, String brand, String categoryNodeId, List<String> categoryNodeIds,
         Map<String,String> attributes, Map<String,String> merchantSkus, List<MediaGalleryItem> mediaGallery,
-        StorageCondition storageCondition, OrderMethod orderMethod, List<PriceTier> priceTiers) {}
+        StorageCondition storageCondition, OrderMethod orderMethod, List<PriceTier> priceTiers, MerchantProductBasis merchantBasis) {
+        public Input(UUID requestId, Map<String,String> name, Map<String,String> description,
+        Map<String,String> specification, String itemNumber, String brand, String categoryNodeId, List<String> categoryNodeIds,
+        Map<String,String> attributes, Map<String,String> merchantSkus, List<MediaGalleryItem> mediaGallery,
+        StorageCondition storageCondition, OrderMethod orderMethod, List<PriceTier> priceTiers){
+            this(requestId,name,description,specification,itemNumber,brand,categoryNodeId,categoryNodeIds,attributes,
+                    merchantSkus,mediaGallery,storageCondition,orderMethod,priceTiers,null);
+        }
+    }
+    @org.springframework.beans.factory.annotation.Autowired private MerchantProductPricing basis;
     private final ProductRepository products;
     private final UserRepository users;
     private final CategoryTreeManagementService categories;
@@ -77,6 +86,7 @@ public class ManualProductCreationService {
         }
         product.setMediaGallery(gallery);
         if(input.priceTiers()!=null){if(input.priceTiers().size()>100)throw invalid("master.invalid");product.setPriceTiers(input.priceTiers());}
+        if(input.merchantBasis()!=null)basis.apply(product,input.merchantBasis());
         products.saveAndFlush(product);
         categories.assign(id,new CategoryTreeManagementService.ProductPath(id,input.categoryNodeId(),input.categoryNodeIds(),0L));
         return product;
