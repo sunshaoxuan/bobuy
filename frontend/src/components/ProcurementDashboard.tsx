@@ -228,6 +228,8 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
     [procurementReceipts, selectedReceiptId]
   );
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
+  const showFreezeNotice = settlementFrozen || selectedTrip.settlementFreezeReason ||
+    (selectedTrip.settlementFreezeStage && selectedTrip.settlementFreezeStage !== 'ACTIVE');
   const billingFrozen = selectedTrip?.status === 'SETTLED';
 
   const grossMarginRate = useMemo(() => {
@@ -578,18 +580,20 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
             <Button onClick={() => exportSettlement('csv')}>{t('procurement.export_csv')}</Button>
             <Button onClick={() => exportSettlement('pdf')}>{t('procurement.export_pdf')}</Button>
             {selectedTrip?.status !== 'SETTLED' ? (
-              <Button type="primary" danger onClick={finalizeSettlement}>{t('procurement.finalize_settlement')}</Button>
+              <Button type="text" danger
+                style={{minHeight:44,height:'auto',whiteSpace:'normal',color:'#a3322a'}} onClick={finalizeSettlement}>{t('procurement.finalize_settlement')}</Button>
             ) : (
               <Tag color="gold" style={{ padding: '4px 12px', fontSize: '14px' }}>{t('procurement.status_settled')}</Tag>
             )}
-            {settlementFrozen ? <Tag color="red">{selectedTrip?.settlementFreezeStage}</Tag> : null}
+            {!showFreezeNotice && !billingFrozen &&
+              <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
           </Space>
-          {selectedTrip ? (
+          {showFreezeNotice ? (
             <Alert
               type={settlementFrozen ? 'warning' : 'info'}
               showIcon
-              message={`${t('procurement.freeze_banner_title')}: ${selectedTrip.settlementFreezeStage && selectedTrip.settlementFreezeStage !== 'ACTIVE' ? selectedTrip.settlementFreezeStage : t('orders.trip.freeze_active')}`}
-              description={selectedTrip.settlementFreezeReason || t('procurement.freeze_banner_active')}
+              message={[t('procurement.freeze_banner_title'), selectedTrip.settlementFreezeStage].filter(Boolean).join(': ')}
+              description={selectedTrip.settlementFreezeReason}
             />
           ) : null}
         </div>
