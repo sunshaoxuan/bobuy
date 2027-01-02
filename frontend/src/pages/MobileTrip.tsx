@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type {Target} from '../components/stockOrderApi';
 import { productSummary } from '../displayLabels';
-import { Alert, Button, Form, InputNumber, Modal, Spin, Tag, message } from 'antd';
+import { Alert, Button, Form, Grid, InputNumber, Modal, Spin, Tag, message } from 'antd';
 import MobileWorkNav, { editableTrip, requestedStep, workTarget } from './MobileWorkNav';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { merchantWorkflows, tripCustomers, type MerchantProfile,
@@ -87,6 +87,24 @@ function TripHome({owner}:{owner:string|null}) {
 type Edit = {person:Person; entry:TripEntry; line?:OrderLine; status?:string; remove?:boolean};
 type Snapshot = {view:TripView; profiles:MerchantProfile[]};
 
+function EmptyPurchases({view,canPlace,hasPeople,choose}: {
+  view: TripView; canPlace: boolean; hasPeople: boolean; choose: () => void;
+}) {
+  const {t} = useI18n();
+  const mobile = Grid.useBreakpoint().md === false;
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const noOrders = !view.entries.length;
+  const incomplete = view.entries.some(({order}) => !order.held && order.status !== 'CANCELLED');
+  const enter = canPlace && noOrders;
+  return <article className="trip-purchase-empty">
+    <h3 role="status">{t(incomplete ? 'adminA.unknown' : noOrders ? 'tripDetail.noOrders' : 'tripDetail.noPurchases')}</h3>
+    {!mobile ? <Button onClick={() => navigate(workTarget(params,'work',view.trip))}>{t('tripDetail.overview')}</Button>
+      : enter && !hasPeople ? <Button onClick={choose}>{t('tripNav.choose')}</Button>
+      : <p>{t(enter ? 'tripDetail.entryHint' : 'tripDetail.workHint')}</p>}
+  </article>;
+}
+
 function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;switchTo:(key:Tab)=>void}) {
   const {t,locale} = useI18n();
   const [snapshot,setSnapshot] = useState<Snapshot>();
@@ -105,6 +123,10 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
         tripCustomers(id).view(),merchantWorkflows.profiles()
       ]);
       if (current===request.current) {
+        if (view.trip.id !== id || !Array.isArray(view.entries) || !Array.isArray(profiles) ||
+          !Array.isArray(view.members) || view.entries.some(entry => entry.order.tripId !== id || !Array.isArray(entry.order.lines))) {
+          throw new Error();
+        }
         setSnapshot({view,profiles});
         setOffline(!navigator.onLine);
         return {view,profiles};
@@ -130,7 +152,7 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
     await refresh();
     message.success(t('tripNav.saved'));
   };
-  const warning = offline && <Alert type="warning" message={t('tripNav.offline')}
+  const warning = offline && <Alert type="warning" message={t(tab==='items' ? 'tripDetail.failed' : 'tripNav.offline')}
     action={<Button onClick={() => void refresh()}>{t('tripNav.retry')}</Button>}/>;
   const [session,setSession]=useState<StockSession & {owner:string}>();
   const [invalidated,setInvalidated]=useState<Snapshot>();
@@ -238,8 +260,8 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
         {Array.from(item.customers,([person,n]) => <p key={person.key}>{person.name} · {quantity(n,item.unit)}</p>)}
       </details>)}
     </article>)}
-    {!categories.size &&
-      <Button onClick={() => switchTo(people.size?'people':'clients')}>{t(people.size?'tripNav.people':'tripNav.clients')}</Button>}
+    {!categories.size && !offline && <EmptyPurchases view={view} canPlace={canPlace}
+      hasPeople={people.size > 0} choose={() => switchTo('clients')} />}
     </MobilePurchases>}
     {draft && <MultiDraftEditor orders={view.entries.map(e=>e.order)} profiles={draft.profile?[draft.profile]:[]} trips={[view.trip]} profileId={draft.profile?.id}
       tripId={id} browse scoped={{account:draft.account,writable:canPlace && !offline &&

@@ -1,4 +1,4 @@
-import MobileWorkNav, { editableTrip } from './MobileWorkNav';
+import MobileWorkNav, { editableTrip, workTarget } from './MobileWorkNav';
 import { orderLabel, productSummary } from '../displayLabels';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -63,7 +63,31 @@ function TripProduct({ item, snapshots }: {
   </div>;
 }
 
-function TripSection({ id, section }: { id: number; section: Section }) {
+function OrderOverview({ rows, trip }: { rows: Order[]; trip: Trip }) {
+  const { t } = useI18n();
+  const [params] = useSearchParams();
+  const mobile = Grid.useBreakpoint().md === false;
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const pending = rows.filter(row => row.status === 'NEW' && !row.held);
+  const known = rows.every(row => ['NEW','CONFIRMED','PURCHASED','DELIVERED','SETTLED','CANCELLED'].includes(row.status));
+  return <>
+    {editableTrip(trip) && rows.length > 0 && <div className="trip-pending">
+      <strong>{t('tripDetail.pending')} · {known ? pending.length : t('adminA.unknown')}</strong>
+      {pending.length > 0 && (mobile
+        ? <Link to={workTarget(params, 'entry', trip)}>{t('tripDetail.review')}</Link>
+        : <Button onClick={() => setPendingOnly(!pendingOnly)}>
+            {pendingOnly ? t('tripDetail.all') : t('tripDetail.only')}
+          </Button>)}
+    </div>}
+    <h2>{t('adminA.summary')}</h2>
+    {!mobile && pendingOnly
+      ? <OrderAmounts key="pending" orders={pending} expanded />
+      : <OrderAmounts orders={rows} />}
+  </>;
+}
+
+function TripSection({ trip, section }: { trip: Trip; section: Section }) {
+  const id = trip.id;
   const { t, locale } = useI18n();
   const path = `/api/procurement/${id}/${section}`;
   const number = (value?: number) => value != null && Number.isFinite(value)
@@ -71,7 +95,7 @@ function TripSection({ id, section }: { id: number; section: Section }) {
   switch (section) {
     case 'delivery': return <SelfDeliveryOverview tripId={id} locale={locale} />;
     case 'orders': return <ReadRows<Order> requireId path={`/api/orders?tripId=${id}`} tripId={id}>
-      {rows => <><h2>{t('adminA.summary')}</h2><OrderAmounts orders={rows} /></>}
+      {rows => <OrderOverview rows={rows} trip={trip} />}
     </ReadRows>;
     case 'deficit': return <ReadRows<ProcurementDeficitItemResponse> path={path} tripId={id}>
       {rows => rows.length ? rows.map((row, i) => <article key={i}>
@@ -152,8 +176,7 @@ export default function TripDetail() {
           <header>
             <div>
               <h1>{trip.deliveryArea} {trip.deliveryDate && <time dateTime={trip.deliveryDate}>{trip.deliveryDate}</time>}</h1>
-              <div className="trip-state"><strong>{t('enum.trip_status.' + trip.status)}</strong>
-                {section !== 'delivery' && <span>{t('tripDetail.readonly')}</span>}</div>
+              <div className="trip-state"><strong>{t('enum.trip_status.' + trip.status)}</strong></div>
             </div>
             {trips.length > 1 && <details key={section}>
               <summary>{t('tripDetail.switch')}</summary>
@@ -170,9 +193,10 @@ export default function TripDetail() {
           </header>
           {!mobile && <nav aria-label={t('nav.trips')}>{links}</nav>}
           <section key={section} className="trip-results" data-section={section}>
+            {section !== 'delivery' && <div className="trip-read-label">{t('tripDetail.readonly')}</div>}
             {section !== 'orders' && section !== 'delivery' && <h2>{t('tripDetail.' + section)}</h2>}
             <PanelBoundary fallback={<p role="alert">{t('adminA.failed')}</p>}>
-              <TripSection section={section} id={trip.id} />
+              <TripSection section={section} trip={trip} />
             </PanelBoundary>
           </section>
           <MobileWorkNav trip={trip} active={section === 'delivery' ? 'ship' : editable ? 'work'

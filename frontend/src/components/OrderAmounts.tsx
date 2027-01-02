@@ -36,7 +36,7 @@ export function groupOrderAmounts(orders: Order[]) {
   return Array.from(groups.values());
 }
 
-export default function OrderAmounts({ orders }: { orders: Order[] }) {
+export default function OrderAmounts({ orders, expanded }: { orders: Order[]; expanded?: boolean }) {
   const { t, locale } = useI18n();
   const format = (cents: number) => (cents / 100).toLocaleString(locale);
   if (!orders.length) return <p className="work-empty">{t('adminA.empty')}</p>;
@@ -44,7 +44,7 @@ export default function OrderAmounts({ orders }: { orders: Order[] }) {
     {groupOrderAmounts(orders).map(({ status, currency, rows }) => {
       const pending = rows.reduce((sum, row) => sum + row.pending, 0);
       const total = rows.some(row => row.known) ? format(rows.reduce((sum, row) => sum + row.cents, 0)) : '—';
-      return <details className="amount-group" data-status={status} key={status + ':' + currency}>
+      return <details open={expanded} className="amount-group" data-status={status} key={status + ':' + currency}>
         <summary>
           <span className="amount-status">
             <strong>{t('adminA.' + status)}</strong>
