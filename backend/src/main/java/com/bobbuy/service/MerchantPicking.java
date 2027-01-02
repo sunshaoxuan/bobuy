@@ -100,7 +100,7 @@ public class MerchantPicking {
     }
 
     boolean removable(long owner, long trip, Demand demand, Stock stock) {
-        return admission.isPresent() && admission.get().allowed(owner,trip)
+        return admitted(owner,trip)
                 && portion(owner,trip,demand,stock,false).portion().state()==State.READY;
     }
 

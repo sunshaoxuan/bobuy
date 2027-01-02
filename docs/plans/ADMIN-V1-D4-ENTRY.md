@@ -44,3 +44,11 @@ PM 更新范围。#319 e1500cc2 已修复共享夹具，复用其单商家库存
 最终按 PM 补充指示收窄。#319 的旧例复用，取消前列 pickUndoReleaseAndPricing、cancellation、transferConflictRollsBackRequestAndAllocation 重跑。只选 entry*、stockAccess* 和 #316 改写的 protectLastAndSpecial。#311 赠送行价格必须为零、禁止增量的检查均保留，非取消重算先跳过零价赠送，再处理称重未定价；末行取消保留原金额和 JSON。
 
 临时本地组合 4d8b9b08 与 #319 e1500cc2，去除重复 permit，改调 flow.activate(trip) 与 flow.stop(trip)。Maven 3.9.9 离线 MerchantStockOrdersTest#stockAccess*+entry*+protectLastAndSpecial 共 12/12 通过，Surefire 26.30 秒。H2 PostgreSQL 模式，真实 V85 生命周期，合成库存商家 1000 和逐行程许可，D1、D3 门禁及价格证据仍用测试替身。未执行真实 PostgreSQL、全量或生产验证。
+
+## #304 正式 D3 接入
+
+同步 b371b088。PM 指出合并树 8abc48e5 中 MerchantPicking.removable 仍调用 Optional 方法，具体 Admission 已无法编译。95cf 的 QA 方法引用不覆盖正式组合。仅改只读判断复用 D3 admitted 和原逐件状态，核查 Evidence 和剩余 Optional 引用。最小验证为 MerchantStockAccessIntegrationTest，标准 BobbuyApplication 真实 Bean 启动，隔离 H2 仅授权商家 1000 和行程 9095，验证已加入无单选入、移回、已复核与送达拒绝及 V85 停用。无 QA 适配，无生产开关改动。
+
+正式合并后 MerchantPicking.admitted 调用具体 Admission.allowed，依据 TripAdmission.effectiveMode，写入仍调用 requireActive。Evidence 为必需依赖并直接调用 current，未发现遗留 Optional 读取。复核 READY、冻结及已送更正限制保持。
+
+离线 Maven 3.9.9 -Dtest=MerchantStockAccessIntegrationTest test，1/1 通过，Surefire 20.90 秒。标准 BobbuyApplication SpringBootTest 上下文，未用 MockBean、临时适配或直接写 V85。真实 applyConfigured、D1、C2、D3、D4、F2 验证两件无单入单，一件移回 RESERVED，另一件复核拒绝移回，补地址送达后仅 CORRECTION 且写入拒绝。停用后授权为空，旧预览确认拒绝，留货版本不变。H2 PostgreSQL 模式合成数据，未启动外部 HTTP 服务，未测真实 PostgreSQL、手机或生产。
