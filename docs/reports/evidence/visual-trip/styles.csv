@@ -1,0 +1,169 @@
+sample,pageOverflow,text,tag,x,y,overflow,lines,width,height,minWidth,minHeight,borderRadius,borderColor,borderWidth,backgroundColor,boxShadow
+en-US_1280-delivery,0,Orders 1 Addresses to check 1 Verified deliveries 0,DIV,288,416.671875,0,3,936px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+en-US_1280-delivery,0,Orders 1,SPAN,304,432.671875,0,1,208.125px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-delivery,0,1,B,304,455.0625,0,1,208.125px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-delivery,0,Addresses to check 1,SPAN,520.125,432.671875,0,1,305.25px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-delivery,0,1,B,520.125,455.0625,0,1,305.25px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-delivery,0,Verified deliveries 0,SPAN,833.375,432.671875,0,1,374.625px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-delivery,0,0,B,833.375,455.0625,0,1,374.625px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-pick,0,东京周边车厘子专场 2026-12-30 In Progress Cancel trip,ARTICLE,272,174,0,5,968px,94.3906px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+en-US_1280-pick,0,东京周边车厘子专场 2026-12-30 In Progress,BUTTON,285,187,0,5,832px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+en-US_1280-pick,0,东京周边车厘子专场,STRONG,298,198,0,1,190.391px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-pick,0,2026-12-30 In Progress,SPAN,298,226,0,1,190.391px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-pick,0,2026-12-30,TIME,298,226,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-pick,0,In Progress,SPAN,402.59375,226,0,1,85.7969px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+en-US_1280-pick,0,Cancel trip,BUTTON,1125,199.1875,0,1,102px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+en-US_390-delivery,0,Orders 1 Addresses to check 1 Verified deliveries 0,DIV,32,382.875,0,3,326px,111.969px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+en-US_390-delivery,0,Orders 1,SPAN,48,398.875,0,1,65.1562px,79.9688px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-delivery,0,1,B,48,443.65625,0,1,65.1562px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-delivery,0,Addresses to check 1,SPAN,121.15625,398.875,0,2,95.5625px,79.9688px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-delivery,0,1,B,121.15625,443.65625,0,1,95.5625px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-delivery,0,Verified deliveries 0,SPAN,224.71875,398.875,0,1,117.281px,79.9688px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-delivery,0,0,B,224.71875,443.65625,0,1,117.281px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-pick,0,东京周边车厘子专场 2026-12-30 In Progress Cancel trip,ARTICLE,16,150,0,5,358px,146.391px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+en-US_390-pick,0,东京周边车厘子专场 2026-12-30 In Progress,BUTTON,29,163,0,5,332px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+en-US_390-pick,0,东京周边车厘子专场,STRONG,42,174,0,1,190.391px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-pick,0,2026-12-30 In Progress,SPAN,42,202,0,1,190.391px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-pick,0,2026-12-30,TIME,42,202,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-pick,0,In Progress,SPAN,146.59375,202,0,1,85.7969px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+en-US_390-pick,0,Cancel trip,BUTTON,259,239.390625,0,1,102px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+en-US_767-delivery,0,Orders 1 Addresses to check 1 Verified deliveries 0,DIV,32,320.875,0,3,703px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+en-US_767-delivery,0,Orders 1,SPAN,48,336.875,0,1,153.516px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-delivery,0,1,B,48,359.265625,0,1,153.516px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-delivery,0,Addresses to check 1,SPAN,209.515625,336.875,0,1,225.156px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-delivery,0,1,B,209.515625,359.265625,0,1,225.156px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-delivery,0,Verified deliveries 0,SPAN,442.671875,336.875,0,1,276.328px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-delivery,0,0,B,442.671875,359.265625,0,1,276.328px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-pick,0,东京周边车厘子专场 2026-12-30 In Progress Cancel trip,ARTICLE,16,150,0,5,735px,146.391px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+en-US_767-pick,0,东京周边车厘子专场 2026-12-30 In Progress,BUTTON,29,163,0,5,709px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+en-US_767-pick,0,东京周边车厘子专场,STRONG,42,174,0,1,190.391px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-pick,0,2026-12-30 In Progress,SPAN,42,202,0,1,190.391px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-pick,0,2026-12-30,TIME,42,202,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-pick,0,In Progress,SPAN,146.59375,202,0,1,85.7969px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+en-US_767-pick,0,Cancel trip,BUTTON,636,239.390625,0,1,102px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-delivery,0,注文 1 住所の確認が必要 1 確認済みの配送回数 0,DIV,288,416.671875,0,3,936px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+ja-JP_1280-delivery,0,注文 1,SPAN,304,432.671875,0,1,208.125px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-delivery,0,1,B,304,455.0625,0,1,208.125px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-delivery,0,住所の確認が必要 1,SPAN,520.125,432.671875,0,1,305.25px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-delivery,0,1,B,520.125,455.0625,0,1,305.25px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-delivery,0,確認済みの配送回数 0,SPAN,833.375,432.671875,0,1,374.625px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-delivery,0,0,B,833.375,455.0625,0,1,374.625px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-pick,0,东京周边车厘子专场 2026-12-30 進行中 行程を取り消す,ARTICLE,272,174,0,5,968px,94.3906px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+ja-JP_1280-pick,0,东京周边车厘子专场 2026-12-30 進行中,BUTTON,285,187,0,5,804px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+ja-JP_1280-pick,0,东京周边车厘子专场,STRONG,298,198,0,1,152.594px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-pick,0,2026-12-30 進行中,SPAN,298,226,0,1,152.594px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-pick,0,2026-12-30,TIME,298,226,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-pick,0,進行中,SPAN,402.59375,226,0,1,48px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_1280-pick,0,行程を取り消す,BUTTON,1097,199.1875,0,1,130px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-delivery,0,注文 1 住所の確認が必要 1 確認済みの配送回数 0,DIV,32,382.875,0,3,326px,111.969px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+ja-JP_390-delivery,0,注文 1,SPAN,48,398.875,0,1,65.1562px,79.9688px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-delivery,0,1,B,48,443.65625,0,1,65.1562px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-delivery,0,住所の確認が必要 1,SPAN,121.15625,398.875,0,2,95.5625px,79.9688px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-delivery,0,1,B,121.15625,443.65625,0,1,95.5625px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-delivery,0,確認済みの配送回数 0,SPAN,224.71875,398.875,0,2,117.281px,79.9688px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-delivery,0,0,B,224.71875,443.65625,0,1,117.281px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-pick,0,东京周边车厘子专场 2026-12-30 進行中 行程を取り消す,ARTICLE,16,150,0,5,358px,146.391px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+ja-JP_390-pick,0,东京周边车厘子专场 2026-12-30 進行中,BUTTON,29,163,0,5,332px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+ja-JP_390-pick,0,东京周边车厘子专场,STRONG,42,174,0,1,152.594px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-pick,0,2026-12-30 進行中,SPAN,42,202,0,1,152.594px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-pick,0,2026-12-30,TIME,42,202,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-pick,0,進行中,SPAN,146.59375,202,0,1,48px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_390-pick,0,行程を取り消す,BUTTON,231,239.390625,0,1,130px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-delivery,0,注文 1 住所の確認が必要 1 確認済みの配送回数 0,DIV,32,320.875,0,3,703px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+ja-JP_767-delivery,0,注文 1,SPAN,48,336.875,0,1,153.516px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-delivery,0,1,B,48,359.265625,0,1,153.516px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-delivery,0,住所の確認が必要 1,SPAN,209.515625,336.875,0,1,225.156px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-delivery,0,1,B,209.515625,359.265625,0,1,225.156px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-delivery,0,確認済みの配送回数 0,SPAN,442.671875,336.875,0,1,276.328px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-delivery,0,0,B,442.671875,359.265625,0,1,276.328px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-pick,0,东京周边车厘子专场 2026-12-30 進行中 行程を取り消す,ARTICLE,16,150,0,5,735px,146.391px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+ja-JP_767-pick,0,东京周边车厘子专场 2026-12-30 進行中,BUTTON,29,163,0,5,709px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+ja-JP_767-pick,0,东京周边车厘子专场,STRONG,42,174,0,1,152.594px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-pick,0,2026-12-30 進行中,SPAN,42,202,0,1,152.594px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-pick,0,2026-12-30,TIME,42,202,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-pick,0,進行中,SPAN,146.59375,202,0,1,48px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+ja-JP_767-pick,0,行程を取り消す,BUTTON,608,239.390625,0,1,130px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-delivery,0,订单 1 地址待核 1 已核实配送次数 0,DIV,288,416.671875,0,3,936px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+zh-CN_1280-delivery,0,订单 1,SPAN,304,432.671875,0,1,208.125px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-delivery,0,1,B,304,455.0625,0,1,208.125px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-delivery,0,地址待核 1,SPAN,520.125,432.671875,0,1,305.25px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-delivery,0,1,B,520.125,455.0625,0,1,305.25px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-delivery,0,已核实配送次数 0,SPAN,833.375,432.671875,0,1,374.625px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-delivery,0,0,B,833.375,455.0625,0,1,374.625px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-pick,0,东京周边车厘子专场 2026-12-30 进行中 取消行程,ARTICLE,272,174,0,5,968px,94.3906px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+zh-CN_1280-pick,0,东京周边车厘子专场 2026-12-30 进行中,BUTTON,285,187,0,5,846px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+zh-CN_1280-pick,0,东京周边车厘子专场,STRONG,298,198,0,1,152.594px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-pick,0,2026-12-30 进行中,SPAN,298,226,0,1,152.594px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-pick,0,2026-12-30,TIME,298,226,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-pick,0,进行中,SPAN,402.59375,226,0,1,48px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_1280-pick,0,取消行程,BUTTON,1139,199.1875,0,1,88px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-delivery,0,订单 1 地址待核 1 已核实配送次数 0,DIV,32,382.875,0,3,326px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+zh-CN_390-delivery,0,订单 1,SPAN,48,398.875,0,1,65.1562px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-delivery,0,1,B,48,421.265625,0,1,65.1562px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-delivery,0,地址待核 1,SPAN,121.15625,398.875,0,1,95.5625px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-delivery,0,1,B,121.15625,421.265625,0,1,95.5625px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-delivery,0,已核实配送次数 0,SPAN,224.71875,398.875,0,1,117.281px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-delivery,0,0,B,224.71875,421.265625,0,1,117.281px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-pick,0,东京周边车厘子专场 2026-12-30 进行中 取消行程,ARTICLE,16,150,0,5,358px,146.391px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+zh-CN_390-pick,0,东京周边车厘子专场 2026-12-30 进行中,BUTTON,29,163,0,5,332px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+zh-CN_390-pick,0,东京周边车厘子专场,STRONG,42,174,0,1,152.594px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-pick,0,2026-12-30 进行中,SPAN,42,202,0,1,152.594px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-pick,0,2026-12-30,TIME,42,202,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-pick,0,进行中,SPAN,146.59375,202,0,1,48px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_390-pick,0,取消行程,BUTTON,273,239.390625,0,1,88px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-delivery,0,订单 1 地址待核 1 已核实配送次数 0,DIV,32,320.875,0,3,703px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+zh-CN_767-delivery,0,订单 1,SPAN,48,336.875,0,1,153.516px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-delivery,0,1,B,48,359.265625,0,1,153.516px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-delivery,0,地址待核 1,SPAN,209.515625,336.875,0,1,225.156px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-delivery,0,1,B,209.515625,359.265625,0,1,225.156px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-delivery,0,已核实配送次数 0,SPAN,442.671875,336.875,0,1,276.328px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-delivery,0,0,B,442.671875,359.265625,0,1,276.328px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-pick,0,东京周边车厘子专场 2026-12-30 进行中 取消行程,ARTICLE,16,150,0,5,735px,146.391px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+zh-CN_767-pick,0,东京周边车厘子专场 2026-12-30 进行中,BUTTON,29,163,0,5,709px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+zh-CN_767-pick,0,东京周边车厘子专场,STRONG,42,174,0,1,152.594px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-pick,0,2026-12-30 进行中,SPAN,42,202,0,1,152.594px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-pick,0,2026-12-30,TIME,42,202,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-pick,0,进行中,SPAN,146.59375,202,0,1,48px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-CN_767-pick,0,取消行程,BUTTON,650,239.390625,0,1,88px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-delivery,0,訂單 1 地址待核 1 已核實配送次數 0,DIV,288,416.671875,0,3,936px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+zh-TW_1280-delivery,0,訂單 1,SPAN,304,432.671875,0,1,208.125px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-delivery,0,1,B,304,455.0625,0,1,208.125px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-delivery,0,地址待核 1,SPAN,520.125,432.671875,0,1,305.25px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-delivery,0,1,B,520.125,455.0625,0,1,305.25px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-delivery,0,已核實配送次數 0,SPAN,833.375,432.671875,0,1,374.625px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-delivery,0,0,B,833.375,455.0625,0,1,374.625px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-pick,0,东京周边车厘子专场 2026-12-30 進行中 取消行程,ARTICLE,272,174,0,5,968px,94.3906px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+zh-TW_1280-pick,0,东京周边车厘子专场 2026-12-30 進行中,BUTTON,285,187,0,5,846px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+zh-TW_1280-pick,0,东京周边车厘子专场,STRONG,298,198,0,1,152.594px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-pick,0,2026-12-30 進行中,SPAN,298,226,0,1,152.594px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-pick,0,2026-12-30,TIME,298,226,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-pick,0,進行中,SPAN,402.59375,226,0,1,48px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_1280-pick,0,取消行程,BUTTON,1139,199.1875,0,1,88px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-delivery,0,訂單 1 地址待核 1 已核實配送次數 0,DIV,32,382.875,0,3,326px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+zh-TW_390-delivery,0,訂單 1,SPAN,48,398.875,0,1,65.1562px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-delivery,0,1,B,48,421.265625,0,1,65.1562px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-delivery,0,地址待核 1,SPAN,121.15625,398.875,0,1,95.5625px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-delivery,0,1,B,121.15625,421.265625,0,1,95.5625px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-delivery,0,已核實配送次數 0,SPAN,224.71875,398.875,0,1,117.281px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-delivery,0,0,B,224.71875,421.265625,0,1,117.281px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-pick,0,东京周边车厘子专场 2026-12-30 進行中 取消行程,ARTICLE,16,150,0,5,358px,146.391px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+zh-TW_390-pick,0,东京周边车厘子专场 2026-12-30 進行中,BUTTON,29,163,0,5,332px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+zh-TW_390-pick,0,东京周边车厘子专场,STRONG,42,174,0,1,152.594px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-pick,0,2026-12-30 進行中,SPAN,42,202,0,1,152.594px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-pick,0,2026-12-30,TIME,42,202,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-pick,0,進行中,SPAN,146.59375,202,0,1,48px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_390-pick,0,取消行程,BUTTON,273,239.390625,0,1,88px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-delivery,0,訂單 1 地址待核 1 已核實配送次數 0,DIV,32,320.875,0,3,703px,89.5781px,0px,0px,8px,"rgb(45, 41, 38)",0px,"rgb(250, 249, 246)",none
+zh-TW_767-delivery,0,訂單 1,SPAN,48,336.875,0,1,153.516px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-delivery,0,1,B,48,359.265625,0,1,153.516px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-delivery,0,地址待核 1,SPAN,209.515625,336.875,0,1,225.156px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-delivery,0,1,B,209.515625,359.265625,0,1,225.156px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-delivery,0,已核實配送次數 0,SPAN,442.671875,336.875,0,1,276.328px,57.5781px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-delivery,0,0,B,442.671875,359.265625,0,1,276.328px,35.1875px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-pick,0,东京周边车厘子专场 2026-12-30 進行中 取消行程,ARTICLE,16,150,0,5,735px,146.391px,0px,0px,12px,"rgb(232, 232, 225)",1px,"rgb(255, 255, 255)",none
+zh-TW_767-pick,0,东京周边车厘子专场 2026-12-30 進行中,BUTTON,29,163,0,5,709px,68.3906px,0px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgb(250, 249, 246)",none
+zh-TW_767-pick,0,东京周边车厘子专场,STRONG,42,174,0,1,152.594px,24px,auto,auto,0px,"rgb(45, 41, 38)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-pick,0,2026-12-30 進行中,SPAN,42,202,0,1,152.594px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-pick,0,2026-12-30,TIME,42,202,0,1,92.5938px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-pick,0,進行中,SPAN,146.59375,202,0,1,48px,18.3906px,auto,auto,0px,"rgb(96, 94, 86)",0px,"rgba(0, 0, 0, 0)",none
+zh-TW_767-pick,0,取消行程,BUTTON,650,239.390625,0,1,88px,44px,44px,44px,8px,"rgba(0, 0, 0, 0)",1px,"rgba(0, 0, 0, 0)",none
