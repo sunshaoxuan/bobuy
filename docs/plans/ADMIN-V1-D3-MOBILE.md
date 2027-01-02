@@ -58,3 +58,13 @@ V79 的 difference 含人工价与默认价差额，不能据此推定票据差�
 从 a406e04d 合入 origin/main d9b0ee43，无文本冲突。共享 UI 规范取主线版本，逐份拣货专属条目和证据移至本文件，已核对第 8 节及相对链接。D3 代码与 UI 未改，复用上轮定向结果。
 
 主线 MerchantStockOrders 通过 requireRemovable 和 DeliveryLedger.frozen 保护移出。V79 的变化仅涉及已释放分配的处理，D3 使用的 history 契约未变。核对 StatementsTest 已用具体 DeliveryLedger 替身，复用 [#305 修复及验证记录](ADMIN-V1-D4-ORDERS.md) 中 ad1aa27a 的 5/5 通过结果。未重复实现或重跑，自动门禁由 PM 跟踪。
+
+## #304 同步 #308、#311
+
+原 0088f1f7 合入 9d9a02f6。TripAdmission.java 冲突保留主线完整版本，D3 读取 effectiveMode，业务锁内继续 requireActive。用 MerchantGiftEvidence.current 替换预留接口，只对无修订的有效赠送份额允许免价交付，复核、准入、交付冻结不变。无配置上线。停用由 #308 生效范围控制。
+
+仅新增 MobilePickingTest#giftDelivery，V87 真实赠送与同品普通份额隔离，验复核前阻断、复核后送达、终态及停用。复用此前普通流证据。不修改共享夹具，不重跑其他用例。PM 调整同步节点为 #319，本地提交等待通知。
+
+新增用例首次在第 140 行重复保存旧 Product 版本触发乐观锁。夹具保留首次 saveAndFlush 返回的最新实体，仅重跑 giftDelivery。
+
+新增用例修正后 1/1 通过，零跳过。H2 PostgreSQL 模式 V87 略过 SET LOCAL，测试配置限定商家 1000，实际商品赠送权限、草稿成单、逐份分配、MerchantGiftEvidence、V83 复核、F2 送达和冻结、V85 停用。使用合成行程许可，未运行真实 PostgreSQL 或生产检查。TripAdmission.java 与 9d9a02f6 完全一致。原可选接口已替换为真实依赖。

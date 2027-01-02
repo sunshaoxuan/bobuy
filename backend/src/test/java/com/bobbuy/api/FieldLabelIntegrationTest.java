@@ -25,7 +25,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties="bobbuy.field-label.enabled=true")
+@SpringBootTest(properties={"bobbuy.field-label.enabled=true","bobbuy.product-basis.enabled=true"})
 @AutoConfigureMockMvc
 class FieldLabelIntegrationTest {
     @Autowired MockMvc mvc;
@@ -213,6 +213,15 @@ class FieldLabelIntegrationTest {
         assertThat(submit().at("/current/amount").intValue()).isEqualTo(399);
         assertThat(docs.count()).isOne();
     }
+    @Test void masterBlocksWrongBasisWithoutSale()throws Exception{
+        regular();p.setSale(null);
+        p.setMerchantBasis(new MerchantProductBasis(MerchantProductBasis.Mode.PER_100G,"100g",BigDecimal.valueOf(398),"JPY",1));
+        p=products.saveAndFlush(p);
+        capture.put("productId",p.getId()).put("productVersion",p.getRecordVersion()).put("expectedUnit","box");
+        state("UNIT");
+        assertThat(products.findById(p.getId()).orElseThrow().getSale()).isNull();
+        assertThat(docs.count()).isZero();
+    }
     @Test void noSaleRequiresBoundUnitAndVersion()throws Exception{
         regular();p.setSale(null);p=products.saveAndFlush(p);
         state("UNIT");
@@ -260,6 +269,8 @@ class FieldLabelIntegrationTest {
             var rows=products.findAllByMerchantIdAndItemNumber(1000L,"00801-1");
             assertThat(rows).hasSize(1);
             var product=rows.get(0);
+            assertThat(product.getMerchantBasis().mode()).isEqualTo(MerchantProductBasis.Mode.PIECE);
+            assertThat(product.getMerchantBasis().referenceCost()).isNull();
             assertThat(product.getVisibilityStatus()).isEqualTo(ProductVisibility.DRAFTER_ONLY);
             assertThat(product.getMediaGallery()).isEmpty();
             assertThat(product.getCatalogData().categoryIds()).containsExactly("label-leaf");

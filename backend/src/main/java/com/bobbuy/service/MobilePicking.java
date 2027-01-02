@@ -35,8 +35,9 @@ public class MobilePicking {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public View view(long tripId) {
         long owner = scope.legacyTrip(tripId).merchantId();
-        if (!admission.converted(tripId)) return new View(true,false,List.of());
-        boolean writable = picking.admitted(owner,tripId);
+        var mode = admission.effectiveMode(tripId);
+        if (mode == TripAdmission.Mode.LEGACY) return new View(true,false,List.of());
+        boolean writable = mode == TripAdmission.Mode.ACTIVE;
         var customers = new HashMap<UUID,String>();
         var rows = new ArrayList<Row>();
         for (var r : picking.board(tripId).rows()) {

@@ -22,7 +22,7 @@ public class MerchantPicking {
     static class Admission {
         private final TripAdmission trips;
         Admission(TripAdmission trips) { this.trips = trips; }
-        boolean allowed(long merchant, long trip) { return trips.allowed(merchant,trip); }
+        boolean allowed(long merchant, long trip) { return trips.effectiveMode(trip) == TripAdmission.Mode.ACTIVE; }
         void requireActive(long trip) { trips.requireActive(trip); }
     }
     /** Server-side C/D2/E adapter. Absence of a price decision never grants delivery. */

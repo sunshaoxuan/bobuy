@@ -37,14 +37,17 @@ import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:d3_mobile;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+    "bobbuy.product-basis.enabled=true", "bobbuy.product-basis.gift-merchants=1000",
     "bobbuy.seed.force-reset-on-invoke=false"})
+@org.springframework.test.context.jdbc.SqlConfig(commentPrefixes={"--","SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V77__merchant_purchase.sql", "/db/migration/V79__merchant_price_revision.sql",
       "/db/migration/V82__merchant_receipts.sql", "/db/migration/V83__merchant_pick_review.sql",
-      "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V89__merchant_self_delivery.sql"})
+      "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V87__draft_pricing.sql",
+      "/db/migration/V89__merchant_self_delivery.sql"})
 class MobilePickingTest {
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
@@ -75,7 +78,7 @@ class MobilePickingTest {
         product.setCurrency("JPY");
         product.setCatalogData(new ProductCatalogData(Map.of("ja-JP","large"),null,"box",List.of(),null,null,null,null));
         product.setSale(new ProductSale(BigDecimal.valueOf(980),"JPY","box",null,null,1L,1000L,Instant.now(),true));
-        products.saveAndFlush(product);
+        product = products.saveAndFlush(product);
         login(1000);
         assertThat(controller.view(trip).getData().legacy()).isTrue();
         when(permit.includes(1000,trip)).thenReturn(true);
@@ -132,6 +135,45 @@ class MobilePickingTest {
         return confirm(order).stream().filter(d -> d.target().orderId()==order && d.balance().requested()==4)
                 .findFirst().orElseThrow();
     }
+    @Test void giftDelivery() {
+        product.setMerchantBasis(new MerchantProductBasis(MerchantProductBasis.Mode.PIECE,"box",null,"JPY",1));
+        products.saveAndFlush(product);
+        var gift = new Line(UUID.randomUUID(),List.of(),product.getId(),"large",1,"box",Pricing.GIFT,
+                null,Match.MATCHED,PriceMode.PIECE,"sample");
+        var content = new Content(Source.MANUAL,"JPY",List.of(new Fragment(fragment,"ordinary")),
+                List.of(gift,line(2,Pricing.DEFAULT,"large")));
+        var draft = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+        long order = submit.submit(UUID.randomUUID(),draft,new Input(1,Map.of())).orderId();
+        var demands = confirm(order);
+        var units = purchases.buy(key,purchase(trip,2)).units();
+        for (var d : demands) {
+            var selection = units.get(d.balance().requested()-1);
+            purchases.apply(UUID.randomUUID(),new MerchantPurchases.Change(d.target(),List.of(selection),0,null));
+        }
+        var rows = controller.view(trip).getData().rows();
+        var free = rows.stream().filter(r -> r.requested()==1).findFirst().orElseThrow().portions().get(0);
+        var ordinary = rows.stream().filter(r -> r.requested()==2).findFirst().orElseThrow().portions().get(0);
+        assertThat(free.priceConfirmed()).isTrue();
+        assertThat(free.deliverable()).isFalse();
+        assertThat(ordinary.priceConfirmed()).isFalse();
+        assertThatThrownBy(() -> tx.executeWithoutResult(s -> picking.requireDeliverable(free.token())))
+                .hasMessageStartingWith("PICK_NOT_DELIVERABLE");
+        var ready = controller.review(UUID.randomUUID(),new Request(free.token(),true)).getData().token();
+        var address = UUID.randomUUID();
+        delivery.fill(address,new DeliveryWork.Fill(ready,
+                new OrderDeliverySnapshot(1,"Synthetic",null,"Japan","Tokyo","A",null,"JP-13101")));
+        delivery.record(UUID.randomUUID(),new DeliveryWork.Attempt(trip,
+                List.of(new DeliveryWork.Unit(ready,0,address)),Outcome.DELIVERED,null));
+        assertThatThrownBy(() -> controller.review(UUID.randomUUID(),new Request(ready,false)))
+                .hasMessageStartingWith("PICK_FROZEN");
+        flow.stop(trip);
+        var stopped = controller.view(trip).getData();
+        assertThat(stopped.writable()).isFalse();
+        assertThat(stopped.legacy()).isFalse();
+        assertThatThrownBy(() -> controller.review(UUID.randomUUID(),new Request(ordinary.token(),true)))
+                .isInstanceOf(ApiException.class);
+    }
+
     @ParameterizedTest
     @EnumSource(value=Outcome.class, names={"DELIVERED","PICKUP"})
     void priceReceiptAndDelivery(Outcome outcome) throws Exception {

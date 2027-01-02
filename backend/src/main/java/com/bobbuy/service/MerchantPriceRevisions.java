@@ -19,13 +19,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class MerchantPriceRevisions {
     public record Line(long orderId, long lineId, String productId, Basis basis, int quantity) {}
     public record Unit(UUID allocationId, UUID stockUnitId, long version, BigDecimal grams,
-                       Allocation verifiedPayment) {}
+                       Allocation verifiedPayment, String receiptIssue) {
+        public Unit(UUID allocationId, UUID stockUnitId, long version, BigDecimal grams, Allocation verifiedPayment) {
+            this(allocationId, stockUnitId, version, grams, verifiedPayment, null);
+        }
+    }
     public record Supply(List<Unit> units, int shortage, Rate merchantRate) {
         public Supply { units = List.copyOf(units); }
     }
     /** Server adapter validates identity, item, currency and receipt reconciliation under the order lock. */
     public interface EvidenceProvider {
         Supply current(long merchantId, Line line);
+        /** After the order lock, before reading the evidence used by a write. */
+        default void lockTarget(Target target) {}
     }
 
     public record Target(long orderId, long lineId, UUID allocationId, long revision, long evidenceVersion) {}
@@ -37,6 +43,7 @@ public class MerchantPriceRevisions {
     public record Audit(long revision, long actor, OffsetDateTime at, UUID operationId,
                         Action action, String reason, Evidence evidence) {}
     public record Item(Target target, Evidence evidence, boolean needsRefresh) {
+        public boolean gift() { return evidence.detail.state() == State.GIFT; }
         public boolean billable() {
             return !needsRefresh && evidence.detail.eligibleForStatement();
         }
@@ -100,6 +107,7 @@ public class MerchantPriceRevisions {
         return operations.execute(OP, id, command, () -> {
             refs.requireActive(t.orderId, t.lineId);
             long merchant = scope.order(t.orderId).merchantId();
+            provider.ifPresent(source -> source.lockTarget(t));
             OrderPrices result = load(t.orderId, merchant, command, id);
             Item current = result.items.stream()
                     .filter(i -> t.equals(i.target)).findFirst().orElseThrow(() -> new Conflict("Stale target"));
@@ -135,12 +143,18 @@ public class MerchantPriceRevisions {
             select * from bb_merchant_price_revision where merchant_id=? and order_id=? order by revision
             """).params(merchant, order).query(this::audit).list()
                 .forEach(a -> latest.put(a.evidence.unit.allocationId, a));
+        // Only a server-recorded V87 decision overrides the pricing chain. Never infer from zero.
+        Set<Long> gifts = db.sql("select line_id from bb_draft_order_gift where order_id=?")
+                .param(order).query(Long.class).set();
+        if (command != null && gifts.contains(command.edit.target.lineId))
+            throw new Conflict("GIFT_NOT_CHARGEABLE");
         var items = new ArrayList<Item>();
         var allocations = new HashSet<UUID>();
         var stock = new HashSet<UUID>();
         int shortages = 0;
         for (Placement p : rows) {
             Line line = p.line;
+            boolean gift = gifts.contains(line.lineId);
             Supply supply = provider.map(v -> Objects.requireNonNull(v.current(merchant, line)))
                     .orElseGet(() -> new Supply(List.of(), 0, null));
             int remaining = line.quantity - supply.units.size() - supply.shortage;
@@ -152,10 +166,12 @@ public class MerchantPriceRevisions {
                         || !stock.add(u.stockUnitId) || u.version < 0)
                     throw new Conflict("Invalid allocation");
                 Audit old = latest.remove(u.allocationId);
-                items.add(resolve(p, supply.merchantRate, u, u.allocationId.toString(), old, command, operation));
+                items.add(gift ? gift(line, u, u.allocationId.toString())
+                        : resolve(p, supply.merchantRate, u, u.allocationId.toString(), old, command, operation));
             }
             for (int i = 0; i < remaining; i++)
-                items.add(resolve(p, supply.merchantRate, null, "pending-" + i, null, null, null));
+                items.add(gift ? gift(line, null, "pending-" + i)
+                        : resolve(p, supply.merchantRate, null, "pending-" + i, null, null, null));
         }
         // V84 keeps released shares for audit only. A missing live or billed share is still fatal.
         for (var lost : latest.values()) {
@@ -170,7 +186,7 @@ public class MerchantPriceRevisions {
                         evidence.unit().stockUnitId()).query(UUID.class).optional().isEmpty())
                 throw new Conflict("Missing previously priced allocation");
         }
-        BigDecimal known = items.isEmpty() ? BigDecimal.ZERO : null;
+        BigDecimal known = items.stream().allMatch(Item::gift) ? BigDecimal.ZERO : null;
         int pending = 0;
         int estimated = 0;
         for (Item item : items) {
@@ -185,6 +201,13 @@ public class MerchantPriceRevisions {
         return new OrderPrices(currency, items, known, pending, estimated, shortages);
     }
 
+    private Item gift(Line line, Unit unit, String shareId) {
+        var key = new Key(line.orderId, line.lineId, shareId);
+        var target = unit == null ? null : new Target(line.orderId, line.lineId, unit.allocationId, 0, unit.version);
+        var detail = new Detail(key, null, null, State.GIFT, null, null, null);
+        return new Item(target, new Evidence(unit, null, null, detail), false);
+    }
+
     private Item resolve(Placement p, Rate merchant, Unit unit, String shareId, Audit old,
                          Command command, UUID operation) {
         Line line = p.line;
@@ -193,6 +216,8 @@ public class MerchantPriceRevisions {
         Target target = unit == null ? null : new Target(line.orderId, line.lineId, unit.allocationId,
                 old == null ? 0 : old.revision, unit.version);
         boolean writing = command != null && command.edit.target.equals(target);
+        boolean review = unit != null && unit.receiptIssue != null;
+        if (writing && review) throw new Conflict(unit.receiptIssue);
         Detail prior = old == null ? null : old.evidence.detail;
         if (prior != null && (!prior.key().equals(key) || !old.evidence.unit.stockUnitId.equals(unit.stockUnitId)
                 || old.evidence.unit.version > unit.version)) throw new Conflict("Allocation changed");
@@ -215,7 +240,7 @@ public class MerchantPriceRevisions {
         Share share = new Share(key, basis, 1, unit == null ? null : unit.grams, paid,
                 p.snapshot, merchant, override == null ? p.initial : override, previous);
         Detail detail = MerchantSharePricing.calculate(basis.currency(), List.of(share)).details().get(0);
-        boolean stale = old == null || !old.evidence.unit.equals(unit)
+        boolean stale = review || old == null || !old.evidence.unit.equals(unit)
                 || !Objects.equals(old.evidence.merchantRate, merchant);
         if (writing && command.action == Action.MANUAL && detail.finalPrice() == null)
             throw new Conflict("Unusable manual price");
