@@ -28,17 +28,20 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:e_statements;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
+@SqlConfig(commentPrefixes = {"--", "SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V78__merchant_fee_rules.sql", "/db/migration/V79__merchant_price_revision.sql",
-      "/db/migration/V86__customer_statements.sql", "/db/migration/V86__customer_statements.sql"})
+      "/db/migration/V86__customer_statements.sql", "/db/migration/V86__customer_statements.sql",
+      "/db/migration/V87__draft_pricing.sql"})
 class StatementsTest {
     @Autowired Statements service;
     @Autowired MerchantPriceRevisions prices;
@@ -80,12 +83,16 @@ class StatementsTest {
     }
 
     private List<Ref> purchase(int count, int yen) {
+        return purchase(count, yen, null);
+    }
+    private List<Ref> purchase(int count, int yen, UUID giftAllocation) {
         var trip = store.createTrip(new Trip(null,1000L,"E",LocalDate.now().plusDays(1),TripStatus.PUBLISHED,null));
         var header = new OrderHeader(randomUUID().toString(),1001L,trip.getId());
         header.setMerchantProfileId(profile);
         header.setStatus(OrderStatus.PURCHASED);
         header.setDeliverySnapshot(new OrderDeliverySnapshot(1,"Test",null,"Japan","千代田区","1",null,area));
         header.addLine(new OrderLine("first","First",null,count,400));
+        if (giftAllocation != null) header.addLine(new OrderLine("sample","Sample",null,1,0));
         var saved = store.upsertOrder(header);
         long order = saved.getId(), line = saved.getLines().get(0).getId();
         UUID draft = randomUUID(), source = randomUUID();
@@ -93,7 +100,22 @@ class StatementsTest {
             insert into bb_merchant_multi_draft(id,merchant_id,profile_id,state,content_json,order_id)
             values (?,1000,?,'SUBMITTED','{}',?)
             """).params(draft,profile,order).update();
-        tx.executeWithoutResult(t -> refs.registerDraft(order,draft,Map.of(line,source.toString())));
+        var mapping = new HashMap<Long,String>();
+        mapping.put(line,source.toString());
+        if (giftAllocation != null) mapping.put(saved.getLines().get(1).getId(),randomUUID().toString());
+        tx.executeWithoutResult(t -> refs.registerDraft(order,draft,mapping));
+        if (giftAllocation != null) {
+            long giftLine = saved.getLines().get(1).getId();
+            db.sql("""
+                insert into bb_draft_order_snapshot(order_id,line_id,draft_id,draft_line_id,product_id,
+                  quantity,currency,spec,sale_unit,price_mode,actor_id)
+                values (?,?,?,?,'sample',1,'JPY','large','box','PIECE',1000)
+                """).params(order,giftLine,draft,UUID.fromString(mapping.get(giftLine))).update();
+            markGift(order,giftLine);
+            var gift = new Unit(giftAllocation,randomUUID(),1,null,null);
+            when(provider.current(eq(1000L),argThat(l -> l != null && l.orderId()==order && l.lineId()==giftLine)))
+                    .thenReturn(new Supply(List.of(gift),0,null));
+        }
         db.sql("""
             insert into bb_draft_order_snapshot(order_id,line_id,draft_id,draft_line_id,product_id,quantity,
             currency,spec,sale_unit,price_mode,snapshot_rate,quote_ref,actor_id)
@@ -116,6 +138,39 @@ class StatementsTest {
     private Issue quote(List<Ref> items, Payment payment) {
         var input = new Draft(items,Map.of(),null,null,payment);
         return new Issue(profile,input,service.preview(profile,input).token());
+    }
+
+    private void markGift(long order,long line) {
+        db.sql("insert into bb_draft_order_gift(order_id,line_id,actor_id,reason) values (?,?,1000,'sample')")
+                .params(order,line).update();
+    }
+
+    @Test void onlyNonGiftSharesCanBeChargedOnMixedOrder() {
+        UUID allocation = randomUUID();
+        var ordinary = purchase(1,500,allocation);
+        var gift = new Ref(ordinary.get(0).orderId(),allocation);
+        var mixed = new Draft(List.of(gift,ordinary.get(0)),Map.of(),null,null,cash(500));
+        assertThatThrownBy(() -> service.issue(randomUUID(),new Issue(profile,mixed,"unused")))
+                .isInstanceOf(Statements.Conflict.class).hasMessage("GIFT_NOT_CHARGEABLE");
+        assertThat(service.list(profile)).isEmpty();
+        var receipt = service.issue(randomUUID(),quote(ordinary,null));
+        var detail = service.detail(profile,receipt.statementId());
+        assertThat(detail.snapshot().shares()).hasSize(1);
+        assertThat(detail.snapshot().goodsYen()).isEqualTo(500);
+        var post = new Post(profile,receipt.statementId(),receipt.balance().version(),cash(detail.outstanding()));
+        assertThat(service.post(randomUUID(),post).balance().yen()).isZero();
+    }
+
+    @Test void historicalGiftLinkBlocksFurtherCollection() {
+        var rows = purchase(1,500);
+        var receipt = service.issue(randomUUID(),quote(rows,null));
+        var detail = service.detail(profile,receipt.statementId());
+        var target = detail.snapshot().shares().get(0).target();
+        markGift(target.orderId(),target.lineId());
+        var post = new Post(profile,receipt.statementId(),receipt.balance().version(),cash(1));
+        assertThatThrownBy(() -> service.post(randomUUID(),post))
+                .isInstanceOf(Statements.Conflict.class).hasMessage("GIFT_NOT_CHARGEABLE");
+        assertThat(service.detail(profile,receipt.statementId()).payments()).isEmpty();
     }
 
     @Test void combinedTripsAndPaymentReversal() {

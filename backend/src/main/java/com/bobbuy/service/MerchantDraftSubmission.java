@@ -30,7 +30,7 @@ public class MerchantDraftSubmission {
     }
 
     // Policy must independently verify product mode, quote basis and operator gift permission.
-    // No production bean. The legacy admission alone cannot authorize new pricing.
+    // The legacy admission alone cannot authorize new pricing.
     interface PricingPermission {
         boolean allows(long merchant, Product product, Line line);
     }
@@ -219,7 +219,7 @@ public class MerchantDraftSubmission {
             throw new Conflict("DRAFT_BASIS_MISMATCH");
         boolean deferred = line.pricing() == Pricing.PENDING;
         boolean gift = line.pricing() == Pricing.GIFT;
-        if (deferred || gift || line.mode() == PriceMode.PER_100G) {
+        if (deferred || gift || line.mode() == PriceMode.PER_100G || product.getMerchantBasis()!=null) {
             if (pricingPermission.isEmpty() || !pricingPermission.get().allows(scopes.merchant().merchantId(), product, line))
                 throw new Conflict(deferred ? "DRAFT_PRICE_PENDING" : "DRAFT_PRICING_DISABLED");
             // Explicitly deferred and gifted lines must never inherit the catalog quote.

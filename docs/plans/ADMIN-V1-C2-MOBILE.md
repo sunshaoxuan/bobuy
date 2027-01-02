@@ -42,3 +42,9 @@
 537655e2 的失败输入为已确认人工价 1200，迟到核票 980，refresh=true 且 review=false。抽屉统一锁定 CONFIRMED 与 BILLED，重新读取不会保存新证据，导致 billable 持续为假。仅在已确认、证据变化、无待核异常的份额开放原因与 REFRESH，不传人工价或包价。已出账、待核与已刷新保持只读。复用原后端和普通改价验证，定向核类型与抽屉手机四语、桌面新增状态、请求及刷新回读。停用沿用原准入。
 
 定向 TypeScript noEmit 通过。Chromium 模拟接口实拍四语 390×844、英文 1280×800，控件至少 44px，无抽屉横溢。中文验证空原因禁用，仅发一次 REFRESH，rate=null、packageTotal=false，回读保留 1200 与差额负 220 并恢复锁定，已出账和待核无编辑或提交控件。[手机](../reports/evidence/admin-v1-c2-mobile/refresh-zh-CN390.png) · [桌面](../reports/evidence/admin-v1-c2-mobile/refresh-en-US1280.png)。未改后端或生产准入，未进行真实出账。
+
+## 同步 #319 后的 V87、V88 交叉验证
+
+80dd7f12 合入 origin/main cc5bd6b4。唯一冲突为 MerchantPriceSupplyTest 中同一组 V82、V87、V88 脚本的换行。保留主线顺序、V87 定价许可模拟、V88 夹具、全部原用例和本批 MockMvc。主线 V79 现在识别真实赠送，原 HTTP 用例在已确认行上手工追加赠送记录不能代表实际提交。将其赠送查询与拒写断言移入真实 B2 赠送、D2 核票和 V88 同单改量流程，核对无可写目标且无计价修订。只执行 MerchantPriceSupplyTest 的 verifiedGiftStaysFreeWhenOrdinaryQuantityChanges 和 priceDeskHttp。未改量用例和其他既有保护复用 [#311 交叉验证](ADMIN-V1-B2-GIFT.md) 的 6/6 记录。抽屉无变化，复用 P2 证据。不改生产代码或准入。
+
+2027-01-02 09:29:24 JST，backend Maven 3.9.9 离线执行 `mvn -o -B -ntp -Dtest=MerchantPriceSupplyTest#verifiedGiftStaysFreeWhenOrdinaryQuantityChanges+priceDeskHttp test`，2/2 通过，零跳过。V87 草稿提交的赠品核票 600 仍无售价，V88 普通行由 2 减至 1 后 C2 已知金额为 700。HTTP 赠送行不返回操作目标或计价明细，手工构造改价返回 403，历史为空。H2 PostgreSQL 模式和测试准入，未经 PostgreSQL 实库或生产验证。

@@ -36,7 +36,8 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V77__merchant_purchase.sql","/db/migration/V79__merchant_price_revision.sql",
-      "/db/migration/V82__merchant_receipts.sql","/db/migration/V87__draft_pricing.sql","/db/migration/V88__order_amendment.sql"})
+      "/db/migration/V82__merchant_receipts.sql","/db/migration/V87__draft_pricing.sql",
+      "/db/migration/V88__order_amendment.sql"})
 class MerchantPriceSupplyTest {
     @BeforeAll static void prepareAmendmentSchema(@Autowired JdbcClient client) {
         // Replace only the empty Hibernate stub in this private H2 database with V88.
@@ -143,6 +144,73 @@ class MerchantPriceSupplyTest {
         var share = new MerchantReceipts.Share(stock.purchaseLineId(),stock.unit(),BigDecimal.valueOf(net),discount);
         return new MerchantReceipts.Line(UUID.randomUUID(),"box",stock.item(),1,null,
                 share.net().add(discount),discount,false,List.of(share));
+    }
+
+    @MockBean MerchantDraftSubmission.PricingPermission permission;
+
+    @Test void verifiedGiftStaysFreeWhenOrdinaryQuantityChanges() throws Exception {
+        when(permission.allows(eq(1000L),any(),argThat(l -> l != null && l.pricing()==Pricing.GIFT))).thenReturn(true);
+        var gift = new Line(UUID.randomUUID(),List.of(fragment),product.getId(),"large",1,"box",Pricing.GIFT,
+                null,Match.MATCHED,PriceMode.PIECE,"sample");
+        var regular = line(2,Pricing.DEFAULT,"large");
+        var content = new Content(Source.PASTE,"JPY",
+                List.of(new Fragment(fragment,"two and a sample"),new Fragment(extra,"hi")),List.of(gift,regular));
+        var draft = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+        var result = submit.submit(UUID.randomUUID(),draft,input);
+        long order = result.orderId(), freeLine = result.lineIds().get(gift.draftLineId());
+        long paidLine = result.lineIds().get(regular.draftLineId());
+        var demands = confirm(order);
+        var units = purchases.buy(UUID.randomUUID(),purchase(trip,2)).units();
+        for (var demand : demands) {
+            var unit = units.get(demand.target().lineId()==freeLine ? 0 : 1);
+            purchases.apply(UUID.randomUUID(),new Change(demand.target(),List.of(unit),0,null));
+        }
+        var sample = units.get(0).stockUnitId();
+        var sale = units.get(1).stockUnitId();
+        when(receiptGate.allowed(1000L,trip)).thenReturn(true);
+        var ticket = new MerchantReceipts.Ticket(trip,"gift","store",Instant.now(),"JPY",BigDecimal.valueOf(1300));
+        var receipt = receipts.upload(UUID.randomUUID(),syntheticUpload(ticket)).receiptId();
+        receipts.confirm(UUID.randomUUID(),new MerchantReceipts.Review(receipt,0,
+                List.of(row(sample,600),row(sale,700)),Set.of()));
+        assertThat(receipts.verified(sample).orElseThrow().net()).isEqualByComparingTo("600");
+        var free = item(order,sample);
+        assertThat(free.gift()).isTrue();
+        assertThat(free.evidence().detail().finalPrice()).isNull();
+        assertThatThrownBy(() -> revise(free.target(),null)).hasMessage("GIFT_NOT_CHARGEABLE");
+        assertThatThrownBy(() -> revise(free.target(),500)).hasMessage("GIFT_NOT_CHARGEABLE");
+        revise(item(order,sale).target(),null);
+        prices.confirm(UUID.randomUUID(),item(order,sale).target(),"checked");
+        var before = amendments.state(order);
+        assertThatThrownBy(() -> amendments.amend(UUID.randomUUID(),new MerchantAmendments.Input(before,
+                List.of(new MerchantAmendments.Edit(freeLine,2,null,null,null)),"increase")))
+                .hasMessage("GIFT_INCREASE_FORBIDDEN");
+        amendments.amend(UUID.randomUUID(),new MerchantAmendments.Input(before,
+                List.of(new MerchantAmendments.Edit(paidLine,1,null,null,null)),"remove spare"));
+        assertThat(item(order,sample)).isEqualTo(free);
+        assertThat(prices.history(order,freeLine,free.target().allocationId())).isEmpty();
+        assertThat(item(order,sale).billable()).isTrue();
+        assertThat(prices.prices(order).knownAmount()).isEqualByComparingTo("700");
+        assertThat(orders.findById(order).orElseThrow().getTotalAmount()).isEqualTo(980d);
+
+        var headers = new org.springframework.http.HttpHeaders();
+        headers.set("X-BOBBUY-ROLE","AGENT");
+        headers.set("X-BOBBUY-USER","1000");
+        String path = "/api/merchant/share-prices";
+        var response = mvc.perform(get(path+"/"+order).headers(headers)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        var rows = json.readTree(response).at("/data/rows");
+        assertThat(rows.size()).isEqualTo(2);
+        var giftRow = rows.get(0).get("lineId").asLong()==freeLine ? rows.get(0) : rows.get(1);
+        assertThat(giftRow.get("lineId").asLong()).isEqualTo(freeLine);
+        assertThat(giftRow.get("gift").asBoolean()).isTrue();
+        assertThat(giftRow.hasNonNull("target")).isFalse();
+        assertThat(giftRow.hasNonNull("detail")).isFalse();
+        var edit = new MerchantPriceDesk.Input(free.target(),MerchantPriceDesk.Change.MANUAL,
+                BigDecimal.valueOf(500),false,"sample");
+        mvc.perform(post(path).headers(headers).header("X-Operation-Id",UUID.randomUUID())
+                .contentType("application/json").content(json.writeValueAsBytes(edit))).andExpect(status().isForbidden());
+        login(1000);
+        assertThat(prices.history(order,freeLine,free.target().allocationId())).isEmpty();
     }
 
     @Test void amendedQuantityKeepsVerifiedNet() {
@@ -328,10 +396,5 @@ class MerchantPriceSupplyTest {
                 .content(json.writeValueAsBytes(edit))).andExpect(status().isConflict());
         headers.set("X-BOBBUY-USER","2000");
         mvc.perform(get(view).headers(headers)).andExpect(status().isForbidden());
-        headers.set("X-BOBBUY-USER","1000");
-        db.sql("insert into bb_draft_order_gift(order_id,line_id,actor_id,reason) values (?,?,1000,'gift')")
-                .params(order,target.lineId()).update();
-        mvc.perform(get(view).headers(headers)).andExpect(jsonPath("$.data.rows[0].gift").value(true));
-        mvc.perform(save).andExpect(status().isForbidden());
     }
 }

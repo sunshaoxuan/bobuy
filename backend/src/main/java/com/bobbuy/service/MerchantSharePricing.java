@@ -14,7 +14,7 @@ public final class MerchantSharePricing {
 
     public enum Mode { PIECE, PER_100G }
     public enum Source { MANUAL, ALLOCATED, ORDER_SNAPSHOT, MERCHANT }
-    public enum State { PENDING, ESTIMATED, CONFIRMED, BILLED }
+    public enum State { PENDING, ESTIMATED, CONFIRMED, BILLED, GIFT }
     public enum Issue { MISSING_SPEC, MISSING_WEIGHT, MISMATCH, INVALID_AMOUNT, NO_PRICE }
 
     public record Key(long orderId, long lineId, String shareId) {

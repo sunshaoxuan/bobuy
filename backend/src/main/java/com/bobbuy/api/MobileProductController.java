@@ -20,6 +20,13 @@ import java.util.Locale;
 @RestController
 @RequestMapping("/api/mobile/products")
 public class MobileProductController {
+    @org.springframework.beans.factory.annotation.Autowired private com.bobbuy.service.MerchantProductPricing basis;
+
+    @GetMapping("/pricing-options")
+    public ApiResponse<java.util.Map<String,Integer>> pricingOptions(){
+        return ApiResponse.success(basis.options());
+    }
+
     private final BobbuyStore store;
     @org.springframework.beans.factory.annotation.Autowired private com.bobbuy.service.ProductCategoryLabels labels;
     private final LocalizedJsonbReaderService localizedJsonbReaderService;
@@ -66,6 +73,7 @@ public class MobileProductController {
                                                                      Locale locale) {
         Product updated = store.patchProduct(id, patch)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "error.product.not_found"));
+        if(patch.merchantBasis!=null)basis.apply(updated,patch.merchantBasis);
         if (patch.getCategoryNodeIds() != null) categories.assign(id,
                 new com.bobbuy.service.CategoryTreeManagementService.ProductPath(id, patch.getPrimaryCategoryNodeId(),
                         patch.getCategoryNodeIds(), patch.getCategoryRevision()));
@@ -87,6 +95,6 @@ public class MobileProductController {
         if (product == null) return null;
         String displayName = localizedJsonbReaderService.read(product.getName() != null ? product.getName() : java.util.Collections.emptyMap(), locale);
         String displayDescription = localizedJsonbReaderService.read(product.getDescription() != null ? product.getDescription() : java.util.Collections.emptyMap(), locale);
-        var response=new MobileProductResponse(product, displayName, displayDescription);response.setCurrentRegular(prices.currentRegular(product));response.setCategoryPath(categoryPath);return response;
+        var response=new MobileProductResponse(product, displayName, displayDescription);response.setCurrentRegular(prices.currentRegular(product));response.setCategoryPath(categoryPath);response.merchantBasis=basis.read(product);return response;
     }
 }
