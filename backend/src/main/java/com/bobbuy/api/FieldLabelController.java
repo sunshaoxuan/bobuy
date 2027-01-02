@@ -37,13 +37,21 @@ public class FieldLabelController {
         return ApiResponse.success(labels.capture(operation,capture,file.getBytes()));
     }
 
-    @GetMapping("/{operation}")
-    public ApiResponse<?> read(@PathVariable UUID operation){
-        return ApiResponse.success(labels.read(operation));
-    }
-
     @PostMapping("/{operation}/retry")
     public ApiResponse<?> retry(@PathVariable UUID operation){
         return ApiResponse.success(labels.capture(operation,null,null));
+    }
+}
+
+// Global shutdown removes write routes. Existing receipts remain scoped by merchant and operation.
+@RestController
+@RequestMapping("/api/product-photo-intake/labels")
+class FieldLabelHistoryController {
+    private final FieldLabelService labels;
+    FieldLabelHistoryController(FieldLabelService labels){this.labels=labels;}
+
+    @GetMapping("/{operation}")
+    public ApiResponse<?> read(@PathVariable UUID operation){
+        return ApiResponse.success(labels.read(operation));
     }
 }

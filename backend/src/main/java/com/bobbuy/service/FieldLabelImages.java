@@ -16,6 +16,7 @@ import static com.bobbuy.service.FieldLabelService.*;
 
 @Service
 public class FieldLabelImages {
+    private final FieldLabelPilot pilot;
     private final JdbcTemplate db;
     private final FieldLabelListing listings;
     private final ProductRepository products;
@@ -30,7 +31,8 @@ public class FieldLabelImages {
     public FieldLabelImages(JdbcTemplate db,FieldLabelListing listings,ProductRepository products,UserRepository users,
                             ProductPhotoIntakeService intake,OfficialImageCandidateFinder finder,
                             RecommendationProductIntake gallery,ObjectMapper json,LlmGateway gateway,
-                            PlatformTransactionManager manager){
+                            PlatformTransactionManager manager,FieldLabelPilot pilot){
+        this.pilot=pilot;
         this.db=db;this.listings=listings;this.products=products;this.users=users;this.intake=intake;
         this.finder=finder;this.gallery=gallery;this.json=json;this.gateway=gateway;
         this.tx=new TransactionTemplate(manager);
@@ -39,6 +41,7 @@ public class FieldLabelImages {
     // As with photo batches, a verified official source is a candidate, never an automatic gallery write.
     @Async
     public void lookup(long owner,UUID op,Facts f,Capture c){
+        if(!pilot.allowed(owner))return;
         var until=Timestamp.from(Instant.now().plusSeconds(300).truncatedTo(java.time.temporal.ChronoUnit.MICROS));
         int claimed=db.update("""
                 update bb_field_label_listing set image_state='LOOKING',lookup_until=?
@@ -107,6 +110,7 @@ public class FieldLabelImages {
     }
 
     public void front(Task task,long version,boolean confirmed,byte[] bytes){
+        pilot.requireWrite();
         if(!confirmed || !"READY".equals(task.result().state()) || task.listing()==null
                 || !Objects.equals(task.result().productVersion(),version))throw invalid();
         var image=RecommendationImageValidator.validate(bytes);

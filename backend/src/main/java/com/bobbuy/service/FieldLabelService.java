@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class FieldLabelService {
+    private final FieldLabelPilot pilot;
     public record Capture(String supplierId,String market,Instant observedAt,String expectedItem,
                           String productId,Long productVersion,String expectedUnit,String lineId,Long lineRevision) {}
     public record Facts(String itemNumber,String specification,String packaging,String unit,String basis,
@@ -58,7 +59,8 @@ public class FieldLabelService {
 
     public FieldLabelService(ProductPhotoIntakeService intake,CostcoEvidencePersistence evidence,LlmGateway gateway,
                              FieldLabelPricing prices,JdbcTemplate db,ObjectMapper json,PlatformTransactionManager manager,PricingTime time,
-                             FieldLabelListing listings,FieldLabelImages images){
+                             FieldLabelListing listings,FieldLabelImages images,FieldLabelPilot pilot){
+        this.pilot=pilot;
         this.listings=listings;this.images=images;
         this.intake=intake;this.evidence=evidence;this.gateway=gateway;this.prices=prices;
         this.db=db;this.json=json;this.tx=new TransactionTemplate(manager);this.time=time;
@@ -97,6 +99,7 @@ public class FieldLabelService {
     }
 
     public Task capture(UUID op,Capture input,byte[] photo){
+        pilot.requireWrite();
         var c=input==null?required(op).capture:input;
         Instant now=time.now();
         if(c.supplierId==null || !"JP".equals(c.market) || c.observedAt==null || c.observedAt.isAfter(now)
@@ -146,6 +149,7 @@ public class FieldLabelService {
 
     public Task supplement(UUID op,FieldLabelListing.Details details){
         var row=required(op);
+        pilot.requireWrite();
         if(row.receipt!=null && "READY".equals(row.receipt.state))return read(op);
         if(row.receipt==null || !"NEEDS_LISTING".equals(row.receipt.state))
             throw new ApiException(ErrorCode.INVALID_STATUS,"photo.conflict");

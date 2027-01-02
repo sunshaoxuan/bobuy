@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"bobbuy.security.header-auth.enabled=false","bobbuy.product-basis.enabled=true"}) @AutoConfigureMockMvc
+@SpringBootTest(properties={"bobbuy.security.header-auth.enabled=false","bobbuy.product-basis.enabled=true","bobbuy.product-basis.merchants=1000"}) @AutoConfigureMockMvc
 class ManualProductCreationTest {
  @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired BobbuyStore store;
  @Autowired ProductRepository products; @Autowired UserRepository users; @Autowired JwtTokenService tokens;
