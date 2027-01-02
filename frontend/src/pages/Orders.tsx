@@ -11,6 +11,7 @@ import {PricingCounts} from '../components/PricingCounts';
 import {pricingLabels,draftOrdersChanged,type TripPricing} from '../components/draftPricing';
 import {tripPricing} from '../components/multiDraftApi';
 import MerchantDraftPanel from '../components/MerchantDraftPanel';
+import MerchantAmendment from '../components/MerchantAmendment';
 import OrderReassignmentForm from '../components/OrderReassignmentForm';
 
 const { Text } = Typography;
@@ -198,6 +199,7 @@ export default function Orders() {
             await refreshOrders(selectedTripId);
             await refreshTrips();
           }}/>}
+        {selectedTripId===order.tripId && <MerchantAmendment label={orderLabel(order,i,t('support.order'))} order={order} refresh={()=>refreshOrders(selectedTripId)}/>}
         <Table<OrderLine>
           dataSource={order.lines}
           rowKey={(record) => record.id ?? `${record.skuId}-${record.spec ?? 'default'}`}

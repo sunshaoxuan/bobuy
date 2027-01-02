@@ -21,6 +21,11 @@ public class MerchantAmendmentController {
         return ApiResponse.success(service.state(orderId));
     }
 
+    @GetMapping("/{orderId}/capability")
+    public ApiResponse<Boolean> available(@PathVariable long orderId) {
+        return ApiResponse.success(service.available(orderId));
+    }
+
     @PostMapping
     public ApiResponse<Receipt> amend(@RequestHeader("X-Operation-Id") UUID key,@RequestBody Input input) {
         return ApiResponse.success(service.amend(key,input));
