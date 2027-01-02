@@ -1,0 +1,154 @@
+{
+  "assets": {
+    "/src/pages/ProcurementHUD.tsx": "c4456152c10e40cb9eac7f324cfa70238c74a875a5579b17c70a9ea25b6981f8",
+    "/src/pages/MobileTrip.tsx": "13737d06420e4222bd0f5f01c59a1507323f01096e93a685a0a087b1376ee546",
+    "/src/pages/MobilePurchases.tsx": "0a9847cb7b844907d0d458411aa51bb1ffe5b82cdd34a1ff89f969338961bae7",
+    "/src/pages/PurchaseLabels.tsx": "3756bc8964f633f5192327c358ac3ae5fa0951af7a5c313c19d0a2fdccdb58f8",
+    "/src/locales/mobilePurchases.ts": "1517b53ca07f9bdf97a6aa12ff0c3bac7306806ecf489c4a7628f252f68ef5b2",
+    "/src/pages/mobile-purchases.css": "743552684e1bcf44f1fa5af8d80184ccfc2d7cd6c758dc942ec038ce849dbce1",
+    "/src/pages/PurchaseListing.tsx": "1cbf4fa2bda03fdade82fbe1c0d8de700fe02e44b1abdfb0c0966b35762907b0"
+  },
+  "overflow": 0,
+  "controls": [
+    [
+      "拍新品价签",
+      {
+        "width": "102px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "选择供应商コストコ",
+      {
+        "width": "260.203px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "拍 照",
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(37, 37, 41)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "A",
+      {
+        "width": "48px",
+        "height": "48px",
+        "minWidth": "auto",
+        "minHeight": "auto",
+        "borderRadius": "0px",
+        "borderColor": "rgb(0, 0, 238)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "官方图候选",
+      {
+        "width": "80px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "0px",
+        "borderColor": "rgb(103, 75, 8)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "查看来源",
+      {
+        "width": "64px",
+        "height": "44px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "0px",
+        "borderColor": "rgb(103, 75, 8)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "另拍商品正面",
+      {
+        "width": "308px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "A",
+      {
+        "width": "308px",
+        "height": "104px",
+        "minWidth": "auto",
+        "minHeight": "44px",
+        "borderRadius": "0px",
+        "borderColor": "rgb(103, 75, 8)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "确认是同款商品正面，无价格、价签、小票、人物或个人信息",
+      {
+        "width": "308px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "0px",
+        "borderColor": "rgb(45, 41, 38)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "提交补图",
+      {
+        "width": "308px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(37, 37, 41)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ]
+  ]
+}

@@ -11,6 +11,7 @@ import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
 import {MerchantProductField,MerchantProductRow} from '../components/MerchantProductPicker';
 import './mobile-trip.css';
+import MobilePurchases from './MobilePurchases';
 
 const tabs = ['trips','clients','people','items','manage'] as const;
 type Tab = typeof tabs[number];
@@ -153,7 +154,8 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
         </section>;
       })}
     </article>)}
-    {tab==='items' && Array.from(categories,([key,category]) => <article key={key}>
+    {tab==='items' && <MobilePurchases view={view} profiles={profiles} offline={offline || !active}>
+    {Array.from(categories,([key,category]) => <article key={key}>
       <h3>{localizedContent(category.name,locale) || t('tripNav.other')}</h3>
       <p>{t('tripNav.subtotal')} · {Array.from(category.totals,([unit,n]) => quantity(n,unit)).join(' / ')}</p>
       {Array.from(category.items,([identity,item]) => <details key={identity}>
@@ -161,10 +163,11 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
         {Array.from(item.customers,([person,n]) => <p key={person.key}>{person.name} · {quantity(n,item.unit)}</p>)}
       </details>)}
     </article>)}
+    {!categories.size &&
+      <Button onClick={() => switchTo(people.size?'people':'clients')}>{t(people.size?'tripNav.people':'tripNav.clients')}</Button>}
+    </MobilePurchases>}
     {tab==='people' && !people.size && active &&
       <div className="trip-actions"><Button type="primary" onClick={() => switchTo('clients')}>{t('tripNav.choose')}</Button></div>}
-    {tab==='items' && !categories.size &&
-      <Button onClick={() => switchTo(people.size?'people':'clients')}>{t(people.size?'tripNav.people':'tripNav.clients')}</Button>}
     {edit && (active || edit.status) && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
       close={() => setEdit(undefined)} saved={saved}/>}
   </div>;
