@@ -1,0 +1,110 @@
+[
+  {
+    "label": "關 閉",
+    "width": "68.1875px",
+    "height": "44px",
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(217, 217, 217)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "boxShadow": "none"
+  },
+  {
+    "label": "收起詳情",
+    "width": "324px",
+    "height": "44px",
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(217, 217, 217)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(243, 242, 239)",
+    "boxShadow": "none"
+  },
+  {
+    "label": "每 100 克售價",
+    "width": "175.5px",
+    "height": "44px",
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(217, 217, 217)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "boxShadow": "none"
+  },
+  {
+    "label": "整包售價",
+    "width": "140.5px",
+    "height": "44px",
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(69, 69, 76)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(69, 69, 76)",
+    "boxShadow": "none"
+  },
+  {
+    "label": "整包售價",
+    "width": "324px",
+    "height": "44px",
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(217, 217, 217)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "boxShadow": "none"
+  },
+  {
+    "label": "操作原因",
+    "width": "324px",
+    "height": "44px",
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(121, 89, 8)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "boxShadow": "none"
+  },
+  {
+    "label": "儲存售價",
+    "width": "324px",
+    "height": "44px",
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(37, 37, 41)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(37, 37, 41)",
+    "boxShadow": "none"
+  },
+  {
+    "label": "價格紀錄",
+    "width": "324px",
+    "height": "44px",
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(217, 217, 217)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "boxShadow": "none"
+  },
+  {
+    "label": "查看詳情",
+    "width": "324px",
+    "height": "44px",
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(217, 217, 217)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "boxShadow": "none"
+  }
+]

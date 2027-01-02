@@ -16,8 +16,8 @@ import org.springframework.transaction.annotation.Propagation;
 
 @Service
 public class MerchantAmendments {
-    // V74 is immutable. D1 and C2 use this expression with the same placement alias.
-    static final String QUANTITY = """
+    // V74 is immutable. D1, C2 and E2 use this expression with the same placement alias.
+    public static final String QUANTITY = """
         coalesce((select a.after_qty from bb_order_amendment a
                   where a.order_id=s.order_id and a.line_id=s.line_id
                   order by a.after_revision desc limit 1),s.quantity)

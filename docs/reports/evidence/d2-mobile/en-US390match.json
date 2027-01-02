@@ -1,0 +1,48 @@
+{
+  "overflow": [],
+  "small": [],
+  "check": {
+    "width": "87.7188px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "0px",
+    "border-color": "rgba(0, 0, 0, 0.88)",
+    "border-width": "0px",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "box-shadow": "none"
+  },
+  "button": {
+    "width": "148.984px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgb(217, 217, 217)",
+    "border-width": "1px",
+    "background-color": "rgb(255, 255, 255)",
+    "box-shadow": "none"
+  },
+  "input": {
+    "width": "340px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgb(217, 217, 217)",
+    "border-width": "1px",
+    "background-color": "rgb(255, 255, 255)",
+    "box-shadow": "none"
+  },
+  "primary": {
+    "width": "156.297px",
+    "height": "44px",
+    "min-width": "44px",
+    "min-height": "44px",
+    "border-radius": "8px",
+    "border-color": "rgba(0, 0, 0, 0)",
+    "border-width": "1px",
+    "background-color": "rgb(37, 37, 41)",
+    "box-shadow": "none"
+  }
+}

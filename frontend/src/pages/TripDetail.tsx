@@ -141,7 +141,7 @@ export default function TripDetail() {
           <header>
             <div>
               <h1>#{trip.id} · {trip.deliveryArea}</h1>
-              {t('trips.table.delivery_date')} {trip.deliveryDate} · {t('enum.trip_status.' + trip.status)} · {t('tripDetail.readonly')}
+              {t('trips.table.delivery_date')} {trip.deliveryDate} · {t('enum.trip_status.' + trip.status)}{section !== 'delivery' && ' · ' + t('tripDetail.readonly')}
             </div>
             {trips.length > 1 && <details key={section}>
               <summary>{t('tripDetail.switch')}</summary>

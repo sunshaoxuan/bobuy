@@ -1,5 +1,7 @@
 package com.bobbuy.service;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
@@ -24,6 +26,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
 
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:c2_supply;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
@@ -145,7 +148,7 @@ class MerchantPriceSupplyTest {
 
     @MockBean MerchantDraftSubmission.PricingPermission permission;
 
-    @Test void verifiedGiftStaysFreeWhenOrdinaryQuantityChanges() {
+    @Test void verifiedGiftStaysFreeWhenOrdinaryQuantityChanges() throws Exception {
         when(permission.allows(eq(1000L),any(),argThat(l -> l != null && l.pricing()==Pricing.GIFT))).thenReturn(true);
         var gift = new Line(UUID.randomUUID(),List.of(fragment),product.getId(),"large",1,"box",Pricing.GIFT,
                 null,Match.MATCHED,PriceMode.PIECE,"sample");
@@ -188,6 +191,26 @@ class MerchantPriceSupplyTest {
         assertThat(item(order,sale).billable()).isTrue();
         assertThat(prices.prices(order).knownAmount()).isEqualByComparingTo("700");
         assertThat(orders.findById(order).orElseThrow().getTotalAmount()).isEqualTo(980d);
+
+        var headers = new org.springframework.http.HttpHeaders();
+        headers.set("X-BOBBUY-ROLE","AGENT");
+        headers.set("X-BOBBUY-USER","1000");
+        String path = "/api/merchant/share-prices";
+        var response = mvc.perform(get(path+"/"+order).headers(headers)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        var rows = json.readTree(response).at("/data/rows");
+        assertThat(rows.size()).isEqualTo(2);
+        var giftRow = rows.get(0).get("lineId").asLong()==freeLine ? rows.get(0) : rows.get(1);
+        assertThat(giftRow.get("lineId").asLong()).isEqualTo(freeLine);
+        assertThat(giftRow.get("gift").asBoolean()).isTrue();
+        assertThat(giftRow.hasNonNull("target")).isFalse();
+        assertThat(giftRow.hasNonNull("detail")).isFalse();
+        var edit = new MerchantPriceDesk.Input(free.target(),MerchantPriceDesk.Change.MANUAL,
+                BigDecimal.valueOf(500),false,"sample");
+        mvc.perform(post(path).headers(headers).header("X-Operation-Id",UUID.randomUUID())
+                .contentType("application/json").content(json.writeValueAsBytes(edit))).andExpect(status().isForbidden());
+        login(1000);
+        assertThat(prices.history(order,freeLine,free.target().allocationId())).isEmpty();
     }
 
     @Test void amendedQuantityKeepsVerifiedNet() {
@@ -330,5 +353,48 @@ class MerchantPriceSupplyTest {
         tx.executeWithoutResult(t -> prices.bill(UUID.randomUUID(),ready.target(),"statement"));
         assertThat(item(order,automatic).billable()).isFalse();
         assertThat(item(order,automatic).evidence().detail().statementRef()).isEqualTo("statement");
+    }
+
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+    @Autowired com.fasterxml.jackson.databind.ObjectMapper json;
+
+    @Test void priceDeskHttp() throws Exception {
+        long order = submitOrder();
+        db.sql("update bb_draft_order_snapshot set price_mode='PER_100G',snapshot_rate=null,quote_ref=null where order_id=?")
+                .param(order).update();
+        var line = confirm(order).get(0).target();
+        var batch = purchases.buy(UUID.randomUUID(),new Purchase(trip,Instant.now(),List.of(
+                new PurchaseLine(item(Mode.PER_100G),List.of(new Piece(null,BigDecimal.valueOf(318)))))));
+        purchases.apply(UUID.randomUUID(),new Change(line,batch.units(),0,null));
+        var headers = new org.springframework.http.HttpHeaders();
+        headers.set("X-BOBBUY-ROLE","AGENT");
+        headers.set("X-BOBBUY-USER","1000");
+        String path = "/api/merchant/share-prices";
+        String view = path+"/"+order;
+        mvc.perform(get(view).headers(headers)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.rows[0].detail.state").value("PENDING"));
+        login(1000);
+        var target = prices.prices(order).items().get(0).target();
+        var key = UUID.randomUUID();
+        var edit = new MerchantPriceDesk.Input(target,MerchantPriceDesk.Change.MANUAL,BigDecimal.valueOf(1590),true,"label");
+        var save = post(path).headers(headers).header("X-Operation-Id",key).contentType("application/json")
+                .content(json.writeValueAsBytes(edit));
+        when(gate.allowed(1000,trip)).thenReturn(false);
+        mvc.perform(save).andExpect(status().isForbidden());
+        when(gate.allowed(1000,trip)).thenReturn(true);
+        mvc.perform(save).andExpect(status().isOk()).andExpect(jsonPath("$.data.revision").value(1));
+        mvc.perform(save).andExpect(status().isOk()).andExpect(jsonPath("$.data.revision").value(1));
+        mvc.perform(get("/api/merchant/operations/price-revision/"+key).headers(headers)).andExpect(status().isOk());
+        login(1000);
+        var updated = prices.prices(order).items().get(0).target();
+        var check = new MerchantPriceDesk.Input(updated,MerchantPriceDesk.Change.CONFIRM,null,false,"checked");
+        mvc.perform(post(path).headers(headers).header("X-Operation-Id",UUID.randomUUID()).contentType("application/json")
+                .content(json.writeValueAsBytes(check))).andExpect(status().isOk());
+        mvc.perform(get(view+"/"+target.lineId()+"/"+target.allocationId()).headers(headers))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[1].evidence.detail.finalPrice.amount").value(1590));
+        mvc.perform(post(path).headers(headers).header("X-Operation-Id",UUID.randomUUID()).contentType("application/json")
+                .content(json.writeValueAsBytes(edit))).andExpect(status().isConflict());
+        headers.set("X-BOBBUY-USER","2000");
+        mvc.perform(get(view).headers(headers)).andExpect(status().isForbidden());
     }
 }

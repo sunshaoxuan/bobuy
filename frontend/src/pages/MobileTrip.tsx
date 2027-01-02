@@ -7,11 +7,13 @@ import { merchantWorkflows, tripCustomers, type MerchantProfile,
 import { localizedContent, useI18n } from '../i18n';
 import { usePollingTask } from '../hooks/usePollingTask';
 import ProcurementDashboard from '../components/ProcurementDashboard';
+import MobileReceipts from './MobileReceipts';
 import TripClientPicker from './TripClientPicker';
 import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
 import {MerchantProductField,MerchantProductRow} from '../components/MerchantProductPicker';
 import './mobile-trip.css';
+import MobilePurchases from './MobilePurchases';
 
 const tabs = ['trips','clients','people','items','manage'] as const;
 type Tab = typeof tabs[number];
@@ -58,7 +60,7 @@ export default function MobileTrip() {
       })}
     </> : <>
       {tab!=='clients' && <h2>#{id} · {trip.deliveryArea} · {trip.deliveryDate}</h2>}
-      {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip}/></div> :
+      {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip} summaryTrips={trips}/></div> :
         <Workspace key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
     {trip ? <MobileWorkNav trip={trip}
@@ -127,6 +129,8 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   return <div className="merchant-customers">
     {tab!=='clients' && <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>}
     {warning}
+    {tab==='items' && active && <MobileReceipts trip={id} offline={offline}
+      customers={new Map(Array.from(people.values()).flatMap(p => p.orders.map(e => [e.order.id,p.name] as const)))}/>}
     {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
       refresh={() => refresh(true)} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
     {tab==='people' && active && people.size > 0 &&
@@ -163,7 +167,8 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
         </section>;
       })}
     </article>)}
-    {tab==='items' && Array.from(categories,([key,category]) => <article key={key}>
+    {tab==='items' && <MobilePurchases view={view} profiles={profiles} offline={offline || !active}>
+    {Array.from(categories,([key,category]) => <article key={key}>
       <h3>{localizedContent(category.name,locale) || t('tripNav.other')}</h3>
       <p>{t('tripNav.subtotal')} · {Array.from(category.totals,([unit,n]) => quantity(n,unit)).join(' / ')}</p>
       {Array.from(category.items,([identity,item]) => <details key={identity}>
@@ -171,10 +176,11 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
         {Array.from(item.customers,([person,n]) => <p key={person.key}>{person.name} · {quantity(n,item.unit)}</p>)}
       </details>)}
     </article>)}
+    {!categories.size &&
+      <Button onClick={() => switchTo(people.size?'people':'clients')}>{t(people.size?'tripNav.people':'tripNav.clients')}</Button>}
+    </MobilePurchases>}
     {tab==='people' && !people.size && active &&
       <div className="trip-actions"><Button type="primary" onClick={() => switchTo('clients')}>{t('tripNav.choose')}</Button></div>}
-    {tab==='items' && !categories.size &&
-      <Button onClick={() => switchTo(people.size?'people':'clients')}>{t(people.size?'tripNav.people':'tripNav.clients')}</Button>}
     {edit && (active || edit.status) && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
       close={() => setEdit(undefined)} saved={saved}/>}
   </div>;

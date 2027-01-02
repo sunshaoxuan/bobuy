@@ -71,6 +71,12 @@ class StatementEvidenceTest {
                 List.of(new SimpleGrantedAuthority("ROLE_AGENT"))));
         db.sql("insert into bb_merchant_customer_profile(id,merchant_id,alias) values (?,1000,'Test')").param(profile).update();
         db.sql("insert into bb_geographic_area(code,level,name) values ('JP-13101',3,'千代田区') on conflict do nothing").update();
+        prepareTrip();
+        fees.save(profile,"JP-13101",new FeeRules.Change(0L,new FeeRules.Rate(FeeRules.Mode.FREIGHT,100L,null)));
+        fees.save(profile,null,new FeeRules.Change(0L,new FeeRules.Rate(FeeRules.Mode.FREE,null,null)));
+    }
+
+    private void prepareTrip() {
         trip = store.createTrip(new Trip(null,1000L,"E",LocalDate.now().plusDays(1),TripStatus.PUBLISHED,null)).getId();
         when(permit.includes(1000,trip)).thenReturn(true);
         when(receiptAdmission.allowed(1000,trip)).thenReturn(true);
@@ -126,8 +132,62 @@ class StatementEvidenceTest {
             prices.revise(randomUUID(),new Edit(current.target(),BigDecimal.valueOf(500),false,"price"));
             prices.confirm(randomUUID(),prices.prices(order).items().get(i).target(),"confirm");
         }
-        fees.save(profile,"JP-13101",new FeeRules.Change(0L,new FeeRules.Rate(FeeRules.Mode.FREIGHT,100L,null)));
-        fees.save(profile,null,new FeeRules.Change(0L,new FeeRules.Rate(FeeRules.Mode.FREE,null,null)));
+    }
+
+    @Test void candidateReadDoesNotLockTrip() throws Exception {
+        var a = stocks.get(0);
+        handoff(a,true);
+        db.sql("set query_statistics true").update();
+        try {
+            assertThat(eligible(a)).isTrue();
+            when(permit.includes(1000,trip)).thenReturn(false);
+            assertThat(eligible(a)).isFalse();
+            var queries = db.sql("""
+                select sql_statement from information_schema.query_statistics
+                where lower(sql_statement) like '%from bb_trip %'
+                """).query(String.class).list();
+            assertThat(queries).isNotEmpty().noneMatch(q -> q.toLowerCase(Locale.ROOT).contains("for update"));
+        } finally {
+            db.sql("set query_statistics false").update();
+        }
+    }
+
+    private StatementPayments.Payment receive() {
+        return new StatementPayments.Payment(randomUUID(),StatementPayments.Kind.RECEIVE,
+                OfflinePaymentMethod.CASH,100L,0L,null,null);
+    }
+
+    @Test void stoppedTripsBlockNewCollectionOnly() throws Exception {
+        long first = trip;
+        handoff(stocks.get(0),true);
+        var one = draft(stocks.get(0)).items().get(0);
+        prepareTrip();
+        handoff(stocks.get(0),true);
+        var two = draft(stocks.get(0)).items().get(0);
+        var combined = new Statements.Draft(List.of(two,one),Map.of(),null,null,null);
+        var issue = new Statements.Issue(profile,combined,statements.preview(profile,combined).token());
+        var bill = statements.issue(randomUUID(),issue);
+        var id = bill.statementId();
+        var payment = new Statements.Post(profile,id,1L,receive());
+        var op = randomUUID();
+        var paid = statements.post(op,payment);
+        var next = new Statements.Post(profile,id,2L,receive());
+        when(permit.includes(1000,trip)).thenReturn(false);
+        assertThatThrownBy(() -> statements.post(randomUUID(),next))
+                .isInstanceOf(com.bobbuy.api.response.ApiException.class).hasMessage("error.order.versioned_pricing");
+        when(permit.includes(1000,trip)).thenReturn(true);
+        admission.stop(first);
+        assertThatThrownBy(() -> statements.post(randomUUID(),next))
+                .isInstanceOf(com.bobbuy.api.response.ApiException.class).hasMessage("error.order.versioned_pricing");
+        assertThat(statements.post(op,payment)).isEqualTo(paid);
+        assertThat(statements.result(op,true)).isEqualTo(paid);
+        var detail = statements.detail(profile,id);
+        assertThat(detail.current()).isEqualTo(paid.balance());
+        assertThat(detail.payments()).hasSize(1);
+        var undo = new StatementPayments.Payment(randomUUID(),StatementPayments.Kind.REVERSAL,
+                OfflinePaymentMethod.CASH,100L,0L,detail.payments().get(0).ledgerId(),"correction");
+        statements.post(randomUUID(),new Statements.Post(profile,id,2L,undo));
+        assertThat(statements.detail(profile,id).received()).isZero();
     }
 
     private void handoff(Stock s, boolean pickup) throws Exception {
@@ -174,6 +234,23 @@ class StatementEvidenceTest {
         assertThat(eligible(a)).isTrue();
         db.sql("update bb_pick_review set decision_revision=3 where allocation_id=?").param(a.allocationId()).update();
         assertThat(eligible(a)).isFalse();
+    }
+
+    @Test void summaryCandidateBeforeAndAfterIssue(@Autowired ProcurementSummary summary) throws Exception {
+        var a = stocks.get(0);
+        var b = stocks.get(1);
+        handoff(a,false);
+        handoff(b,false);
+        assertThat(summary.candidates(profile).rows())
+                .extracting(ProcurementSummary.Candidate::allocationId, ProcurementSummary.Candidate::eligible)
+                .containsExactlyInAnyOrder(tuple(a.allocationId(),true), tuple(b.allocationId(),true));
+
+        var preview = statements.preview(profile,draft(a));
+        statements.issue(randomUUID(),new Statements.Issue(profile,draft(a),preview.token()));
+
+        assertThat(summary.candidates(profile).rows())
+                .extracting(ProcurementSummary.Candidate::allocationId, ProcurementSummary.Candidate::eligible)
+                .containsExactlyInAnyOrder(tuple(a.allocationId(),false), tuple(b.allocationId(),true));
     }
 
     @Test void frozenDeliveryStillBillsExactlyOnce() throws Exception {

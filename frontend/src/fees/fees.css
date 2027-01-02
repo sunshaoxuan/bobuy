@@ -1,0 +1,34 @@
+.fee-drawer .ant-drawer-title, .fee-ui { overflow-wrap: anywhere; color: var(--zen-ink, #2d2926); }
+.fee-drawer .ant-drawer-header-title { min-width: 0; }
+.fee-drawer .ant-drawer-extra { margin-left: 8px; }
+.fee-ui { line-height: 1.55; }
+.fee-ui h3 { font-size: 17px; margin: 0; }
+.fee-ui small { color: #606069; font-size: 13px; }
+.fee-ui section + section { margin-top: 24px; padding-top: 20px; border-top: var(--zen-line); }
+.fee-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.fee-row, .fee-summary > div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fee-summary { background: var(--zen-bg, #faf9f6); padding: 16px; border-radius: 16px; }
+.fee-summary > div { justify-content: space-between; margin-bottom: 6px; }
+.fee-summary > div:first-child { font-size: 16px; padding-bottom: 8px; border-bottom: var(--zen-line); }
+.fee-row .ant-select { flex: 1 1 136px; min-width: 0; height: 44px; }
+.fee-options .ant-select-item { min-height: 44px; align-items: center; }
+.fee-ui label .ant-input { display: block; margin-top: 6px; font-size: 16px; }
+.fee-ui :is(.ant-btn,.ant-input,.ant-select .ant-select-selector), .fee-drawer .ant-btn {
+  min-height: 44px; height: auto; min-width: 44px; border-radius: 8px; box-shadow: none;
+  white-space: normal; max-width: 100%;
+}
+.fee-ui .ant-btn:is([aria-pressed=true],.ant-btn-primary):not(:disabled) {
+  background: #252529; border-color: #252529; color: white;
+}
+@media (hover:hover) and (pointer:fine) {
+  .fee-ui .ant-btn:is([aria-pressed=true],.ant-btn-primary):not(:disabled):hover { background: #45454c; }
+}
+.fee-ui .ant-btn:not(:disabled):active { opacity: .8; }
+.fee-ui :is(button,input):focus-visible, .fee-drawer button:focus-visible, .fee-ui .ant-select-focused {
+  outline: 2px solid #795908; outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .fee-drawer .ant-drawer-body, .fee-drawer .ant-drawer-header { padding: 16px; }
+  .fee-drawer .ant-drawer-body { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+}
+.fee-ui label .ant-input:is(:hover,:focus) { border-color: #795908; box-shadow: none; }
