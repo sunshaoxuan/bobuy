@@ -2,6 +2,21 @@
 
 合成数据，本地 Chromium。图为截图，值为同状态的计算样式及加载模块摘要。空白表示该组合未拍。390 和 767 高 844，1024 和 1280 高 800。主流程使用兼具商家与管理员权限的账号，最后两行单独切换权限。
 
+## PM 组合二验补正
+
+手机首屏和标记重载以此表为准。下方旧图保留修正过程及其他功能证据。普通商家为默认，兼任管理员含回收标签。值文件中的 bounds 依次是宽、高、上沿、下沿和 object-fit。首卡无图，第二张为模拟照片。
+
+|区域|简 390|繁 390|英 390|日 390|简 767|简 1280|
+|---|---|---|---|---|---|---|
+|默认首屏|[图](after/zh-CN_390-fold.jpg) [值](after/zh-CN_390-fold.json)|[图](after/zh-TW_390-fold.jpg) [值](after/zh-TW_390-fold.json)|[图](after/en-US_390-fold.jpg) [值](after/en-US_390-fold.json)|[图](after/ja-JP_390-fold.jpg) [值](after/ja-JP_390-fold.json)|[图](after/zh-CN_767-fold.jpg) [值](after/zh-CN_767-fold.json)|[图](after/zh-CN_1280-fold.jpg) [值](after/zh-CN_1280-fold.json)|
+|展开主档|[图](after/zh-CN_390-tools.jpg) [值](after/zh-CN_390-tools.json)||||||
+|兼任管理员|[图](after/zh-CN_390-admin.jpg) [值](after/zh-CN_390-admin.json)||||||
+|待确认|[图](after/zh-CN_390-pending.jpg) [值](after/zh-CN_390-pending.json)||[图](after/en-US_390-pending.jpg) [值](after/en-US_390-pending.json)||||
+|兼任管理员待确认|[图](after/zh-CN_390-pendingAdmin.jpg) [值](after/zh-CN_390-pendingAdmin.json)||||||
+|标记重载|[图](after/zh-CN_390-reload.jpg) [值](after/zh-CN_390-reload.json)||||||
+
+## 首轮及导入补正
+
 |区域|修前 390|简 390|繁 390|英 390|日 390|简 767|简 1024|简 1280|
 |---|---|---|---|---|---|---|---|---|
 |图片列表|[图](before/zh-CN_390-archive.jpg) [值](before/zh-CN_390-archive.json)|[图](after/zh-CN_390-archive.jpg) [值](after/zh-CN_390-archive.json)|[图](after/zh-TW_390-archive.jpg) [值](after/zh-TW_390-archive.json)|[图](after/en-US_390-archive.jpg) [值](after/en-US_390-archive.json)|[图](after/ja-JP_390-archive.jpg) [值](after/ja-JP_390-archive.json)|[图](after/zh-CN_767-archive.jpg) [值](after/zh-CN_767-archive.json)||[图](after/zh-CN_1280-archive.jpg) [值](after/zh-CN_1280-archive.json)|
