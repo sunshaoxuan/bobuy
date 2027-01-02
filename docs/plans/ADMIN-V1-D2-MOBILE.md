@@ -64,3 +64,11 @@ ba0f4bad 无冲突合入 origin/main 37f6cbc7。主线尚无 MerchantReceipts.Ad
 首次合成联调 purchaseToNetAndReplayAfterStop 通过。另两例共用同商家相同图片字节，按图复用返回先前票据，导致独立库存期望新票却复用、另一行程归属检查 404。给独立测试票加入各自合成行程编号，保留同例原号原图，限定重跑 onlyConvertedAndPermittedTripsCanWrite 和 stopDuringRecognitionRejectsLateCandidate。未调整业务去重。
 
 2027-01-02 09:00 JST，Maven 3.9.9 离线 H2 合成联调，复用首例及两例定向重跑通过，共 3 个用例，无跳过。D1 购入 420 日元，D2 核折扣 20、实付 400。停用后上传、识别和确认同号重放成功，新号拒绝，异主体无权读取。未转换、撤销许可、识别时停用及无行程库存隔离通过。实际 TripAdmission 与 D1/D2 服务和控制器，模拟 SyntheticPermit 与 OCR。JaCoCo 旧执行数据不匹配，不引用覆盖率。#293 的 MobileTrip 补丁 git apply --check 通过，无组合页面实测。未验证真实 PostgreSQL 并发、网关、生产配置或现场 OCR，未部署。
+
+## #302 同步 #319
+
+5394a6d3 无冲突合入 origin/main cc5bd6b4。作业 164808105416 的 MerchantStockOrdersTest 测试授权沿用 [#319 的 F2 记录](ADMIN-V1-F2-ADMISSION.md)，deliveryOutcome 三个输入已通过，不重复运行。生产授权未改。
+
+直接影响为 TripAdmission.requireActive 现在识别事务已有的 JPA 父行写锁。D2 在 writers.trip 后调用该方法，原 D2 用例未覆盖这版锁复用。仅执行 ReceiptAdmissionTest#purchaseToNetAndReplayAfterStop 验证持锁写入及停用后的重放与新写拒绝。其他前端、回执与隔离证据沿用，PM 跟踪自动门禁。
+
+2027-01-02 09:29 JST，Maven 离线定向 1/1 通过，零跳过。H2 合成行程及模拟 OCR，未验证真实 PostgreSQL 锁等待。JaCoCo 提示旧执行数据不匹配，不引用覆盖率。

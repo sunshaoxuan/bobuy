@@ -42,8 +42,6 @@ public class MerchantDraftPricing {
     }
 
     private Order order(long id) {
-        var gifts = db.sql("select line_id from bb_draft_order_gift where order_id=?")
-                .param(id).query(Long.class).set();
         List<Share> shares = new ArrayList<>();
         int pending = 0;
         int missingWeight = 0;
@@ -52,7 +50,7 @@ public class MerchantDraftPricing {
             var detail = item.evidence().detail();
             long line = detail.key().lineId();
             UUID allocation = item.target() == null ? null : item.target().allocationId();
-            if (gifts.contains(line)) {
+            if (item.gift()) {
                 gifted++;
                 shares.add(new Share(line, allocation, "GIFT", BigDecimal.ZERO, null));
                 continue;
