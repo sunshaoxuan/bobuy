@@ -1,5 +1,6 @@
 import type {MerchantProfile} from '../api';
 import type {Locale} from '../i18n';
+import {customerLabels as sharedCustomerLabels} from './customerLabels';
 
 type Customer = Pick<MerchantProfile,'id'|'alias'> & Partial<Pick<MerchantProfile,'phone'|'addresses'|'socials'>>;
 
@@ -16,20 +17,8 @@ export function customerCaption(p:Customer) {
   return [p.alias.trim(),hint].filter(Boolean).join(' · ');
 }
 
-export function customerLabels(rows:Customer[]) {
-  const groups=new Map<string,Customer[]>();
-  for(const p of rows) {
-    const alias=p.alias.trim();
-    if(!groups.has(alias))groups.set(alias,[]);
-    groups.get(alias)!.push(p);
-  }
-  const labels=new Map<string,string>();
-  for(const [alias,group] of groups) {
-    const names=group.map(p=>group.length===1?alias:customerCaption(p));
-    const duplicates=new Set(names).size!==names.length;
-    group.forEach((p,i)=>labels.set(p.id,names[i]+(duplicates?' ('+(i+1)+')':'')));
-  }
-  return labels;
+export function customerLabels(rows:readonly Customer[]) {
+  return sharedCustomerLabels(rows,'…');
 }
 
 export function localTime(value:string,locale:Locale) {

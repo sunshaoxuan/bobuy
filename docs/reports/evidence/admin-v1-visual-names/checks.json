@@ -1,0 +1,180 @@
+{
+  "/src/components/merchantDisplay.ts": "0ff9ff9a7dab",
+  "/src/components/customerLabels.ts": "71221f5a47ca",
+  "request390": [
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · ••••5678",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "358px",
+      "height": "52px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    },
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · B",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "358px",
+      "height": "52px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    },
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · A",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "358px",
+      "height": "52px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    }
+  ],
+  "request1280": [
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · ••••5678",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "580px",
+      "height": "44px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    },
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · B",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "580px",
+      "height": "44px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    },
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · A",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "580px",
+      "height": "44px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    }
+  ],
+  "stock390": [
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · ••••5678",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "358px",
+      "height": "52px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    },
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · B",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "358px",
+      "height": "52px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    },
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · A",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "358px",
+      "height": "52px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    }
+  ],
+  "stock1280": [
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · ••••5678",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "580px",
+      "height": "44px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    },
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · B",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "580px",
+      "height": "44px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    },
+    {
+      "label": "Lin 田中・周末联合采购家庭客户联络窗口长名称测试 · A",
+      "overflow": 0,
+      "viewport": 0,
+      "width": "580px",
+      "height": "44px",
+      "minWidth": "auto",
+      "minHeight": "44px",
+      "borderRadius": "6px",
+      "borderWidth": "0px",
+      "borderColor": "rgba(0, 0, 0, 0.88)",
+      "backgroundColor": "rgba(0, 0, 0, 0)",
+      "boxShadow": "none"
+    }
+  ]
+}
