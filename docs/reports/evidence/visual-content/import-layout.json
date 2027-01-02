@@ -1,0 +1,440 @@
+{
+  "after-zh-CN-390-gallery-layout": {
+    "tableOverflow": null,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      "button": {
+        "width": "144px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-select-selector": {
+        "width": "328px",
+        "height": "85.0625px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-zh-CN-390-translations-layout": {
+    "tableOverflow": 0,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "116px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "144px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "a": {
+        "width": "44px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "0px",
+        "border-color": "rgb(255, 255, 255)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-en-US-390-gallery-layout": {
+    "tableOverflow": null,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      "button": {
+        "width": "245.469px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-select-selector": {
+        "width": "328px",
+        "height": "85.0625px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-en-US-390-translations-layout": {
+    "tableOverflow": 0,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "154.391px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "217.094px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "a": {
+        "width": "44px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "0px",
+        "border-color": "rgb(255, 255, 255)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-ja-JP-390-gallery-layout": {
+    "tableOverflow": null,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      "button": {
+        "width": "214px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-select-selector": {
+        "width": "328px",
+        "height": "85.0625px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-ja-JP-390-translations-layout": {
+    "tableOverflow": 0,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "171.312px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "228px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "a": {
+        "width": "44px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "0px",
+        "border-color": "rgb(255, 255, 255)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-zh-TW-390-gallery-layout": {
+    "tableOverflow": null,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      "button": {
+        "width": "144px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-select-selector": {
+        "width": "328px",
+        "height": "85.0625px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-zh-TW-390-translations-layout": {
+    "tableOverflow": 0,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "116px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "144px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "a": {
+        "width": "44px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "0px",
+        "border-color": "rgb(255, 255, 255)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-zh-CN-767-gallery-layout": {
+    "tableOverflow": null,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      "button": {
+        "width": "144px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-select-selector": {
+        "width": "705px",
+        "height": "50px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-zh-CN-767-translations-layout": {
+    "tableOverflow": 0,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "116px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "144px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "a": {
+        "width": "44px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "0px",
+        "border-color": "rgb(255, 255, 255)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-zh-CN-1280-gallery-layout": {
+    "tableOverflow": null,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      "button": {
+        "width": "144px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-select-selector": {
+        "width": "926px",
+        "height": "50px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "after-zh-CN-1280-translations-layout": {
+    "tableOverflow": 0,
+    "filename": null,
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "116px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "144px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "a": {
+        "width": "44px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "0px",
+        "border-color": "rgb(255, 255, 255)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  }
+}
