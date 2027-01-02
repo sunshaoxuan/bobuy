@@ -2,7 +2,10 @@ package com.bobbuy.service;
 
 import com.bobbuy.api.response.ApiException;
 import com.bobbuy.api.response.ErrorCode;
+import com.bobbuy.model.Trip;
 import com.bobbuy.model.TripStatus;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import com.bobbuy.repository.OrderHeaderRepository;
 import com.bobbuy.repository.ProcurementReceiptRepository;
 import com.bobbuy.security.MerchantScope;
@@ -38,6 +41,7 @@ public class TripAdmission {
         }
     }
 
+    private final EntityManager entities;
     private final JdbcClient db;
     private final OrderHeaderRepository orders;
     private final ProcurementReceiptRepository receipts;
@@ -45,7 +49,8 @@ public class TripAdmission {
     private final MerchantRollout rollout;
 
     public TripAdmission(JdbcClient db, OrderHeaderRepository orders, ProcurementReceiptRepository receipts,
-                         Optional<SyntheticPermit> permit, MerchantRollout rollout) {
+                         Optional<SyntheticPermit> permit, MerchantRollout rollout, EntityManager entities) {
+        this.entities = entities;
         this.db = db;
         this.orders = orders;
         this.receipts = receipts;
@@ -140,7 +145,11 @@ public class TripAdmission {
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireActive(long trip) {
         long merchant = owner();
-        if (!parent(merchant, trip, true).open() || !permitted(merchant, trip)
+        // F2 locks all parents in order before D3 checks each parcel. Reuse only a
+        // transaction-held write lock, never a cached status or an earlier permit.
+        Trip attached = entities.find(Trip.class, trip);
+        boolean locked = attached != null && entities.getLockMode(attached) == LockModeType.PESSIMISTIC_WRITE;
+        if (!parent(merchant, trip, !locked).open() || !permitted(merchant, trip)
                 || mode(merchant, trip) != Mode.ACTIVE) throw disabled();
     }
 
