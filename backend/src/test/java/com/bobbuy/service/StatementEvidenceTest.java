@@ -176,6 +176,23 @@ class StatementEvidenceTest {
         assertThat(eligible(a)).isFalse();
     }
 
+    @Test void summaryCandidateBeforeAndAfterIssue(@Autowired ProcurementSummary summary) throws Exception {
+        var a = stocks.get(0);
+        var b = stocks.get(1);
+        handoff(a,false);
+        handoff(b,false);
+        assertThat(summary.candidates(profile).rows())
+                .extracting(ProcurementSummary.Candidate::allocationId, ProcurementSummary.Candidate::eligible)
+                .containsExactlyInAnyOrder(tuple(a.allocationId(),true), tuple(b.allocationId(),true));
+
+        var preview = statements.preview(profile,draft(a));
+        statements.issue(randomUUID(),new Statements.Issue(profile,draft(a),preview.token()));
+
+        assertThat(summary.candidates(profile).rows())
+                .extracting(ProcurementSummary.Candidate::allocationId, ProcurementSummary.Candidate::eligible)
+                .containsExactlyInAnyOrder(tuple(a.allocationId(),false), tuple(b.allocationId(),true));
+    }
+
     @Test void frozenDeliveryStillBillsExactlyOnce() throws Exception {
         var a = stocks.get(0);
         var b = stocks.get(1);
