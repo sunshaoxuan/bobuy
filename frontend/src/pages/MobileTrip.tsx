@@ -84,7 +84,7 @@ function TripHome({owner}:{owner:string|null}) {
         </article>;
       })}
     </> : <>
-      {tab!=='clients' && <h2>{trip.deliveryArea} · {trip.deliveryDate}</h2>}
+      {tab!=='clients' && tab!=='manage' && <h2>{trip.deliveryArea} · {trip.deliveryDate}</h2>}
       {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip} summaryTrips={trips}/></div> :
         <Workspace owner={owner} key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}

@@ -1,7 +1,7 @@
 import ProcurementDashboard from '../components/ProcurementDashboard';
 import {ledgerStatusLabel, tripFreezeNotice} from '../components/tripFreezeNotice';
 import { groupOrderAmounts } from '../components/OrderAmounts';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ProcurementHUD from '../pages/ProcurementHUD';
 import { BrowserRouter } from 'react-router-dom';
@@ -244,6 +244,8 @@ vi.mock('../api', () => ({
     }
 }));
 
+const choose = (name:string) => fireEvent.click(screen.getByRole('link',{name}));
+
 describe('ProcurementHUD Component', () => {
     beforeEach(() => {
         window.localStorage.setItem('bobbuy_locale', 'en-US');
@@ -251,6 +253,7 @@ describe('ProcurementHUD Component', () => {
 
     afterEach(() => {
         window.localStorage.removeItem('bobbuy_locale');
+        window.history.replaceState(null,'','/');
     });
 
     it('localizes the settled trip lock and payment hint without service text', async () => {
@@ -259,8 +262,17 @@ describe('ProcurementHUD Component', () => {
             status:'SETTLED', settlementFrozen:true, settlementFreezeStage:'SETTLED_FROZEN',
             settlementFreezeReason:'Trip already settled and frozen.'
         }}/></BrowserRouter></I18nProvider>);
+        choose('Finance');
         expect(await screen.findByText('This trip is frozen. Offline payment actions are read-only.')).toBeVisible();
         expect(screen.getByText('Trip locked')).toBeVisible();
+        expect(screen.getByRole('button',{name:'Record Offline Payment'})).toBeDisabled();
+        choose('Buy');
+        choose('Receipts');
+        expect(await screen.findByRole('button',{name:'Save reconciliation'})).toBeDisabled();
+        expect(screen.getByRole('button',{name:'Choose receipts'})).toBeDisabled();
+        choose('Finance');
+        choose('Expenses');
+        expect(await screen.findByRole('button',{name:'Choose receipt'})).toBeDisabled();
         expect(screen.queryByText(/SETTLED_FROZEN|Trip already settled and frozen/)).toBeNull();
     });
 
@@ -289,20 +301,86 @@ describe('ProcurementHUD Component', () => {
 
         expect(await screen.findByText(/Profit Insight|利润透视/i)).toBeInTheDocument();
         expect(await screen.findByText(/Purchased Weight|已采购重量/i)).toBeInTheDocument();
-        expect(await screen.findByText(/Reconcile Detail|对账详情/i)).toBeInTheDocument();
-        expect((await screen.findAllByText(/Extra Expenses|额外支出列表/i)).length).toBeGreaterThan(0);
-        expect(await screen.findByText(/Procurement Receipt Workbench|采购小票核销工作台/i)).toBeInTheDocument();
-        expect(await screen.findByText(/Customer Balance Ledger|客户结算/i)).toBeInTheDocument();
-        expect(await screen.findByText(/Pending Delivery Customers|待配送客户列表/i)).toBeInTheDocument();
-        expect(await screen.findByText(/Picking Checklist|拣货确认清单/i)).toBeInTheDocument();
-        expect(await screen.findByText(/Operation History|操作历史/i)).toBeInTheDocument();
+        expect(screen.queryByText('Export CSV')).toBeNull();
+        choose('Buy');
+        expect(screen.queryByText(/Profit Insight/i)).toBeNull();
+        choose('Reconcile');
+        expect(await screen.findByText(/Reconcile Detail|对账详情/i)).toBeVisible();
+        choose('Receipts');
+        expect(await screen.findByText(/Procurement Receipt Workbench|采购小票核销工作台/i)).toBeVisible();
+        expect(await screen.findByText('Manual review needed')).toBeVisible();
+        expect(document.body.textContent).not.toMatch(/READY_FOR_REVIEW|PENDING_MANUAL_REVIEW|ollama-compatible|LLM_STRUCTURING|attempt:|llava|2026-01-01T/);
+        choose('Finance');
+        expect(screen.queryByText('Manual review needed')).toBeNull();
+        expect(await screen.findByText(/Customer Balance Ledger|客户结算/i)).toBeVisible();
         expect((await screen.findAllByText('20260117001')).length).toBeGreaterThan(0);
-        expect(await screen.findByText('PENDING_MANUAL_REVIEW')).toBeInTheDocument();
-        expect((await screen.findAllByText(/ollama-compatible/i)).length).toBeGreaterThan(0);
+        choose('Expenses');
+        expect((await screen.findAllByText(/Extra Expenses|额外支出列表/i)).length).toBeGreaterThan(0);
+        choose('Ship');
+        expect(await screen.findByText(/Picking Checklist|拣货确认清单/i)).toBeVisible();
+        choose('Prepare delivery');
+        expect(await screen.findByText(/Pending Delivery Customers|待配送客户列表/i)).toBeVisible();
+        choose('History');
+        expect(await screen.findByText(/Operation History|操作历史/i)).toBeVisible();
         expect(walletRead).not.toHaveBeenCalled();
         expect(walletHistory).not.toHaveBeenCalled();
         expect(screen.queryByText('Wallet Center')).not.toBeInTheDocument();
     });
+    it('picks receipt images explicitly and keeps both file selections across task switches',async()=>{
+        history.replaceState(null,'','/admin/procurement?section=receipts');
+        const upload=vi.spyOn(api,'uploadProcurementReceipts');
+        render(<I18nProvider><BrowserRouter><ProcurementHUD/></BrowserRouter></I18nProvider>);
+        const pick=await screen.findByRole('button',{name:'Choose receipts'});
+        const input=document.querySelector('input[type=file]') as HTMLInputElement;
+        expect(input).not.toBeVisible();
+        expect(input.multiple).toBe(true);
+        const open=vi.spyOn(input,'click');
+        fireEvent.click(pick);
+        expect(open).toHaveBeenCalledOnce();
+        const files=['tea.jpg','milk.jpg'].map(name=>new File(['test'],name,{type:'image/jpeg'}));
+        fireEvent.change(input,{target:{files}});
+        await screen.findByText('tea.jpg · milk.jpg');
+        choose('Finance');
+        choose('Expenses');
+        await screen.findByRole('button',{name:'Choose receipt'});
+        const single=document.querySelector('input[type=file]') as HTMLInputElement;
+        expect(single.multiple).toBe(false);
+        fireEvent.change(single,{target:{files:files.slice(0,1)}});
+        await screen.findByText('Receipt image selected');
+        choose('Buy');
+        choose('Receipts');
+        expect(await screen.findByText('tea.jpg · milk.jpg')).toBeVisible();
+        expect(screen.getByRole('button',{name:'Upload procurement receipts'})).toBeEnabled();
+        expect(upload).not.toHaveBeenCalled();
+        choose('Finance');
+        choose('Expenses');
+        expect(await screen.findByText('Receipt image selected')).toBeVisible();
+    });
+
+    it('preserves deep links, drafts and active-task-only actions across a refresh',async()=>{
+        history.replaceState(null,'','/admin/procurement?section=expenses&from=list');
+        const create=vi.spyOn(api,'createProcurementExpense');
+        const settle=vi.spyOn(api,'finalizeProcurementSettlement');
+        render(<I18nProvider><BrowserRouter><ProcurementHUD/></BrowserRouter></I18nProvider>);
+        fireEvent.change(await screen.findByPlaceholderText('e.g. Parking fee'),{target:{value:'Parking'}});
+        choose('Shares');
+        fireEvent.change(await screen.findByPlaceholderText('Purchaser Ratio'),{target:{value:'42'}});
+        choose('Settle');
+        expect(screen.queryByPlaceholderText('e.g. Parking fee')).toBeNull();
+        expect(screen.getByText('Export CSV')).toBeVisible();
+        expect(location.search).toContain('from=list');
+        expect(location.search).toContain('section=settlement');
+        await act(async()=>{window.dispatchEvent(new CustomEvent('procurement:reconciled',{detail:{tripId:2000}}));});
+        choose('Shares');
+        expect((await screen.findByPlaceholderText('Purchaser Ratio') as HTMLInputElement).value).toMatch(/^42/);
+        choose('Expenses');
+        expect(await screen.findByDisplayValue('Parking')).toBeVisible();
+        choose('Overview');
+        expect(screen.queryByText('Export CSV')).toBeNull();
+        expect(create).not.toHaveBeenCalled();
+        expect(settle).not.toHaveBeenCalled();
+    });
+
 });
 
 const sample = Array.from({length:21}, (_,i) => ({
@@ -336,7 +414,10 @@ it('keeps orders during partial failure and ignores late results after scope cha
     const summary=await screen.findByText(/Active orders/);
     fireEvent.click(summary);
     expect(screen.getByText('7,634')).toBeVisible();
-    expect(screen.getByText('Data unavailable')).toBeVisible();
+    choose('Ship');
+    choose('Tracking');
+    expect(await screen.findByText('Data unavailable')).toBeVisible();
+    choose('Overview');
     fireEvent.change(screen.getAllByTestId('trip-select')[0],{target:{value:'2001'}});
     expect(screen.queryByText('7,634')).toBeNull();
     const card=screen.getByText('Order amounts by line').closest('.ant-card') as HTMLElement;
@@ -347,5 +428,7 @@ it('keeps orders during partial failure and ignores late results after scope cha
     fireEvent.click(within(card).getByText('Reload'));
     expect(await within(card).findByText('No orders')).toBeVisible();
     expect(orders).toHaveBeenLastCalledWith(2001);
+    await waitFor(()=>expect(location.search).toContain('boardTrip=2001'));
+    history.replaceState(null,'','/');
     vi.restoreAllMocks();
 });
