@@ -10,9 +10,14 @@ const profiles=['小林','小林','高橋千夏とみなとみらいの仲間た
 const carts=['小林','小林','横浜みなとみらいの共同購入グループ'].map((customerName,i)=>({customerName,customerId:62100+i,id:72100+i,version:92123,openLines:[{id:9000+i,originalRequest:i?'牛奶三盒':'草莓两盒',requestedName:i?'牛奶':'草莓',requestedUnit:'盒',quantity:i?3:2,productName:{},currency:'JPY'}]}));
 const text='草莓两盒，选大果';
 const order={id:3000,customerId:62100,merchantCustomerAlias:'田中',tripId:3,orderRevision:5,lines:[{itemName:'牛奶',quantity:2,spec:'500 ml'}]};
+const repeat=!!process.env.REPEAT_ORDERS;
+const repeatedOrders=['09:05:12','10:20:00.001','10:20:00.003','15:35:42'].map((time,index)=>({
+ ...order,id:3000+index,createdAt:'2027-01-02T'+time
+}));
 const parsed={items:[{id:'secret-id',originalName:'草莓',matchedName:'福岡県産 あまおう 草莓 250 g',quantity:2,note:'选大果',confidence:.95}]};
 try{for(const [width,locale] of (before?[[390,'zh-CN']]:[[390,'zh-CN'],[1280,'zh-CN'],[767,'zh-CN'],[390,'zh-TW'],[390,'ja-JP'],[390,'en-US']]))for(const route of ['customers','order-desk','live-carts']){
 const key=(before?'before-':'')+route+'-'+width+'-'+locale;
+if(repeat&&route!=='live-carts')continue;
 if(process.env.FILTER&&!new RegExp(process.env.FILTER).test(key))continue;
 const page=await browser.newPage({viewport:{width,height:width===390?844:800},reducedMotion:'reduce',serviceWorkers:'block'});
 let empty=false;const posts=[];
@@ -23,6 +28,7 @@ if(url.origin!=='http://127.0.0.1:5712')return r.abort();
 if(!p.startsWith('/api/'))return r.continue();
 if(req.method()!=='GET')posts.push([p,req.postData()]);
 if(p.endsWith('/live-carts'))return r.fulfill({json:{changes:empty?[]:carts,version:92123}});
+if(repeat&&p==='/api/orders')return r.fulfill({json:{status:'success',data:repeatedOrders}});
 const data=p.endsWith('/me')?user:p.endsWith('/customer-profiles')?(empty?[]:profiles):p.endsWith('/customers')?(empty?[]:[{name:'田中',customerId:62100,emailVerified:true,merchantApproved:true}]):p.endsWith('/parse')?parsed:p.endsWith('/orders/3000')?order:p==='/api/orders'?(empty?[]:[order,{...order,id:3001,merchantCustomerAlias:'小林',customerId:62101,lines:[{itemName:'草莓',quantity:1,spec:'250 g'}]}]):p==='/api/trips'?[{id:3,deliveryDate:'2027-01-03',deliveryArea:'東京 上野'}]:p.endsWith('secret-1')?profiles[1]:[];
 return r.fulfill({json:{status:'success',data}})});
 const root=page.locator('main[data-workspace="'+route+'"]');
@@ -38,7 +44,24 @@ const file=out+key+'-'+stage;
 await page.screenshot({path:file+'.png'});fs.writeFileSync(file+'.json',JSON.stringify(info));
 }
 console.log('opening',key);await page.goto('http://127.0.0.1:5712/admin/'+route,{waitUntil:'domcontentloaded',timeout:90000});
-try{if(route==='customers'){await root.locator('.customer-profile').first().waitFor();await shot('list');
+try{
+if(repeat){
+ const section=root.locator('.request-targets > section').last();
+ await section.locator('button').first().click();
+ const options=section.locator('.request-order-list button');
+ await options.first().waitFor();
+ assert.equal(await options.count(),4);
+ assert.equal(await options.filter({hasText:'10:20:00'}).count(),2);
+ for(const i of [1,2])assert(await options.nth(i).isDisabled());
+ assert(await options.first().isEnabled());
+ assert(await options.last().isEnabled());
+ await section.scrollIntoViewIfNeeded();
+ await options.nth(1).scrollIntoViewIfNeeded();
+ assert(await options.evaluateAll(buttons=>buttons.every(b=>b.scrollHeight<=b.clientHeight+1&&b.scrollWidth<=b.clientWidth+1)));
+ await shot('repeat');
+ assert(!posts.length);await page.close();continue;
+}
+if(route==='customers'){await root.locator('.customer-profile').first().waitFor();await shot('list');
 if(!before&&locale==='zh-CN'&&width===390){
  const row=root.locator('.customer-profile').filter({hasText:'上野'});
  await row.locator('[aria-expanded]').click();await row.getByText('東京 西口 3-7').waitFor();await shot('expanded');
