@@ -59,6 +59,10 @@ public class MerchantOperations {
             values (?,?,?,?,?) on conflict do nothing
             """).params(merchant, type.name(), id, merchant, digest).update();
         if (inserted == 0) return read(type, id, digest, authorize);
+        if (input instanceof MerchantStock.Intake intake) trips.requireCustody(merchant, intake.existing());
+        if (input instanceof MerchantStock.Assign assign && assign.unit() != null)
+            trips.requireCustody(merchant, java.util.List.of(assign.unit()));
+        if (input instanceof MerchantStock.Move move) trips.lockMoveSources(merchant, move);
         if (input instanceof MerchantPurchases.Change change) trips.lockAllocationSources(merchant, change);
         R result = java.util.Objects.requireNonNull(write.get());
         try {

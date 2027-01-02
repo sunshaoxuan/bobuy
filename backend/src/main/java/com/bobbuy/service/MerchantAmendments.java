@@ -174,6 +174,8 @@ public class MerchantAmendments {
             "ORDER_LOCKED");
         require(expected.rows().stream().allMatch(r -> "PIECE".equals(r.mode())), "PRICE_REVIEW");
         var draft = refs.requireActive(order.getId(),expected.rows().get(0).lineId()).draftId();
+        var gifts = db.sql("select line_id from bb_draft_order_gift where order_id=?")
+                .param(order.getId()).query(Long.class).set();
         var seen = new HashSet<Long>();
         var audit = new ArrayList<OrderAmendment>();
         var additions = new ArrayList<Edit>();
@@ -189,6 +191,7 @@ public class MerchantAmendments {
             var row = expected.rows().stream().filter(r -> r.lineId()==edit.lineId()).findFirst()
                 .orElseThrow(() -> new Conflict("LINE_CHANGED"));
             require(edit.quantity()!=row.quantity(),"NO_CHANGE");
+            require(!gifts.contains(row.lineId()) || edit.quantity()<row.quantity(),"GIFT_INCREASE_FORBIDDEN");
             require(edit.quantity()>=row.allocated(),"D4_DISPOSITION_REQUIRED");
             require(edit.quantity()>=row.allocated()+row.shortage(),"SHORTAGE_PROTECTED");
             var line = find(order,row.lineId());
@@ -205,6 +208,10 @@ public class MerchantAmendments {
         BigDecimal total = BigDecimal.ZERO;
         for (var line : order.getLines()) {
             Double price = line.getUnitPrice();
+            if (gifts.contains(line.getId())) {
+                require(price != null && price == 0d,"PRICE_REVIEW");
+                continue;
+            }
             require(price!=null && Double.isFinite(price) && price>0,"PRICE_REVIEW");
             total = total.add(BigDecimal.valueOf(price).multiply(BigDecimal.valueOf(line.getQuantity())));
         }
