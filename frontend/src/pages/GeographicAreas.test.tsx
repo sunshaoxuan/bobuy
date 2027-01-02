@@ -8,7 +8,7 @@ import {authorizedFetch,type GeographicArea} from '../api';
 
 const api=vi.hoisted(()=>({geographicAreas:vi.fn()}));
 vi.mock('../context/UserRoleContext',()=>({useUserRole:()=>({user:{platformAdmin:false}})}));
-vi.mock('../api',()=>({masterDataApi:api,authorizedFetch:vi.fn(async()=>({ok:true,json:async()=>({data:{areaCode:'JP-13101',base:null}})}))}));
+vi.mock('../api',()=>({masterDataApi:api,authorizedFetch:vi.fn(async()=>({ok:true,json:async()=>({data:{prefecture:'JP-13',rows:[{areaCode:'JP-13101',version:0,yen:null}],areaCode:'JP-13101',base:null}})}))}));
 const area=(code:string,parentCode:string|null,level:1|2|3,name:string):GeographicArea=>({code,parentCode,level,name,reading:null});
 const roots=[area('JP',null,1,'Japan'),area('US',null,1,'United States')];
 const prefectures=[area('JP-13','JP',2,'東京都'),area('JP-01','JP',2,'北海道')];

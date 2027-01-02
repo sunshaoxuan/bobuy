@@ -4,7 +4,8 @@ import {Alert,Button,Empty,Select,Spin} from 'antd';
 import {masterDataApi,type GeographicArea} from '../api';
 import {useI18n} from '../i18n';
 import './geographicAreas.css';
-import {Rule} from '../fees/FeeDrawer';
+import FreightGrid from './FreightGrid';
+import {gridText,type Draft} from './freight';
 import {copy} from '../fees/copy';
 import {useUserRole} from '../context/UserRoleContext';
 import {japanTree} from './japanWards';
@@ -46,38 +47,18 @@ function Directory({admin}:{admin:boolean}){
  const tree=useMemo(()=>japanTree(cities.rows,prefecture),[cities.rows,prefecture]);
  const municipalities=country==='JP'?tree.items:cities.rows;
  const municipality=municipalities.find(row=>row.code===city);
- const branch=city && tree.parentOf(city);
+ const cache=useRef(new Map<string,Draft>());
  const japan=country==='JP';
  function choosePrefecture(code?:string){
   setPrefecture(code);
   setCity(undefined);
  }
  useEffect(()=>{
-  if(!prefecture||cities.busy)return;
-  const active=treeRef.current?.querySelector<HTMLElement>('[aria-pressed=true]') ?? treeRef.current?.querySelector<HTMLElement>('.geo-node[aria-expanded=true]');
-  active?.scrollIntoView?.({block:'start'});
- },[prefecture,cities.busy,municipality?.code,locked]);
- function node(row:GeographicArea){
-  const children=japan?tree.wards.get(row.code):undefined;
-  const selected=municipality?.code===row.code;
-  const expanded=selected||branch===row.code;
-  return <li key={row.code}>
-   <button className="geo-node" type="button" disabled={locked} aria-pressed={selected}
-     aria-expanded={children?expanded:undefined}
-     onClick={()=>setCity(selected?undefined:row.code)}>
-    <span>{row.name}</span><small>{row.reading}</small>
-    <span aria-hidden="true">{children?(expanded?'⌄':'›'):selected?'✓':'›'}</span>
-   </button>
-   {selected && japan && province && <div className="fee-ui geo-rate">
-    <strong>{province.name} / {row.name} · {feeText('freight')}</strong>
-    <Rule key={row.code} area={row.code} admin={admin} locked={locked} lock={lock}/>
-   </div>}
-   {children && expanded && <ul>{children.map(node)}</ul>}
-  </li>;
- }
+  if(prefecture&&!cities.busy&&!city)treeRef.current?.scrollIntoView?.({block:'start'});
+ },[prefecture,cities.busy,city]);
  const error=countries.error||prefectures.error||cities.error;
  return <section className="geographic-master reference-page" lang={locale}>
-  <header className="geo-heading"><div><h1>{t('geo.title')}</h1><p>{japan?feeText('geoHelp'):t('geo.hint')}</p></div><Button disabled={locked} onClick={()=>setReload(value=>value+1)} loading={countries.busy||prefectures.busy||cities.busy}>{t('currency.reload')}</Button></header>
+  <header className="geo-heading"><div><h1>{t('geo.title')}</h1><p>{japan?gridText(locale)('help'):t('geo.hint')}</p></div><Button disabled={locked} onClick={()=>setReload(value=>value+1)} loading={countries.busy||prefectures.busy||cities.busy}>{t('currency.reload')}</Button></header>
   {error&&<Alert type="error" showIcon message={t('errors.request_failed')}/>}
   {!countries.busy && !countries.error && !countries.rows.length ? <Empty/> : <>
   <div className="geo-selectors">
@@ -88,17 +69,19 @@ function Directory({admin}:{admin:boolean}){
   <div className="geo-selection" aria-live="polite"><strong>{t('geo.selection')}</strong><span>{[current&&name(current),province?.name,municipality?.name].filter(Boolean).join(' / ')}</span></div>
   {country!=='JP'&&!prefectures.busy&&!prefectures.error&&prefectures.rows.length===0?<Empty description={t('geo.country_only')}/>:<>
    <div className="geo-tree" ref={treeRef}>
-    <h2>{japan?feeText('defaultFreight'):t('geo.prefectures')}</h2>
-    {prefectures.busy?<Spin/>:<ul>{(province?[province]:prefectures.rows).map(row=>{
-     const open=province?.code===row.code;
-     return <li key={row.code}>
-      <button className="geo-node" type="button" disabled={locked} aria-expanded={open}
-        onClick={()=>choosePrefecture(open?undefined:row.code)}>
-       <span>{row.name}</span><small>{open?t('geo.prefectures'):row.reading}</small><span aria-hidden="true">{open?'⌃':'›'}</span>
-      </button>
-      {open && (cities.busy?<Spin/>:municipalities.length?<ul>{(japan?tree.roots:municipalities).map(node)}</ul>:!cities.error&&<Empty/>)}
-     </li>;
-    })}</ul>}
+    <div className="fg-heading">
+     <h2>{japan?feeText('defaultFreight')+' (¥)':t('geo.prefectures')}</h2>
+     {province&&<Button disabled={locked} onClick={()=>choosePrefecture()}>{province.name} · {t('geo.prefectures')}</Button>}
+    </div>
+    {prefectures.busy||cities.busy?<Spin/>:!province?
+     <div className="fg-prefectures">{prefectures.rows.map(row=>
+      <Button key={row.code} disabled={locked} onClick={()=>choosePrefecture(row.code)}>{row.name}</Button>
+     )}</div>
+     :!municipalities.length?!cities.error&&<Empty/>:japan?
+       <FreightGrid key={prefecture} province={province} tree={tree} city={city} admin={admin} cache={cache.current} lock={lock}/>
+       :<div className="fg-prefectures">{municipalities.map(row=>
+         <Button key={row.code} aria-pressed={row.code===city} onClick={()=>setCity(row.code)}>{row.name}</Button>
+        )}</div>}
    </div>
   </>}
   </>}

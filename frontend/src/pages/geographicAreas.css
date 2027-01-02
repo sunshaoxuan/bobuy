@@ -4,38 +4,70 @@
 .geographic-master .ant-pagination-jump-prev,.geographic-master .ant-pagination-jump-next{min-width:44px;height:44px;line-height:42px;margin-inline-end:8px}
 .geo-selectors .ant-select-disabled .ant-select-selection-placeholder{color:#66665c}
 
-.geo-tree, .geo-tree .geo-node { scroll-margin-top:86px; }
-.geo-tree ul { margin:0; padding:0; list-style:none; }
-.geo-tree li > ul { border-inline-start:2px solid #e6e2dc; margin-inline-start:16px; padding-inline-start:10px; }
-.geo-tree .geo-node {
- display:flex; align-items:center; gap:12px; width:100%; min-height:50px;
- padding:10px 14px; border:0; border-bottom:1px solid #ebe9e4;
- background:#fff; color:var(--zen-ink,#282828); font:inherit; text-align:start;
- overflow-wrap:anywhere; cursor:pointer; line-height:1.5;
+.geo-tree { scroll-margin-top:80px; }
+.fg-heading,.fg-tools,.fg-save,.fg-conflict,.fg-bar [role=alert] {
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;
 }
-.geo-node span:first-child { flex:1; font-weight:600; }
-.geo-node small { color:#635f58; max-width:45%; }
-.geo-node span:last-child { font-size:20px; line-height:1; }
-.geo-tree .geo-node[aria-expanded=true] { background:#eeeae1; }
-.geo-tree .geo-node[aria-pressed=true] { background:#282828; color:white; border-radius:8px; }
-.geo-node[aria-pressed=true] small { color:#eee; }
-.geo-tree .geo-node:disabled { cursor:default; }
-.geo-tree .geo-node:disabled:not([aria-pressed=true]) { color:#69655f; background:#f5f4f1; }
-.geo-tree .geo-node:focus-visible { outline:2px solid #795908; outline-offset:-2px; }
-.geo-rate { padding:16px; background:white; border-bottom:1px solid #ddd; }
-.geo-rate > strong { display:block; margin-bottom:10px; }
-.geo-rate .fee-summary > div:first-child { border:0; padding:0; margin:0; font-weight:600; }
-.geo-rate .fee-summary small { display:block; margin-top:6px; }
-@media(hover:hover) {
- .geo-tree .geo-node:enabled:not([aria-pressed=true]):hover { background:#f3f1ec; }
+.fg-heading { justify-content:space-between; margin-block:12px; }
+.geographic-master .fg-heading h2 { margin:0; }
+.fg-prefectures,.fg-grid { display:grid; gap:6px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.fg-prefectures { grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr)); }
+.merchant-content .geographic-master .fg-prefectures .ant-btn { padding:6px; }
+.fg-group { grid-column:1/-1; background:#f1efe9; border-inline-start:3px solid #84714c; padding:8px; }
+.fg-group>strong { display:block; margin-bottom:6px; }
+.fg-cell {
+ display:grid; grid-template-columns:minmax(0,1fr) 88px; align-items:center;
+ padding:4px 6px; gap:4px; border:1px solid #e6e4de; border-radius:8px; background:#fff;
+ min-height:50px; font-size:14px; overflow-wrap:anywhere;
 }
+.fg-cell>strong { text-align:end }
+.fg-cell[data-dirty=true] { background:#fff7df; border-color:#ba9133; }
+.fg-cell[aria-current=true],.fg-cell:has(:checked) { box-shadow:inset 3px 0 #326650; }
+.freight-grid label { display:flex; align-items:center; gap:6px; min-height:44px; line-height:1.35; cursor:pointer; }
+.freight-grid input[type=checkbox] { appearance:none; flex:none; display:grid; place-content:center; width:18px; height:18px; border:1px solid #726c62; background:white; border-radius:5px; margin:0; cursor:pointer; }
+.freight-grid input[type=checkbox]:checked { background:#262624; border-color:#262624; }
+.freight-grid input[type=checkbox]:checked::before { content:'✓'; color:white; font-size:14px; }
+.fg-yen,.fg-amount {
+ width:100%; min-width:0; min-height:44px; font:inherit; font-size:16px; border:1px solid #c8c6c0;
+ border-radius:8px; background:white; color:#282828; padding:6px; text-align:right; scroll-margin-block:100px 230px;
+}
+.fg-yen::placeholder,.fg-amount::placeholder { color:#706d66; font-size:13px; }
+.freight-grid input:focus-visible { outline:2px solid #795908; outline-offset:1px; }
+.freight-grid input:disabled { background:#f1f0ed; color:#696762; cursor:default; }
+.fg-yen[aria-invalid=true] { border-color:#a12222; }
+.fg-conflict { grid-column:1/-1; }
+.fg-bar:not(:empty) {
+ position:sticky; bottom:0; z-index:4;
+ padding:8px 10px calc(8px + env(safe-area-inset-bottom)); margin-top:8px;
+ border:1px solid #d8d6cf; border-radius:12px;
+ background:#fff; box-shadow:0 -4px 14px #0000000d; font-size:14px;
+}
+.fg-bar [role=alert],.fg-save > span,.fg-conflict { color:#962c23; }
+.fg-tools small { font-size:13px; color:#585754; }
+.fg-amount { width:88px; }
+.fg-save { border-top:1px solid #e7e5df; padding-top:6px; margin-top:4px; }
+.fg-save .ant-btn-primary { margin-inline-start:auto; }
+.fg-save .ant-btn-primary:not(:disabled) { background:#252525; color:#fff; }
+.fg-save .ant-btn-primary:disabled { background:#f1f0ed; border-color:#dbd9d5; color:#64635f; }
+@media (hover:hover) {
+ .freight-grid input:enabled:hover { border-color:#795908; }
+ .fg-save .ant-btn-primary:not(:disabled):hover { background:#424242; }
+}
+@media(min-width:1500px) { .fg-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(max-width:1050px) { .fg-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:767px) {
  .geographic-master .geo-heading { margin-bottom:12px; }
  .geographic-master .geo-selectors { gap:8px; margin:12px 0; grid-template-columns:repeat(2,minmax(0,1fr)); }
  .geo-selectors label:last-child { grid-column:1/-1; }
  .geographic-master .geo-selection { flex-direction:row; padding:10px 12px; gap:8px; }
- .geo-tree h2 { margin:16px 0 10px; }
- .geo-tree li > ul { margin-inline-start:8px; padding-inline-start:6px; }
- .geo-rate { padding:12px; }
- .geo-tree .geo-node { padding:10px; gap:8px; }
+ .fg-prefectures { grid-template-columns:repeat(auto-fit,minmax(95px,1fr)); }
+ .fg-tools,.fg-save { gap:4px 8px; }
+ .merchant-content .geographic-master .fg-bar .ant-btn { padding:6px 10px; }
 }
+@media(max-width:550px) {
+ .fg-cell { grid-template-columns:minmax(0,1fr) 64px; gap:3px; padding:3px 4px; font-size:13px; }
+ .fg-cell label { gap:4px; }
+ .fg-bar:not(:empty) { padding-inline:6px; font-size:13px; }
+ .fg-amount { width:76px; }
+}
+@media(max-width:359px) { .fg-grid { grid-template-columns:minmax(0,1fr); } }
