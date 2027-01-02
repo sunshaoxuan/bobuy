@@ -153,7 +153,7 @@
   "suppliers.created": "Supplier created",
   "suppliers.rule_count": "{count} rules defined",
   "suppliers.rules_column": "Recognition rules",
-  "audit.search_title": "Chat product audit (Trip {id})",
+  "audit.search_title": "Chat product audit",
   "audit.operator": "Filter by operator",
   "audit.limit": "Show {count} records",
   "audit.hits": "{count} / {total} matches",

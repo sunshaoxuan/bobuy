@@ -46,7 +46,7 @@ it('ignores an old route after switching trips', async () => {
     .mockResolvedValueOnce(ok(view(8))).mockResolvedValueOnce(ok({tripId:'8',orders:[]}));
   const {rerender} = render(trip(7));
   rerender(trip(8));
-  await screen.findByText('Delivery list #8');
+  await screen.findByText('Delivery list');
   await act(async()=>finish(ok(route(7))));
   expect(screen.queryByText('Delivery list #7')).toBeNull();
   expect(send).toHaveBeenCalledTimes(4);
@@ -90,9 +90,9 @@ it('combines two parcels in one visit but keeps another trip separate', async ()
   ]));
   render(trip(7));
   fireEvent.click((await screen.findAllByText('Delivery history'))[0]);
-  expect(await screen.findByText('Order #1, #3 · Parcels 2')).toBeVisible();
-  expect(screen.getByText('Delivered · Trip #6')).toBeVisible();
-  expect(screen.getAllByText(/Delivered · Trip/)).toHaveLength(2);
+  expect(await screen.findByText('Order × 2 · Parcels 2')).toBeVisible();
+  expect(document.body).not.toHaveTextContent(/Trip #|Order #|Actor #/);
+  expect(screen.getAllByText(/^Delivered$/)).toHaveLength(2);
 });
 
 const expired = () => new Response(null,{status:401});

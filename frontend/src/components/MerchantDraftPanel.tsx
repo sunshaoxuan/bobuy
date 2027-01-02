@@ -80,9 +80,9 @@ export default function MerchantDraftPanel({trips,onSubmitted,selectedTripId}:{t
       </Form.Item>}
       <Button type="primary" htmlType="submit" loading={busy} style={{minHeight:44}}>{t('workflow.save_draft')}</Button>
     </Form>
-    <ul>{drafts.filter(draft=>!draft.orderId).map(draft=><li key={draft.id}>
+    <ul>{drafts.filter(draft=>!draft.orderId).map((draft,i)=><li key={draft.id}>
       <Space wrap>
-        <span>{customerName(draft)} · {trips.find(trip=>trip.id===draft.tripId)?.deliveryArea} · {draft.id.slice(0,8)}</span>
+        <span>{customerName(draft)} · {trips.find(trip=>trip.id===draft.tripId)?.deliveryArea} · {i+1}</span>
         {!draft.bookable?<Tag>{t('workflow.trip_unavailable')}</Tag>:
           <Button style={{minHeight:44}} disabled={busy} onClick={()=>{setError('');setEditing(draft);}}>
             {t('workflow.details')}

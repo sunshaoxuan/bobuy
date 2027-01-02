@@ -59,9 +59,9 @@ it('keeps the section on switch and ignores a late response', async () => {
   expect(get.mock.calls[3][0]).toBe('/api/procurement/2/deficit');
 });
 
-it.each(['deficit', 'picking'])('distinguishes same-name products and legacy SKUs in %s', async section => {
+it.each(['deficit', 'picking'])('keeps same-name variants and hides technical SKU keys in %s', async section => {
   const items = ['250 g', '500 g', null].map((spec, i) => {
-    const snapshot = spec && { itemName: 'Tea', spec, brand: 'Hills', packaging: 'Tin' };
+    const snapshot = spec && { itemName: 'Tea', itemNumber:'ITEM-77', spec, brand: 'Hills', packaging: 'Tin' };
     return {
       skuId: 'TEA-' + i, itemName: 'Tea', orderedQuantity: 3, pickedQuantity: 1, deficitQuantity: 2,
       snapshot, snapshots: snapshot ? [snapshot, ...(i === 0 ? [{ itemName: 'Tea', model: 'Spring' }] : [])] : []
@@ -73,8 +73,35 @@ it.each(['deficit', 'picking'])('distinguishes same-name products and legacy SKU
   show('2?section=' + section);
   const rows = await screen.findAllByRole('article');
   expect(rows).toHaveLength(3);
-  expect(rows[0]).toHaveTextContent(/Hills.*Tea.*Tin.*250 g.*TEA-0/);
+  expect(document.body).not.toHaveTextContent(/TEA-|M-1/);
+  expect(rows[0]).toHaveTextContent(/Hills.*Tea.*Tin.*250 g/);
+  expect(rows[0]).toHaveTextContent('ITEM-77');
   if (section === 'deficit') expect(rows[0]).toHaveTextContent('Spring');
-  expect(rows[1]).toHaveTextContent(/Hills.*Tea.*Tin.*500 g.*TEA-1/);
-  expect(rows[2]).toHaveTextContent(/Tea.*TEA-2/);
+  expect(rows[1]).toHaveTextContent(/Hills.*Tea.*Tin.*500 g/);
+  expect(rows[2]).toHaveTextContent(/Tea/);
+});
+
+it.each(['zh-CN','zh-TW','ja-JP','en-US'])('uses descriptive labels for generated, split and missing orders (%s)', async locale => {
+  localStorage.setItem('bobbuy_locale',locale);
+  const uuid = '119a502a-7029-408c-8d7f-af68468f54a0';
+  const businessIds = ['draft-'+uuid, 'draft-'+uuid+'-split-70001-split-70002', 'multi-'+uuid, 'WEB-84321-'+uuid, '987654321'];
+  const orders = businessIds.map((businessId,i)=>({
+    id:93001+i, tripId:82731, customerId:84321, businessId, status:'NEW', currency:'JPY',
+    merchantCustomerAlias:i<2?'Mika':' ',
+    lines:[{skuId:uuid,itemName:i===2?'draft-Tea #42':i===3?uuid:i===4?'':'Tea',quantity:2,unitPrice:120}]
+  }));
+  get.mockResolvedValueOnce(response([{...trips[0],id:82731,deliveryDate:'2027-03-10'},trips[1]]))
+    .mockResolvedValueOnce(response(orders));
+  show('82731?section=orders');
+  expect(await screen.findByRole('heading',{level:1})).toHaveTextContent('North · 2027-03-10');
+  const summary = await screen.findByText(/JPY/);
+  await userEvent.click(summary.closest('summary')!);
+  expect(summary.closest('summary')).toHaveTextContent('1,200');
+  expect(screen.getByText(/Mika · Tea · 1 ·/)).toHaveTextContent('240');
+  expect(screen.getByText(/Mika · Tea · 2 ·/)).toBeVisible();
+  expect(screen.getByText(/draft-Tea #42 · 3/)).toBeVisible();
+  expect(screen.getByText(/(订单|訂單|注文|Order) · 4/)).toBeVisible();
+  expect(screen.getByText(/(订单|訂單|注文|Order) · 5/)).toBeVisible();
+  expect(document.body).not.toHaveTextContent(/119a502a|split-|multi-|WEB-|987654321|82731|9300|84321/);
+  expect(get.mock.calls[1][0]).toBe('/api/orders?tripId=82731');
 });

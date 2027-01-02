@@ -89,7 +89,7 @@ function TripOverview({ tripId, locale }: Props) {
 
   const needsAddress = (row: Row) => row.mode !== 'PICKUP' && row.mode !== 'HELD';
   return <section className="self-delivery" lang={locale}>
-    <h2>{t.title} #{tripId}</h2>
+    <h2>{t.title}</h2>
     {typeof result === 'string' ? <div role="status">{t[result]} {result === 'error' &&
       <Button onClick={() => { setResult('loading'); setAttempt(n => n + 1); }}>{t.retry}</Button>}</div>
       : result.orders.length === 0 ? <p>{t.empty}</p> : <>
@@ -98,10 +98,10 @@ function TripOverview({ tripId, locale }: Props) {
           <span>{t.review} <b>{result.orders.filter(r => needsAddress(r) && r.check !== 'MATCHED').length}</b></span>
           <span>{t.visits} <b>{result.deliveryIds.length}</b></span>
         </div>
-        {result.orders.map(row => {
+        {result.orders.map((row,i) => {
           const a = row.address;
           return <article key={row.businessId}>
-            <div><strong>{a?.contactName} #{row.businessId}</strong>
+            <div><strong>{i+1}. {a?.contactName}</strong>
               <div>{needsAddress(row) && row.deliveryStatus && t[row.deliveryStatus]} {t[row.mode]} {row.mode === 'DELIVERY' && row.deliveryIds.length}</div>
             </div>
             {needsAddress(row) && <div>

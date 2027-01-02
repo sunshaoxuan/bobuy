@@ -91,7 +91,7 @@ describe('ClientBilling', () => {
       </I18nProvider>
     );
 
-    expect(await screen.findByText(/BIZ-1001/)).toBeInTheDocument();
+    expect(await screen.findByText(/Chen Li · 1/)).toBeInTheDocument();
     expect(await screen.findByText('Matcha')).toBeInTheDocument();
     expect(await screen.findAllByText('Pending confirmation')).not.toHaveLength(0);
     expect(screen.queryByText('PENDING_CONFIRMATION')).not.toBeInTheDocument();

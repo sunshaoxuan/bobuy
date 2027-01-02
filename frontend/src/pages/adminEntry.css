@@ -23,3 +23,6 @@
   background: #f2f2f3;
   border-color: #d9d9de;
 }
+.admin-read .amount-row { line-height: 1.6; overflow-wrap: anywhere; }
+.admin-read .amount-group + .amount-group { margin-top: 8px; }
+.trip-detail h1 time { white-space: nowrap; }

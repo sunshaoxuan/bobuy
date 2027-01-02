@@ -1,3 +1,4 @@
+import { productSummary } from '../displayLabels';
 import { Card, Col, Divider, Row, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
@@ -26,7 +27,7 @@ export default function Dashboard() {
   const orderColumns: ColumnsType<Order> = [
     {
       title: t('dashboard.orders.item_name'),
-      render: (_, record) => record.lines?.[0]?.itemName || '-'
+      render: (_, record) => productSummary(record.lines?.[0]) || '-'
     },
     {
       title: t('dashboard.orders.quantity'),

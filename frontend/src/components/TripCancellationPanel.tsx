@@ -1,3 +1,4 @@
+import { orderLabel } from '../displayLabels';
 import {Alert, Button, Form, Input, Modal, Select, Space, Spin, Tag} from 'antd';
 import {useEffect,useState} from 'react';
 import {merchantWorkflows,type MerchantTripImpact,type Trip} from '../api';
@@ -33,14 +34,14 @@ export default function TripCancellationPanel({trip,trips,onDismiss,onChanged}:{
     {error&&<Alert type="error" message={t(error)}/>}
     {!impact&&!error&&<Spin/>}
     {impact&&<Space direction="vertical" style={{display:'flex'}} size="middle">
-      <div>#{trip.id} · {trip.deliveryArea} · {trip.deliveryDate}</div>
+      <div>{trip.deliveryArea} · {trip.deliveryDate}</div>
       <div>{t('workflow.affected_orders')} <strong>{impact.orders.length}</strong></div>
       <Space wrap>{[...counts].map(([status,count])=><Tag key={status}>{t(`enum.order_status.${status}`)} · {count}</Tag>)}</Space>
       {cancelled&&<div>{impact.reason} · {impact.cancelledAt} · {impact.cancelledBy}</div>}
       {impact.orders.length>0&&<details open={cancelled}><summary>{t('workflow.affected_orders')}</summary>
-        <ul>{impact.orders.map(order=><li key={order.id}>
+        <ul>{impact.orders.map((order,i)=><li key={order.id}>
           <Space wrap>
-            <strong>{order.businessId}</strong>
+            <strong>{orderLabel(order,i,t('support.order'))}</strong>
             <span>{t(`enum.order_status.${order.status}`)}</span>
             {order.held&&<Tag color="orange">{t('workflow.held')}</Tag>}
             {order.held&&<OrderReassignmentForm order={{id:order.id,businessId:order.businessId,bound:order.bound,lines:(order.lines??[]).map(line=>({id:line.id,itemName:line.name,quantity:line.quantity,unitPrice:line.unitPrice}))}}

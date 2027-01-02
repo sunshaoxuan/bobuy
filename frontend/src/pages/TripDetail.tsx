@@ -1,3 +1,4 @@
+import { orderLabel, productSummary } from '../displayLabels';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { LeftOutlined } from '@ant-design/icons';
@@ -50,14 +51,13 @@ function TripProduct({ item, snapshots }: {
   item: { skuId: string; itemName: string; names?: Record<string, string> };
   snapshots?: OrderIdentity[];
 }) {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   return <div className="trip-product">
     {snapshots?.length ? snapshots.map((line, index) => <div key={index}>
-      <OrderProductIdentity line={line} includeSpecification={Boolean(
+      <OrderProductIdentity line={{skuId:item.skuId,...line}} includeSpecification={Boolean(
         line.spec || line.specifications?.[locale] || line.specifications?.['ja-JP']
       )} />
-    </div>) : <strong>{localizedContent(item.names ?? {}, locale) || item.itemName}</strong>}
-    {item.skuId && <div>{t('orders.lines.sku_id')} · {item.skuId}</div>}
+    </div>) : <strong>{productSummary(item, localizedContent(item.names ?? {},locale)) || '—'}</strong>}
   </div>;
 }
 
@@ -82,7 +82,7 @@ function TripSection({ id, section }: { id: number; section: Section }) {
         if (!rows.length) return t('procurement.no_picking_data');
         const pending = rows.flatMap(row => row.items.filter(item => !item.checked).map(item => ({ row, item })));
         return pending.length ? pending.map(({ row, item }, i) => <article key={i}>
-          <div><strong>#{row.businessId}</strong>
+          <div><strong>{orderLabel(row,rows.indexOf(row),t('support.order'))}</strong>
             <TripProduct item={item} snapshots={item.snapshot ? [item.snapshot] : undefined} />
           </div>
           <span>{t('procurement.picking_quantity')} {number(item.pickedQuantity)} / {number(item.orderedQuantity)}</span>
@@ -90,8 +90,8 @@ function TripSection({ id, section }: { id: number; section: Section }) {
       }}
     </ReadRows>;
     case 'ledger': return <ReadRows<CustomerBalanceLedgerEntry> requireId path={path} tripId={id}>
-      {rows => rows.length ? rows.map(row => <article key={row.businessId}>
-        <strong>#{row.businessId} {row.customerName}</strong>
+      {rows => rows.length ? rows.map((row,i) => <article key={row.businessId}>
+        <strong>{orderLabel(row,i,t('support.order'))}</strong>
         <span>{t('procurement.amount_due_this_trip')} {number(row.amountDueThisTrip)}</span>
         <span>{t('procurement.amount_received_this_trip')} {number(row.amountReceivedThisTrip)}</span>
         <span>{t('procurement.amount_pending_this_trip')} {number(row.amountPendingThisTrip)}</span>
@@ -139,13 +139,15 @@ export default function TripDetail() {
         return <>
           <header>
             <div>
-              <h1>#{trip.id} · {trip.deliveryArea}</h1>
-              {t('trips.table.delivery_date')} {trip.deliveryDate} · {t('enum.trip_status.' + trip.status)}{section !== 'delivery' && ' · ' + t('tripDetail.readonly')}
+              <h1>{trip.deliveryArea}{trip.deliveryArea && trip.deliveryDate && ' · '}
+                {trip.deliveryDate && <time dateTime={trip.deliveryDate}>{trip.deliveryDate}</time>}
+              </h1>
+              {t('enum.trip_status.' + trip.status)}{section !== 'delivery' && ' · ' + t('tripDetail.readonly')}
             </div>
             {trips.length > 1 && <details key={section}>
               <summary>{t('tripDetail.switch')}</summary>
               {trips.filter(row => row !== trip).map(row =>
-                <Link key={row.id} to={target(row.id, section)}>#{row.id} · {row.deliveryArea} · {row.deliveryDate}</Link>)}
+                <Link key={row.id} to={target(row.id, section)}>{row.deliveryArea} · {row.deliveryDate}</Link>)}
             </details>}
           </header>
           <nav aria-label={t('nav.trips')}>

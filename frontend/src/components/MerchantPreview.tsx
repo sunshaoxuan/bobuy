@@ -1,3 +1,4 @@
+import { orderLabel, productSummary } from '../displayLabels';
 import {Button,Input,Select} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import {tripCustomers,type MerchantProfile,type Order,type ChatMessage} from '../api';
@@ -70,7 +71,7 @@ function Differences({data,order}:{data:Preview;order?:Order}){
         const product=products.find(p=>p.id===c.productId);
         const old=order?.lines.find(line=>line.skuId===c.productId);
         return <div key={c.productId}>
-          <div>{[localizedContent(product?.name??{},locale)||old?.itemName||c.productId,
+          <div>{[localizedContent(product?.name??{},locale)||productSummary(old)||'—',
             localizedContent(product?.specification??{},locale)||old?.spec].filter(Boolean).join(' · ')}</div>
           <strong>{c.before} → {c.after} {product?.unit||old?.saleUnit}</strong>
           <small>{l.delta} {c.deltaFromOriginal>0?'+':''}{c.deltaFromOriginal} · {l.bought} {c.purchased} · {l.remaining} {c.remaining}</small>
@@ -156,13 +157,13 @@ export default function MerchantPreview({owner,profile,tripId,tripName,mode,back
   return <div className="md-stack pv-entry">
     <strong>{profile.alias} · {profile.profileNumber} · {tripName}</strong>
     {receipt?<div className="md-line" role="status">
-      {receipt.draftId?<Button disabled={busy} onClick={()=>void run()}>{l.open} · {receipt.draftId.slice(0,8)}</Button>:
-        <strong>{l.done} · {order?.businessId} · v{receipt.revision}</strong>}
+      {receipt.draftId?<Button disabled={busy} onClick={()=>void run()}>{l.open}</Button>:
+        <strong>{l.done} · v{receipt.revision}</strong>}
       <Button onClick={()=>back()}>{m.close}</Button>
     </div>:<>
-      {data?<b>{order?order.businessId+' · v'+data.orderRevision:l.fresh}</b>:<>
+      {data?<b>{order?orderLabel(order,orders.indexOf(order),l.amend)+' · v'+data.orderRevision:l.fresh}</b>:<>
         <Select aria-label={l.target} value={orderId??0} disabled={busy||denied||used}
-          options={[{value:0,label:l.fresh},...orders.map(o=>({value:o.id,label:l.amend+' · '+o.businessId}))]}
+          options={[{value:0,label:l.fresh},...orders.map((o,i)=>({value:o.id,label:l.amend+' · '+orderLabel(o,i,l.amend)}))]}
           onChange={id=>{setOrderId(id||null);select([]);setChannel(id?'order':tripId?'trip':'private');setError('');}}/>
         {loadFailed && <span>{m.failed} <Button onClick={()=>retry(n=>n+1)}>{t('tripNav.retry')}</Button></span>}
         {mode==='paste'?<Input.TextArea rows={5} aria-label={m.original} placeholder={m.original} disabled={busy||denied||used}

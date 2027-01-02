@@ -1,3 +1,4 @@
+import { productSummary } from '../displayLabels';
 import {Alert,Button,Input,Space} from 'antd';
 import {useEffect,useState} from 'react';
 import './adminEntry.css';
@@ -86,9 +87,9 @@ export default function LiveCarts() {
   {load==='failed'&&<Alert type="error" message={t('purchase.refresh')} action={<Button disabled={busy} onClick={()=>setReload(n=>n+1)}>{t('tripNav.retry')}</Button>}/>}
   {load==='ready'&&!carts.length&&<p>{t('purchase.empty')}</p>}
   {!!carts.length&&<>
-   <strong>{cart?t('purchase.customer')+' · '+(cart.customerName||'')+' #'+cart.id:t('adminA.pick')}</strong>
+   <strong>{cart?t('purchase.customer')+' · '+(cart.customerName||'')+' · '+(carts.indexOf(cart)+1):t('adminA.pick')}</strong>
    <div className="request-cart-picker" role="group" aria-label={t('purchase.customer')}>
-    {carts.map(item=><button type="button" disabled={busy} key={item.id} aria-pressed={cart?.id===item.id} onClick={()=>{setSelected(item.id);setOrderId('');setTargetOrder(undefined);resetFeedback();}}>{item.customerName||t('purchase.customer')} #{item.id}</button>)}
+    {carts.map((item,i)=><button type="button" disabled={busy} key={item.id} aria-pressed={cart?.id===item.id} onClick={()=>{setSelected(item.id);setOrderId('');setTargetOrder(undefined);resetFeedback();}}>{item.customerName||t('purchase.customer')} · {i+1}</button>)}
    </div>
    <Button disabled={busy||!text.trim()||!cart} onClick={()=>void submit(true,'cart')}>{t('adminA.cart')}</Button>
   </>}
@@ -96,7 +97,7 @@ export default function LiveCarts() {
   {!targetOrder&&<span>{t('adminA.number')}</span>}
   <Button disabled={busy||!validId} onClick={checkOrder}>{t('adminA.lookup')}</Button>
   {targetOrder&&<>
-   <strong>{t('purchase.customer')} · {targetOrder.merchantCustomerAlias} #{targetOrder.customerId} · {targetOrder.businessId} · {t('tripNav.trips')} {targetOrder.tripId??t('adminA.noTrip')}</strong>
+   <strong>{[t('purchase.customer'),targetOrder.merchantCustomerAlias,productSummary(targetOrder.lines?.[0])].filter(Boolean).join(' · ')}</strong>
    <Button disabled={busy||!text.trim()} onClick={()=>void submit(true,'order')}>{t('purchase.order_add')}</Button>
   </>}
   {cart?.openLines.filter(line=>line.originalRequest).map(line=><article className="request-line" key={line.id}>

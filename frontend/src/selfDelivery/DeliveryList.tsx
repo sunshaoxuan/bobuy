@@ -1,3 +1,4 @@
+import { productSummary } from '../displayLabels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Checkbox, Drawer, Input } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
@@ -168,7 +169,7 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
   const shown = sort ?? (missing ? absent : board.stops);
   const name = (s: Stop) => {
     const order = board.orders.get(s.orderId)!.order;
-    return [order.merchantCustomerAlias, s.address?.contactName, '#' + order.businessId]
+    return [order.merchantCustomerAlias, s.address?.contactName, String(board.stops.indexOf(s)+1)]
       .filter((v,i,a) => v && a.indexOf(v) === i).join(' · ');
   };
   const stop = editor?.stop;
@@ -189,7 +190,7 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
     (!address.areaCode || /^JP-\d{5}$/.test(address.areaCode));
   const line = [address.prefecture,address.street,address.building].map(v => v.trim()).filter(Boolean).join(' ');
   return <section className="delivery-work" lang={locale}>
-    <div className="delivery-actions"><h2>{label('title')} #{trip}</h2>
+    <div className="delivery-actions"><h2>{label('title')}</h2>
       {board.readonly ? label('readonly') : !sort && ready.length > 1 &&
         <Button onClick={() => setSort(ready)}>{label('sort')}</Button>}
     </div>
@@ -232,15 +233,15 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
     })}
     {editor && stop && <Drawer width="min(100vw, 480px)" open title={label(editor.mode)} onClose={close}
       closable={false} extra={<Button disabled={locked} onClick={close}>{label('close')}</Button>} rootClassName="delivery-panel">
-      <strong>{label('trip')} #{trip} · {name(stop)}</strong>
+      <strong>{name(stop)}</strong>
       <p>{place(stop.address)}</p>
       {editor.mode === 'history' && (typeof history === 'string' ? <p>{label(history)}</p> :
         history.length ? visits(history).map(group => {
           const e = group[0];
           return <div className="delivery-event" key={e.operationId}>
-          <strong>{label(e.outcome)} · {label('trip')} #{e.tripId}</strong>
-          <div>{label('actor')} #{e.actorId} · {new Date(e.occurredAt).toLocaleString(locale)}</div>
-          <div>{label('order')} #{[...new Set(group.map(row => row.orderId))].join(', #')} · {label('parcels')} {group.length}</div>
+          <strong>{label(e.outcome)}</strong>
+          <div>{new Date(e.occurredAt).toLocaleString(locale)}</div>
+          <div>{label('order')} × {new Set(group.map(row => row.orderId)).size} · {label('parcels')} {group.length}</div>
           <div>{place(e.address)} {e.reason}</div>
         </div>}) : label('empty'))}
       {editor.mode === 'fill' && addressToken && <>
@@ -264,7 +265,7 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
             const enabled = p.portion.deliverable && (!p.outcome || p.outcome==='FAILED') && !!item;
             return <Checkbox key={id} checked={selected.includes(id)} disabled={locked || !enabled}
               onChange={e => {setOutcome(undefined); setSelected(e.target.checked ? [...selected,id] : selected.filter(v => v!==id));}}>
-              #{i+1} {item?.itemName} {item?.spec} {p.portion.grams ? p.portion.grams+' g' : ''}
+              #{i+1} {productSummary(item)} {item?.spec} {p.portion.grams ? p.portion.grams+' g' : ''}
               {p.outcome && ' · '+label(p.outcome)} {p.failure} {!enabled && !p.outcome && label('blocked')}
             </Checkbox>;
           })}

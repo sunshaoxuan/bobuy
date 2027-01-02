@@ -91,15 +91,9 @@ const Suppliers: React.FC = () => {
 
   const columns: ColumnsType<MobileSupplier> = [
     {
-      title: 'ID',
-      dataIndex: 'id',
-      key: 'id',
-      width: 120,
-    },
-    {
       title: t('stock.item.brand'),
       key: 'name',
-      render: (_, record) => localizedContent(record.name,locale) || record.id,
+      render: (_, record) => localizedContent(record.name,locale) || '—',
     },
     {
       title: t('suppliers.rules_column'),
@@ -155,7 +149,7 @@ const Suppliers: React.FC = () => {
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="id" label={t('suppliers.id')} rules={[{ required: true }]}>
+          <Form.Item hidden={!!editingSupplier} name="id" label={t('suppliers.id')} rules={[{ required: true }]}>
             <Input placeholder={t('suppliers.id_example')} disabled={!!editingSupplier} />
           </Form.Item>
           <Space style={{ display: 'flex' }} align="baseline">

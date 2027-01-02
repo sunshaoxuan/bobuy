@@ -1,3 +1,4 @@
+import { orderLabel, productSummary } from '../displayLabels';
 import {OrderProductIdentity,OrderSpecification} from '../components/OrderProductIdentity';
 import { Button, Card, Collapse, Select, Space, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -73,10 +74,6 @@ export default function Orders() {
       render: (_value,record)=><OrderProductIdentity line={record}/>
     },
     {
-      title: t('orders.lines.sku_id'),
-      dataIndex: 'skuId'
-    },
-    {
       title: t('orders.lines.spec'),
       dataIndex: 'spec',
       render: (_value,record) => <OrderSpecification line={record}/>
@@ -117,15 +114,12 @@ export default function Orders() {
   const destinations = trips.filter((trip) => trip.id !== selectedTripId && trip.status === 'PUBLISHED' && trip.deliveryDate >= today)
     .map((trip) => ({id: trip.id, label: `${trip.deliveryArea} · ${trip.deliveryDate}`}));
 
-  const orderPanels = orders.map((order) => ({
+  const orderPanels = orders.map((order,i) => ({
     key: order.businessId,
     label: (
       <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', flexWrap: 'wrap', rowGap: 8, columnGap: 12 }}>
         <div>
-          <Text strong>{order.businessId}</Text>
-          <Text type="secondary" style={{ marginLeft: 12 }}>
-            {t('orders.header.customer_id')}: {order.merchantCustomerAlias || order.customerId}
-          </Text>
+          <Text strong style={{overflowWrap:'anywhere'}}>{orderLabel(order,i,t('support.order'))}</Text>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <Text>
@@ -153,7 +147,7 @@ export default function Orders() {
             <Tag color="blue">{t(`enum.payment_status.${order.paymentStatus ?? 'UNPAID'}`)}</Tag>
           </div>
         {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && <OrderReassignmentForm
-          order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: line.itemName, quantity: line.quantity, unitPrice: line.unitPrice}))}}
+          order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: productSummary(line), quantity: line.quantity, unitPrice: line.unitPrice}))}}
           trips={destinations} busy={bulkUpdating !== null}
           onSubmit={async (input) => {
             await merchantWorkflows.reassignOrder(order.id, input);

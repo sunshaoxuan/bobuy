@@ -1,3 +1,4 @@
+import { orderLabel } from '../displayLabels';
 import { Alert, Button, Card, Empty, Grid, Select, Space, Spin, Tag, Typography } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Order, type Trip, type CustomerAmendmentView } from '../api';
@@ -126,14 +127,13 @@ export default function ClientOrders({node}:{node?:number}) {
           <Empty description={t('orders.empty')} />
         ) : (
           <div className="client-card-list">
-            {orders.map((order) => (
+            {orders.map((order,i) => (
               <Card key={order.id} className="client-list-card">
                 <Space direction="vertical" size={6} style={{ width: '100%' }}>
                   <Space style={{ justifyContent: 'space-between', width: '100%' }}>
-                    <Text strong>#{order.id}</Text>
+                    <Text strong>{orderLabel(order,i,t('support.order'))}</Text>
                     <Tag>{order.status}</Tag>
                   </Space>
-                  <Text>{order.businessId}</Text>
                   <Text>{selectedTripId===-1?t('orders.no_trip'):`${trips.find(trip=>trip.id===selectedTripId)?.deliveryArea??''} · ${trips.find(trip=>trip.id===selectedTripId)?.deliveryDate??''}`}</Text>
                   <Text type="secondary">{order.deliverySnapshot?[order.deliverySnapshot.contactName,order.deliverySnapshot.countryRegion,order.deliverySnapshot.city,order.deliverySnapshot.addressLine,order.deliverySnapshot.postalCode].filter(Boolean).join(' · '):t('checkout.legacy_address')}</Text>
                   <Text type="secondary">

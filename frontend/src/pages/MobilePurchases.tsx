@@ -83,11 +83,11 @@ export default function MobilePurchases({view,profiles,offline,children}:Props) 
       {!!board.sources?.length && <details className="d1-sources">
         <summary>{l('unmatched')} · {board.sources.length}</summary>
         <p>{l('draftOnly')}</p>
-        {board.sources.map(s=>{
+        {board.sources.map((s,i)=>{
           // Keep sibling photo queues alive when another source advances the draft revision.
           const id=[trip,s.draft,s.line?'line':'fragment',s.line||s.fragments[0].fragmentId].join('/');
           const disabled=offline || failed || linking;
-          const name=profiles.find(p=>p.id===s.profileId)?.alias || s.profileId;
+          const name=profiles.find(p=>p.id===s.profileId)?.alias || t('purchase.customer')+' '+(i+1);
           return <section key={id} className="d1-line">
             <strong>{name} · {s.quantity ? [s.spec,'×',s.quantity,s.unit].join(' ') : l('draftOne')}</strong>
             {s.fragments.map(f=><div key={f.fragmentId}>{f.text}</div>)}
@@ -122,7 +122,7 @@ function PurchaseCard({row,profiles,hidden,writable,photos,path,trip,load}:CardP
   const rows = [...households].sort((a,b)=>Number(!pending(a.balance))-Number(!pending(b.balance)));
   const name = (h:Demand) => {
     const p = profiles.find(p=>p.id===h.profileId);
-    const label = p ? p.alias+' · '+p.profileNumber : '#'+h.target.orderId;
+    const label = p ? p.alias+' · '+p.profileNumber : String(households.indexOf(h)+1);
     return households.filter(x=>x.profileId===h.profileId).length>1 ? label+' · '+(households.indexOf(h)+1) : label;
   };
   const [editing,setEditing] = useState(false);

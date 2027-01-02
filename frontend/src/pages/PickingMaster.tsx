@@ -1,3 +1,4 @@
+import { orderLabel, productSummary } from '../displayLabels';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Breadcrumb, Card, Checkbox, Empty, Grid, Radio, Select, Space, Spin, Table, Tag, Typography, message } from 'antd';
 import { api, type PickingChecklist, type Trip } from '../api';
@@ -132,7 +133,7 @@ export default function PickingMaster() {
             </Title>
             {!modern && <Text type="secondary">
               {t('picking.subtitle')}
-              {activeTripId ? ` (Trip #${activeTripId})` : ''}
+
             </Text>}
           </div>
           <Space wrap style={{ width: isMobile ? '100%' : undefined }}>
@@ -143,7 +144,7 @@ export default function PickingMaster() {
               placeholder={t('procurement.trip_selector')}
               options={trips.map((trip) => ({
                 value: trip.id,
-                label: `${trip.id} · ${trip.deliveryArea} · ${trip.deliveryDate}`
+                label: `${trip.deliveryArea} · ${trip.deliveryDate}`
               }))}
               style={{ minWidth: isMobile ? '100%' : 220, width: isMobile ? '100%' : undefined }}
               onChange={(tripId) => {
@@ -180,11 +181,11 @@ export default function PickingMaster() {
           </Card>
         ) : (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
-            {filteredEntries.map((entry) => (
+            {filteredEntries.map((entry,i) => (
               <Card
                 key={entry.businessId}
                 className="procurement-glass-card"
-                title={`${entry.businessId}${entry.customerName ? ` · ${entry.customerName}` : ''}`}
+                title={orderLabel(entry,i,t('support.order'))}
                 extra={<Tag color={entry.readyForDelivery ? 'green' : 'gold'}>{t(`delivery.status.${entry.deliveryStatus}`)}</Tag>}
               >
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
@@ -205,12 +206,11 @@ export default function PickingMaster() {
                             checked={row.checked}
                             disabled={settlementFrozen}
                             onChange={(event) => void updatePickingItem(entry.businessId, row.skuId, event.target.checked)}
-                            aria-label={`${entry.businessId}-${row.skuId}`}
+                            aria-label={orderLabel(entry,i,t('support.order'))+' · '+(productSummary(row)||t('purchase.unnamed'))}
                           />
                         )
                       },
-                      { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName' },
-                      { title: t('orders.lines.sku_id'), dataIndex: 'skuId', key: 'skuId' },
+                      { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName', render: (_,row)=>productSummary(row)||t('purchase.unnamed') },
                       {
                         title: t('procurement.picking_quantity'),
                         key: 'quantity',

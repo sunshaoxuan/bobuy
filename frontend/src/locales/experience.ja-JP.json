@@ -153,7 +153,7 @@
   "suppliers.created": "仕入先を作成しました",
   "suppliers.rule_count": "{count} 件のルール",
   "suppliers.rules_column": "認識ルール",
-  "audit.search_title": "チャット商品監査（買付予定 {id}）",
+  "audit.search_title": "チャット商品監査",
   "audit.operator": "操作者で絞り込み",
   "audit.limit": "{count} 件表示",
   "audit.hits": "{count} / {total} 件一致",

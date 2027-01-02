@@ -1,6 +1,7 @@
+import { formatAuditPayload } from '../displayLabels';
 import React, { useEffect, useState } from 'react';
 import { Card, Result, Space, Spin, Tag, Typography, Button, Input, Select } from 'antd';
-import { AuditOutlined, CheckCircleOutlined, WarningOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, WarningOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api, ChatMessage, FinancialAuditLog } from '../api';
 import { useI18n } from '../i18n';
@@ -86,7 +87,7 @@ export default function ZenAuditView() {
             <main className="zen-audit-scroll">
                 <Card className="zen-audit-pill-card">
                     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                        <Text strong>{t('audit.search_title',{id:tripId ?? ''})}</Text>
+                        <Text strong>{t('audit.search_title')}</Text>
                         <Space wrap>
                             <Input
                                 placeholder={t('audit.operator')}
@@ -132,8 +133,6 @@ export default function ZenAuditView() {
                                 <Space wrap>
                                     <Tag>{record.metadata?.imageFlowStatus ? t(`chat.image_status.${record.metadata.imageFlowStatus}`) : t('common.unknown')}</Tag>
                                     <Tag>{record.metadata?.candidateSelectionResult ? t(`audit.decision.${record.metadata.candidateSelectionResult}`) : t('common.not_applicable')}</Tag>
-                                    <Tag>{record.metadata?.operatorId ?? record.senderId}</Tag>
-                                    <Tag>{record.metadata?.productId ?? t('audit.no_product')}</Tag>
                                 </Space>
                             </div>
                         ))}
@@ -154,19 +153,15 @@ export default function ZenAuditView() {
                                             {log.actionType.replace(/_/g, ' ')}
                                         </Text>
                                     </Space>
-                                    <Tag className="zen-hash-tag">
-                                        <AuditOutlined style={{ marginRight: 4 }} />
-                                        {log.currentHash.substring(0, 8)}...
-                                    </Tag>
                                 </header>
                                 <div className="zen-audit-values">
                                     {log.originalValue && (
                                         <div className="zen-val-block">
-                                            <Text type="secondary" delete>{log.originalValue}</Text>
+                                            <Text type="secondary" delete>{formatAuditPayload(log.originalValue)}</Text>
                                         </div>
                                     )}
                                     <div className="zen-val-block">
-                                        <Text>{log.modifiedValue}</Text>
+                                        <Text>{formatAuditPayload(log.modifiedValue)}</Text>
                                     </div>
                                 </div>
                                 <footer>

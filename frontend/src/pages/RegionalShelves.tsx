@@ -39,8 +39,8 @@ export default function RegionalShelves() {
         void Promise.all([api.products(), api.suppliers(), api.trips()]).then(([products,suppliers,trips]) => {
             if (!active) return;
             setCatalog({
-                products:products.map(({product}) => ({value:product.id,label:localizedContent(product.name,locale)||product.id})),
-                suppliers:suppliers.map(supplier => ({value:supplier.id,label:localizedContent(supplier.name,locale)||supplier.id})),
+                products:products.map(({product}) => ({value:product.id,label:localizedContent(product.name,locale)||product.itemNumber||'—'})),
+                suppliers:suppliers.map(supplier => ({value:supplier.id,label:localizedContent(supplier.name,locale)||'—'})),
                 trips:trips.map(trip => ({value:String(trip.id),label:`${trip.deliveryDate} · ${trip.deliveryArea}`}))
             });
         }, () => { if (active) setNotice('error'); });

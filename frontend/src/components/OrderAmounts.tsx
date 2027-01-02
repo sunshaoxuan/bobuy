@@ -1,10 +1,11 @@
+import { orderLabel } from '../displayLabels';
 import type { Order } from '../api';
 import { useI18n } from '../i18n';
 
 type Group = {
   status: 'new' | 'active' | 'cancel' | 'unknown';
   currency: string;
-  rows: { id: number; businessId: string; cents: number; known: number; pending: number }[];
+  rows: { id: number; order: Order; cents: number; known: number; pending: number }[];
 };
 
 // This read model describes entered lines only. It never feeds settlement.
@@ -16,7 +17,7 @@ export function groupOrderAmounts(orders: Order[]) {
     const currency = order.currency || '';
     const key = status + ':' + currency;
     const group: Group = groups.get(key) ?? { status, currency, rows: [] };
-    const row = { id: order.id, businessId: order.businessId, cents: 0, known: 0, pending: 0 };
+    const row = { id: order.id, order, cents: 0, known: 0, pending: 0 };
     for (const line of order.lines ?? []) {
       const cents = Math.round(line.unitPrice * line.quantity * 100);
       if (!currency || (line.currency && currency !== line.currency) ||
@@ -42,12 +43,12 @@ export default function OrderAmounts({ orders }: { orders: Order[] }) {
   if (!orders.length) return <span>{t('adminA.empty')}</span>;
   return <div className="admin-read">
     {groupOrderAmounts(orders).map(({ status, currency, rows }) =>
-      <details key={status + ':' + currency}>
+      <details className="amount-group" key={status + ':' + currency}>
         <summary>
           <strong>{t('adminA.' + status)} ({rows.length}) · {currency || t('adminA.currency')}</strong>
           {' · '}{amount(rows.reduce((n,r)=>n+r.cents,0), rows.reduce((n,r)=>n+r.known,0), rows.reduce((n,r)=>n+r.pending,0))}
         </summary>
-        {rows.map(row => <div key={row.id}>#{row.businessId} · {amount(row.cents,row.known,row.pending)}</div>)}
+        {rows.map((row, i) => <div key={row.id} className="amount-row">{orderLabel(row.order, i, t('support.order'))} · {amount(row.cents,row.known,row.pending)}</div>)}
       </details>
     )}
   </div>;
