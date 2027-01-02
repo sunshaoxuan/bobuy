@@ -414,6 +414,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_PROCUREMENT_SUMMARY: "${VITE_PROCUREMENT_SUMMARY:-false}"
     container_name: bobbuy-frontend
     restart: always
     volumes:
