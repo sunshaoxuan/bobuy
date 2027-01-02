@@ -71,3 +71,27 @@
  .fg-amount { width:76px; }
 }
 @media(max-width:359px) { .fg-grid { grid-template-columns:minmax(0,1fr); } }
+
+.geographic-master[data-compact=true] .geo-heading {
+ align-items:center; gap:8px; margin-bottom:8px; scroll-margin-top:80px;
+}
+.geographic-master[data-compact=true] .geo-heading h1 {
+ flex:1; margin:0; font-size:clamp(17px,2vw,22px); line-height:1.25;
+}
+.merchant-content .geographic-master[data-compact=true] .geo-heading .ant-btn {
+ width:44px; height:44px; padding:0;
+}
+.geographic-master[data-compact=true] .geo-selection {
+ position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; padding:0; border:0;
+}
+.geographic-master[data-compact=true] .geo-selectors {
+ grid-template-columns:1fr 1.1fr 1.25fr; margin:0 0 10px; gap:8px;
+}
+.geographic-master[data-compact=true] .geo-selectors label {
+ grid-column:auto; gap:3px; font-size:13px; color:var(--work-sub,#615f56);
+}
+@media(max-width:520px) {
+ .geographic-master[data-compact=true] .geo-selectors { gap:5px; }
+ .geographic-master[data-compact=true] .geo-selectors label { font-size:12px; }
+ .geographic-master[data-compact=true] .geo-selectors .ant-select-selector { padding-inline-start:6px; }
+}

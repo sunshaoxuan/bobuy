@@ -24,3 +24,9 @@
 [手机省县](../reports/evidence/freight-grid/zh-CN390-prefectures.jpg) · [东京全选](../reports/evidence/freight-grid/zh-CN390-select.jpg) · [例外与保存栏](../reports/evidence/freight-grid/zh-CN390-edit.jpg) · [政令市](../reports/evidence/freight-grid/zh-CN390-wards.jpg) · [冲突](../reports/evidence/freight-grid/zh-CN390-conflict.jpg) · [只读](../reports/evidence/freight-grid/zh-CN390-readonly.jpg) · [767](../reports/evidence/freight-grid/zh-CN767-select.jpg) · [1280](../reports/evidence/freight-grid/zh-CN1280-edit.jpg) · [样式](../reports/evidence/freight-grid/styles.json)
 
 保留 27 张当前样式实拍。390 与 767 双列，1280 三列，无页面横向溢出，所测输入、复选标签和按钮最小高度 44px，保存栏在视口内。样式数组依次为类或标签、宽高、最小宽高、圆角、边框色和宽度、背景、阴影。未验真机软键盘与实际服务端事务，交 PM 合入联验。
+
+## 组合顶部补验
+PM 组合图 390-basic-data_geographic-areas-filled.png 首行 y476，1280 首行 y434。选中日本省县时，合并运费标题与返回、重读，移除重复说明和省县标题，当前选择保留给读屏，三个查找框保留标签并排。只补东京 62 条的顶部实拍，390 四语、767 和 1280 检查首行、完整行数、控件尺寸及横溢。复用其余通过结果，不重测保存。
+
+东京顶部补验通过，以下截图取代上次顶部画面。390 四语首行 y217，完整 8 行，简中比组合图上移约 259px。767 首行 y218，完整 8 行。1280 首行 y242，较原图上移约 192px，完整 7 行。三个选择器与返回、重读均高 44px，标签无裁切，页面无横向溢出。仅检查顶部，未提交运费。
+[手机](../reports/evidence/freight-grid/zh-CN390-top.jpg) · [英文](../reports/evidence/freight-grid/en-US390-top.jpg) · [断点](../reports/evidence/freight-grid/zh-CN767-top.jpg) · [桌面](../reports/evidence/freight-grid/zh-CN1280-top.jpg) · [测量](../reports/evidence/freight-grid/top.json)
