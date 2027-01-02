@@ -3,7 +3,8 @@ import {currentOwner, type OperationState} from '../merchantOperation';
 
 export type Line = {
   draftLineId:string; fragmentIds:string[]; productId:string|null; spec:string|null;
-  quantity:number; unit:string; pricing:'PENDING'|'DEFAULT'|'MANUAL';
+  quantity:number; unit:string; pricing:'PENDING'|'DEFAULT'|'MANUAL'|'GIFT';
+  priceMode?:'PIECE'|'PER_100G'|null;giftReason?:string|null;
   unitPrice:number|null; match:'MATCHED'|'UNMATCHED'|'REVIEW';
 };
 export type Content = {
@@ -148,4 +149,8 @@ async function deliver<T>(owner:string|null,op:Mutation|Submission,retry:boolean
       throw new DraftError('pending');
     }
   }
+}
+
+export function tripPricing(owner:string|null,tripId:number){
+  return request<import('./draftPricing').TripPricing>(owner,'/trips/'+tripId+'/pricing');
 }

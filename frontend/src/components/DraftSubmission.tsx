@@ -1,18 +1,22 @@
+import {submitAccountDraft,type TripAccount} from './tripAccountDraft';
 import {Button,Input,Modal} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductChoice} from './merchantProductLookup';
-import {localizedContent,useI18n} from '../i18n';
+import {choiceName} from './choiceName';
+import {useI18n} from '../i18n';
 import {capability,DraftError,submission,submitOrder,type Capability,type Content,type Submission,
   type SubmissionResult,type Summary} from './multiDraftApi';
 import {multiLabels} from './multiDraftLabels';
+import {linePrice,pricingLabels,draftOrdersChanged} from './draftPricing';
 import {submissionLabels} from './submissionLabels';
 
 type Props={
-  catalog:Record<string,ProductChoice>;loading:boolean;paused?:boolean;owner:string|null;base:Summary;content:Content;reviewing:boolean;review:(open:boolean)=>void;
-  reload:()=>void;complete:(result:SubmissionResult)=>void;
+  autoReview?:boolean;account?:TripAccount;catalog:Record<string,ProductChoice>;loading:boolean;paused?:boolean;owner:string|null;base:Summary;content:Content;reviewing:boolean;review:(open:boolean)=>void;
+  reload:()=>void;complete:(result:Receipt)=>void;
 };
 
-export function OrderReceipt({result,content}:{result:SubmissionResult;content:Content}) {
+export type Receipt=Pick<SubmissionResult,'revision'|'nextActions'>;
+export function OrderReceipt({result,content}:{result:Receipt;content:Content}) {
   const {locale}=useI18n();
   const l=submissionLabels[locale];
   return <div className="md-stack md-receipt" role="status">
@@ -20,13 +24,13 @@ export function OrderReceipt({result,content}:{result:SubmissionResult;content:C
     <div>{l.draft} · v{result.revision}</div>
     <strong>{l.mapping}</strong>
     {content.lines.map((line,i)=><div key={line.draftLineId}>
-      <b>{i+1}. {line.spec} × {line.quantity} {line.unit}</b>
+      <b>{i+1}. {line.spec} × {line.quantity} {line.priceMode==='PER_100G'?pricingLabels[locale].packages:line.unit}</b>
     </div>)}
     <div>{l.next} · {result.nextActions.map(action=>action==='CONFIRM_ORDER'?l.confirm:action).join(' · ')}</div>
   </div>;
 }
 
-export default function DraftSubmission({catalog,loading,paused,owner,base,content,reviewing,review,reload,complete}:Props) {
+export default function DraftSubmission({autoReview,account,catalog,loading,paused,owner,base,content,reviewing,review,reload,complete}:Props) {
   const {locale,t}=useI18n();
   const l=submissionLabels[locale];
   const m=multiLabels[locale];
@@ -47,11 +51,21 @@ export default function DraftSubmission({catalog,loading,paused,owner,base,conte
   useEffect(()=>{
     let active=true;
     setGate(undefined);setError(undefined);
+    if(account){
+      const allowed=content.lines.every(row=>row.match==='MATCHED' && row.productId && row.unit.trim() &&
+        row.priceMode!=='PER_100G' && row.pricing==='MANUAL' && Number.isInteger(row.unitPrice) && Number(row.unitPrice)>0);
+      setGate({draftId,revision,allowed,reason:allowed?undefined:'DRAFT_PRICE_INVALID'});
+      return;
+    }
     capability(owner,base).then(value=>{
       if (active && value.draftId===draftId && value.revision===revision) setGate(value);
     }).catch(e=>{if(active)setError(e instanceof DraftError?e:new DraftError('unsaved'));});
     return ()=>{active=false;};
-  },[owner,base,attempt]);
+  },[owner,base,attempt,account,content]);
+
+  useEffect(()=>{
+    if(autoReview && gate?.allowed && !paused && !reviewing)review(true);
+  },[autoReview,gate,paused,reviewing,review]);
 
   async function submit() {
     if ((paused && !pending) || loading || !gate?.allowed || gate.revision!==revision || missing || flight.current || blocked) return;
@@ -59,7 +73,11 @@ export default function DraftSubmission({catalog,loading,paused,owner,base,conte
     try {
       const op=pending??submission(base,content,reasons);
       setPending(op);
-      complete(await submitOrder(owner,op,!!pending,paused));
+      if(account){
+        await submitAccountDraft(owner,account,base,!!pending,!!paused);
+        complete({revision,nextActions:['CONFIRM_ORDER']});
+      }else complete(await submitOrder(owner,op,!!pending,paused));
+      draftOrdersChanged.dispatchEvent(new CustomEvent('created',{detail:base.tripId}));
     } catch(e) {
       const failure=e instanceof DraftError?e:new DraftError('pending');
       setError(failure);
@@ -70,7 +88,9 @@ export default function DraftSubmission({catalog,loading,paused,owner,base,conte
   function message(code?:string) {
     switch (code) {
       case 'DRAFT_BASIS_MISMATCH':return l.spec;
-      case 'DRAFT_PRICE_PENDING':case 'DRAFT_PRICE_INVALID':return l.price;
+      case 'DRAFT_PRICING_DISABLED':return pricingLabels[locale].disabled;
+      case 'DRAFT_PRICE_PENDING':return content.lines.some(row=>row.pricing==='PENDING')?pricingLabels[locale].disabled:l.price;
+      case 'DRAFT_PRICE_INVALID':return l.price;
       case 'DRAFT_UNMATCHED':return m.review;
       case 'DRAFT_FRAGMENT_REQUIRED':return l.required;
       case 'DRAFT_SUBMISSION_DISABLED':case 'DRAFT_TRIP_REQUIRED':return l.closed;
@@ -91,7 +111,7 @@ export default function DraftSubmission({catalog,loading,paused,owner,base,conte
       maskClosable={false} keyboard={false} footer={null}>
       <div className="md-stack">
         {content.lines.map((line,i)=><div key={line.draftLineId}>
-          {i+1}. {localizedContent(catalog[line.productId!]?.name??{},locale)||t('purchase.unnamed')} · {line.spec} × {line.quantity} {line.unit} · {line.unitPrice==null?m.auto:content.currency+' '+line.unitPrice}
+          {i+1}. {choiceName(catalog[line.productId!],locale)||t('purchase.unnamed')} · {line.spec} × {line.quantity} {line.priceMode==='PER_100G'?pricingLabels[locale].packages:line.unit} · {linePrice(line,content.currency,locale)}
         </div>)}
         {unused.length>0 && <strong>{l.unused}</strong>}
         {unused.map(({fragmentId,text})=><label key={fragmentId}>{text}

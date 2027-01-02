@@ -1,0 +1,58 @@
+{
+  "calls": [
+    [
+      "42",
+      7,
+      false
+    ],
+    [
+      "42",
+      7,
+      true
+    ],
+    [
+      "42",
+      8,
+      false
+    ],
+    [
+      "42",
+      7,
+      "fail"
+    ],
+    [
+      "42",
+      8,
+      false
+    ],
+    [
+      "43",
+      8,
+      true
+    ]
+  ],
+  "writes": [
+    "/api/merchant/stock/withdraw"
+  ],
+  "measures": [
+    [
+      "mobile",
+      [
+        "110.312px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+        "97.5938px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+        "118.594px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+        "112.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+      ]
+    ],
+    [
+      "disabled",
+      [
+        "110.312px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+        "97.5938px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+        "112.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgba(0, 0, 0, 0.04)|none"
+      ]
+    ]
+  ],
+  "columns": "width|height|min-width|min-height|border-radius|border-color|border-width|background-color|box-shadow",
+  "callsColumns": "synthetic owner | tripId | disabled (fail = HTTP 503)"
+}

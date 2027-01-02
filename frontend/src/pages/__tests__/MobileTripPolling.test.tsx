@@ -66,7 +66,7 @@ it('confirms an existing NEW order after booking closes without offering creatio
     <MobileTrip/>
   </MemoryRouter></I18nProvider>);
   const confirm = await screen.findByRole('button',{name:/Confirmed/});
-  expect(screen.queryByRole('button',{name:'New order'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Create Order'})).toBeNull();
   fireEvent.click(confirm);
   fireEvent.click(await screen.findByRole('button',{name:'Save'}));
   await waitFor(()=>expect(change).toHaveBeenCalledWith(entry,{status:'CONFIRMED'}));

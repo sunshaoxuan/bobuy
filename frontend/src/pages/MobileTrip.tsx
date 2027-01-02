@@ -1,5 +1,6 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type {Target} from '../components/stockOrderApi';
 import { productSummary } from '../displayLabels';
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, InputNumber, Modal, Spin, Tag, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { merchantWorkflows, tripCustomers, type MerchantProfile,
@@ -12,7 +13,14 @@ import TripClientPicker from './TripClientPicker';
 import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
 import {MerchantProductField,MerchantProductRow} from '../components/MerchantProductPicker';
+import {useMemberStock} from '../components/StockList';
+import {StockOrderDrawer,type StockSession} from '../components/StockOrderDrawer';
+import {stockLabels} from '../components/stockLabels';
+import {useStockAccess} from '../components/useStockAccess';
+import {subscribeToAuthChanges} from '../authStorage';
+import {currentOwner} from '../merchantOperation';
 import './mobile-trip.css';
+import type {TripAccount} from '../components/tripAccountDraft';
 import MultiDraftEditor from '../components/MultiDraftEditor';
 import MobilePurchases from './MobilePurchases';
 
@@ -24,6 +32,11 @@ const transitions:Record<string,string[]> = {
 };
 
 export default function MobileTrip() {
+  const owner=useSyncExternalStore(subscribeToAuthChanges,currentOwner);
+  return <TripHome key={owner} owner={owner}/>;
+}
+
+function TripHome({owner}:{owner:string|null}) {
   const { t } = useI18n();
   const [params,setParams] = useSearchParams();
   const { trips, deleted, loading, failed, filter, dialogs, actions } = useTripList();
@@ -58,20 +71,20 @@ export default function MobileTrip() {
     </> : <>
       {tab!=='clients' && <h2>{trip.deliveryArea} · {trip.deliveryDate}</h2>}
       {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip} summaryTrips={trips}/></div> :
-        <Workspace key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
+        <Workspace owner={owner} key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
   </section>;
 }
 
-type Edit = {person:Person; entry?:TripEntry; line?:OrderLine; status?:string; remove?:boolean};
+type Edit = {person:Person; entry:TripEntry; line?:OrderLine; status?:string; remove?:boolean};
 type Snapshot = {view:TripView; profiles:MerchantProfile[]};
 
-function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void}) {
+function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;switchTo:(key:Tab)=>void}) {
   const {t,locale} = useI18n();
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [offline,setOffline] = useState(!navigator.onLine);
   const [edit,setEdit] = useState<Edit>();
-  const [draft,setDraft] = useState<{profile:MerchantProfile; trigger:HTMLElement}>();
+  const [draft,setDraft] = useState<{profile?:MerchantProfile; account?:TripAccount; trigger:HTMLElement}>();
   const request = useRef(0);
   const foreground = useRef(0);
   const refresh = useCallback(async (priority = false) => {
@@ -111,22 +124,33 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   };
   const warning = offline && <Alert type="warning" message={t('tripNav.offline')}
     action={<Button onClick={() => void refresh()}>{t('tripNav.retry')}</Button>}/>;
+  const [session,setSession]=useState<StockSession & {owner:string}>();
+  const [invalidated,setInvalidated]=useState<Snapshot>();
+  const access=useStockAccess(owner,id,snapshot!==invalidated && tab==='people' && !offline?snapshot?.view:undefined);
+  const authorized=!!session && !!access && (session.scope
+    ? access.lines.some(line=>JSON.stringify(line)===JSON.stringify(session.scope))
+    : access.entryProfiles.includes(session.profileId));
+  const stock=useMemberStock(id,snapshot?.view.members??[],snapshot?.profiles??[],tab==='people' && !offline,(profileId,shared)=>{
+    if(!access?.entryProfiles.includes(profileId))return false;
+    setSession({tripId:id,owner:access.owner,profileId,shared});
+    return true;
+  });
   if (!snapshot) return warning || <Spin/>;
   const {view,profiles} = snapshot;
   const active = !view.trip.settlementFrozen && ['PUBLISHED','IN_PROGRESS'].includes(view.trip.status);
   const legacy = view.orderMode==='LEGACY' || view.orderMode===undefined;
   const writable = view.orderMode==='ACTIVE' && active && view.trip.id===id;
-  const canPlace = writable && view.bookable;
+  const canPlace = (writable || (legacy && active && view.trip.id===id)) && view.bookable;
   const {people,categories} = tripGroups(view,profiles);
   const byProfile = new Map(profiles.map(profile=>[profile.id,profile]));
   function createButton(person:Person) {
-    if (!active || !view.bookable || !person.createAs) return null;
-    if (legacy) return <Button type="primary" disabled={offline}
-      onClick={()=>setEdit({person})}>{t('tripNav.create')}</Button>;
-    const profile = 'profileId' in person.createAs && byProfile.get(person.createAs.profileId);
-    if (!canPlace || !profile) return null;
+    if (!canPlace || !person.createAs) return null;
+    const profile = 'profileId' in person.createAs ? byProfile.get(person.createAs.profileId) : undefined;
+    const account = legacy && 'accountId' in person.createAs
+      ? {tripId:id,accountId:person.createAs.accountId,name:person.name} : undefined;
+    if (!profile && !account) return null;
     return <Button type="primary" disabled={offline}
-      onClick={event=>setDraft({profile,trigger:event.currentTarget})}>{t('tripNav.create')}</Button>;
+      onClick={event=>setDraft({profile,account,trigger:event.currentTarget})}>{t('orders.form.submit')}</Button>;
   }
   const describe = (line:OrderLine) => [
     productSummary(line,localizedContent(line.names ?? {},locale)),
@@ -134,6 +158,16 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     line.model,line.packaging,line.spec!==line.saleUnit && line.spec,
     localizedContent(line.specifications ?? {},locale)
   ].filter(Boolean).join(' · ');
+  const targetLabel = ({orderId,lineId}:Target) => {
+    for (const person of people.values()) {
+      const i=person.orders.findIndex(e=>e.order.id===orderId);
+      if (i<0) continue;
+      const lines=person.orders[i].order.lines;
+      const j=lines.findIndex(line=>line.id===lineId);
+      if (j>=0) return [t('support.order')+' '+(i+1)+' / '+(j+1),describe(lines[j])].filter(Boolean).join(' · ');
+    }
+    return '';
+  };
   const quantity = (n:number,unit?:string) => n+' '+(unit || t('tripNav.units'));
   return <div className="merchant-customers">
     {tab!=='clients' && <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>}
@@ -142,11 +176,15 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
       customers={new Map(Array.from(people.values()).flatMap(p => p.orders.map(e => [e.order.id,p.name] as const)))}/>}
     {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
       refresh={() => refresh(true)} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
+    {stock.panel}
+    {session && session.owner===owner && <StockOrderDrawer targetLabel={targetLabel} authorized={authorized} session={session} owner={owner} profiles={profiles}
+      close={()=>setSession(undefined)} refresh={()=>{setInvalidated(snapshot);void refresh(true);}}/>}
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>
         {createButton(person)}
       </div>
+      {stock.buttons(person.key)}
       {person.orders.map((entry,i) => {
         const {order} = entry;
         const editable = legacy && active && entry.editable;
@@ -154,17 +192,22 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
           (transitions[order.status] ?? []).filter(status => legacy ? !view.trip.settlementFrozen || status==='SETTLED' : writable && status==='CONFIRMED');
         return <section key={order.id} className="trip-order">
           <strong>{t('support.order')} {i+1} · {t('enum.order_status.'+order.status)}</strong>
-          {order.lines.map((line,index) => <div key={line.id ?? index} className="trip-line">
+          {order.lines.map((line,index) => {
+            const scope=access?.lines.find(s=>s.tripId===id && s.profileId===entry.profileId &&
+              s.target.orderId===order.id && s.target.lineId===line.id && s.target.orderRevision===order.orderRevision);
+            return <div key={line.id ?? index} className="trip-line">
             <MerchantProductRow rowKey={order.id+':'+(line.id??index)} tripId={id} currency={order.currency}
               current={{id:line.skuId,name:describe(line),unit:line.saleUnit || line.spec}} quantity={line.quantity}>
               <b>× {quantity(line.quantity,line.saleUnit || line.spec)}</b>
             </MerchantProductRow>
+            {scope && owner && <Button disabled={offline}
+              onClick={()=>setSession({tripId:id,profileId:scope.profileId,scope,owner})}>{stockLabels(locale)('actions')}</Button>}
             {editable && line.id!=null && <div className="trip-actions">
               <Button disabled={offline} onClick={() => setEdit({person,entry,line})}>{t('tripNav.change')}</Button>
               {order.lines.length>1 && <Button danger disabled={offline}
                 onClick={() => setEdit({person,entry,line,remove:true})}>{t('customers.remove')}</Button>}
             </div>}
-          </div>)}
+          </div>;})}
           <div className="trip-actions">
             {editable && <Button disabled={offline} onClick={() => setEdit({person,entry})}>{t('tripNav.add')}</Button>}
             {next.map(status => <Button key={status} disabled={offline} danger={status==='CANCELLED'}
@@ -187,8 +230,10 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     </MobilePurchases>}
     {tab==='people' && !people.size && active &&
       <div className="trip-actions"><Button type="primary" onClick={() => switchTo('clients')}>{t('tripNav.choose')}</Button></div>}
-    {draft && <MultiDraftEditor profiles={[draft.profile]} trips={[view.trip]} profileId={draft.profile.id}
-      tripId={id} browse scoped={{writable:canPlace && !offline && byProfile.has(draft.profile.id),
+    {draft && <MultiDraftEditor profiles={draft.profile?[draft.profile]:[]} trips={[view.trip]} profileId={draft.profile?.id}
+      tripId={id} browse scoped={{account:draft.account,writable:canPlace && !offline &&
+        (draft.profile?byProfile.has(draft.profile.id):legacy && view.entries.some(e=>!e.order.held &&
+          e.order.tripId===id && e.order.customerId===draft.account?.accountId)),
         submitted:()=>void refresh(true)}} amended={()=>void refresh(true)}
       close={()=>{
         setDraft(undefined);
@@ -206,7 +251,6 @@ function OrderEditor({id,edit,description,close,saved}:{
   const {entry,person,line,remove,status} = edit;
   const [failed,setFailed] = useState(false);
   const [busy,setBusy] = useState(false);
-  const [requestId] = useState(() => crypto.randomUUID());
   const [form] = Form.useForm();
   const adding = !line && !status;
   const count = Form.useWatch('quantity',form);
@@ -214,10 +258,8 @@ function OrderEditor({id,edit,description,close,saved}:{
     setBusy(true);
     try {
       const api = tripCustomers(id);
-      if (entry) await api.change(entry,status ? {status} : line ?
+      await api.change(entry,status ? {status} : line ?
         {lineId:line.id,quantity:remove?0:values.quantity} : {addition:values});
-      else if (person.createAs) await api.create({requestId,...person.createAs,item:values});
-      else throw new Error(t('tripNav.failure'));
       await saved();
       close();
     } catch { setFailed(true); }
@@ -225,7 +267,7 @@ function OrderEditor({id,edit,description,close,saved}:{
   };
   const required = {required:true,message:t('customers.required')};
   const title = status ? t('enum.order_status.'+status) : remove ? t('customers.remove') :
-    t(line?'tripNav.change':entry?'tripNav.add':'tripNav.create');
+    t(line?'tripNav.change':'tripNav.add');
   return <Modal open title={title} wrapClassName="trip-edit" footer={null} closable={false}
     onCancel={() => !busy && close()} maskClosable={false}>
     <p>{person.name} {productSummary(entry?.order.lines[0])}</p>
