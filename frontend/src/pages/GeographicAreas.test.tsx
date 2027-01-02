@@ -39,9 +39,9 @@ it('clears descendants and ignores a late result after changing country',async()
 
 it('shows a failed read and retries it without mutating any records',async()=>{
  api.geographicAreas.mockRejectedValueOnce(new Error('Directory unavailable'));
- show();await screen.findByText('Directory unavailable');
+ show();await screen.findByText('Request failed, please try again later.');
  const button=await screen.findByRole('button',{name:'Reload'});
  await waitFor(()=>expect(button).not.toHaveClass('ant-btn-loading'));fireEvent.click(button);
- await waitFor(()=>expect(screen.queryByText('Directory unavailable')).not.toBeInTheDocument());
+ await waitFor(()=>expect(screen.queryByText('Request failed, please try again later.')).not.toBeInTheDocument());
  expect(api.geographicAreas).toHaveBeenCalledTimes(4);
 });

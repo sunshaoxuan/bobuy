@@ -6,8 +6,8 @@ import {useI18n} from '../i18n';
 type Option = {value:string; label:string; isLeaf:boolean; children?:Option[]};
 type Selection = {areaCode:string; country:string; locality?:string};
 
-export default function RegionPicker({label, onPick, disabled}: {
-    label:string; onPick:(selection:Selection)=>void; disabled?:boolean;
+export default function RegionPicker({label, onPick, disabled, popupClassName}: {
+    label:string; onPick:(selection:Selection)=>void; disabled?:boolean; popupClassName?:string;
 }) {
     const {locale, t} = useI18n();
     const [selection, setSelection] = useState<Selection>();
@@ -41,7 +41,7 @@ export default function RegionPicker({label, onPick, disabled}: {
     }
 
     return <div>
-        <Cascader<Option>
+        <Cascader<Option> popupClassName={popupClassName}
             aria-label={label} placeholder={label} options={options}
             style={{width:'100%', minHeight:44}} disabled={disabled} changeOnSelect
             loadData={loadData} onChange={(_, selected) => {

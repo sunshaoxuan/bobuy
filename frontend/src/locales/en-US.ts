@@ -2,6 +2,20 @@ import type { Dictionary } from './types';
 import experience from './experience.en-US.json';
 
 const messages: Dictionary = {
+  "reference.pattern": "Item number format",
+  "reference.language": "Preferred language",
+  "reference.unavailable": "Linked record unavailable",
+  "reference.remove": "Remove",
+  "reference.enabled": "Enabled",
+  "reference.reserved": "Inactive",
+  "reference.hint": "Read-only directory. Switching currencies does not convert amounts.",
+  "reference.save": "Save",
+  "reference.advanced": "Advanced rules",
+  "reference.other": "Other rules (JSON object)",
+  "reference.help": "Include only rules not managed above.",
+  "reference.invalid": "Check the format and remove fields already shown above.",
+  "reference.none": "No rules",
+
   "auditEntry.PRICE": "Price adjustment",
   "auditEntry.MANUAL_RECONCILE": "Manual reallocation",
   "auditEntry.EXPENSE_CREATE": "Expense recorded",

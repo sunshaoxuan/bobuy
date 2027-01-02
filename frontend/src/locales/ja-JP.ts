@@ -2,6 +2,20 @@ import type { Dictionary } from './types';
 import experience from './experience.ja-JP.json';
 
 const messages: Dictionary = {
+  "reference.pattern": "商品番号の形式",
+  "reference.language": "優先言語",
+  "reference.unavailable": "関連データを参照できません",
+  "reference.remove": "削除",
+  "reference.enabled": "有効",
+  "reference.reserved": "無効",
+  "reference.hint": "通貨一覧は参照専用です。通貨を変更しても金額は自動換算されません。",
+  "reference.save": "保存",
+  "reference.advanced": "詳細ルール",
+  "reference.other": "その他のルール（JSON オブジェクト）",
+  "reference.help": "上記の項目を除いたルールのみ入力してください。",
+  "reference.invalid": "形式と上記の項目との重複を確認してください。",
+  "reference.none": "ルールなし",
+
   "auditEntry.PRICE": "価格変更",
   "auditEntry.MANUAL_RECONCILE": "手動振替",
   "auditEntry.EXPENSE_CREATE": "経費の登録",
