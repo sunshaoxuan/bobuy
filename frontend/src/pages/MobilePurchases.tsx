@@ -6,6 +6,7 @@ import { localizedContent, useI18n } from '../i18n';
 import { usePollingTask } from '../hooks/usePollingTask';
 import { purchaseText } from '../locales/mobilePurchases';
 import { NewLabels, LabelQueue, type Suggestion } from './PurchaseLabels';
+import { MerchantProductRow } from '../components/MerchantProductPicker';
 import './mobile-purchases.css';
 
 type Balance = {requested:number; allocated:number; shortage:number};
@@ -17,7 +18,9 @@ export type PurchaseRow = {
   name:Record<string,string>; number:string|null; supplier:string|null; version:number|null;
   quote:{amount:number;priceToken:string}|null; prepared:number;
 };
-type Board = {trip:number;legacy:boolean;writable:boolean;photos:boolean;rows:PurchaseRow[]};
+type Source = {draft:string;revision:number;profileId:string;currency:string;line?:string;
+  fragments:{fragmentId:string;text:string}[];spec?:string;quantity?:number;unit?:string};
+type Board = {sources?:Source[];trip:number;legacy:boolean;writable:boolean;photos:boolean;rows:PurchaseRow[]};
 const pending = (b:Balance) => b.requested-b.allocated-b.shortage;
 const identity = (h:Demand) => h.target.orderId+'/'+h.target.lineId;
 type Props = {view:TripView;profiles:MerchantProfile[];offline:boolean;children:ReactNode};
@@ -30,7 +33,24 @@ export default function MobilePurchases({view,profiles,offline,children}:Props) 
   const [board,setBoard] = useState<Board>();
   const [failed,setFailed] = useState(false);
   const [filter,setFilter] = useState('');
+  const [message,setMessage] = useState('');
+  const [linking,setLinking] = useState(false);
   const request = useRef(0);
+  async function link(source:Source, productId:string, priceToken?:string) {
+    if (linking || failed || offline || !board?.writable) return;
+    setLinking(true);
+    setMessage('');
+    try {
+      const {draft,revision,line,fragments}=source;
+      const body=JSON.stringify({draft,revision,line,fragment:line?undefined:fragments[0].fragmentId,productId,priceToken});
+      const response=await authorizedFetch(path+'/sources/'+crypto.randomUUID(),{method:'POST',body},
+        {withJsonContentType:true});
+      const receipt=(await response.json()).data;
+      if (!response.ok || receipt?.draftId!==draft || receipt.revision!==revision+1) throw Error();
+      setMessage(l('linkedDraft'));
+    } catch { setMessage(l('stale')); }
+    finally { await load(); setLinking(false); }
+  }
   async function load() {
     const seq = ++request.current;
     try {
@@ -52,13 +72,33 @@ export default function MobilePurchases({view,profiles,offline,children}:Props) 
     {!board && !failed && <Spin/>}
     {board && <>
       {!board.writable && <p>{l('read')}</p>}
-      {!board.rows.length && <p>{l('empty')}</p>}
+      {!board.rows.length && !board.sources?.length && <p>{l('empty')}</p>}
       <div className="trip-actions">
         {categories.size>1 && [['',l('all')],...categories].map(([id,name]) =>
           <Button key={id} aria-pressed={selected===id} onClick={()=>setFilter(id)}>{name}</Button>)}
         <Button onClick={load}>{l('refresh')}</Button>
       </div>
       {board.photos && board.writable && <NewLabels path={path} load={load} disabled={offline || failed}/>}
+      {message && <p role="status">{message}</p>}
+      {!!board.sources?.length && <details className="d1-sources">
+        <summary>{l('unmatched')} · {board.sources.length}</summary>
+        <p>{l('draftOnly')}</p>
+        {board.sources.map(s=>{
+          const id=[s.draft,s.revision,s.line?'line':'fragment',s.line||s.fragments[0].fragmentId].join('/');
+          const disabled=offline || failed || linking;
+          const name=profiles.find(p=>p.id===s.profileId)?.alias || s.profileId;
+          return <section key={id} className="d1-line">
+            <strong>{name} · {s.quantity ? [s.spec,'×',s.quantity,s.unit].join(' ') : l('draftOne')}</strong>
+            {s.fragments.map(f=><div key={f.fragmentId}>{f.text}</div>)}
+            {board.writable && <>
+              <MerchantProductRow rowKey={id} current={{name,unit:s.unit}} currency={s.currency} tripId={trip}
+                quantity={s.quantity} disabled={disabled} onChoose={p=>link(s,p.id)}/>
+              {board.photos && <NewLabels path={path} load={load} disabled={disabled}
+                link={(product,token)=>void link(s,product,token)}/>}
+            </>}
+          </section>;
+        })}
+      </details>}
       {board.rows.map(row => <PurchaseCard key={JSON.stringify(row.summary.item)} row={row} profiles={profiles}
         hidden={!!selected && selected!==(category(row)?.id || '_')} writable={board.writable && !offline && !failed}
         photos={board.photos} path={path} trip={trip} load={load}/>)}
