@@ -84,14 +84,15 @@ export default function MobilePurchases({view,profiles,offline,children}:Props) 
         <summary>{l('unmatched')} · {board.sources.length}</summary>
         <p>{l('draftOnly')}</p>
         {board.sources.map(s=>{
-          const id=[s.draft,s.revision,s.line?'line':'fragment',s.line||s.fragments[0].fragmentId].join('/');
+          // Keep sibling photo queues alive when another source advances the draft revision.
+          const id=[trip,s.draft,s.line?'line':'fragment',s.line||s.fragments[0].fragmentId].join('/');
           const disabled=offline || failed || linking;
           const name=profiles.find(p=>p.id===s.profileId)?.alias || s.profileId;
           return <section key={id} className="d1-line">
             <strong>{name} · {s.quantity ? [s.spec,'×',s.quantity,s.unit].join(' ') : l('draftOne')}</strong>
             {s.fragments.map(f=><div key={f.fragmentId}>{f.text}</div>)}
             {board.writable && <>
-              <MerchantProductRow rowKey={id} current={{name,unit:s.unit}} currency={s.currency} tripId={trip}
+              <MerchantProductRow rowKey={id+'/'+s.revision} current={{name,unit:s.unit}} currency={s.currency} tripId={trip}
                 quantity={s.quantity} disabled={disabled} onChoose={p=>link(s,p.id)}/>
               {board.photos && <NewLabels path={path} load={load} disabled={disabled}
                 link={(product,token)=>void link(s,product,token)}/>}

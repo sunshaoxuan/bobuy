@@ -32,3 +32,15 @@ POST /api/merchant/trips/2000/purchases/sources/{operation} 的示例为
 * Maven 3.9.9 离线 MobilePurchasesTest#currentAllocationOnly+linkSourcesWithoutOrdering 2/2 通过。H2 三户确认订单、实购与有效分配，合成 D4 当前和失效 ADD，得到 5/1/1/3。验证无行程草稿排除、行和片段分开、旧版及撤权拒绝、私有来源模拟、原文版本及无成单。
 * TypeScript 三个改动文件零诊断。[Chromium 截图和计算样式](../reports/evidence/d1-demand/) 使用合成接口，四语 390、中文 767 与 1280 无横向溢出，可见操作按钮高度至少 44px。中文 390 验证选择已有商品和确认、价签 NEEDS_LISTING 补缺、原号重试、有效价回读、主动关联和列表刷新，未调用实购或成单。复用[既有 C1 证据](ADMIN-V1-D1-MOBILE.md)。
 * 未实测真实相机、AI、PostgreSQL 并发、生产或尚未合入的候选分支。未运行全量测试。
+
+## #320 P2 同稿连续拍照
+
+失效输入为同一草稿多个来源连续拍照，第二行已有补档输入或仍在识别。第一行关联成功后整稿版本递增，原 section 把版本纳入 React key，导致兄弟行卸载并释放照片 URL，补档表单及识别队列丢失。仅调整 MobilePurchases.tsx 的来源和选择器标识，关联请求继续传当前版本。最小验证为该文件类型检查与 390px 同稿连续拍摄、关联后输入保留、下一次提交版本、来源切换隔离。沿用原四语及桌面布局证据，不改接口或后端，生产暂缓。
+
+首轮输入、类别和两个图片 URL 的保留断言已通过。截图定位 .d1-fields 同时匹配补档和官方图区域，Playwright 严格模式中断，后续版本及隔离尚未检查。仅将截图定位限定到当前补档输入，重建该 390px 会话以完成剩余操作。
+
+同稿截图及连续第 2、3 版关联通过。隔离场景通过“刷新”精确文本定位按钮超时，Ant Design 在双字按钮间留空。隔离单独使用按品工具栏按钮定位，不复跑同稿流程。
+
+切换草稿已验证图片清空。隔离脚本沿用同稿第二张模拟 NEEDS_LISTING，却等待 READY 关联按钮。仅以独立首张 READY 输入继续行程切换，保留前项证据。
+
+结果为 MobilePurchases.tsx 定向 TypeScript 零诊断。Chromium 390px 合成接口下，同稿第一行与兄弟片段连续拍摄三张，第一行关联后兄弟片段的两张 URL、补档文字与类目均保留，识别中照片继续回读。两次关联分别提交 revision 2、3，未重新上传。换草稿及换行程后旧照片均不显示。[同稿截图](../reports/evidence/d1-demand/zh-CN_390sibling.png) 与[加载资源和计算样式](../reports/evidence/d1-demand/zh-CN_390sibling.json)。照片仅在本页来源存在期间保留，未验证真实相机或生产。
