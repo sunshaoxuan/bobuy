@@ -1,4 +1,5 @@
-import { formatAuditPayload, orderLabel, productSummary } from '../displayLabels';
+import AuditEntry from './AuditEntry';
+import { orderLabel, productSummary } from '../displayLabels';
 import '../pages/adminEntry.css';
 import type { OpenSettlement } from '../procurementSummary/api';
 import OrderAmounts from './OrderAmounts';
@@ -1225,7 +1226,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
         ) : (
           <Timeline
             items={auditLogs.map((log) => ({
-              children: `${log.createdAt} · ${log.actionType} · ${log.operatorName} · ${formatAuditPayload(log.originalValue)} -> ${formatAuditPayload(log.modifiedValue)}`
+              children: <AuditEntry log={log}/>
             }))}
           />
         )}

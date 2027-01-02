@@ -151,3 +151,16 @@ it.each([
   const summary = await screen.findByText(/Parcels left 0/);
   expect(summary.textContent).toBe('Parcels left 0/'+stop.packages.length+(expected ? ' · '+expected : ''));
 });
+
+it('labels both missing and blank delivery contacts without exposing references', async () => {
+  send.mockResolvedValueOnce(new Response(null,{status:404})).mockResolvedValueOnce(ok({
+    tripId:'7', deliveryIds:[], orders:[null,{contactName:'  '},{contactName:'Mika'}].map((address,i)=>({
+      address, businessId:'draft-hidden-'+i, check:'MISSING_ADDRESS', mode:'DELIVERY', candidates:[], deliveryIds:[]
+    }))
+  }));
+  render(trip(7));
+  expect(await screen.findByText('01 · No contact provided')).toBeVisible();
+  expect(screen.getByText('02 · No contact provided')).toBeVisible();
+  expect(screen.getByText('03 · Mika')).toBeVisible();
+  expect(document.body).not.toHaveTextContent('draft-hidden');
+});

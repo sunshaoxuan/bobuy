@@ -1,4 +1,4 @@
-import { formatAuditPayload } from '../displayLabels';
+import AuditEntry from '../components/AuditEntry';
 import React, { useEffect, useState } from 'react';
 import { Card, Result, Space, Spin, Tag, Typography, Button, Input, Select } from 'antd';
 import { CheckCircleOutlined, WarningOutlined, ArrowLeftOutlined } from '@ant-design/icons';
@@ -11,7 +11,7 @@ const { Title, Text } = Typography;
 export default function ZenAuditView() {
     const { tripId } = useParams<{ tripId: string }>();
     const navigate = useNavigate();
-    const { t, locale } = useI18n();
+    const { t } = useI18n();
     const [loading, setLoading] = useState(true);
     const [logs, setLogs] = useState<FinancialAuditLog[]>([]);
     const [chatRecords, setChatRecords] = useState<ChatMessage[]>([]);
@@ -127,8 +127,8 @@ export default function ZenAuditView() {
                         {filteredChatClosureRecords.slice(0, recordLimit).map((record, index) => (
                             <div key={record.id ?? `chat-closure-${index}`} className="zen-val-block">
                                 <Space wrap>
-                                    <Tag>{record.metadata?.imageFlowStatus ? t(`chat.image_status.${record.metadata.imageFlowStatus}`) : t('common.unknown')}</Tag>
-                                    <Tag>{record.metadata?.candidateSelectionResult ? t(`audit.decision.${record.metadata.candidateSelectionResult}`) : t('common.not_applicable')}</Tag>
+                                    <Tag>{record.metadata?.imageFlowStatus && ['PENDING_CONFIRMATION','MATCHED_EXISTING_PRODUCT','CANDIDATE_SELECTED','TEMP_PRODUCT_CREATED','PUBLISHED_TO_MARKET','PUBLISH_FAILED'].includes(record.metadata.imageFlowStatus) ? t(`chat.image_status.${record.metadata.imageFlowStatus}`) : t('common.unknown')}</Tag>
+                                    <Tag>{record.metadata?.candidateSelectionResult && ['EXACT_MATCH','SELECTED_CANDIDATE','CREATED_TEMP_PRODUCT'].includes(record.metadata.candidateSelectionResult) ? t(`audit.decision.${record.metadata.candidateSelectionResult}`) : t('common.not_applicable')}</Tag>
                                 </Space>
                             </div>
                         ))}
@@ -139,33 +139,7 @@ export default function ZenAuditView() {
                 ) : (
                     logs.map((log) => (
                         <Card key={log.id} className="zen-audit-pill-card">
-                            <div className="zen-audit-card-inner">
-                                <header>
-                                    <Space direction="vertical" size={2}>
-                                        <Text type="secondary" style={{ fontSize: '13px' }}>
-                                            {new Date(log.createdAt).toLocaleString(locale)}
-                                        </Text>
-                                        <Text strong className="serif-font" style={{ fontSize: '16px' }}>
-                                            {log.actionType.replace(/_/g, ' ')}
-                                        </Text>
-                                    </Space>
-                                </header>
-                                <div className="zen-audit-values">
-                                    {log.originalValue && (
-                                        <div className="zen-val-block">
-                                            <Text type="secondary" delete>{formatAuditPayload(log.originalValue)}</Text>
-                                        </div>
-                                    )}
-                                    <div className="zen-val-block">
-                                        <Text>{formatAuditPayload(log.modifiedValue)}</Text>
-                                    </div>
-                                </div>
-                                <footer>
-                                    <Text type="secondary" italic style={{ fontSize: '13px' }}>
-                                        {t('audit.by',{name:log.operatorName})}
-                                    </Text>
-                                </footer>
-                            </div>
+                            <AuditEntry log={log}/>
                         </Card>
                     ))
                 )}
@@ -208,40 +182,12 @@ export default function ZenAuditView() {
                     font-variant-numeric: tabular-nums;
                     border: 1px solid var(--admin-border);
                 }
-                .zen-audit-card-inner {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 0.8rem;
-                }
-                .zen-audit-card-inner header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-start;
-                    flex-wrap: wrap;
-                    gap: 0.5rem;
-                }
-                .zen-hash-tag {
-                    font-family: monospace;
-                    font-size: 10px;
-                    background: #f1efe8;
-                    border: none;
-                    max-width: 100%;
-                    word-break: break-all;
-                }
-                .zen-audit-values {
-                    padding: 0.5rem 0;
-                    border-top: 1px dotted #e0e0e0;
-                    border-bottom: 1px dotted #e0e0e0;
-                    overflow-wrap: anywhere;
-                }
                 .audit-filters {
                     display: grid;
                     grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr));
                     gap: 12px;
                 }
                 .audit-filters > * { min-width: 0; }
-                .zen-audit-values { display: flex; flex-wrap: wrap; gap: 16px; }
-                .zen-val-block { flex: 1 1 200px; }
             `}</style>
         </div>
     );

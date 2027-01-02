@@ -24,19 +24,3 @@ export function orderLabel(order: Summary | undefined, index: number, fallback: 
   const summary = [customer, productSummary(product)].filter(Boolean).join(' · ');
   return (summary || fallback) + ' · ' + (index + 1);
 }
-
-export function formatAuditPayload(raw?: string | null): string {
-  try {
-    const parsed = JSON.parse(raw ?? '') as Record<string, unknown>;
-    return Object.entries(parsed)
-      .filter(([key,value]) => (
-        ['quantity','unitPrice','amount','purchasedQuantity','checked','totalAmount'].includes(key)
-        && (typeof value === 'number' || typeof value === 'boolean')
-      ) || (['status','processingStatus','paymentMethod'].includes(key) && typeof value === 'string'
-        && /^[A-Z_]+$/.test(value)))
-      .map(([key, value]) => `${key}:${String(value)}`)
-      .join(', ') || '—';
-  } catch {
-    return '—';
-  }
-}
