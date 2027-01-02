@@ -1,3 +1,4 @@
+import './PlatformWork.css';
 import {Alert,Badge,Empty,Input,Spin} from 'antd';
 import {SearchOutlined} from '@ant-design/icons';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
@@ -10,7 +11,7 @@ export default function SupportWorkspace(){
  const [rows,setRows]=useState<SupportConversation[]>([]),[selected,setSelected]=useState<SupportConversation>(),[search,setSearch]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true),[facts,setFacts]=useState<MemoryFact[]>(),[memoryError,setMemoryError]=useState(false);
  const selectedId=selected?.id;
  const memoryRequest=useRef(0);
- const refresh=useCallback(()=>supportApi.inbox(search).then(setRows).catch(e=>setError((e as Error).message)).finally(()=>setLoading(false)),[search]);
+ const refresh=useCallback(()=>supportApi.inbox(search).then(value=>{setRows(value);setError('');}).catch(()=>setError('errors.request_failed')).finally(()=>setLoading(false)),[search]);
  const updateConversation=useCallback((value:SupportConversation)=>{
   setSelected(current=>current?.id===value.id?value:current);
   setRows(old=>old.map(item=>item.id===value.id?value:item));
@@ -25,12 +26,12 @@ export default function SupportWorkspace(){
   supportApi.memories(selectedId).then(value=>{if(request===memoryRequest.current&&selectedId===selected?.id)setFacts(value);}).catch(()=>{if(request===memoryRequest.current&&selectedId===selected?.id)setMemoryError(true);});
   return()=>{memoryRequest.current++;};
  },[selectedId]);
- const thread=useMemo(()=>selected?<SupportThread conversation={selected} viewer="SUPPORT" onChanged={updateConversation}/>:<Empty description={t('support.choose')}/>,[selected?.id,updateConversation,t]);
+ const thread=useMemo(()=>selected?<SupportThread key={selected.id} conversation={selected} viewer="SUPPORT" onChanged={updateConversation}/>:<Empty description={t('support.choose')}/>,[selected?.id,updateConversation,t]);
  return <div className="support-workspace">
   <header>
    <h1>{t('support.workspace')}</h1>
    <Input className="support-search" allowClear prefix={<SearchOutlined/>} value={search}
     onChange={event=>setSearch(event.target.value)} aria-label={t('support.search')} placeholder={t('support.search')}/>
   </header>
-  {error&&<Alert type="error" message={error}/>}<div className="support-workspace-grid"><nav aria-label={t('support.conversations')}><h2>{t('support.conversations')}</h2>{loading?<Spin/>:rows.length?rows.map((row,i)=><button type="button" aria-current={selectedId===row.id} className={selectedId===row.id?'active':''} key={row.id} onClick={()=>setSelected(row)}><strong>{t('support.buyer')} {i+1}</strong><Badge count={row.supportUnread}/><time>{new Date(row.lastMessageAt).toLocaleString(locale)}</time></button>):<Empty description={t('support.no_conversations')}/>}</nav>{(selected || rows.length > 0) && <main>{thread}</main>}{selected && <aside><h2>{t('support.memory')}</h2>{memoryError?<Alert type="warning" message={t('support.memory_unavailable')}/>:facts===undefined&&selected?<Spin/>:facts?.length?<ul>{facts.map(f=><li key={f.id}><span>{f.fact}</span>{(f.updatedAt||f.createdAt)&&<time dateTime={f.updatedAt||f.createdAt}>{t('memory.updated',{date:new Date(f.updatedAt||f.createdAt||'').toLocaleString(locale)})}</time>}</li>)}</ul>:selected?<p>{t('support.memory_empty')}</p>:null}</aside>}</div></div>;
+  {error&&<Alert type="error" message={t(error)}/>}<div className="support-workspace-grid"><nav aria-label={t('support.conversations')}><h2>{t('support.conversations')}</h2>{loading?<Spin/>:rows.length?rows.map((row,i)=><button type="button" aria-current={selectedId===row.id} className={selectedId===row.id?'active':''} key={row.id} onClick={()=>setSelected(row)}><strong>{t('support.buyer')} {i+1}</strong><Badge count={row.supportUnread}/><time>{new Date(row.lastMessageAt).toLocaleString(locale)}</time></button>):<Empty description={t('support.no_conversations')}/>}</nav>{(selected || rows.length > 0) && <main>{thread}</main>}{selected && <aside><h2>{t('support.memory')}</h2>{memoryError?<Alert type="warning" message={t('support.memory_unavailable')}/>:facts===undefined&&selected?<Spin/>:facts?.length?<ul>{facts.map(f=><li key={f.id}><span>{f.fact}</span>{(f.updatedAt||f.createdAt)&&<time dateTime={f.updatedAt||f.createdAt}>{t('memory.updated',{date:new Date(f.updatedAt||f.createdAt||'').toLocaleString(locale)})}</time>}</li>)}</ul>:selected?<p>{t('support.memory_empty')}</p>:null}</aside>}</div></div>;
 }

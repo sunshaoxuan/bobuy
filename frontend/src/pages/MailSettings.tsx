@@ -3,7 +3,7 @@ import { Alert, Button, Form, Input, Popconfirm, Select, Skeleton, Switch, Tag }
 import { CheckCircleOutlined, ClockCircleOutlined, MailOutlined, ReloadOutlined, SaveOutlined, SendOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { api, type MailSettingsEdit, type MailSettingsView } from '../api';
 import { useI18n } from '../i18n';
-import './MailSettings.css';
+import './MailSettings.css';import './PlatformWork.css';
 import AiSettings from './AiSettings';
 
 export default function MailSettings() {
@@ -92,7 +92,7 @@ export default function MailSettings() {
     </div>
     <div className="mail-delivery-row"><div><strong>{t('mail.enabled')}</strong><p>{t('mail.enabled_help')}</p></div><Form.Item name="enabled" valuePropName="checked"><Switch aria-label={t('mail.enabled')} disabled={!!busy || (!saved.keyReady && !values?.enabled)} /></Form.Item></div>
     <footer className="mail-form-actions"><Button aria-label={t('mail.save')} type="primary" htmlType="submit" icon={<SaveOutlined />} loading={busy==='save'} disabled={!!busy || blockedIdentity}>{t('mail.save')}</Button>
-     {dirty ? <Popconfirm title={t('mail.discard')} onConfirm={() => void load()} okText={t('mail.reload')} cancelText={t('mail.cancel')}><Button aria-label={t('mail.reload')} icon={<ReloadOutlined />} disabled={!!busy}>{t('mail.reload')}</Button></Popconfirm>
+     {dirty ? <Popconfirm overlayClassName="config-check" title={t('mail.discard')} onConfirm={() => void load()} okText={t('mail.reload')} cancelText={t('mail.cancel')}><Button aria-label={t('mail.reload')} icon={<ReloadOutlined />} disabled={!!busy}>{t('mail.reload')}</Button></Popconfirm>
       : <Button aria-label={t('mail.reload')} icon={<ReloadOutlined />} onClick={() => void load()} disabled={!!busy}>{t('mail.reload')}</Button>}
     </footer>
    </Form>
@@ -101,7 +101,7 @@ export default function MailSettings() {
      <ul className="mail-readiness">{[['mail.ready_key',saved.keyReady],['mail.ready_password',saved.passwordStored],['mail.ready_recipient',!!saved.testRecipients.length],['mail.ready_saved',!dirty && !!saved.updatedAt]].map(([key,ready]) =>
       <li key={String(key)} data-ready={!!ready}>{ready?<CheckCircleOutlined />:<ClockCircleOutlined />}<span>{t(String(key))}</span><small>{t(ready?'mail.ready':'mail.pending')}</small></li>)}</ul>
      <label className="mail-recipient-label" htmlFor="mail-recipient">{t('mail.recipient')}</label>
-     <Select id="mail-recipient" value={recipient} onChange={value => {setRecipient(value);setNotice(undefined);}} options={saved.testRecipients.map(value => ({value,label:value}))}
+     <Select popupClassName="mail-choices" id="mail-recipient" value={recipient} onChange={value => {setRecipient(value);setNotice(undefined);}} options={saved.testRecipients.map(value => ({value,label:value}))}
       disabled={!!busy || !saved.testRecipients.length} placeholder={t('mail.recipient')} />
      <Button aria-label={t('mail.send_test')} className="mail-test-button" icon={<SendOutlined />} loading={busy==='test'} onClick={() => void test()} disabled={!!busy || !!testReason}>{t('mail.send_test')}</Button>
      <p className="mail-test-reason" role="status">{testReason ? t(testReason,{seconds:remaining}) : t('mail.test_ready')}</p>

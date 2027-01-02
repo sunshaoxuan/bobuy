@@ -1,0 +1,47 @@
+.accounts-page .accounts-person :is(strong,small), .accounts-page .accounts-email span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+.accounts-page .accounts-heading { flex-wrap: wrap; }
+.accounts-page .accounts-toolbar .ant-input-affix-wrapper,
+.support-workspace .support-search.ant-input-affix-wrapper { height:44px; padding-block:0; border-radius:8px; }
+.accounts-page .accounts-toolbar .ant-input-affix-wrapper input,
+.support-workspace .support-search.ant-input-affix-wrapper input { min-height:0; }
+.account-editor .ant-input-password-icon { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; }
+.account-editor .ant-input-password { padding-block:0; padding-inline-end:0; }
+.account-editor .accounts-footer { flex-wrap:wrap; }
+.memory-admin, .memory-check, .config-check { overflow-wrap:anywhere; }
+.memory-admin .memory-admin-search .ant-select { width:100%; min-width:0; height:44px; }
+.memory-admin .memory-admin-search button { flex:none; }
+.memory-admin .memory-admin-search .ant-select-selector,
+.memory-admin .ant-btn, .memory-check :is(.ant-input,.ant-btn,.ant-modal-close),
+.config-check .ant-btn { min-height:44px; border-radius:8px; }
+.memory-check .ant-modal-close { width:44px; top:10px; right:10px; }
+.memory-check .ant-modal-title { padding-inline-end:34px; }
+.memory-check .ant-modal-footer, .config-check .ant-popconfirm-buttons { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.config-check { max-width:min(360px,calc(100vw - 24px)); }
+.config-check .ant-btn { white-space:normal; height:auto; margin:0; }
+.memory-choices .ant-select-item,.mail-choices .ant-select-item { min-height:44px; align-items:center; }
+.memory-choices .ant-select-item-option-content,.mail-choices .ant-select-item-option-content { white-space:normal; overflow-wrap:anywhere; }
+.support-workspace .support-workspace-grid { grid-template-columns:minmax(160px,1fr) minmax(0,2fr) minmax(170px,1fr); }
+.support-workspace .support-workspace-grid > * { min-width:0; }
+.support-workspace .support-workspace-grid nav button { font:inherit; padding:10px 12px; height:auto; flex:none; }
+.support-workspace nav strong { margin-inline-end:10px; }
+.support-workspace .support-workspace-grid nav time { margin-top:5px; }
+.support-workspace .support-thread { min-height:0; }
+.support-workspace .support-order .ant-tag { width:fit-content; white-space:normal; }
+.support-workspace .support-workspace-grid > aside ul { padding-inline-start:18px; }
+.support-workspace nav button:focus-visible { outline:2px solid #795908; outline-offset:-3px; }
+@media (hover:hover) {
+  .support-workspace nav button:hover { border-color:var(--zen-ink,#282828); }
+}
+@media (min-width:768px) and (max-width:1240px) {
+  .support-workspace .support-workspace-grid { grid-template-columns: minmax(156px,30%) minmax(0,1fr); }
+}
+@media (max-width:767px) {
+  .support-workspace .support-workspace-grid { grid-template-columns:minmax(0,1fr); }
+  .support-workspace .support-workspace-grid > nav { max-height:204px; }
+  .support-workspace .support-messages { padding:0; max-height:38vh; }
+  .accounts-page .accounts-heading h1 { margin:4px 0 0; }
+}
