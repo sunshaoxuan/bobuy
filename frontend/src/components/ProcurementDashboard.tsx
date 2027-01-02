@@ -1,3 +1,4 @@
+import TripPickup from './TripPickup';
 import {buyDisplay} from './buyStatus';
 import {localTime} from './merchantDisplay';
 import {useSearchParams} from 'react-router-dom';
@@ -45,7 +46,6 @@ import {
   type PickingChecklistItem,
   type ProcurementReceipt,
   type ProfitSharingConfig,
-  type ProcurementDeficitItemResponse,
   type ProcurementHudStats,
   type Trip,
   type TripExpense
@@ -107,7 +107,7 @@ export default function ProcurementDashboard({ fixedTrip, summaryTrips, onSettle
 const sources = () => ({
   hud: api.procurementHud, orders: api.orders, expenses: api.procurementExpenses,
   audit: api.procurementAuditLogs, ledger: api.customerBalanceLedger, shares: api.procurementProfitSharing,
-  logistics: api.procurementLogistics, deficit: api.procurementDeficitItems, receipts: api.procurementReceipts,
+  logistics: api.procurementLogistics, receipts: api.procurementReceipts,
   delivery: api.procurementDeliveryPreparations, picking: api.procurementPickingChecklist
 });
 type Source = keyof ReturnType<typeof sources>;
@@ -153,7 +153,6 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
   const [logisticsChannel, setLogisticsChannel] = useState<string>('DOMESTIC');
   const [logisticsProvider, setLogisticsProvider] = useState<string>('MOCK');
   const [reconcileRows, setReconcileRows] = useState<ReconcileDetailRow[]>([]);
-  const [deficitItems, setDeficitItems] = useState<ProcurementDeficitItemResponse[]>([]);
   const [procurementReceipts, setProcurementReceipts] = useState<ProcurementReceipt[]>([]);
   const [selectedReceiptId, setSelectedReceiptId] = useState<number>();
   const [receiptFilesBase64, setReceiptFilesBase64] = useState<Array<{ imageBase64: string; fileName?: string }>>([]);
@@ -213,7 +212,7 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
         if (config.tripId !== tripId || !Array.isArray(config.shares)) throw new Error();
         setProfitSharing(config);
       }),
-      read('logistics', setLogisticsTrackings), read('deficit', setDeficitItems),
+      read('logistics', setLogisticsTrackings),
       read('receipts', list => {
         // Polling continues across tasks. Keep edits only for receipts still in this trip.
         setProcurementReceipts(previous=>list.map(row=>{
@@ -524,18 +523,6 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
     anchor.click();
     document.body.removeChild(anchor);
     URL.revokeObjectURL(url);
-  };
-
-  const publishToMall = async (skuId: string) => {
-    try {
-      await api.patchProduct(skuId, { visibilityStatus: 'PUBLIC' as any });
-      message.success(t('procurement.publish_success') || 'Published to Mall');
-      if (selectedTripId) {
-        await refreshTripData(selectedTripId);
-      }
-    } catch {
-      message.error(t('errors.request_failed'));
-    }
   };
 
   const exportCustomerStatement = async (businessId: string) => {
@@ -1195,40 +1182,8 @@ function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement
         </>}
       </Card>}
 
-      {task==='deficit' && <Card title={t('procurement.procurement_deficit') || 'Procurement Deficit'} className="procurement-glass-card">
-        {reads.deficit !== 'ready' ? unavailable('deficit') : <>
-        <Table<ProcurementDeficitItemResponse>
-          rowKey="skuId"
-          size="small"
-          pagination={false}
-          dataSource={deficitItems}
-          scroll={tableScroll}
-          columns={[
-            { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName',render:(value:string,row:ProcurementDeficitItemResponse)=>row.snapshots?.length?<>{row.snapshots.map((line,i)=><section key={i}><OrderProductIdentity line={{skuId:row.skuId,...line}} includeSpecification/></section>)}</>:productSummary(row)||t('purchase.unnamed') },
-            { title: t('procurement.deficit_quantity') || 'Deficit Qty', dataIndex: 'deficitQuantity', key: 'deficitQuantity' },
-             {
-               title: t('procurement.priority') || 'Priority',
-               dataIndex: 'priority',
-               key: 'priority',
-               render: (value: string) => <Tag color={value === 'CRITICAL' ? 'red' : 'orange'}>{status(value)}</Tag>
-             },
-             { 
-               title: t('common.actions') || 'Actions', 
-               key: 'actions', 
-               render: (_, row) => (
-                 <Space>
-                   {row.isTemporary && row.visibilityStatus === 'DRAFTER_ONLY' && (
-                     <Button size="small" type="primary" ghost onClick={() => void publishToMall(row.skuId)}>
-                       {t('procurement.publish_to_mall') || 'Publish to Mall'}
-                     </Button>
-                   )}
-                </Space>
-              )
-            }
-          ]}
-        />
-        </>}
-      </Card>}
+      <TripPickup active={task==='deficit'} tripId={selectedTripId} frozen={settlementFrozen || billingFrozen || selectedTrip.status==='CANCELLED'}
+        onSaved={()=>void refreshTripData(selectedTripId,'ledger')} />
 
       {task==='history' && <Card title={t('procurement.operation_history')} className="procurement-glass-card">
         {reads.audit !== 'ready' ? unavailable('audit') : <>
