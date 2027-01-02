@@ -24,11 +24,11 @@ it('appends by order without sending the revision of the selected cart',async()=
  mocks.merchantAddForTarget.mockResolvedValue({cart:{id:9,customerId:77,merchantId:1,version:7,customerName:'Order customer',openLines:[]},alreadyPresent:[]});
  render(<I18nProvider><LiveCarts/></I18nProvider>);
  expect(await screen.findByRole('button',{name:/林小姐/})).toHaveAttribute('aria-pressed','false');
- mocks.authorizedFetch.mockResolvedValue({ok:true,json:async()=>({data:{id:3000,tripId:2,customerId:77}})});
+ mocks.authorizedFetch.mockResolvedValue({ok:true,json:async()=>({data:{id:3000,tripId:2,customerId:77,merchantCustomerAlias:"Nina"}})});
  fireEvent.change(screen.getByRole('textbox',{name:'Order number'}),{target:{value:'3000'}});
  fireEvent.change(screen.getByRole('textbox',{name:'Original request'}),{target:{value:'Milk'}});
  fireEvent.click(screen.getByRole('button',{name:"Check order customer"}));
- expect(await screen.findByText(/#77/)).toBeInTheDocument();
+ expect(await screen.findByText(/Customer · Nina/)).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:"Add to that order's customer cart"}));
  await waitFor(()=>expect(mocks.merchantAddForTarget).toHaveBeenCalledWith({operationId:expect.any(String),orderId:3000,text:'Milk',recognize:true}));
  expect(await screen.findByRole('button',{name:/Order customer/})).toHaveAttribute('aria-pressed','true');
@@ -57,7 +57,7 @@ it('requires an explicit cart, keeps text on failure and never substitutes the f
  fireEvent.change(input,{target:{value:'Milk'}});
  const add=await screen.findByText('Recognize and add to selected cart');
  expect(add.closest('button')).toBeDisabled();
- fireEvent.click(screen.getByText('Lin #8'));
+ fireEvent.click(screen.getByText('Lin · 2'));
  fireEvent.click(add);
  expect(await screen.findByText(/Unable to verify/)).toBeVisible();
  expect(input).toHaveValue('Milk');
@@ -81,7 +81,7 @@ it('replaces only the second row after checking its quantity, keeps the original
  mocks.merchantLink.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({...cart,version:5,openLines:[
   lines[0],{...lines[1],productId:product.id,productName:product.name,itemNumber:product.number}]});
  render(<I18nProvider><LiveCarts/></I18nProvider>);
- fireEvent.click(await screen.findByText('陈 #3'));
+ fireEvent.click(await screen.findByText('陈 · 1'));
  fireEvent.click(screen.getAllByText('更换')[1]);
  const input=await screen.findByRole('textbox',{name:/别名/});
  expect(input).toHaveValue('牛肉2');
@@ -112,7 +112,7 @@ it('drops the old lookup when switching customer and waits for IME completion',a
  mocks.merchantChanges.mockResolvedValue({changes:[1,2].map(id=>({id,customerName:'林',openLines:[line]}))});
  mocks.authorizedFetch.mockImplementation(()=>new Promise(()=>{}));
  render(<I18nProvider><LiveCarts/></I18nProvider>);
- fireEvent.click(await screen.findByText('林 #1'));
+ fireEvent.click(await screen.findByText('林 · 1'));
  fireEvent.click(screen.getByText('关联已有商品'));
  const input=screen.getByRole('textbox',{name:/别名/});
  fireEvent.compositionStart(input);
@@ -122,7 +122,7 @@ it('drops the old lookup when switching customer and waits for IME completion',a
  fireEvent.compositionEnd(input,{target:{value:'牛'}});
  await waitFor(()=>expect(mocks.authorizedFetch).toHaveBeenCalledTimes(1));
  const signal=mocks.authorizedFetch.mock.calls[0][1].signal;
- fireEvent.click(screen.getByText('林 #2'));
+ fireEvent.click(screen.getByText('林 · 2'));
  expect(signal.aborted).toBe(true);
  expect(screen.queryByRole('dialog')).toBeNull();
  expect(mocks.merchantLink).not.toHaveBeenCalled();

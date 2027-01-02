@@ -105,7 +105,8 @@ export function client(owner: string, trip: number, lifetime: AbortSignal) {
       if (!entry || entry.profileId !== stop.profileId || entry.order.tripId !== trip ||
         stop.packages.some(p => p.portion.token.target.orderRevision !== entry.order.orderRevision)) throw new Error();
     }
-    return { ...data, orders, readonly: view.trip.settlementFrozen ||
+    const tripLabel = [view.trip.deliveryArea,view.trip.deliveryDate].filter(Boolean).join(' · ');
+    return { ...data, orders, tripLabel, readonly: view.trip.settlementFrozen ||
       !['PUBLISHED','IN_PROGRESS'].includes(view.trip.status) };
   }
 

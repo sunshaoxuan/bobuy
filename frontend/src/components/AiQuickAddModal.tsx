@@ -321,7 +321,7 @@ const AiQuickAddModal: React.FC<AiQuickAddModalProps> = ({ visible, onCancel, on
             {suggestion?.existingProductFound && (
               <Alert
                 data-testid="ai-existing-product-alert"
-                message={`${t('stock.ai_quick_add.existing_found')}${suggestion.existingProductId ? `：${suggestion.existingProductId}` : ''}`}
+                message={`${t('stock.ai_quick_add.existing_found')}`}
                 description={t('stock.ai_quick_add.existing_update_hint')}
                 type="info"
                 showIcon

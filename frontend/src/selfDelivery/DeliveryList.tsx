@@ -1,3 +1,4 @@
+import { orderLabel, productSummary } from '../displayLabels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Checkbox, Drawer, Input } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
@@ -181,9 +182,14 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
   const shown = sort ?? (missing ? absent : board.stops);
   const name = (s: Stop) => {
     const order = board.orders.get(s.orderId)!.order;
-    return [order.merchantCustomerAlias, s.address?.contactName, '#' + order.businessId]
-      .filter((v,i,a) => v && a.indexOf(v) === i).join(' · ');
+    const names = [order.merchantCustomerAlias?.trim(), s.address?.contactName?.trim()].filter(Boolean);
+    return [...new Set(names), label('order')+' '+(board.stops.indexOf(s)+1)].join(' · ');
   };
+  // History contains references only. Keep their positions stable across retries and visits in this drawer.
+  const events = Array.isArray(history) ? history : [];
+  const tripKeys = [...new Set(events.map(row => row.tripId))];
+  const orderKeys = [...new Set(events.map(row => row.orderId))];
+  const actorKeys = [...new Set(events.map(row => row.actorId))];
   const stop = editor?.stop;
   const related = stop ? board.stops.filter(s => s === stop || sameDestination(s,stop)) : [];
   const local = related.flatMap(s => s.packages.filter(p => selected.includes(p.portion.token.allocationId))
@@ -198,7 +204,7 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
     const enabled = p.portion.deliverable && (!p.outcome || p.outcome==='FAILED') && !!item;
     return <Checkbox key={id} checked={selected.includes(id)} disabled={locked || !enabled}
       onChange={e => {setOutcome(undefined); setSelected(e.target.checked ? [...selected,id] : selected.filter(v => v!==id));}}>
-      #{i+1} {item?.itemName} {item?.spec} {p.portion.grams ? p.portion.grams+' g' : ''}
+      #{i+1} {productSummary(item)} {item?.spec} {p.portion.grams ? p.portion.grams+' g' : ''}
       {p.outcome && ' · '+label(p.outcome)} {p.failure} {!enabled && !p.outcome && label('blocked')}
     </Checkbox>;
   };
@@ -212,7 +218,7 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
     (!address.areaCode || /^JP-\d{5}$/.test(address.areaCode));
   const line = [address.prefecture,address.street,address.building].map(v => v.trim()).filter(Boolean).join(' ');
   return <section className="delivery-work" lang={locale}>
-    <div className="delivery-actions"><h2>{label('title')} #{trip}</h2>
+    <div className="delivery-actions"><h2>{label('title')}</h2>
       {board.readonly ? label('readonly') : !sort && ready.length > 1 &&
         <Button onClick={() => setSort(ready)}>{label('sort')}</Button>}
     </div>
@@ -255,19 +261,19 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
     })}
     {editor && stop && <Drawer width="min(100vw, 480px)" open title={label(editor.mode)} onClose={close}
       closable={false} extra={<Button disabled={locked} onClick={close}>{label('close')}</Button>} rootClassName="delivery-panel">
-      <strong>{label('trip')} #{trip} · {name(stop)}</strong>
+      <strong>{name(stop)}</strong>
       <p>{place(stop.address)}</p>
       {editor.mode === 'history' && (typeof history === 'string' ? <p>{label(history)}</p> :
         history.length ? visits(history).map(group => {
           const e = group[0];
           const trips = [...new Set(group.map(row => row.tripId))];
           return <div className="delivery-event" key={e.operationId}>
-          <strong>{label(e.outcome)}{trips.length === 1 && ' · '+label('trip')+' #'+e.tripId}</strong>
-          <div>{label('actor')} #{e.actorId} · {new Date(e.occurredAt).toLocaleString(locale)}</div>
+          <strong>{label(e.outcome)}</strong>
+          <div>{label('actor')} {actorKeys.indexOf(e.actorId)+1} · {new Date(e.occurredAt).toLocaleString(locale)}</div>
           {trips.map(id => {
             const rows = group.filter(row => row.tripId === id);
-            return <div key={id}>{trips.length > 1 && label('trip')+' #'+id+' · '}
-              {label('order')} #{[...new Set(rows.map(row => row.orderId))].join(', #')} · {label('parcels')} {rows.length}</div>;
+            const numbers = [...new Set(rows.map(row => orderKeys.indexOf(row.orderId)+1))];
+            return <div key={id}>{label('trip')} {tripKeys.indexOf(id)+1} · {label('order')} {numbers.join(', ')} · {label('parcels')} {rows.length}</div>;
           })}
           <div>{place(e.address)} {e.reason}</div>
         </div>}) : label('empty'))}
@@ -295,8 +301,8 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
           {others === 'loading' && <span role="status">{label('loading')}</span>}
           {Array.isArray(others) && <>
             <p role="status">{label(others.length ? 'combine' : 'none')}</p>
-            {others.map(({source,stop:s,parcels}) => <div key={source.tripId+'/'+s.orderId}>
-              <strong>{label('trip')} #{source.tripId} · {label('order')} #{source.orders.get(s.orderId)!.order.businessId}</strong>
+            {others.map(({source,stop:s,parcels},i) => <div key={source.tripId+'/'+s.orderId}>
+              <strong>{source.tripLabel || label('trip')} · {orderLabel(source.orders.get(s.orderId)?.order,i,label('order'))}</strong>
               <div>{s.window}</div>
               {parcels.map(({parcel,index}) => parcelChoice(source,s,parcel,index))}
             </div>)}

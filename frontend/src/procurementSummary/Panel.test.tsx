@@ -32,7 +32,7 @@ function sample(id:number):Summary {
           payments:[{ledgerId:33,originalLedgerId:null,occurredAt:'2027-01-02T03:00:00',netYen:1000}]}]}};
 }
 function ui(id=1, onSettlement?:OpenSettlement,agentId=10) {
-  return <I18nProvider><Panel trip={{id,agentId} as Trip} onSettlement={onSettlement}/></I18nProvider>;
+  return <I18nProvider><Panel trip={{id,agentId,deliveryArea:id===2?'South':'North',deliveryDate:'2027-01-03'} as Trip} onSettlement={onSettlement}/></I18nProvider>;
 }
 function route(summary:()=>Promise<Response>) {
   send.mockImplementation(url=>url.endsWith('customer-profiles') ? Promise.resolve(ok(names)) :
@@ -49,7 +49,7 @@ it('drills into the statement and hands a scoped loader and refresh callback to 
   fireEvent.click(await screen.findByRole('button',{name:/净收/}));
   expect(screen.getByText(/净收 · 来源明细/)).toBeVisible();
   fireEvent.click(screen.getAllByText(/部分收款/)[0].closest('summary') ?? document.querySelector('.e2-bill summary')!);
-  expect(screen.getAllByText(/收款流水 #33/)[0]).toBeVisible();
+  expect(screen.getAllByText(/收款流水 1/)[0]).toBeVisible();
   fireEvent.click(screen.getAllByText('客户结算')[0]);
   const session = open.mock.calls[0][0];
   expect(session.statementId).toBe('bill01');
@@ -70,7 +70,7 @@ it('drops the first trip even if its response arrives late',async()=>{
   stale.statements.received=77777;
   await act(async()=>resolve(ok(stale)));
   expect(screen.queryByText(/77,777/)).toBeNull();
-  expect(screen.getByText('行程 #2')).toBeVisible();
+  expect(screen.getByText('South · 2027-01-03')).toBeVisible();
 });
 it('does not fabricate totals on failure and retries independently',async()=>{
   route(vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(ok(sample(1))));

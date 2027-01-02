@@ -46,7 +46,7 @@ it('ignores an old route after switching trips', async () => {
     .mockResolvedValueOnce(ok(view(8))).mockResolvedValueOnce(ok({tripId:'8',orders:[]}));
   const {rerender} = render(trip(7));
   rerender(trip(8));
-  await screen.findByText('Delivery list #8');
+  await screen.findByText('Delivery list');
   await act(async()=>finish(ok(route(7))));
   expect(screen.queryByText('Delivery list #7')).toBeNull();
   expect(send).toHaveBeenCalledTimes(4);
@@ -90,9 +90,9 @@ it('combines two parcels in one visit but keeps another trip separate', async ()
   ]));
   render(trip(7));
   fireEvent.click((await screen.findAllByText('Delivery history'))[0]);
-  expect(await screen.findByText('Order #1, #3 · Parcels 2')).toBeVisible();
-  expect(screen.getByText('Delivered · Trip #6')).toBeVisible();
-  expect(screen.getAllByText(/Delivered · Trip/)).toHaveLength(2);
+  expect(await screen.findByText('Trip 1 · Order 1, 2 · Parcels 2')).toBeVisible();
+  expect(document.body).not.toHaveTextContent(/Trip #|Order #|Actor #/);
+  expect(screen.getAllByText(/^Delivered$/)).toHaveLength(2);
 });
 
 const expired = () => new Response(null,{status:401});
@@ -152,6 +152,19 @@ it.each([
   expect(summary.textContent).toBe('Parcels left 0/'+stop.packages.length+(expected ? ' · '+expected : ''));
 });
 
+it('labels both missing and blank delivery contacts without exposing references', async () => {
+  send.mockResolvedValueOnce(new Response(null,{status:404})).mockResolvedValueOnce(ok({
+    tripId:'7', deliveryIds:[], orders:[null,{contactName:'  '},{contactName:'Mika'}].map((address,i)=>({
+      address, businessId:'draft-hidden-'+i, check:'MISSING_ADDRESS', mode:'DELIVERY', candidates:[], deliveryIds:[]
+    }))
+  }));
+  render(trip(7));
+  expect(await screen.findByText('01 · No contact provided')).toBeVisible();
+  expect(screen.getByText('02 · No contact provided')).toBeVisible();
+  expect(screen.getByText('03 · Mika')).toBeVisible();
+  expect(document.body).not.toHaveTextContent('draft-hidden');
+});
+
 const unit = (tripId:number, index=0, attempt=0) => ({
   token:{tripId,profileId:'p1',allocationId:'a'+tripId+index,reviewRevision:4,
     target:{orderId:tripId*10,orderRevision:1,lineId:1,revision:2},
@@ -165,7 +178,7 @@ async function openVisit(attempt=0) {
     if (path.endsWith('/self-delivery')) return ok({tripId:'7',orders:[]});
     const id = Number(path.split('/trips/')[1].split('/')[0]);
     const orderId = id*10;
-    if (path.endsWith('/customers')) return ok({trip:view(id).trip,entries:[{profileId:'p1',
+    if (path.endsWith('/customers')) return ok({trip:{...view(id).trip,deliveryArea:'Tokyo',deliveryDate:'2027-04-01'},entries:[{profileId:'p1',
       order:{id:orderId,tripId:id,businessId:'B'+id,orderRevision:1,lines:[{id:1,itemName:'Tea'+id}]}}]});
     if (path.endsWith('/companions')) return ok(batched(attempt));
     const units = id===7 ? [unit(7,0,attempt)] : batched(attempt)[id-8].units;
@@ -183,7 +196,7 @@ const posts = () => send.mock.calls.filter(([,init])=>init.method==='POST');
 
 it.each([0,1])('selects explicit cross-trip portions and reconciles one receipt, previous failures %i', async attempt => {
   await openVisit(attempt);
-  await screen.findByText('Trip #9 · Order #B9');
+  await screen.findByText('Tokyo · 2027-04-01 · Tea9 · 2');
   const boxes = screen.getAllByRole('checkbox');
   expect(boxes).toHaveLength(4);
   boxes.forEach(box => expect(box).not.toBeChecked());
@@ -229,7 +242,7 @@ it('keeps local delivery available when cross-trip discovery fails', async () =>
 
 it('drops a stale cross-trip selection after a conflict without replay', async () => {
   await openVisit();
-  await screen.findByText('Trip #8 · Order #B8');
+  await screen.findByText('Tokyo · 2027-04-01 · Tea8 · 1');
   screen.getAllByRole('checkbox').slice(0,2).forEach(b=>fireEvent.click(b));
   clickText('Mark delivered');
   send.mockResolvedValueOnce(new Response(null,{status:409}));
@@ -250,5 +263,6 @@ it('shows each cross-trip order under one visit and separates failed attempts', 
   fireEvent.click((await screen.findAllByText('Delivery history'))[0]);
   await screen.findByText('Delivered');
   expect(screen.getByText('Delivery failed')).toBeVisible();
-  for (const id of [7,8,9]) expect(screen.getAllByText('Trip #'+id+' · Order #'+id+'0 · Parcels 1')).toHaveLength(2);
+  for (const n of [1,2,3]) expect(screen.getAllByText('Trip '+n+' · Order '+n+' · Parcels 1')).toHaveLength(2);
+  expect(document.body).not.toHaveTextContent(/Trip [789]|Order [789]0|Trip #|Order #|Actor #/);
 });

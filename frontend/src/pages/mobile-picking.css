@@ -10,6 +10,9 @@
 .d3-board button:focus-visible { outline:2px solid #795908; outline-offset:2px; }
 .d3-board button:active { opacity:.8; }
 .d3-board button:disabled { opacity:.55; cursor:wait; }
+.pick-identity {display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; margin-bottom:6px}
+.pick-identity span {color:#615e58; font-size:14px; font-variant-numeric:tabular-nums}
+.d3-board > p {margin:12px 0; color:#615e58}
 .d3-board h3 { margin:20px 0 8px; font-size:18px; }
 .d3-board article { padding:16px; border:var(--zen-line); border-radius:16px; background:white; margin-bottom:8px; }
 .d3-unit { margin-top:12px; padding-top:12px; border-top:var(--zen-line); }

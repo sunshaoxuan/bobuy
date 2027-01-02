@@ -133,7 +133,8 @@ describe('PickingMaster', () => {
       </I18nProvider>
     );
 
-    const checkbox = (await screen.findAllByRole('checkbox'))[0];
+    const checkbox = await screen.findByRole('checkbox',{name:'Alice · 1 · Matcha Kit'});
+    expect(document.body).not.toHaveTextContent(/BIZ-|prd-1000/);
     fireEvent.click(checkbox);
 
     await waitFor(() => expect(updateChecklistMock).toHaveBeenCalledWith(2000, 'BIZ-001', { skuId: 'prd-1000', checked: true }));

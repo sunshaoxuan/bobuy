@@ -45,7 +45,7 @@ export default function GeographicAreas(){
   {country!=='JP'&&!prefectures.busy&&!prefectures.error&&prefectures.rows.length===0?<Empty description={t('geo.country_only')}/>:<>
    <h2>{t(prefecture?'geo.cities':'geo.prefectures')} <small>({listing.rows.length})</small></h2>
    <Table<GeographicArea> key={prefecture??country} rowKey="code" loading={listing.busy} dataSource={listing.rows} pagination={{pageSize:20,showSizeChanger:false,showLessItems:true,hideOnSinglePage:true}} columns={[
-    {title:t('geo.code'),dataIndex:'code',width:110},
+    {title:t('geo.code'),dataIndex:'code',width:110,render:code=><strong>{code}</strong>},
     {title:t('geo.name'),dataIndex:'name'},
     {title:t('geo.reading'),dataIndex:'reading',responsive:['md']}
    ]}/>
