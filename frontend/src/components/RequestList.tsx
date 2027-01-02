@@ -1,3 +1,4 @@
+import {customerLabels,localTime} from './merchantDisplay';
 import {Button, Drawer, Input, Select} from 'antd';
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {useBlocker} from 'react-router-dom';
@@ -40,8 +41,8 @@ function Source({owner,row}:{owner:string;row:Unit}) {
     <strong>{row.messageId!=null?l('message'):
       row.source?l('order'):l('manual')}</strong>
     {events?.map(e=><div key={e.revision} className="rq-event">
-      <b>{l(e.action)}</b> · {e.occurredAt.replace('T',' ')}
-      {e.reason && <div>{e.reason}</div>}
+      <b>{l(e.action)}</b> · {localTime(e.occurredAt,locale)}
+      {e.reason && e.reason!=='STOCK_RECEIVE' && <div>{e.reason}</div>}
     </div>)}
     {failed?<Button onClick={load}>{t('tripNav.retry')}</Button>:!events && t('browse.loading')}
   </details>;
@@ -185,11 +186,12 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
       setStock(undefined);
       if(changed){setSaved(undefined);filter(state,profile);}
     }}/>;
-  const options=profiles.map(p=>({value:p.id,label:p.alias+' · '+p.profileNumber}));
+  const names=customerLabels(profiles);
+  const options=profiles.map(p=>({value:p.id,label:names.get(p.id)}));
   function customerPicker(edit?:Draft) {
     const label=edit?l('customer'):l('all');
     const selectedProfile=edit?edit.profileId:profile;
-    return <Select showSearch optionFilterProp="label" aria-label={label}
+    return <Select showSearch optionFilterProp="label" popupClassName="customer-options" virtual={false} aria-label={label}
       disabled={locked || (!edit && (!!selected.length || !!action))} value={!selectedProfile||options.some(o=>o.value===selectedProfile)?selectedProfile:undefined}
       options={[{label:edit?l('none'):label,value:''},...options]}
       onChange={v=>edit?setDraft({...edit,profileId:v}):filter(state,v)}/>;
@@ -269,8 +271,8 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
             </div>
             <div>{customer}</div>
             <div className="rq-note">{row.evidence}</div>
-            <small>{row.requestedAt?l('time')+' '+row.requestedAt.replace('T',' '):l('unknown')}</small>
-            <small>{l('recorded')} {row.recordedAt.replace('T',' ')}</small>
+            <small>{row.requestedAt?l('time')+' '+localTime(row.requestedAt,locale):l('unknown')}</small>
+            <small>{l('recorded')} {localTime(row.recordedAt,locale)}</small>
             {error?.unit===id && <div role="alert">{l('conflict')}</div>}
             <Source owner={owner} row={row}/>
             {row.stockUnitId && <StockHistory owner={owner} profiles={profiles} id={row.stockUnitId}/>}

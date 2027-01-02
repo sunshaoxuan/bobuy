@@ -1,3 +1,4 @@
+import {customerCaption,localTime} from '../components/merchantDisplay';
 import { Alert, Button, Drawer, Spin } from 'antd';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { useOrderPayments } from './OrderPayments';
@@ -41,7 +42,7 @@ function Dashboard(props:ComponentProps<typeof Panel>) {
   return <>
     <Panel {...props} onSettlement={props.onSettlement ?? open}/>
     {session && session.merchantId === props.trip.agentId && <Sheet session={session} close={()=>open(undefined)}
-      context={labels(locale)('trip')+' · '+props.trip.deliveryDate+' · '+props.trip.deliveryArea}/>}
+      context={labels(locale)('trip')+' · '+localTime(props.trip.deliveryDate,locale)+' · '+props.trip.deliveryArea}/>}
   </>;
 }
 
@@ -69,7 +70,7 @@ async function account(entry:Entry, merchantId:number, signal:AbortSignal, tripS
     name = label;
   } else {
     profileId = entry.profile.id;
-    name = entry.profile.alias+' · '+entry.profile.profileNumber;
+    name = customerCaption(entry.profile);
   }
   const data = await loadSummary({merchantId,profileId,tripIds:[]},signal);
   if ('order' in entry && !data.lines.some(l=>l.orderId===entry.order.id && l.tripId===entry.trip?.id))
@@ -88,7 +89,7 @@ function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
   const batch = useOrderPayments();
   const latest = useRef(0);
   const controller = useRef<AbortController>();
-  const context = 'order' in entry ? [entry.label ?? entry.order.merchantCustomerAlias,entry.trip!.deliveryDate].join(' · ') : text('history');
+  const context = 'order' in entry ? [entry.label ?? entry.order.merchantCustomerAlias,localTime(entry.trip!.deliveryDate,locale)].join(' · ') : text('history');
   function close() {
     controller.current?.abort();
     setOpen(false); setSession(undefined); setData(undefined);
@@ -143,7 +144,7 @@ function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
         <strong>{text('history')} · {text('bills')}</strong>
         {data.bills.map((b,index)=><Button key={b.statementId} className="es-bill"
           onClick={()=>start(data,controller.current!.signal,b.statementId)}>
-          <span>{new Date(b.issuedAt).toLocaleString(locale)} · {text(b.carriedForward?'carried':b.state as Label)}
+          <span>{localTime(b.issuedAt,locale)} · {text(b.carriedForward?'carried':b.state as Label)}
             <small>{text('bills')} {index+1} · {text('order')} × {new Set(b.shares.map(s=>s.orderId)).size}
               {'order' in entry && b.shares.some(s=>s.orderId===entry.order.id) && ' · '+copy(locale)('thisOrder')}</small></span>
           <b>{text('outstanding')} {b.outstanding==null ? text('check') : '¥'+b.outstanding.toLocaleString(locale)}</b>
