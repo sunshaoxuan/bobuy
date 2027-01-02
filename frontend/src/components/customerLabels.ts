@@ -5,7 +5,9 @@ export function letter(index:number):string {
   return (index>=26 ? letter(Math.floor(index/26)-1) : '')+String.fromCharCode(65+index%26);
 }
 
-export function customerLabels(profiles:MerchantProfile[],fallback:string,
+type LabelProfile = Pick<MerchantProfile,'id'|'alias'> & Partial<Pick<MerchantProfile,'phone'|'accountId'>>;
+
+export function customerLabels(profiles:readonly LabelProfile[],fallback:string,
     accounts:{customerId:number;name:string}[]=[]){
   const names=new Map<string,string>();
   const linked=new Set(profiles.map(p=>p.accountId));
