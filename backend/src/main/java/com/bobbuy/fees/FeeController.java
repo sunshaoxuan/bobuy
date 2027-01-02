@@ -3,6 +3,7 @@ package com.bobbuy.fees;
 import com.bobbuy.api.response.ApiResponse;
 import com.bobbuy.fees.FeeRules.Change;
 import com.bobbuy.fees.FeeRules.Selection;
+import com.bobbuy.fees.FeeRules.FreightSheet;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
@@ -18,6 +19,16 @@ public class FeeController {
     public FeeController(FeeRules rules, FeePreview preview) {
         this.rules = rules;
         this.preview = preview;
+    }
+
+    @GetMapping("/freight")
+    public ResponseEntity<ApiResponse<FreightSheet>> freight(@RequestParam String prefecture) {
+        return response(rules.freight(prefecture));
+    }
+
+    @PutMapping("/freight")
+    public ResponseEntity<ApiResponse<FreightSheet>> saveFreight(@RequestBody FreightSheet changes) {
+        return response(rules.saveFreight(changes));
     }
 
     @GetMapping("/rules")
