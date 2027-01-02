@@ -68,3 +68,9 @@ V79 的 difference 含人工价与默认价差额，不能据此推定票据差�
 新增用例首次在第 140 行重复保存旧 Product 版本触发乐观锁。夹具保留首次 saveAndFlush 返回的最新实体，仅重跑 giftDelivery。
 
 新增用例修正后 1/1 通过，零跳过。H2 PostgreSQL 模式 V87 略过 SET LOCAL，测试配置限定商家 1000，实际商品赠送权限、草稿成单、逐份分配、MerchantGiftEvidence、V83 复核、F2 送达和冻结、V85 停用。使用合成行程许可，未运行真实 PostgreSQL 或生产检查。TripAdmission.java 与 9d9a02f6 完全一致。原可选接口已替换为真实依赖。
+
+## #304 同步 #319
+
+本地 c03e007f 合入 origin/main cc5bd6b4，无冲突。保留主线 TripAdmission.requireActive 在事务已持父行悲观写锁时的复用与实时准入核对。DeliveryWork 相对主线仅补传原 priceConfirmed。复用 [#319 的 9 个用例及共享夹具修复](ADMIN-V1-F2-ADMISSION.md)，不重跑其用例。此前 MobilePickingTest 尚未覆盖 #319 新增的补址和交付锁检查与 D3 实际赠送、普通售价证据组合，仅运行该类赠送送达、普通送达与自取三个直接受影响输入。无前端、迁移和生产许可变动。
+
+backend Maven 3.9.9 离线执行 mvn -o -Dtest=MobilePickingTest test，3/3 通过，零跳过，Surefire 81.66 秒。真实 V85、MerchantGiftEvidence、V83 和 DeliveryWork、DeliveryLedger，在合成许可及 H2 PostgreSQL 模式下执行。未测真实 PostgreSQL 并发锁等待或生产。git diff --check 通过。PM 跟踪自动门禁及交付。
