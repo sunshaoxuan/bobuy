@@ -1,0 +1,17 @@
+[data-workspace] .rec-managing .rec-collection-cover:has(.rec-collection-placeholder) {aspect-ratio:auto;height:80px}
+[data-workspace] .rec-managing .rec-collection-placeholder>span {font-size:26px}
+[data-workspace] .rec-managing .rec-collection-body {padding:16px 16px 0}
+[data-workspace] .rec-managing .rec-collection :is(h2,dl,.rec-collection-eyebrow) {margin-bottom:4px}
+[data-workspace] .rec-managing .rec-collection-footer {min-height:48px;padding:8px 0}
+[data-workspace] .rec-editing .rec-linked .rec-product-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+[data-workspace] .rec-editing .rec-linked .rec-product>img {height:112px;aspect-ratio:auto}
+[data-workspace] .rec-editing .rec-linked .rec-product h3 {display:block;overflow:visible;height:auto;max-height:none;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+[data-workspace] .rec-editing .rec-product-actions {gap:16px;justify-content:space-between}
+[data-workspace] .rec-editing :is(.ant-btn,.ant-tabs-tab,.ant-tabs-nav-more,.ant-checkbox-wrapper,.ant-pagination li,.ant-pagination-item-link,a,summary,input[type=file]),
+.rec-unlink-dialog .ant-btn {min-height:44px;min-width:44px}
+[data-workspace] .rec-editing :is(.ant-checkbox-wrapper,a) {display:inline-flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
+[data-workspace] .rec-editing .ant-pagination li {height:auto;line-height:44px}
+[data-workspace] .rec-editing .ant-table-selection-column {min-width:56px;padding:4px}
+[data-workspace] .rec-editing input[type=file]::file-selector-button {min-height:44px;padding:0 12px;border:var(--work-rule);border-radius:8px;background:white;cursor:pointer}
+.rec-unlink-dialog .ant-modal-confirm-content {overflow-wrap:anywhere}
+.rec-unlink-dialog .ant-modal-confirm-btns {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}

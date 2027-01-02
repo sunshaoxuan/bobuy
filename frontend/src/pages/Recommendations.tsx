@@ -1,6 +1,7 @@
 import RecommendationList from '../components/RecommendationList';
 import {ProductReviewStars} from '../components/ProductRating';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import './merchant-recommendations.css';
 import { Alert, Button, Checkbox, Empty, Input, Modal, Pagination, Spin, Tag, Tooltip } from 'antd';
 import { ArrowLeftOutlined, CheckOutlined, CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, SaveOutlined, SendOutlined, UploadOutlined } from '@ant-design/icons';
 import { Link, useBlocker, useSearchParams } from 'react-router-dom';
@@ -264,7 +265,7 @@ export default function Recommendations() {
             const facts = Object.fromEntries(factFields.map(key => [key,row[key] ?? null])) as unknown as RecommendationFacts;
             return {...fileEntry,key:fileEntry?.key ?? nextKey.current++,preview:fileEntry?.preview ?? row.imageUrl!,imageUrl:row.imageUrl,facts,status:'waiting' as const,error:undefined}; });
           setQueue(current => [...current.filter(entry => !additions.some(value => value.key === entry.key)),...additions]); setQueuePage(1); setBatch(''); setError(''); setNotice(t('rec.batch_ready'));
-        } catch(e) { setError(t('rec.batch_invalid')+' '+(e as Error).message.replace(/rec\.[a-z_]+/g,key => t(key))); } }}>{t('rec.batch_preview')}</Button>
+        } catch(e) { setError(e instanceof SyntaxError?t('rec.batch_invalid'):t('rec.batch_invalid')+' '+(e as Error).message.replace(/rec\.[a-z_]+/g,key => t(key))); } }}>{t('rec.batch_preview')}</Button>
         <div className="rec-queue">{queue.slice((queuePage - 1) * PAGE_SIZE, queuePage * PAGE_SIZE).map(item => <div className="rec-upload-row" key={item.key}><img src={item.preview} alt={item.facts.name} /><div className="rec-upload-fields">
           <FactsForm facts={item.facts} disabled={busy || item.status === 'done'} onChange={facts => change(item.key,{facts,status:'waiting',error:undefined})} />
           <OfferInfo facts={item.facts} />
@@ -282,7 +283,7 @@ export default function Recommendations() {
       {!detail.serviceOffer&&<><Alert type="info" message={t(published?'rec.item.append_hint':'rec.item.first_hint')} />{dirty&&<Alert type="warning" message={t('rec.item.save_article')}/>}<section className="rec-linked"><div className="rec-section-heading"><h2>{t('rec.products')} <span>({detail.items.length})</span></h2><div className="rec-action-group"><Button onClick={()=>setRepairMode('source')}>{t('repair.batch_source')}</Button><Button onClick={()=>setRepairMode('locale')}>{t('repair.batch_locale')}</Button></div></div><div className="rec-product-grid">{detail.items.slice((itemPage - 1) * 12, itemPage * 12).map(item => <article key={item.id} id={'rec-item-'+item.id} className="rec-product"><img src={item.imageUrl} alt={item.name} /><div><h3 title={item.name}>{item.name}</h3><small>{item.itemNumber}</small><OfferInfo facts={item} compact/>{item.offerNotes&&<p>{item.offerNotes}</p>}<ReferenceQuoteHistory post={id} item={item.id}/>
         <ProductReviewStars productId={item.productId}/><Tag color={isItemPublic(item)?'green':'orange'}>{t(isItemPublic(item)?'rec.item.public':'rec.item.pending')}</Tag>
         {!isItemPublic(item)&&<div className="rec-item-publication">
-          {!publicationReady(item)?<Alert type="warning" message={t('rec.item.not_ready')}/>:<small>{t('rec.item.catalog_version',{version:item.publicationProductVersion!})}</small>}
+          {!publicationReady(item)?<Alert type="warning" message={t('rec.item.not_ready')}/>:<small>{t('rec.item.catalog_version')}</small>}
           <Checkbox aria-label={t('rec.item.review')+': '+item.name} disabled={publicationBlocked||publicationRetries.has(item.id)||publicationConflicts.has(item.id)} checked={publicationReviews[item.id]===publicationSignature(item)} onChange={e=>setPublicationReviews(values=>({...values,[item.id]:e.target.checked?publicationSignature(item):''}))}>{t('rec.item.review')}</Checkbox>
           <Button type="primary" icon={<SendOutlined/>} aria-label={t(publicationRetries.has(item.id)?'rec.item.retry':'rec.item.publish')+': '+item.name} disabled={publicationBlocked||publicationConflicts.has(item.id)||!publicationReady(item)||(!publicationRetries.has(item.id)&&publicationReviews[item.id]!==publicationSignature(item))} onClick={()=>void publishItem(item)}>{t(publicationRetries.has(item.id)?'rec.item.retry':'rec.item.publish')}</Button>
           {publicationConflicts.has(item.id)&&<Alert type="warning" message={t('rec.item.conflict')}/>}
@@ -290,7 +291,9 @@ export default function Recommendations() {
         </div>}
         {editingItem === item.id && !isItemPublic(item) && <>{item.catalogDriven&&<Alert type="info" message={t('master.use_profile')}/>}<FactsForm facts={editFacts} onChange={setEditFacts} disabled={busy} identityReadOnly={item.catalogDriven}/><Button loading={busy} onClick={() => void run(async () => { const error = factsError(editFacts); if(error) throw new Error(t(error)); setDetail(await api.editItem(id,item.id,editFacts,detail.post.version)); setEditingItem(undefined); })}>{t('rec.save_item')}</Button><Button onClick={() => setEditingItem(undefined)}>{t('rec.cancel_edit')}</Button></>}
         </div>{!isItemPublic(item) && <div className="rec-product-actions"><Button aria-label={t('rec.edit_item')+': '+item.name} icon={<EditOutlined />} disabled={busy || writing} onClick={() => openItemEditor(item)} />
-        <Tooltip title={t('rec.unlink')}><Button aria-label={t('rec.unlink')} icon={<DeleteOutlined />} disabled={busy || writing} onClick={() => void run(async () => { const next = await api.remove(id, item.id, detail.post.version); setDetail(next); setSelected(ids => ids.filter(key => next.items.some(value => identity(value) === key))); setItemPage(1); })} /></Tooltip></div>}</article>)}</div>
+        <Tooltip title={t('rec.unlink')}><Button danger aria-label={t('rec.unlink')} icon={<DeleteOutlined />} disabled={busy || writing} onClick={() => Modal.confirm({
+          className:'rec-unlink-dialog',title:t('rec.unlink'),content:item.name,okText:t('rec.unlink'),cancelText:t('common.cancel'),
+          okButtonProps:{danger:true},autoFocusButton:'cancel',onOk:() => run(async () => { const next = await api.remove(id, item.id, detail.post.version); setDetail(next); setSelected(ids => ids.filter(key => next.items.some(value => identity(value) === key))); setItemPage(1); })})} /></Tooltip></div>}</article>)}</div>
         {!detail.items.length && <Empty description={t('rec.no_products')} />}{detail.items.length > 12 && <Pagination current={itemPage} pageSize={12} total={detail.items.length} showSizeChanger={false} onChange={setItemPage} />}
       </section></>}
     </>}

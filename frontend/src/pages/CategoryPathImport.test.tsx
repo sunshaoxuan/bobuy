@@ -18,6 +18,7 @@ it('offers the stable-identity template before choosing a file',async()=>{
 });
 
 it('shows all three raw flags in preview and confirmation and exports pending rows',async()=>{
+ api.download.mockResolvedValueOnce(undefined);
  const flagged={...result('flags'),matched:2,unmatched:1,rows:[
   {rowNumber:2,sku:'INFERRED',breadcrumb:'食品＞水',flag:'推定',outcome:'MATCHED'},
   {rowNumber:3,sku:'WAREHOUSE',breadcrumb:'食品＞水',flag:'最接近路径 / closest path',outcome:'MATCHED'},
