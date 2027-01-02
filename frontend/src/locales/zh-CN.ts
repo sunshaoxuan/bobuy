@@ -2,6 +2,20 @@ import type { Dictionary } from './types';
 import experience from './experience.zh-CN.json';
 
 const messages: Dictionary = {
+  "reference.pattern": "商品编号规则",
+  "reference.language": "首选语言",
+  "reference.unavailable": "关联记录不可用",
+  "reference.remove": "移除",
+  "reference.enabled": "启用",
+  "reference.reserved": "未启用",
+  "reference.hint": "币种档案仅供查看。切换币种不会自动换算金额。",
+  "reference.save": "保存",
+  "reference.advanced": "高级规则",
+  "reference.other": "其他规则（JSON 对象）",
+  "reference.help": "仅填写其他规则，请勿重复上方字段。",
+  "reference.invalid": "请检查格式和重复字段。",
+  "reference.none": "暂无规则",
+
   "auditEntry.PRICE": "价格调整",
   "auditEntry.MANUAL_RECONCILE": "手工调拨",
   "auditEntry.EXPENSE_CREATE": "登记费用",

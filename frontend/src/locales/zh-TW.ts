@@ -1,6 +1,20 @@
 import type { Dictionary } from './types';
 
 const messages: Dictionary = {
+  "reference.pattern": "商品編號規則",
+  "reference.language": "偏好語言",
+  "reference.unavailable": "關聯紀錄無法使用",
+  "reference.remove": "移除",
+  "reference.enabled": "啟用",
+  "reference.reserved": "未啟用",
+  "reference.hint": "幣別資料僅供檢視。切換幣別不會自動換算金額。",
+  "reference.save": "儲存",
+  "reference.advanced": "進階規則",
+  "reference.other": "其他規則（JSON 物件）",
+  "reference.help": "僅填寫其他規則，請勿重複上方欄位。",
+  "reference.invalid": "請檢查格式和重複欄位。",
+  "reference.none": "暫無規則",
+
   "auditEntry.PRICE": "價格調整",
   "auditEntry.MANUAL_RECONCILE": "手動調撥",
   "auditEntry.EXPENSE_CREATE": "登記費用",

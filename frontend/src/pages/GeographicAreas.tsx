@@ -1,3 +1,4 @@
+import './referencePages.css';
 import {useEffect,useMemo,useState} from 'react';
 import {Alert,Button,Empty,Select,Table} from 'antd';
 import {masterDataApi,type GeographicArea} from '../api';
@@ -33,22 +34,24 @@ export default function GeographicAreas(){
  const municipality=cities.rows.find(row=>row.code===city);
  const listing=prefecture?cities:prefectures;
  const error=countries.error||prefectures.error||cities.error;
- return <section className="geographic-master" lang={locale}>
+ return <section className="geographic-master reference-page" lang={locale}>
   <header className="geo-heading"><div><h1>{t('geo.title')}</h1><p>{t('geo.hint')}</p></div><Button onClick={()=>setReload(value=>value+1)} loading={countries.busy||prefectures.busy||cities.busy}>{t('currency.reload')}</Button></header>
-  {error&&<Alert type="error" showIcon message={error}/>}
+  {error&&<Alert type="error" showIcon message={t('errors.request_failed')}/>}
+  {!countries.busy && !countries.error && !countries.rows.length ? <Empty/> : <>
   <div className="geo-selectors">
-   <label><span>{t('geo.country')}</span><Select aria-label={t('geo.country')} value={country} showSearch optionFilterProp="search" options={countryOptions} loading={countries.busy} disabled={countries.busy||!!countries.error} onChange={value=>{setCountry(value);setPrefecture(undefined);setCity(undefined);}}/></label>
-   <label><span>{t('geo.prefecture')}</span><Select aria-label={t('geo.prefecture')} value={prefecture} placeholder={t('geo.choose_prefecture')} allowClear showSearch optionFilterProp="search" options={options(prefectures.rows)} loading={prefectures.busy} disabled={prefectures.busy||!prefectures.rows.length} onChange={value=>{setPrefecture(value);setCity(undefined);}}/></label>
-   <label><span>{t('geo.city')}</span><Select aria-label={t('geo.city')} value={city} placeholder={t('geo.choose_city')} allowClear showSearch optionFilterProp="search" options={options(cities.rows)} loading={cities.busy} disabled={!prefecture||cities.busy||!cities.rows.length} onChange={setCity}/></label>
+   <label><span>{t('geo.country')}</span><Select popupClassName="reference-options" aria-label={t('geo.country')} value={country} showSearch optionFilterProp="search" options={countryOptions} loading={countries.busy} disabled={countries.busy||!!countries.error} onChange={value=>{setCountry(value);setPrefecture(undefined);setCity(undefined);}}/></label>
+   <label><span>{t('geo.prefecture')}</span><Select popupClassName="reference-options" aria-label={t('geo.prefecture')} value={prefecture} placeholder={t('geo.choose_prefecture')} allowClear showSearch optionFilterProp="search" options={options(prefectures.rows)} loading={prefectures.busy} disabled={prefectures.busy||!prefectures.rows.length} onChange={value=>{setPrefecture(value);setCity(undefined);}}/></label>
+   <label><span>{t('geo.city')}</span><Select popupClassName="reference-options" aria-label={t('geo.city')} value={city} placeholder={t('geo.choose_city')} allowClear showSearch optionFilterProp="search" options={options(cities.rows)} loading={cities.busy} disabled={!prefecture||cities.busy||!cities.rows.length} onChange={setCity}/></label>
   </div>
   <div className="geo-selection" aria-live="polite"><strong>{t('geo.selection')}</strong><span>{[current&&name(current),province?.name,municipality?.name].filter(Boolean).join(' / ')}</span></div>
   {country!=='JP'&&!prefectures.busy&&!prefectures.error&&prefectures.rows.length===0?<Empty description={t('geo.country_only')}/>:<>
    <h2>{t(prefecture?'geo.cities':'geo.prefectures')} <small>({listing.rows.length})</small></h2>
-   <Table<GeographicArea> key={prefecture??country} rowKey="code" loading={listing.busy} dataSource={listing.rows} pagination={{pageSize:20,showSizeChanger:false,showLessItems:true,hideOnSinglePage:true}} columns={[
+   <Table<GeographicArea> key={prefecture??country} tableLayout="fixed" rowKey="code" loading={listing.busy} dataSource={listing.rows} pagination={{pageSize:20,showSizeChanger:false,showLessItems:true,hideOnSinglePage:true}} columns={[
     {title:t('geo.code'),dataIndex:'code',width:110,render:code=><strong>{code}</strong>},
     {title:t('geo.name'),dataIndex:'name'},
     {title:t('geo.reading'),dataIndex:'reading',responsive:['md']}
    ]}/>
+  </>}
   </>}
   <p className="geo-source">{t('geo.source')}</p>
  </section>;
