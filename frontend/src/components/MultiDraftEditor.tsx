@@ -110,38 +110,39 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     return ()=>window.removeEventListener('beforeunload',warn);
   },[warning,busy]);
   const fixed=!!scoped;
-  const initialList=useRef(fixed);
   const inScope=(r:Summary)=>!fixed||(r.profileId===profileId&&r.tripId===tripId);
   useEffect(()=>{
     if (!filter) return;
     const ticket=++generation.current;
     setRecords([]);setHistory([]);setFailed(false);setBusy(true);
-    if(fixedAccount){
-      merchantWorkflows.drafts().then(rows=>{
+    const load=()=>{
+      if(ticket!==generation.current)return;
+      if(fixedAccount){
+        merchantWorkflows.drafts().then(rows=>{
+          if(ticket!==generation.current)return;
+          if(owner!==currentOwner()){setFailed(true);return;}
+          const matches=rows.filter(d=>!d.orderId && d.profileId==null && d.tripId===tripId &&
+            d.accountId===fixedAccount.accountId && d.bookable);
+          setHistory(matches);
+        }).catch(()=>{if(ticket===generation.current)setFailed(true);})
+          .finally(()=>{if(ticket===generation.current)setBusy(false);});
+        return;
+      }
+      const older=!fixed && filter==='DRAFT'?merchantWorkflows.drafts():Promise.resolve([]);
+      Promise.allSettled([listDrafts(owner,filter),older]).then(([current,previous])=>{
         if(ticket!==generation.current)return;
         if(owner!==currentOwner()){setFailed(true);return;}
-        const matches=rows.filter(d=>!d.orderId && d.profileId==null && d.tripId===tripId &&
-          d.accountId===fixedAccount.accountId && d.bookable);
-        setHistory(matches);
-        if(initialList.current&&!matches.length){setBusy(false);setFilter(undefined);}
-        initialList.current=false;
+        if(previous.status==='fulfilled')setHistory(previous.value.filter(d=>!d.orderId));
+        else setFailed(true);
+        if(current.status==='rejected'){setFailed(true);return;}
+        const matches=current.value.filter(r=>inScope(r)&&r.state===filter&&r.orderId==null);
+        setRecords(matches);
       }).catch(()=>{if(ticket===generation.current)setFailed(true);})
         .finally(()=>{if(ticket===generation.current)setBusy(false);});
-      return ()=>{generation.current++;};
-    }
-    const older=!fixed && filter==='DRAFT'?merchantWorkflows.drafts():Promise.resolve([]);
-    Promise.allSettled([listDrafts(owner,filter),older]).then(([current,previous])=>{
-      if(ticket!==generation.current)return;
-      if(owner!==currentOwner()){setFailed(true);return;}
-      if(previous.status==='fulfilled')setHistory(previous.value.filter(d=>!d.orderId));
-      else setFailed(true);
-      if(current.status==='rejected'){setFailed(true);return;}
-      const matches=current.value.filter(r=>inScope(r)&&r.state===filter&&r.orderId==null);
-      setRecords(matches);
-      if(initialList.current&&filter==='DRAFT'&&!matches.length){setBusy(false);setFilter(undefined);}
-      initialList.current=false;
-    }).catch(()=>{if(ticket===generation.current)setFailed(true);})
-      .finally(()=>{if(ticket===generation.current)setBusy(false);});
+    };
+    // Let cleanup invalidate a closed or remounted person drawer before starting a request.
+    if(fixed)queueMicrotask(load);
+    else load();
     return ()=>{generation.current++;};
   },[filter,owner,attempt,fixed,profileId,tripId,fixedAccount]);
 

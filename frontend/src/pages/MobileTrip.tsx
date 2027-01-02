@@ -22,6 +22,7 @@ import {useStockAccess} from '../components/useStockAccess';
 import {subscribeToAuthChanges} from '../authStorage';
 import {currentOwner} from '../merchantOperation';
 import './mobile-trip.css';
+import {multiLabels} from '../components/multiDraftLabels';
 import MultiDraftEditor from '../components/MultiDraftEditor';
 import MobilePurchases from './MobilePurchases';
 
@@ -110,7 +111,7 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [offline,setOffline] = useState(!navigator.onLine);
   const [edit,setEdit] = useState<Edit>();
-  const [draft,setDraft] = useState<{profile?:MerchantProfile; account?:{accountId:number;name:string}; trigger:HTMLElement}>();
+  const [draft,setDraft] = useState<{profile?:MerchantProfile; account?:{accountId:number;name:string}; browse:boolean; trigger:HTMLElement}>();
   const request = useRef(0);
   const foreground = useRef(0);
   const refresh = useCallback(async (priority = false) => {
@@ -173,14 +174,18 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
   const canPlace = (writable || (legacy && active && view.trip.id===id)) && view.bookable;
   const {people,categories} = tripGroups(view,profiles);
   const byProfile = new Map(profiles.map(profile=>[profile.id,profile]));
-  function createButton(person:Person) {
+  function orderActions(person:Person) {
     if (!canPlace || !person.createAs) return null;
     const profile = 'profileId' in person.createAs ? byProfile.get(person.createAs.profileId) : undefined;
     const account = legacy && 'accountId' in person.createAs
       ? {accountId:person.createAs.accountId,name:person.name} : undefined;
     if (!profile && !account) return null;
-    return <Button type="primary" disabled={offline}
-      onClick={event=>setDraft({profile,account,trigger:event.currentTarget})}>{t('orders.form.submit')}</Button>;
+    return <>
+      <Button type="primary" disabled={offline}
+        onClick={event=>setDraft({profile,account,browse:false,trigger:event.currentTarget})}>{t('orders.form.submit')}</Button>
+      <Button disabled={offline}
+        onClick={event=>setDraft({profile,account,browse:true,trigger:event.currentTarget})}>{multiLabels[locale].resume}</Button>
+    </>;
   }
   const describe = (line:OrderLine) => [
     productSummary(line,localizedContent(line.names ?? {},locale)),
@@ -216,7 +221,7 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
       <summary><TripPersonSummary person={person} counts={stock.countsFor(person.key)} describe={describe} /></summary>
       <div className="trip-person-content">
       <div className="trip-actions">
-        {createButton(person)}
+        {orderActions(person)}
         {stock.buttons(person.key)}
       </div>
       {person.orders.map((entry,i) => {
@@ -264,7 +269,7 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
       hasPeople={people.size > 0} choose={() => switchTo('clients')} />}
     </MobilePurchases>}
     {draft && <MultiDraftEditor orders={view.entries.map(e=>e.order)} profiles={draft.profile?[draft.profile]:[]} trips={[view.trip]} profileId={draft.profile?.id}
-      tripId={id} browse scoped={{account:draft.account,writable:canPlace && !offline &&
+      tripId={id} browse={draft.browse} scoped={{account:draft.account,writable:canPlace && !offline &&
         (draft.profile?byProfile.has(draft.profile.id):legacy && view.entries.some(e=>!e.order.held &&
           e.order.tripId===id && e.order.customerId===draft.account?.accountId)),
         submitted:()=>void refresh(true)}} amended={()=>void refresh(true)}
