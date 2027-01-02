@@ -27,7 +27,7 @@ import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:d1_mobile;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
-    "bobbuy.product-basis.enabled=true","bobbuy.field-label.enabled=true","bobbuy.mobile-purchase.enabled=true","bobbuy.seed.force-reset-on-invoke=false"})
+    "bobbuy.product-basis.enabled=true","bobbuy.product-basis.merchants=1000","bobbuy.field-label.enabled=true","bobbuy.field-label.merchants=1000","bobbuy.mobile-purchase.enabled=true","bobbuy.seed.force-reset-on-invoke=false"})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
@@ -204,12 +204,18 @@ class MobilePurchasesTest {
     }
 
     @MockBean FieldLabelListing listings;
+    @org.springframework.boot.test.mock.mockito.SpyBean FieldLabelPilot pilot;
     @Autowired CostcoPinnedStageReviewer reviewer;
 
     @Test void listingCategoriesRequireTripAdmission() {
         assertThatThrownBy(() -> mobile.listingCategories(trip)).isInstanceOf(Conflict.class);
         activate();
         assertThat(mobile.listingCategories(trip)).isEqualTo(reviewer.archiveCategoryOptions());
+        assertThat(mobile.board(trip).photos()).isTrue();
+        when(pilot.allowed(1000L)).thenReturn(false);
+        assertThat(mobile.board(trip).photos()).isFalse();
+        assertThat(mobile.board(trip).writable()).isTrue();
+        assertThatThrownBy(() -> mobile.listingCategories(trip)).isInstanceOf(Conflict.class);
         login(2000);
         assertThatThrownBy(() -> mobile.listingCategories(trip)).isInstanceOf(ApiException.class);
     }

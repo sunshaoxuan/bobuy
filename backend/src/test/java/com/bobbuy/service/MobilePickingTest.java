@@ -37,7 +37,7 @@ import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:d3_mobile;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
-    "bobbuy.product-basis.enabled=true", "bobbuy.product-basis.gift-merchants=1000",
+    "bobbuy.product-basis.enabled=true","bobbuy.product-basis.merchants=1000", "bobbuy.product-basis.gift-merchants=1000",
     "bobbuy.seed.force-reset-on-invoke=false"})
 @org.springframework.test.context.jdbc.SqlConfig(commentPrefixes={"--","SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",

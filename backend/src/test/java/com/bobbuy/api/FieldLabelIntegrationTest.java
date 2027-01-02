@@ -25,9 +25,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"bobbuy.field-label.enabled=true","bobbuy.product-basis.enabled=true"})
+@SpringBootTest(properties={"bobbuy.field-label.enabled=true","bobbuy.field-label.merchants=1000","bobbuy.product-basis.enabled=true","bobbuy.product-basis.merchants=1000"})
 @AutoConfigureMockMvc
 class FieldLabelIntegrationTest {
+    @SpyBean FieldLabelPilot pilot;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate db;
@@ -127,6 +128,28 @@ class FieldLabelIntegrationTest {
         l.amount=BigDecimal.valueOf(980);l.beforeAmount=BigDecimal.valueOf(1280);
         d.lines.add(l);
         return docs.saveAndFlush(d);
+    }
+
+    @Test void pilotRevokedKeepsReceiptAndRejectsAllWrites()throws Exception{
+        UUID op=UUID.randomUUID();
+        var original=submit(op);
+        assertThat(original.path("state").asText()).isEqualTo("READY");
+        assertThat(pilot.allowed(9944L)).isFalse();
+        doReturn(false).when(pilot).allowed(1000L);
+        for(String auth:List.of(token,foreign)){
+            mvc.perform(multipart(path+op)
+                    .file(new MockMultipartFile("file","synthetic.png","image/png",image))
+                    .file(new MockMultipartFile("capture","","application/json",json.writeValueAsBytes(capture)))
+                    .header("Authorization","Bearer "+auth)).andExpect(status().isForbidden());
+        }
+        mvc.perform(post(path+op+"/retry").header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
+        mvc.perform(post(path+op+"/listing").header("Authorization","Bearer "+token)
+                .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        front(op,1,image,token).andExpect(status().isForbidden());
+        var result=mvc.perform(get(path+op).header("Authorization","Bearer "+token))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(json.readTree(result.getContentAsByteArray()).at("/data/result")).isEqualTo(original);
+        verify(gateway,times(1)).generatePinned(any(),anyString(),anyList());
     }
 
     @Test void activeReductionReplayOwnershipAndTokyoExpiry()throws Exception{

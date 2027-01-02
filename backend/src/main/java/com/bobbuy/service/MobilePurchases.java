@@ -36,14 +36,14 @@ public class MobilePurchases {
     private final CostcoPinnedStageReviewer reviewer;
     private final EntityManager entities;
     private final boolean enabled;
-    private final boolean photos;
+    private final FieldLabelPilot photos;
 
     public MobilePurchases(MerchantWorkScope scope, MerchantOperations operations, MerchantPurchases purchases,
             Optional<MerchantPurchases.Admission> admission, OrderWriteCoordinator locks, TripAdmission flow, MobileDemand demand,
             ProductRepository products, ProductSaleService sales, EntityManager entities,
             FieldLabelListing listings, CostcoPinnedStageReviewer reviewer,
             @Value("${bobbuy.mobile-purchase.enabled:false}") boolean enabled,
-            @Value("${bobbuy.field-label.enabled:false}") boolean photos) {
+            FieldLabelPilot photos) {
         this.scope = scope;
         this.operations = operations;
         this.purchases = purchases;
@@ -71,8 +71,8 @@ public class MobilePurchases {
 
     @Transactional(readOnly=true)
     public Map<String,String> listingCategories(long trip) {
-        scope.legacyTrip(trip);
-        require(enabled && photos && flow.effectiveMode(trip) == TripAdmission.Mode.ACTIVE);
+        long owner = scope.legacyTrip(trip).merchantId();
+        require(enabled && photos.allowed(owner) && flow.effectiveMode(trip) == TripAdmission.Mode.ACTIVE);
         return reviewer.archiveCategoryOptions();
     }
 
@@ -105,7 +105,7 @@ public class MobilePurchases {
                     quote(product,item).filter(q -> item.currency().equals(q.currency())
                             && item.unit().equals(q.unit())).orElse(null),prepared);
         }).toList();
-        return new Board(trip,false,writable,writable && photos,rows,demand.pending(owner,trip));
+        return new Board(trip,false,writable,writable && photos.allowed(owner),rows,demand.pending(owner,trip));
     }
 
     @Transactional

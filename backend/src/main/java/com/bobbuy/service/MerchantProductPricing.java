@@ -15,23 +15,29 @@ import static com.bobbuy.service.MerchantMultiDrafts.*;
 public class MerchantProductPricing {
     private final CurrencyRepository currencies;
     private final boolean enabled;
+    private final Set<String> merchants;
     private final Set<String> giftMerchants;
     public MerchantProductPricing(CurrencyRepository currencies,
             @Value("${bobbuy.product-basis.enabled:false}") boolean enabled,
+            @Value("${bobbuy.product-basis.merchants:}") Set<String> merchants,
             @Value("${bobbuy.product-basis.gift-merchants:}") Set<String> giftMerchants){
         this.currencies=currencies;
         this.enabled=enabled;
+        this.merchants=Set.copyOf(merchants);
         this.giftMerchants=giftMerchants;
     }
+    private boolean permitted(Long owner){
+        return enabled && owner!=null && owner>0 && merchants.contains(owner.toString());
+    }
     public Map<String,Integer> options(){
-        if(!enabled || MerchantScope.current()==null)return Map.of();
+        if(!permitted(MerchantScope.current()))return Map.of();
         var result=new TreeMap<String,Integer>();
         currencies.findAll().forEach(c->result.put(c.code,c.fractionDigits));
         return result;
     }
     public MerchantProductBasis read(Product product){
         Long owner=MerchantScope.current();
-        return enabled && owner!=null && owner.equals(product.getMerchantId())?product.getMerchantBasis():null;
+        return owner!=null && owner.equals(product.getMerchantId())?product.getMerchantBasis():null;
     }
     static boolean basisMatches(MerchantProductBasis.Mode mode,String unit){
         if(mode==null || unit==null || unit.isBlank() || unit.length()>80 || !unit.equals(unit.strip()))return false;
@@ -49,8 +55,14 @@ public class MerchantProductPricing {
     public void apply(Product p,MerchantProductBasis value){
         if(value==null)return;
         Long owner=MerchantScope.current();
-        if(!enabled || owner==null || !owner.equals(p.getMerchantId()))throw new ApiException(ErrorCode.FORBIDDEN,"error.auth.forbidden");
+        if(owner==null || !owner.equals(p.getMerchantId()))throw new ApiException(ErrorCode.FORBIDDEN,"error.auth.forbidden");
         var prior=p.getMerchantBasis();
+        // Ordinary edits echo the read-only basis. JSON clients may drop trailing decimal zeros.
+        if(prior!=null && prior.revision()==value.revision() && prior.mode()==value.mode()
+                && Objects.equals(prior.unit(),value.unit()) && Objects.equals(prior.currency(),value.currency())
+                && Objects.compare(prior.referenceCost(),value.referenceCost(),
+                        Comparator.nullsFirst(BigDecimal::compareTo))==0)return;
+        if(!permitted(owner))throw new ApiException(ErrorCode.FORBIDDEN,"error.auth.forbidden");
         long revision=prior==null?0:prior.revision();
         if(value.revision()!=revision)throw new ApiException(ErrorCode.INVALID_STATUS,"pricing.conflict");
         var cost=value.referenceCost();
@@ -60,10 +72,10 @@ public class MerchantProductPricing {
                 cost.signum()>0 && cost.compareTo(BigDecimal.valueOf(1_000_000_000))<=0
                 && cost.stripTrailingZeros().scale()<=c.fractionDigits).isEmpty())
             throw new ApiException(ErrorCode.INVALID_REQUEST,"pricing.invalid");
-        if(!value.equals(prior))p.setMerchantBasis(new MerchantProductBasis(value.mode(),value.unit(),cost,value.currency(),revision+1));
+        p.setMerchantBasis(new MerchantProductBasis(value.mode(),value.unit(),cost,value.currency(),revision+1));
     }
     void fromLabel(Product p,FieldLabelService.Facts f){
-        if(!enabled || p.getMerchantBasis()!=null)return;
+        if(!permitted(MerchantScope.current()) || p.getMerchantBasis()!=null)return;
         var mode="PER_100G".equals(f.basis())?PER_100G:"EACH".equals(f.basis())?PIECE:null;
         if(basisMatches(mode,f.unit()))apply(p,new MerchantProductBasis(mode,f.unit(),null,f.currency(),0));
     }
@@ -71,7 +83,7 @@ public class MerchantProductPricing {
     MerchantDraftSubmission.PricingPermission productPricingPermission(){return this::allows;}
 
     boolean allows(long merchant,Product product,Line line){
-        if(!enabled || !Long.valueOf(merchant).equals(MerchantScope.current())
+        if(!permitted(merchant) || !Long.valueOf(merchant).equals(MerchantScope.current())
                 || !Long.valueOf(merchant).equals(product.getMerchantId()) || product.isDeleted()
                 || product.getOrderMethod()!=OrderMethod.PRE_ORDER || !MerchantProductLookup.enabled(product) || !product.getId().equals(line.productId()))return false;
         var basis=product.getMerchantBasis();
