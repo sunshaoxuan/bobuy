@@ -87,3 +87,6 @@
   .marker-management .marker-heading .marker-actions {display:grid;width:100%;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 44px}
   .marker-management .marker-heading .ant-btn {padding-inline:5px;min-width:0;line-height:1.3;align-self:stretch}
 }
+@media(max-width:767px){
+  .marker-management .marker-heading .marker-actions .ant-btn-icon-only {width:44px;min-width:44px}
+}

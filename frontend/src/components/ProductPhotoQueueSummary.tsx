@@ -45,13 +45,13 @@ export default function ProductPhotoQueueSummary({ rows, failed, onRefresh, onOp
     if (state === 'photo.state.running') counts.running++;
     if (state === 'photo.state.confirm') counts.confirm++;
   });
-  return <section className="photo-queue-summary" aria-label={t('photo.queue')}>
+  return <section className="photo-queue-summary" data-idle={!expanded&&!failed&&!first&&!counts.queued&&!counts.running} aria-label={t('photo.queue')}>
     <div className="photo-queue-summary-bar">
       <Button aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{t('photo.queue')}</Button>
       {jobs && <div className="photo-queue-summary-counts" aria-live="polite">
-        <Tag>{t('photo.state.queued')} {counts.queued}</Tag>
-        <Tag>{t('photo.state.running')} {counts.running}</Tag>
-        <Tag>{t('photo.state.confirm')} {counts.confirm}</Tag>
+        <Tag data-zero={!expanded&&counts.queued===0}>{t('photo.state.queued')} {counts.queued}</Tag>
+        <Tag data-zero={!expanded&&counts.running===0}>{t('photo.state.running')} {counts.running}</Tag>
+        <Tag data-zero={!expanded&&counts.confirm===0}>{t('photo.state.confirm')} {counts.confirm}</Tag>
       </div>}
     </div>
     {failed && <Alert type="warning" message={t('onboarding.read_failed')} action={<Button onClick={onRefresh}>{t('onboarding.refresh')}</Button>}/>}

@@ -951,9 +951,11 @@ export default function StockMaster({
         )}
       </div>}
 
-      <div ref={setPhotoQueueTarget}/>
-      <ProductCatalogPanel currencies={currencies} id={catalogId} onChoose={setCatalogId} entries={dataSource.filter(row=>!row.isNew)} quickPublishMerchantSubject={quickPublishMerchantSubject}
-        searchEntries={pickArchiveProduct} getExportIds={api.merchantArchiveExport} onSaved={refreshArchive}/>
+      <div className="record-utilities">
+        <div ref={setPhotoQueueTarget}/>
+        <ProductCatalogPanel currencies={currencies} id={catalogId} onChoose={setCatalogId} entries={dataSource.filter(row=>!row.isNew)} quickPublishMerchantSubject={quickPublishMerchantSubject}
+          searchEntries={pickArchiveProduct} getExportIds={api.merchantArchiveExport} onSaved={refreshArchive}/>
+      </div>
       <div className="record-view-bar product-cart-toolbar">
         {embedded&&<Segmented aria-label={t('products.view')} value={recordView} onChange={value=>setRecordView(value as 'gallery'|'manage')} options={[{label:t('products.gallery'),value:'gallery'},{label:t('products.manage'),value:'manage'}]}/>}
         {embedded&&<span>{t('products.original_images')}</span>}
