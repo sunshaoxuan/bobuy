@@ -49,3 +49,5 @@
   .mp-drawer .mp-actions .ant-btn-primary:enabled:hover {background:#45454c}
 }
 .mp-actions:has(.ant-btn-primary) {justify-content:flex-end;flex-wrap:wrap}
+.mp-panel .mp-confirm {flex-wrap:wrap}
+.mp-confirm .ant-btn {flex:1 1 auto}

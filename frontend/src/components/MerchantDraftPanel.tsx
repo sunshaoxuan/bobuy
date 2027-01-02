@@ -1,11 +1,11 @@
 import {Alert,Button,Card} from 'antd';
 import {useEffect,useState} from 'react';
-import {merchantWorkflows,storefrontApi,type MerchantCustomer,type MerchantProfile,type Trip} from '../api';
+import {merchantWorkflows,storefrontApi,type Order,type MerchantCustomer,type MerchantProfile,type Trip} from '../api';
 import MultiDraftEditor from './MultiDraftEditor';
 import {multiLabels} from './multiDraftLabels';
 import {useI18n} from '../i18n';
 
-export default function MerchantDraftPanel({trips,onSubmitted,selectedTripId}:{trips:Trip[];selectedTripId?:number|null;onSubmitted:(id:number)=>void}) {
+export default function MerchantDraftPanel({orders,trips,onSubmitted,selectedTripId}:{orders?:Order[];trips:Trip[];selectedTripId?:number|null;onSubmitted:(id:number)=>void}) {
   const {t,locale}=useI18n();
   const l=multiLabels[locale];
   const [multi,setMulti]=useState<'new'|'browse'>();
@@ -27,7 +27,7 @@ export default function MerchantDraftPanel({trips,onSubmitted,selectedTripId}:{t
       <Button onClick={()=>setMulti('browse')}>{l.list}</Button>
     </div>
     {failed && <Alert type="error" message={l.failed} action={<Button onClick={()=>retry(n=>n+1)}>{t('tripNav.retry')}</Button>}/>}
-    {multi && <MultiDraftEditor amended={onSubmitted} profiles={profiles} trips={trips} accounts={accounts}
+    {multi && <MultiDraftEditor orders={orders} amended={onSubmitted} profiles={profiles} trips={trips} accounts={accounts}
       onProfile={p=>setProfiles(prev=>[...prev.filter(old=>old.id!==p.id),p])}
       browse={multi==='browse'} close={()=>setMulti(undefined)}
       tripId={trips.find(trip=>trip.id===selectedTripId && trip.status==='PUBLISHED' &&

@@ -2,10 +2,10 @@ import {Alert,Button,Drawer,Input,Modal,Select} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import {useBlocker} from 'react-router-dom';
 import {saveEarlier,type EarlierDraft,type EarlierSave} from './earlierDraftApi';
-import {choiceName} from './choiceName';
+import OrderItemSummary from './OrderItemSummary';
 import EarlierOrder from './EarlierOrder';
 import OrderCustomer from './OrderCustomer';
-import {merchantWorkflows,type MerchantCustomer,type MerchantProfile,type Trip} from '../api';
+import {merchantWorkflows,type Order,type MerchantCustomer,type MerchantProfile,type Trip} from '../api';
 import type {ProductChoice} from './merchantProductLookup';
 import {useI18n} from '../i18n';
 import {currentOwner,type OperationState} from '../merchantOperation';
@@ -22,14 +22,14 @@ import {previewLabels} from './previewLabels';
 
 type Props={
   profiles:MerchantProfile[];trips:Trip[];profileId?:string;tripId?:number|null;
-  accounts?:MerchantCustomer[];
+  orders?:Order[];accounts?:MerchantCustomer[];
   onProfile?:(p:MerchantProfile)=>void;
   scoped?:{writable:boolean;submitted:()=>void};
   browse:boolean;amended:(trip:number)=>void;close:()=>void;
 };
 type Filter='DRAFT'|'VOIDED';
 
-export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse,amended,close,accounts=[],onProfile,scoped}:Props) {
+export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse,amended,close,orders,accounts=[],onProfile,scoped}:Props) {
   const {locale,t}=useI18n();
   const l=multiLabels[locale];
   const [owner]=useState(currentOwner);
@@ -246,14 +246,14 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     extra={!mode && <Button disabled={busy||reviewing||!!pending||(!stopped&&reason!==undefined)} onClick={()=>stopped?setDiscard(true):void leave(close)}>{l.close}</Button>}>
     {failed && <Alert type="error" message={l.failed} action={filter?<Button onClick={()=>retry(n=>n+1)}>{t('tripNav.retry')}</Button>:undefined}/>}
     {completed?<div role="status" className="md-stack md-receipt"><strong>{submissionLabels[locale].receipt}</strong>
-      {input.content.lines.map((r,i)=><div key={r.draftLineId}>{i+1}. {choiceName(catalog[r.productId!],locale)||t('purchase.unnamed')} · {r.spec} × {r.quantity} · {input.content.currency} {r.unitPrice}</div>)}</div>
+      <OrderItemSummary content={input.content} catalog={catalog}/></div>
     :mode && person?<MerchantPreview owner={owner} profile={person} mode={mode} tripId={input.tripId}
       tripName={trip?tripName(trip):l.noTrip} back={original=>{
         setMode(undefined);setFailed(false);
         if(original)edit({...input,content:{...input.content,source:'PASTE',
           fragments:[{fragmentId:crypto.randomUUID(),text:original}]}});
       }}
-      open={open} amended={id=>{setDirty(false);amended(id);}}/>:result?<OrderReceipt result={result} content={input.content}/>:filter?<div className="md-stack">
+      open={open} amended={id=>{setDirty(false);amended(id);}}/>:result?<OrderReceipt catalog={catalog} order={orders?.find(o=>o.id===result.orderId)} result={result} content={input.content}/>:filter?<div className="md-stack">
       {fixed && person && trip && <div className="md-summary">{customer(person)} · {tripName(trip)}</div>}
       {fixed && filter==='DRAFT' && !busy && !failed && !locked &&
         <Button type="primary" onClick={()=>{
@@ -291,7 +291,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
         {(['paste','chat'] as const).map(key=><Button key={key} disabled={!person||disabled||locked}
           onClick={()=>setMode(key)}>{previewLabels[locale][key]}</Button>)}
       </div>}
-      <MultiDraftLines pieceOnly={usesOrderDraft} onCatalog={setCatalog} key={base?.draftId??'new'} content={input.content} tripId={input.tripId}
+      <MultiDraftLines pieceOnly={usesOrderDraft} onCatalog={setCatalog} key={JSON.stringify([input.profileId,account,input.tripId])} content={input.content} tripId={input.tripId}
         readonly={readonly} disabled={disabled||locked||reason!==undefined||(!person&&!usesOrderDraft)} onChange={content=>edit({...input,content})}/>
     </div>}
     <Modal open={discard} title={t('operation.leave')} onCancel={()=>setDiscard(false)} cancelText={t('common.cancel')}

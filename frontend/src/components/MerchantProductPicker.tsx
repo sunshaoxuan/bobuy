@@ -70,7 +70,7 @@ function Row(props:Props) {
   </div>;
 }
 
-function Picker({reviewBasis,current,mode,tripId,currency,quantity,onChoose,disabled,close}:Props & {mode:Mode;close:()=>void}) {
+function Picker({addLabel,reviewBasis,current,mode,tripId,currency,quantity,onChoose,disabled,close}:Props & {mode:Mode;close:()=>void}) {
   const {locale,t} = useI18n();
   const l = labels[locale];
   const input = useRef<InputRef>(null);
@@ -157,10 +157,14 @@ function Picker({reviewBasis,current,mode,tripId,currency,quantity,onChoose,disa
       input.current?.focus({preventScroll:true});
     });
   }
-  async function confirm(p:ProductChoice) {
+  async function confirm(p:ProductChoice,moreItems=false) {
     if (saving || disabled || !onChoose || p.reason || current.id===p.id) return;
     setSaving(true);setSaveFailed(false);
-    try { await onChoose(p);close(); }
+    try {
+      await onChoose(p);
+      if(moreItems){setSaving(false);back();}
+      else close();
+    }
     catch { setSaveFailed(true);setSaving(false); }
   }
   const snapshot = <div className="mp-summary"><b>{current.name}</b> {current.description || (original && describe(original,locale))}
@@ -189,7 +193,9 @@ function Picker({reviewBasis,current,mode,tripId,currency,quantity,onChoose,disa
           {current.name && oldUnit!==preview.unit && <p>{l.check}</p>}
           {saveFailed && <p role="alert">{l.failed}</p>}
         </div>
-        <div className="mp-actions"><Button disabled={saving} onClick={back}>{l.back}</Button>
+        <div className="mp-actions mp-confirm"><Button disabled={saving} onClick={back}>{l.back}</Button>
+          {addLabel && reviewed && !preview.reason && !conflict &&
+            <Button disabled={disabled||saving} onClick={()=>void confirm(reviewed,true)}>{l.continueAdding}</Button>}
           {!preview.reason && reviewed && !conflict && <Button type="primary" loading={saving} disabled={disabled} onClick={()=>void confirm(reviewed)}>{l.confirm}</Button>}</div>
       </> : target ? <>{status}<Button onClick={back}>{l.back}</Button></> : <>
         {current.name && snapshot}

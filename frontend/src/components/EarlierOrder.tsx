@@ -2,7 +2,7 @@ import {Button,Modal} from 'antd';
 import {useRef,useState} from 'react';
 import {submitEarlier,type EarlierDraft} from './earlierDraftApi';
 import {useI18n} from '../i18n';
-import {choiceName} from './choiceName';
+import OrderItemSummary from './OrderItemSummary';
 import type {ProductChoice} from './merchantProductLookup';
 import {type Content} from './multiDraftApi';
 import {multiLabels} from './multiDraftLabels';
@@ -40,7 +40,7 @@ export default function EarlierOrder({owner,draft,content,catalog,disabled,revie
     <Button type="primary" disabled={disabled||blocked} onClick={()=>review(true)}>{s.review}</Button>
     <Modal rootClassName="md-submit" title={s.review} open={reviewing} footer={null} closable={false} keyboard={false} maskClosable={false}>
       <div className="md-stack">
-        {content.lines.map((row,i)=><div key={row.draftLineId}>{i+1}. {choiceName(catalog[row.productId!],locale)||t('purchase.unnamed')} · {row.spec} × {row.quantity} {row.unit} · {content.currency} {row.unitPrice}</div>)}
+        <OrderItemSummary content={content} catalog={catalog}/>
         {error && <span role="alert">{error}</span>}
         <div className="md-bar">
           {!pending && <Button disabled={busy} onClick={()=>review(false)}>{t('common.cancel')}</Button>}

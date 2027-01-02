@@ -1,12 +1,13 @@
 import {Button,Input,Modal} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductChoice} from './merchantProductLookup';
-import {choiceName} from './choiceName';
+import OrderItemSummary from './OrderItemSummary';
+import type {Order} from '../api';
 import {useI18n} from '../i18n';
 import {capability,DraftError,submission,submitOrder,type Capability,type Content,type Submission,
   type SubmissionResult,type Summary} from './multiDraftApi';
 import {multiLabels} from './multiDraftLabels';
-import {linePrice,pricingLabels,draftOrdersChanged} from './draftPricing';
+import {pricingLabels,draftOrdersChanged} from './draftPricing';
 import {submissionLabels} from './submissionLabels';
 
 type Props={
@@ -14,17 +15,13 @@ type Props={
   reload:()=>void;complete:(result:SubmissionResult)=>void;
 };
 
-export function OrderReceipt({result,content}:{result:SubmissionResult;content:Content}) {
+export function OrderReceipt({result,content,catalog,order}:Pick<Props,'catalog'|'content'>&{result:SubmissionResult;order?:Order}) {
   const {locale}=useI18n();
   const l=submissionLabels[locale];
   return <div className="md-stack md-receipt" role="status">
     <strong>{l.order}</strong>
-    <div>{l.draft} · v{result.revision}</div>
-    <strong>{l.mapping}</strong>
-    {content.lines.map((line,i)=><div key={line.draftLineId}>
-      <b>{i+1}. {line.spec} × {line.quantity} {line.priceMode==='PER_100G'?pricingLabels[locale].packages:line.unit}</b>
-    </div>)}
-    <div>{l.next} · {result.nextActions.map(action=>action==='CONFIRM_ORDER'?l.confirm:action).join(' · ')}</div>
+    <OrderItemSummary content={content} catalog={catalog} result={result} order={order}/>
+    {result.nextActions.includes('CONFIRM_ORDER') && <div>{l.next} · {l.confirm}</div>}
   </div>;
 }
 
@@ -98,9 +95,7 @@ export default function DraftSubmission({catalog,loading,paused,owner,base,conte
     <Modal open={reviewing} rootClassName="md-submit" title={l.review} closable={false}
       maskClosable={false} keyboard={false} footer={null}>
       <div className="md-stack">
-        {content.lines.map((line,i)=><div key={line.draftLineId}>
-          {i+1}. {choiceName(catalog[line.productId!],locale)||t('purchase.unnamed')} · {line.spec} × {line.quantity} {line.priceMode==='PER_100G'?pricingLabels[locale].packages:line.unit} · {linePrice(line,content.currency,locale)}
-        </div>)}
+        <OrderItemSummary content={content} catalog={catalog}/>
         {unused.length>0 && <strong>{l.unused}</strong>}
         {unused.map(({fragmentId,text})=><label key={fragmentId}>{text}
           <Input.TextArea value={reasons[fragmentId]} maxLength={500} rows={2} placeholder={l.reason}
