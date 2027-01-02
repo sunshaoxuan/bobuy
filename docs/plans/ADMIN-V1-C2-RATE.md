@@ -18,3 +18,9 @@
 * 读取 prices(orderId).items() 的 evidence.merchantRate、detail.defaultPrice、finalPrice 和 difference。C 凭据变化仅使依赖 C 的未保护估价需要刷新。写入仍由原 revise、confirm 和 bill 完成。未改 D2 或旧结算路径。
 * backend 离线 Maven 3.9.9 执行 `mvn -o -B -ntp '-Dtest=MerchantPriceSupplyTest#catalogChanges+snapshotBeforeCatalog+missingCatalog' test`，3/3 通过，40.28 秒。隔离 H2、合成订单和票据，模拟准入，真实 D1、D2、C2 供给。C 从 950 调至 990 时旧估价确认被拒，刷新差额 40。再调至 1000 后，新确认 990、手工 850、已出账 950 和实付 700 共 3490。已出账差额 50，历史仍为三条。另验 B 980 优先于 C 950，C 再变仍可确认。无售价、过期、审核人错误、单位、币种、规格、模式或商家不符时四份均待价，已知金额为空。
 * 未叠加 #317，未运行全套、CI 或生产验证。复用的 priceqa 算例仅证明 A 和手工分支，C 证据来自以上新增测试。
+
+## 同步 #317 的接口联验
+
+162ba195 与 origin/main e279ec5d 在 MerchantPriceSupplyTest 的赠送方法声明处冲突。原三项供给测试未经过新合入的商家 HTTP，#317 的 priceDeskHttp 也未接入真实 C。合并保留双方用例、赠送方法的 throws Exception 和 V79 自动合入的 result 查询。只验 priceDeskHttp 的称重口径不匹配及新增 catalogReceiptHttp 的 C 估价、手调确认、D2 迟到实付、HTTP 刷新和历史。复用以上三项与 ADMIN-V1-C2-MOBILE 的赠送及抽屉证据。无业务或准入改动，停用沿用本计划。
+
+2027-01-02 13:28 JST，backend Maven 3.9.9 离线执行 `mvn -o -B -ntp '-Dtest=MerchantPriceSupplyTest#priceDeskHttp+catalogReceiptHttp' test`，2/2 通过，零跳过，46.29 秒。隔离 H2、MockMvc 和模拟准入，使用真实 D1、D2 与 C2。HTTP 返回 C 980，手调 850 后确认。迟到票据 700 触发刷新，刷新前后人工价均为 850。历史保留原商家价及确认记录，刷新后仍为 CONFIRMED，差额负 150。称重口径不符仍待价，原按包改价、确认、重放及越权检查通过。未接入生产或外部数据库。
