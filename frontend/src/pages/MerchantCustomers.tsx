@@ -1,3 +1,4 @@
+import SettlementEntry from '../statements/SettlementEntry';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Form, Input, Select, Spin, Tag, Tooltip } from 'antd';
 import {
@@ -232,6 +233,7 @@ export default function MerchantCustomers() {
   return <section className="merchant-customers">
     <div className="customer-bar">
       <h1 className="section-title">{t('nav.customers')}</h1>
+      {editor && <SettlementEntry profile={editor}/>}
       {editor && <Button disabled={busy} onClick={() => setFees(true)}>{copy(locale)('title')}</Button>}
       {editor === undefined && <Button type="primary" icon={<PlusOutlined />} disabled={busy || !profiles}
         onClick={() => setEditor(null)}>{t('customers.new')}</Button>}

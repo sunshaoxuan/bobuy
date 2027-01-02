@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Button, Input } from 'antd';
 import type { Locale } from '../i18n';
 import { available, Failure, parseYen, request, verify, yen, type Candidate, type Candidates,
-  type Detail, type Draft, type Fee, type Method, type Payment, type Pending, type Preview, type Receipt } from './api';
+  type Detail, type Draft, type Fee, type Method, type Payment, type Pending, type Preview, type Receipt, type Reversal } from './api';
 import { copy } from './labels';
 import './mobile.css';
 
@@ -46,6 +46,8 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
   const [freight,setFreight] = useState<Record<string,number>>({});
   const [repeat,setRepeat] = useState(false);
   const [confirm,setConfirm] = useState(false);
+  const [reversing,setReversing] = useState<number>();
+  const [reason,setReason] = useState('');
   const sequence = useRef(0);
   const sending = useRef(false);
   const selected = rows?.filter(r => chosen.includes(r.allocationId)) ?? [];
@@ -145,6 +147,12 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
     const draft = 'draft' in body ? body.draft : undefined;
     const paid = 'payment' in body ? body.payment : body.draft.payment;
     setStatement('statementId' in body ? body.statementId : undefined);
+    if (paid?.kind==='REVERSAL') {
+      setReversing(paid.originalLedgerId);
+      setReason(paid.reason);
+      invalidate();
+      return;
+    }
     setChosen(draft?.items.map(item => item.allocationId) ?? []);
     setService(draft?.serviceOverride ?? null);
     setFreight(draft?.freightOverrides ?? {});
@@ -175,6 +183,8 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
       if (run !== sequence.current) return;
       clearRecovery(op);
       setPending(undefined);
+      setReversing(undefined);
+      setReason('');
       setReceipt(result);
       setStatement(result.statementId);
       setDetail(undefined);
@@ -196,11 +206,15 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
     }
   }
 
-  function submit() {
-    if (busy || sending.current || pending || error || problem || unpaidPreview || editing || (duplicate && !repeat)) return;
+  function submit(reversal?:Reversal) {
+    if (busy || sending.current || pending || error) return;
+    if (!reversal && (problem || unpaidPreview || editing || (duplicate && !repeat))) return;
     try {
       let op: Pending;
-      if (statement && detail && confirm && detail.outstanding && !detail.carriedForward) {
+      if (reversal && detail && statement && reversing===reversal.originalLedgerId) {
+        op = {operation:crypto.randomUUID(),body:{profile:profileId,statementId:statement,
+          version:detail.current.version,payment:reversal}};
+      } else if (statement && detail && confirm && detail.outstanding && !detail.carriedForward) {
         op = {operation:crypto.randomUUID(),body:{profile:profileId,statementId:statement,
           version:detail.current.version,payment:payment()}};
       } else if (review && !statement) {
@@ -226,6 +240,8 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
         }
       }}/>;
 
+  const blockedReason = (row:Candidate) => text(row.billed ? 'billed' :
+    row.blockedBy ?? (row.finalYen == null || row.finalYen===0 ? 'price' : 'blocked'));
   const canPay = !statement || (detail && detail.outstanding>0 && !detail.carriedForward);
   return <section className="e-settle" aria-busy={busy}>
     <h2>{statement ? text('collect') : text('title')} · {name}</h2>
@@ -240,7 +256,14 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
         {error!=='noStorage' && <Button disabled={busy} onClick={()=>void load()}>{text('refresh')}</Button>}
       </div>}
       {busy && <div role="status">{text('loading')}</div>}
-      {(rows || detail) && <>
+      {!statement && rows && !rows.some(available) ? <div className="es-block">
+        <strong role="status">{text(rows.length && rows.every(r=>r.billed) ? 'allBilled' : 'empty')}</strong>
+        {rows.some(r=>r.billed) && <span>{text('billHint')}</span>}
+        {rows.map(r=><div className="es-reason" key={r.allocationId}>
+          <span>{r.name}<small>{r.purchaseDate}</small></span>
+          <b>{blockedReason(r)}</b>
+        </div>)}
+      </div> : (statement ? detail : rows) && <>
         <div className="es-metrics">
           <div>{text('total')}<b>{money(a?.total)}</b></div>
           <div>{text(statement?'balance':'previous')}<b>{signed(balance ?? a?.opening)}</b></div>
@@ -255,9 +278,34 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
           <span>{text('net')} {money(detail ? net : a?.net)}</span></div>}
         {review && <div>{text('apply')} · {money(review.quote.snapshot.amounts.creditUsed + review.quote.snapshot.amounts.debtAdded)}</div>}
         {detail && <div className="es-block"><strong>{text('history')} · {money(detail.received)}</strong>
-          {detail.payments.map((p,i)=><div key={i}>{new Date(p.occurredAt).toLocaleString(locale)} · {money(p.netYen)}</div>)}
+          {detail.payments.map((p,i)=>{
+            const original = p.originalLedgerId == null ? -1 :
+              detail.payments.findIndex(e=>e.ledgerId===p.originalLedgerId);
+            const remainder = detail.payments.filter(e=>e.originalLedgerId===p.ledgerId)
+              .reduce((value,e)=>value+e.netYen,p.netYen);
+            const allowed = p.netYen>0 && Number.isSafeInteger(p.ledgerId) && yen(remainder) && remainder>0
+              && ['CASH','BANK_TRANSFER','OTHER'].includes(p.method);
+            return <div key={p.ledgerId ?? i} className="es-row">
+              <span>{new Date(p.occurredAt).toLocaleString(locale)} · {money(p.netYen)}
+                {' · '+text('paymentRow')+' '+(i+1)}
+                {p.originalLedgerId != null && ' · '+text('original')+(original<0 ? '' : ' '+(original+1))}
+                {p.reason && ' · '+p.reason}</span>
+              {allowed && reversing==null && <Button disabled={busy || !!error} onClick={()=>{
+                invalidate(); setReversing(p.ledgerId); setReason('');
+              }}>{text('reverse')}</Button>}
+              {allowed && reversing===p.ledgerId && <>
+                <label>{text('reason')}<Input maxLength={255} disabled={busy} value={reason}
+                  onChange={e=>setReason(e.target.value)}/></label>
+                <Button danger disabled={busy || !!error || !reason.trim()} onClick={()=>submit({
+                  kind:'REVERSAL',originalLedgerId:p.ledgerId,method:p.method,sourceId:crypto.randomUUID(),
+                  tenderYen:remainder,changeYen:0,reason:reason.trim()
+                })}>{text('reverseNow')} · {money(remainder)}</Button>
+              </>}
+            </div>;
+          })}
+          {reversing!=null && <Button disabled={busy} onClick={()=>setReversing(undefined)}>{text('back')}</Button>}
         </div>}
-        {canPay && <>
+        {canPay && reversing==null && <>
           <div className="es-row" role="group" aria-label={text('method')}>
             {(['CASH','BANK_TRANSFER','OTHER'] as const).map(m=>
               <Button key={m} aria-pressed={!later && method===m} disabled={busy}
@@ -278,14 +326,13 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
               disabled={busy} onChange={e=>{invalidate();setApply(e.target.value);}}/>}
             <div className="es-block">
               <strong>{text('goods')} · {selected.length}</strong>
-              {!rows?.length && text('empty')}
               {rows?.map(r=><Button className="es-item" key={r.allocationId} disabled={busy || !available(r)}
                 aria-pressed={chosen.includes(r.allocationId)} onClick={()=>{
                   invalidate();setEditing(false);setFreight({});setService(null);
                   setChosen(ids=>ids.includes(r.allocationId)?ids.filter(i=>i!==r.allocationId):[...ids,r.allocationId]);
                 }}>
                 <span>{r.name}<small>{r.purchaseDate}</small></span>
-                <b>{available(r)?money(r.finalYen):r.reason || text('blocked')}</b>
+                <b>{available(r)?money(r.finalYen):blockedReason(r)}</b>
               </Button>)}
             </div>
             {review && <div className="es-block">
@@ -305,7 +352,7 @@ function Session({merchantId, profileId, name, locale, statementId, loadCandidat
             {problem && <small>{text(problem)}</small>}
             {review && unpaidPreview && <small>{text('choose')}</small>}
             {review || confirm ? <Button type="primary" disabled={busy || !!error || !!problem || unpaidPreview || (duplicate && !repeat)}
-              onClick={submit}>{text(statement?'submit':'issue')}</Button>
+              onClick={()=>submit()}>{text(statement?'submit':'issue')}</Button>
               : <Button type="primary" disabled={busy || !!error || !!problem || (duplicate && !repeat)}
                 onClick={()=>statement?setConfirm(true):void preview()}>{text('preview')}</Button>}
           </div>}

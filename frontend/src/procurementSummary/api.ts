@@ -1,12 +1,10 @@
 import { authorizedFetch } from '../api';
 import type { Locale } from '../i18n';
 
+import type { Candidates } from '../statements/api';
+export type { Candidates } from '../statements/api';
+
 type Amount = number | null;
-type Candidate = {
-  orderId: number; allocationId: string; name: string; purchaseDate: string;
-  finalYen: Amount; eligible: boolean; reason?: string;
-};
-export type Candidates = { merchantId: number; profileId: string; currency: 'JPY'; rows: Candidate[] };
 export type Settlement = {
   merchantId: number; profileId: string; name: string; locale: Locale; statementId?: string;
   loadCandidates: (profile: string) => Promise<Candidates>;
@@ -25,7 +23,7 @@ export type Summary = Scope & {
   asOf: string; drafts: number;
   recordings: {currency:string; state:string; known:number; pendingLines:number}[];
   lines: {orderId:number; tripId:number|null; profileId:string|null; lineId:number|null; currency:string;
-    state:string; ordered:number; unit:string|null; recorded:Amount; gift:boolean; allocated:string[]}[];
+    state:string; shortage?:number|null; ordered:number; picked?:number; delivered?:number|null; unit:string|null; recorded:Amount; gift:boolean; allocated:string[]}[];
   quantities: Record<string,Quantities>;
   pendingRequests: {unit:string; orderId:number|null}[];
   storePaid: {currency:string; known:Amount; pending:number}[];
@@ -54,9 +52,21 @@ export async function profileNames(signal:AbortSignal) {
   return new Map(rows.map(r => [r.id, r.alias+' · '+r.profileNumber]));
 }
 
-export async function loadCandidates(merchant:number, profile:string, signal?:AbortSignal) {
+export async function loadCandidates(merchant:number, profile:string, signal?:AbortSignal,
+    bills:Bill[] = [], lines:Summary['lines'] = []) {
   const data = await read<Candidates>('statements/'+encodeURIComponent(profile)+'/candidates',signal);
   if (data.merchantId !== merchant || data.profileId !== profile) throw new ReadFailure(true);
+  // A blocked candidate alone does not prove billing. Only trust shares in this customer's statements.
+  const billed = new Map<string,number>();
+  for (const bill of bills) {
+    if (bill.profileId!==profile || !bill.statementId) continue;
+    for (const share of bill.shares) billed.set(share.allocationId,share.orderId);
+  }
+  const evidence = new Map<string,Summary['lines'][number]>();
+  for (const line of lines) {
+    if (line.profileId!==profile || !Array.isArray(line.allocated)) continue;
+    for (const id of line.allocated) evidence.set(id,line);
+  }
   const ids = new Set<string>();
   if (data.currency !== 'JPY' || !Array.isArray(data.rows)) throw new ReadFailure();
   for (const row of data.rows) {
@@ -65,6 +75,22 @@ export async function loadCandidates(merchant:number, profile:string, signal?:Ab
         || (row.finalYen !== null && (!Number.isSafeInteger(row.finalYen) || row.finalYen < 0))
         || (row.eligible && !row.finalYen)) throw new ReadFailure();
     ids.add(row.allocationId);
+    delete row.blockedBy;
+    if (billed.get(row.allocationId)===row.orderId) {
+      row.billed = true;
+      row.eligible = false;
+      continue;
+    }
+    delete row.billed;
+    const line = evidence.get(row.allocationId);
+    if (row.eligible || !line || line.orderId!==row.orderId) continue;
+    // Nonzero line totals do not identify the particular picked or delivered piece.
+    if (line.gift) row.blockedBy = 'gift';
+    else if (line.state==='CANCELLED') row.blockedBy = 'cancelled';
+    else if (line.tripId===null) row.blockedBy = 'unassigned';
+    else if (line.currency && line.currency!=='JPY') row.blockedBy = 'currency';
+    else if (line.picked===0) row.blockedBy = 'pick';
+    else if (line.delivered===0) row.blockedBy = 'delivery';
   }
   return data;
 }

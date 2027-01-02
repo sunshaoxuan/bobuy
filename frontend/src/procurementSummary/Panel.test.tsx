@@ -54,7 +54,7 @@ it('drills into the statement and hands a scoped loader and refresh callback to 
   const session = open.mock.calls[0][0];
   expect(session.statementId).toBe('bill01');
   await expect(session.loadCandidates('another')).rejects.toThrow();
-  await expect(session.loadCandidates(profile)).resolves.toEqual(candidates);
+  await expect(session.loadCandidates(profile)).resolves.toEqual({...candidates,rows:[{...candidate,billed:true}]});
   act(()=>session.onRecorded({profile,statementId:'bill01'}));
   await waitFor(()=>expect(get).toHaveBeenCalledTimes(2));
   await expect(session.loadCandidates(profile)).rejects.toThrow();
@@ -114,4 +114,14 @@ it('keeps unattributed cross-trip payments unknown and offers no payment on the 
   expect(await screen.findByText('未结明细 · 待核')).toBeVisible();
   expect(screen.getByRole('button',{name:/净收/})).toHaveTextContent('待核');
   expect(screen.queryByText('客户结算')).toBeNull();
+});
+
+it('does not infer billed status across profiles or orders',async()=>{
+  const source=sample(1).statements.bills[0];
+  send.mockResolvedValueOnce(ok(candidates));
+  const result=await loadCandidates(10,profile,undefined,[
+    {...source,profileId:'other'},
+    {...source,shares:[{...source.shares[0],orderId:9}]}
+  ]);
+  expect(result.rows[0].billed).toBeUndefined();
 });

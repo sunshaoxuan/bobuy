@@ -35,6 +35,8 @@ const words = {
   OVERPAID:['多收','多收','Overpaid','過入金'],
   CROSS_TRIP:['跨行程，整单金额请按客户查看','跨行程，完整金額請按客戶查看','View by customer for the full multi-trip bill','複数行程の合計は顧客別で確認'],
   carried:['已结转','已結轉','Carried forward','繰越済み'],
+  somePaid:['部分商品已收清','部分商品已收清','Some items paid in full','一部商品は入金済み'],
+  partialCoverage:['仅部分商品已出账','僅部分商品已出帳','Only some items billed','一部商品のみ請求済み'],
   unbilled:['未出账','未出帳','Unbilled','未請求'],
   payment:['收款流水','收款流水','Payments','入金履歴'],
   original:['原流水','原流水','Original payment','元の入金'],

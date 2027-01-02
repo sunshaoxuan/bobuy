@@ -3,11 +3,13 @@ import { authorizedFetch } from '../api';
 // E2 provides one row per physical allocation, including explicitly blocked rows.
 export type Candidate = {
   orderId: number; allocationId: string; name: string; purchaseDate: string;
-  finalYen: number | null; eligible: boolean; reason?: string;
+  finalYen: number | null; eligible: boolean; billed?: boolean;
+  blockedBy?: 'gift' | 'cancelled' | 'unassigned' | 'currency' | 'pick' | 'delivery';
 };
 export type Candidates = { profileId: string; merchantId: number; currency: 'JPY'; rows: Candidate[] };
 export type Method = 'CASH' | 'BANK_TRANSFER' | 'OTHER';
 export type Payment = { sourceId: string; kind: 'RECEIVE'; method: Method; tenderYen: number; changeYen: number };
+export type Reversal = Omit<Payment,'kind'> & {kind:'REVERSAL';originalLedgerId:number;reason:string};
 export type Draft = {
   items: Pick<Candidate, 'orderId'|'allocationId'>[]; serviceOverride: number | null;
   freightOverrides: Record<string, number>; applyYen: number | null; payment: Payment | null;
@@ -22,11 +24,12 @@ type Snapshot = {
 };
 export type Preview = { snapshot: Snapshot; token: string };
 export type Detail = { statementId: string; snapshot: Snapshot; received: number; outstanding: number;
-  current: Balance; carriedForward: boolean; payments: {netYen: number; occurredAt: string}[] };
+  current: Balance; carriedForward: boolean; payments: {netYen: number; occurredAt: string; ledgerId:number; originalLedgerId:number|null;
+    method:Method; kind:string; reason?:string}[] };
 export type Receipt = { profile: string; operationId: string; statementId: string; balance: Balance };
 export type Pending = { operation: string; body:
   { profile: string; draft: Draft; token: string } |
-  { profile: string; statementId: string; version: number; payment: Payment }
+  { profile: string; statementId: string; version: number; payment: Payment | Reversal }
 };
 
 export const yen = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;

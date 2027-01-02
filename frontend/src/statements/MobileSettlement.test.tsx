@@ -94,3 +94,17 @@ it('restores the payment method and original statement on rejected collection wi
   expect(api).toHaveBeenLastCalledWith('p/s');
   expect(localStorage.getItem(key)).toBe(newer);
 });
+
+it.each([false,true])('shows evidence without collection controls when no packages are available (billed %s)',async billed=>{
+  render(<MobileSettlement {...props} loadCandidates={async()=>({
+    merchantId:1,profileId:'p',currency:'JPY',rows:billed?[{...target,name:'Tea',purchaseDate:'2027-01-01',
+      eligible:false,finalYen:500,billed:true}]:[]})}/>);
+  expect(await screen.findByText(billed?'All items already billed':'No packages available')).toBeVisible();
+  if (billed) {
+    expect(screen.getByText('Already billed')).toBeVisible();
+    expect(screen.getByText(/Open the original bill/)).toBeVisible();
+  }
+  expect(screen.queryByRole('textbox')).toBeNull();
+  for(const label of ['Cash','Give change','Collect later','Review amounts','Bill total','Select eligible packages first'])
+    expect(screen.queryByText(label)).toBeNull();
+});

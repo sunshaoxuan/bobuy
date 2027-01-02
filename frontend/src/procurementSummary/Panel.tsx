@@ -1,5 +1,5 @@
 import { Alert, Button, Select, Spin } from 'antd';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useUserRole } from '../context/UserRoleContext';
 import { useI18n } from '../i18n';
 import type { Trip } from '../api';
@@ -56,7 +56,17 @@ function Snapshot(props:View) {
   const text = labels(locale);
   const [version,setVersion] = useState(0);
   const [state,setState] = useState<{data:Summary; signal:AbortSignal}|'failed'|'denied'>();
-  const refresh = () => { setState(undefined); setVersion(v=>v+1); };
+  // The scope-keyed Snapshot outlives each request and its AbortSignal.
+  const activeScope = useRef(false);
+  useEffect(()=>{
+    activeScope.current = true;
+    return ()=>{ activeScope.current = false; };
+  },[]);
+  const refresh = () => {
+    if (!activeScope.current) return;
+    setState(undefined);
+    setVersion(v=>v+1);
+  };
   const {merchantId,profileId,tripIds} = props.scope;
   const trips = tripIds.join(',');
   useEffect(()=>{
@@ -93,9 +103,9 @@ function Report({scope,names,onSettlement,data,signal,refresh}:View & {data:Summ
     onSettlement({merchantId:scope.merchantId,profileId:id,statementId,name:name(id),locale,
       loadCandidates:profile=>{
         if (profile!==id || signal.aborted) return Promise.reject(new ReadFailure(true));
-        return loadCandidates(scope.merchantId,profile,signal);
+        return loadCandidates(scope.merchantId,profile,signal,s.bills,data.lines);
       },
-      onRecorded:receipt=>{if (!signal.aborted && receipt.profile===id) refresh();}});
+      onRecorded:receipt=>{if (receipt.profile===id) refresh();}});
   }
   const orderIds = [...new Set([
     ...data.lines.map(l=>l.orderId), ...s.bills.flatMap(b=>b.shares.map(r=>r.orderId)),
