@@ -29,3 +29,11 @@ PM 补充账号及历史草稿可续录。V94 仅增量。原 GET /api/merchant/
 ## 证据
 
 Maven 3.9.9 离线 H2 PostgreSQL 模式。V94 前 7/7 中 TripAdmissionTest 的 legacyMultiProductOrderKeepsOriginalReceiptAfterEdit、legacyRejectsNewPricingAndFrozenTrip、offUntilExplicitlyAdmitted、realSubmissionAllocationStopAndReplay 四项继续适用。核对两种商品合计 3460，旧接口移除一行后 1960，新旧操作号重试均返回原映射，同一订单，无 V72/V74 记录。V94 后 MerchantWorkflowIntegrationTest 的 accountOnlyMultiLineAndTripEntry、oldEmptyProfileDraftResumesAfterMigration、offlineDraftCanBecomeAFormalOrderWithoutAUserOrPublicAlias、activeTripOrder、operationReceipts 及 MerchantMultiDraftIntegrationTest.restoreEditVoidAndReplay 共 6/6 通过。账号两行提交合计 2050，缺价可存不可提交，版本冲突 409，重复保存和提交各保留原结果，历史档案空草稿重复执行 V94 后可续录。未运行全量、真实 PostgreSQL 锁及浏览器联调。上线前先应用 V94，避免旧版服务同时处理新内容。
+
+## #329 e5816521 审阅退回
+
+stop-trips 指定的商家行程从未激活时，stop 仅更新 ACTIVE，V85 空行导致 mode 返回 LEGACY，旧写保护也只查行存在性。授权修正实际准入、档案草稿和账号旧草稿。按真实行程归属匹配部署停用配置，覆盖能力、旧草稿可提交提示及写锁下重检，不补造激活历史，不改变回执与旧记录。未激活行程撤销配置后恢复原判定，已激活行程仍持久停用。上线前若退回旧代码，停用行程需继续阻断写入口。
+最小验证仅新增 TripAdmissionTest 停用前后场景，核对异商家同号不误拦、V85 无行时停用生效、两路径拒绝新增和提交、旧回执仍可查且订单不增加。另因配置检查改变，核 MerchantRolloutTest.configuredSwitchAndHistoryIsolation 已激活停用持久性。复用其余通过项。
+首次命令停在 backend/src，缺少 pom.xml，未运行用例。改从 backend 执行上述两项。
+
+Maven 离线 H2 定向 2/2 通过，0 跳过。TripAdmissionTest.configuredStopWithoutActivationBlocksBothDraftPathsAndKeepsReceipts 验证无激活行停用、异商家隔离、档案与账号草稿拒写、历史回执和同键重试、订单数量不变。MerchantRolloutTest.configuredSwitchAndHistoryIsolation 直接查 V85 已激活行持久化为 READ_ONLY。未接触生产或真实数据。

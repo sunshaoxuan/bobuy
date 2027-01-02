@@ -30,13 +30,16 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V77__merchant_purchase.sql", "/db/migration/V82__merchant_receipts.sql",
-      "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V85__merchant_trip_admission.sql"})
+      "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V85__merchant_trip_admission.sql",
+      "/db/migration/V94__legacy_order_draft_content.sql"})
 class TripAdmissionTest {
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
     @Autowired BobbuyStore store;
     @Autowired ProductRepository products;
     @Autowired TripAdmission flow;
+    @Autowired MerchantOrderDrafts earlier;
+    @org.springframework.boot.test.mock.mockito.SpyBean MerchantRollout config;
     @Autowired TripCustomers customers;
     @Autowired ProcurementHudService hud;
     @Autowired com.bobbuy.repository.ProcurementReceiptRepository receipts;
@@ -168,6 +171,43 @@ class TripAdmissionTest {
         db.sql("update bb_trip set status='COMPLETED' where id=?").param(trip).update();
         assertThatThrownBy(() -> submit.submit(key,id,input)).isInstanceOf(ApiException.class);
         assertThat(store.listOrders(trip)).isEmpty();
+    }
+
+    @Test void configuredStopWithoutActivationBlocksBothDraftPathsAndKeepsReceipts() {
+        var other = new MerchantRollout.Pair(2000,trip);
+        when(config.stoppedTrips()).thenReturn(Set.of(other));
+        assertThat(flow.effectiveMode(trip)).isEqualTo(TripAdmission.Mode.LEGACY);
+        legacy(trip);
+        var completed = draft();
+        var receipt = submit.submit(key,completed,input);
+        var pending = draft();
+        var account = earlier.create(new MerchantOrderDrafts.Create(UUID.randomUUID(),trip,null,1001L,null));
+        var line = new Line(UUID.randomUUID(),List.of(),product.getId(),"large",2,"box",Pricing.MANUAL,
+                BigDecimal.valueOf(980),Match.MATCHED);
+        var save = new MerchantOrderDrafts.Save(0L,new Content(Source.MANUAL,"JPY",List.of(),List.of(line)));
+        earlier.saveContent(account.id(),save);
+        var old = earlier.create(new MerchantOrderDrafts.Create(UUID.randomUUID(),trip,null,1001L,null));
+        var order = earlier.submit(old.id(),product.getId(),1,980);
+        int count = store.listOrders(trip).size();
+
+        var stop = new MerchantRollout.Pair(1000,trip);
+        when(config.stoppedTrips()).thenReturn(Set.of(stop));
+        assertThat(flow.applyConfigured(stop)).contains(TripAdmission.Mode.READ_ONLY);
+        assertThat(db.sql("select count(*) from bb_merchant_trip_admission where trip_id=?")
+                .param(trip).query(Integer.class).single()).isZero();
+        assertThat(submit.capability(pending,1).allowed()).isFalse();
+        denied(this::draft);
+        denied(() -> submit.submit(UUID.randomUUID(),pending,input));
+        denied(() -> earlier.create(new MerchantOrderDrafts.Create(UUID.randomUUID(),trip,null,1001L,null)));
+        denied(() -> earlier.saveContent(account.id(),save));
+        denied(() -> earlier.submitSaved(account.id(),1));
+        assertThat(submit.result(key)).isEqualTo(receipt);
+        assertThat(submit.submit(key,completed,input)).isEqualTo(receipt);
+        assertThat(earlier.drafts()).filteredOn(d -> d.id().equals(old.id())).singleElement()
+                .satisfies(d -> assertThat(d.orderId()).isEqualTo(order.getId()));
+        assertThat(earlier.drafts()).filteredOn(d -> d.id().equals(account.id())).singleElement()
+                .satisfies(d -> assertThat(d.bookable()).isFalse());
+        assertThat(store.listOrders(trip)).hasSize(count);
     }
 
     @Test void offUntilExplicitlyAdmitted() {

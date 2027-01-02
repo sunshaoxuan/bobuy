@@ -85,14 +85,15 @@ public class MerchantOrderDrafts {
     }
 
     public List<Draft> drafts() {
+        long merchant = owner();
         return db.sql("""
             select d.id,d.trip_id,d.profile_id,d.account_id,t.status,t.delivery_date,d.order_id,d.revision,d.content_json,d.trip_entry
             from bb_merchant_order_draft d join bb_trip t on t.id=d.trip_id
             where d.merchant_id=? and t.agent_id=d.merchant_id order by d.created_at,d.id
-            """).param(owner()).query((row,i) -> new Draft(row.getObject(1, UUID.class),row.getLong(2),row.getObject(3, UUID.class),
-                row.getObject(4, Long.class), ("PUBLISHED".equals(row.getString(5)) &&
+            """).param(merchant).query((row,i) -> new Draft(row.getObject(1, UUID.class),row.getLong(2),row.getObject(3, UUID.class),
+                row.getObject(4, Long.class), !writers.configuredStop(merchant,row.getLong(2)) && (("PUBLISHED".equals(row.getString(5)) &&
                     !row.getObject(6, LocalDate.class).isBefore(LocalDate.now())) ||
-                    (row.getBoolean(10) && "IN_PROGRESS".equals(row.getString(5))),
+                    (row.getBoolean(10) && "IN_PROGRESS".equals(row.getString(5)))),
                 row.getObject(7,Long.class), row.getLong(8), readContent(row.getString(9)), row.getBoolean(10))).list();
     }
 

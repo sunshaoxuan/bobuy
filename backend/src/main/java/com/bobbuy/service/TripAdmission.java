@@ -100,7 +100,7 @@ public class TripAdmission {
 
     @Transactional
     Optional<Mode> applyConfigured(MerchantRollout.Pair pair) {
-        boolean stop = rollout.stopped.contains(pair);
+        boolean stop = rollout.stoppedTrips().contains(pair);
         if (!stop && !rollout.active.contains(pair)) throw forbidden();
         long merchant = pair.merchant(), trip = pair.trip();
         var found = findParent(merchant, trip, true);
@@ -119,7 +119,7 @@ public class TripAdmission {
 
     private boolean permitted(long merchant, long trip) {
         var pair = new MerchantRollout.Pair(merchant, trip);
-        return !rollout.stopped.contains(pair) && (rollout.active.contains(pair)
+        return !rollout.stoppedTrips().contains(pair) && (rollout.active.contains(pair)
                 || permit.isPresent() && permit.get().includes(merchant, trip)) && owner() == merchant;
     }
 
@@ -143,7 +143,12 @@ public class TripAdmission {
                 .optional();
     }
 
+    boolean configuredStop(long merchant, long trip) {
+        return rollout.stoppedTrips().contains(new MerchantRollout.Pair(merchant, trip));
+    }
+
     private Mode mode(long merchant, long trip) {
+        if (configuredStop(merchant, trip)) return Mode.READ_ONLY;
         return db.sql("select merchant_id,mode from bb_merchant_trip_admission where trip_id=?")
                 .param(trip).query((rs,n) -> rs.getLong(1) == merchant && "ACTIVE".equals(rs.getString(2))
                         ? Mode.ACTIVE : Mode.READ_ONLY).optional().orElse(Mode.LEGACY);
@@ -219,15 +224,19 @@ public class TripAdmission {
 
     // Called only after the existing trip lock. A missing permit also stops previously activated trips.
     void requireWritable(Long trip) {
-        if (trip == null || !converted(trip)) return;
+        if (trip == null || !legacyBlocked(trip)) return;
         if (!allowed(owner(), trip)) throw disabled();
     }
 
     void requireLegacy(Long trip) {
-        if (trip != null && converted(trip)) throw disabled();
+        if (trip != null && legacyBlocked(trip)) throw disabled();
     }
 
-    private boolean converted(long trip) {
+    private boolean legacyBlocked(long trip) {
+        // Shared writers can run without an agent login. Match the locked trip's actual owner.
+        for (var pair : rollout.stoppedTrips()) {
+            if (pair.trip() == trip && findParent(pair.merchant(), trip, false).isPresent()) return true;
+        }
         return db.sql("select trip_id from bb_merchant_trip_admission where trip_id=?")
                 .param(trip).query(Long.class).optional().isPresent();
     }
