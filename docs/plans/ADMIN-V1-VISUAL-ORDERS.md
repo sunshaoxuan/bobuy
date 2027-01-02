@@ -30,3 +30,9 @@
 * 简中、繁中、英文、日文在 390、767、1280 宽度分别采集空单和 21 单，均未横向溢出。全部有单样例第一屏可见第二位客户与商品数量。[767 英文](../reports/evidence/admin-v1-visual-orders/en-US-767-filled.png) 和 [1280 简中](../reports/evidence/admin-v1-visual-orders/zh-CN-1280-filled.png)。
 * [桌面采购](../reports/evidence/admin-v1-visual-orders/zh-CN-1280-people.png) 只验证首屏工具栏、订单空态和确认弹窗。利润和重量区没有合成统计，显示数据不可用，不据此判断线上统计。[计算样式](../reports/evidence/admin-v1-visual-orders/styles.json) 中 bottom 为控件底部相对视口的纵坐标，单位为 CSS px。
 * 桌面采购四语均打开确认弹窗后退出，未确认。控件高度均至少 44px。31 张截图含 24 张订单组合、3 张展开与冻结状态和 4 张桌面采购。
+
+## PR #338 定向修复
+
+PM 回派 CI 53296812090，Orders.test.tsx 的 does not offer a completed trip as a draft destination 失效。日志显示 Frozen 是地区，去重后只在选项 Frozen · 2099-02-01 出现。完成状态 Delivered 已显示，冻结阶段缺省时红色标签为空。范围限于 Orders 缺省冻结提示及该例，复用现有四语冻结说明，验证行程选择器、完成状态、冻结提示和创建抽屉排除该行程且未建草稿。仅运行该例，复用原视口等通过项，不动选择权限、抽屉和接口。
+
+定向 Vitest 通过 1 例，其余 7 例跳过。确认地区日期合并显示、Delivered 和冻结警示可见，抽屉默认选中 No trip，完成行程不在可选项且没有创建草稿。未新增视口检查，缺省阶段的长提示沿用四语文案并允许换行。

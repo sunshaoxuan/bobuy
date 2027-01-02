@@ -274,7 +274,10 @@ export default function Orders() {
         {selectedTrip && <>
           <Tag color="blue">{t(`enum.trip_status.${selectedTrip.status}`)}</Tag>
           {settlementFrozen
-            ? <Tag color="red">{selectedTrip.status==='CANCELLED'?t('orders.trip.freeze_status'):selectedTrip.settlementFreezeStage}</Tag>
+            ? <Tag color="red" style={{whiteSpace:'normal'}}>
+                {selectedTrip.status==='CANCELLED' ? t('orders.trip.freeze_status')
+                  : selectedTrip.settlementFreezeStage?.trim() || t('orders.trip.freeze_warning')}
+              </Tag>
             : <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
           {pricing && pricing.orders.length>0 && <PricingCounts counts={pricing} trip/>}
           {failedTrip===selectedTripId && <div role="status">{labels.failed}</div>}
