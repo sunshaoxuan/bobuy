@@ -1,21 +1,20 @@
-@media (min-width:768px) { .trip-detail nav .work-manage {display:none} }
 @media (max-width:767px) {
   .work-dock {height:calc(76px + env(safe-area-inset-bottom))}
-  .merchant-content .work-dock > nav {
+  .merchant-content[data-workspace] .work-dock > nav {
     position:fixed; inset:auto 0 0; z-index:35; display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
     gap:4px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:white;
     border:0; border-top:var(--zen-line)
   }
-  .merchant-content .work-dock nav a {
+  .merchant-content[data-workspace] .work-dock nav a {
     display:flex; align-items:center; justify-content:center; height:44px; min-width:44px; padding:0;
     white-space:nowrap; font-size:14px; font-weight:500; color:var(--zen-ink); background:#f3f3f3;
     border-radius:8px; text-decoration:none; box-shadow:none
   }
-  .merchant-content .work-dock nav a:focus-visible {outline:2px solid #795908; outline-offset:1px}
-  .merchant-content .work-dock nav a:is([aria-current],:active) {color:white;background:#252529}
-  .trip-detail > nav a[href*="section=delivery"] {display:none}
+  .merchant-content[data-workspace] .work-dock nav a:focus-visible {outline:2px solid #795908; outline-offset:1px}
+  .merchant-content[data-workspace] .work-dock nav a:is([aria-current],:active) {color:white;background:#252529}
+  .trip-detail.admin-read .work-details a[aria-current] {background:var(--zen-ink);color:white}
 
 }
 @media (max-width:767px) and (hover:hover) and (pointer:fine) {
-  .merchant-content .work-dock nav a:hover {color:white;background:#45454c}
+  .merchant-content[data-workspace] .work-dock nav a:hover {color:white;background:#45454c}
 }

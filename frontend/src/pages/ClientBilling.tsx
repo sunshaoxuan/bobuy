@@ -1,3 +1,4 @@
+import { orderLabel, productSummary } from '../displayLabels';
 import { Alert, Button, Card, Descriptions, Empty, Grid, Modal, Select, Space, Spin, Table, Tag, Typography, message } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type CustomerBalanceLedgerEntry, type Trip } from '../api';
@@ -96,8 +97,7 @@ export default function ClientBilling({node}:{node?:number}) {
   };
 
   const lineColumns = [
-    { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName' },
-    { title: t('orders.lines.sku_id'), dataIndex: 'skuId', key: 'skuId' },
+    { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName', render: (_:unknown,line:CustomerBalanceLedgerEntry['orderLines'][number])=>productSummary(line) || t('purchase.unnamed') },
     { title: t('billing.line_ordered_qty'), dataIndex: 'orderedQuantity', key: 'orderedQuantity' },
     { title: t('billing.line_purchased_qty'), dataIndex: 'purchasedQuantity', key: 'purchasedQuantity' },
     {
@@ -141,12 +141,12 @@ export default function ClientBilling({node}:{node?:number}) {
           <Empty description={t('procurement.no_ledger_data')} />
         ) : (
           <div className="client-card-list">
-            {entries.map((entry) => {
+            {entries.map((entry,i) => {
               const receiptConfirmed = Boolean(entry.receiptConfirmedAt);
               const billingConfirmed = Boolean(entry.billingConfirmedAt);
               const settlementFrozen = Boolean(selectedTrip?.status === 'SETTLED' || entry.settlementFrozen);
               return (
-                <Card key={entry.businessId} className="client-list-card" title={`${entry.businessId}${entry.customerName ? ` · ${entry.customerName}` : ''}`}>
+                <Card key={entry.businessId} className="client-list-card" title={orderLabel(entry,i,t('support.order'))}>
                   <Space direction="vertical" size={12} style={{ width: '100%' }}>
                     <Descriptions
                       size="small"

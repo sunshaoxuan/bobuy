@@ -95,7 +95,7 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
     </div>
     <div className="picker-trip">
       <strong>{view.trip.deliveryArea}</strong>
-      <span>#{view.trip.id} · {view.trip.deliveryDate}</span>
+      <span>{view.trip.deliveryDate}</span>
       <span>{t('enum.trip_status.' + view.trip.status)}</span>
     </div>
     <div className="picker-tools">

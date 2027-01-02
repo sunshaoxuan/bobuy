@@ -1,4 +1,5 @@
-import { Card, Col, Divider, Row, Table, Tag, Typography } from 'antd';
+import { productSummary } from '../displayLabels';
+import { Card, Divider, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import { api, Metrics, Order, Trip } from '../api';
@@ -8,7 +9,7 @@ import { useI18n } from '../i18n';
 const { Text } = Typography;
 
 export default function Dashboard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -26,14 +27,14 @@ export default function Dashboard() {
   const orderColumns: ColumnsType<Order> = [
     {
       title: t('dashboard.orders.item_name'),
-      render: (_, record) => record.lines?.[0]?.itemName || '-'
+      render: (_, record) => productSummary(record.lines?.[0]) || '-'
     },
     {
-      title: t('dashboard.orders.quantity'),
+      title: t('dashboard.orders.quantity'), align: 'right',
       render: (_, record) => record.lines?.[0]?.quantity || 0
     },
     {
-      title: t('dashboard.orders.amount'),
+      title: t('dashboard.orders.amount'), align: 'right',
       dataIndex: 'totalAmount',
       render: (val) => `¥ ${val?.toFixed(2) || '0.00'}`
     },
@@ -52,7 +53,7 @@ export default function Dashboard() {
 
   return (
     <div className="page-card">
-      <div className="section-title" data-testid="dashboard-title">{t('dashboard.title')}</div>
+      <h1 className="section-title" data-testid="dashboard-title">{t('dashboard.title')}</h1>
       <div className="dashboard-grid">
         <StatCard
           label={t('dashboard.stats.active_users')}
@@ -71,15 +72,13 @@ export default function Dashboard() {
         />
         <StatCard
           label={t('dashboard.stats.gmv')}
-          value={metrics ? `¥ ${metrics.gmV.toFixed(2)}` : '--'}
+          value={metrics ? `¥ ${metrics.gmV.toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2})}` : '--'}
           helper={t('dashboard.stats.gmv.helper')}
         />
       </div>
 
-      <Divider />
-
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={12}>
+      <div className="dashboard-lists">
+        <section>
           <Card bordered={false} title={t('dashboard.trips.title')}>
             <Table<Trip>
               size="small"
@@ -87,11 +86,11 @@ export default function Dashboard() {
               dataSource={trips}
               rowKey="id"
               columns={tripColumns}
-              scroll={{ x: 'max-content' }}
+              tableLayout="fixed"
             />
           </Card>
-        </Col>
-        <Col xs={24} lg={12}>
+        </section>
+        <section>
           <Card bordered={false} title={t('dashboard.orders.title')}>
             <Table<Order>
               size="small"
@@ -99,23 +98,18 @@ export default function Dashboard() {
               dataSource={orders}
               rowKey="id"
               columns={orderColumns}
-              scroll={{ x: 'max-content' }}
+              tableLayout="fixed"
             />
           </Card>
-        </Col>
-      </Row>
+        </section>
+      </div>
 
-      <Divider />
-
-      <Card bordered={false}>
+      <Card className="dashboard-distribution" bordered={false}>
         <div className="section-title">{t('dashboard.status_distribution.title')}</div>
-        <Text className="helper-text">
-          {metrics?.orderStatusCounts
-              ? Object.entries(metrics.orderStatusCounts)
-              .map(([status, count]) => `${t(`enum.order_status.${status}`)}: ${count}`)
-              .join(' · ')
-            : '--'}
-        </Text>
+        {metrics?.orderStatusCounts && Object.keys(metrics.orderStatusCounts).length
+          ? <dl>{Object.entries(metrics.orderStatusCounts).map(([status,count]) =>
+              <div key={status}><dt>{t('enum.order_status.'+status)}</dt><dd>{count}</dd></div>)}</dl>
+          : <p className="work-empty">{metrics ? t('table.empty') : t('browse.loading')}</p>}
         <Divider />
         <Text className="helper-text">{t('dashboard.ai_insight')}</Text>
       </Card>

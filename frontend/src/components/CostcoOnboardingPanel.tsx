@@ -47,7 +47,7 @@ export default function CostcoOnboardingPanel({suppliers,photoOpen,photoQueueTar
   {photoQueueTarget&&createPortal(<ProductPhotoQueueSummary key={subject} rows={photoRows} failed={photoReadFailed} onRefresh={()=>void refreshPhotos()} onOpen={setReopened}/>,photoQueueTarget)}
   <Space wrap><Typography.Text strong>{t('onboarding.title')}</Typography.Text>
    <Select aria-label={t('onboarding.supplier')} placeholder={t('onboarding.supplier')} value={supplier||undefined} style={{minWidth:180,maxWidth:'100%'}}
-    onChange={value=>{setSupplier(value);}} options={suppliers.map(s=>({value:s.id,label:s.name[locale]||s.name['ja-JP']||s.id}))}/>
+    onChange={value=>{setSupplier(value);}} options={suppliers.map(s=>({value:s.id,label:s.name[locale]||s.name['ja-JP']||'—'}))}/>
    <Button disabled={!selected||!workerEnabled} onClick={()=>setNumberOpen(true)}>{t('onboarding.number_title')}</Button><Button onClick={()=>void refresh()}>{t('onboarding.refresh')}</Button>
   </Space>
   {error&&<Alert type="warning" message={t('onboarding.read_failed')}/>}

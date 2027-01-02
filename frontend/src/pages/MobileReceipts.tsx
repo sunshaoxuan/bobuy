@@ -91,7 +91,7 @@ function Editor({trip,offline,customers,api,close}:Props&{api:ReturnType<typeof 
  const text=(u:Unit)=>{
   const s=u.stock;
   return [u.code,localizedContent(u.name??{},locale),s.item.spec,s.item.unit,s.piece.grams && s.piece.grams+'g',
-   s.orderId?(customers.get(s.orderId)??'#'+s.orderId):receiptLabel('stock'),'#'+s.ordinal,
+   s.orderId?(customers.get(s.orderId)??'—'):receiptLabel('stock'),'#'+s.ordinal,
    s.piece.originalCost!=null?'¥'+s.piece.originalCost:null].filter(Boolean).join(' · ');
  };
  async function run(fn:()=>Promise<void>) {

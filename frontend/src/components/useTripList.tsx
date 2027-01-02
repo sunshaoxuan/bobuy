@@ -74,7 +74,7 @@ export function useTripList(listDeleted = false, onFilter?: (deleted: boolean) =
       onCancel={() => { if (!busy) setTarget(undefined); }} onOk={confirm}
       confirmLoading={busy} cancelButtonProps={{disabled:busy}} okButtonProps={{danger:!deleted}}
       cancelText={t('trips.form.cancel')} okText={label}>
-      <strong>#{target.id} · {target.deliveryDate} · {target.deliveryArea}</strong>
+      <strong>{target.deliveryDate} · {target.deliveryArea}</strong>
       <p>{t(deleted ? 'tripNav.restoreHint' : 'tripNav.deleteHint')}</p>
       {error && <Alert type="error" message={error}/>}
     </Modal>}

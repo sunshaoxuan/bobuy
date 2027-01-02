@@ -234,8 +234,8 @@ it('shows the profile number but submits UUIDs and preserves quick creation in t
   render(<I18nProvider><MerchantDraftPanel trips={[trip]} onSubmitted={vi.fn()} /></I18nProvider>);
   await choose(/选择行程/, 'East · 2099-01-01');
   await choose(/^客户$/, 'Sam · 档案编号 C000025');
-  expect(screen.getByText('Sam · 档案编号 C000025 · East · 119a502a')).toBeVisible();
-  expect(screen.getByText('Sam · 档案编号 C000025 · East · 87cab163')).toBeVisible();
+  expect(screen.getByText('Sam · 档案编号 C000025 · East · 1')).toBeVisible();
+  expect(screen.getByText('Sam · 档案编号 C000025 · East · 2')).toBeVisible();
   expect(screen.queryByText(/8b16cbfd/)).toBeNull();
   click(/保存草稿/);
   await waitFor(() => expect(create).toHaveBeenCalledWith({ id: expect.any(String), tripId: 1, profileId: profile.id }));
