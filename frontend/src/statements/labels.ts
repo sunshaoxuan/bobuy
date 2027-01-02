@@ -1,6 +1,7 @@
 import type { Locale } from '../i18n';
 
 const labels = {
+  legacyPayment:['原订单支付状态','原訂單支付狀態','Legacy order payment','旧注文の支払状況'],
   reverse:['冲正','沖正','Reverse','入金取消'],
   reason:['填写冲正原因','填寫沖正原因','Enter a reversal reason','取消理由を入力'],
   reverseNow:['确认冲正','確認沖正','Confirm reversal','取消を確定'],

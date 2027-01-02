@@ -1,4 +1,5 @@
 import PriceDesk from "../components/PriceDesk";
+import { OrderPayments, OrderPaymentStatus } from '../statements/OrderPayments';
 import SettlementEntry from '../statements/SettlementEntry';
 import {OrderProductIdentity,OrderSpecification} from '../components/OrderProductIdentity';
 import { Button, Card, Collapse, Select, Space, Table, Tag, Typography, message } from 'antd';
@@ -150,10 +151,7 @@ export default function Orders() {
                 style={{ width: 160 }}
               />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', rowGap: 8, columnGap: 12 }}>
-            <Text type="secondary">{t('orders.header.payment_status')}</Text>
-            <Tag color="blue">{t(`enum.payment_status.${order.paymentStatus ?? 'UNPAID'}`)}</Tag>
-          </div>
+        <OrderPaymentStatus order={order}/>
         {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order}/>}
         <SettlementEntry order={order} trip={selectedTrip}/>
         {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && <OrderReassignmentForm
@@ -260,7 +258,9 @@ export default function Orders() {
         {orders.length === 0 ? (
           <Text type="secondary">{t('table.empty')}</Text>
         ) : (
-          <Collapse items={orderPanels} defaultActiveKey={orders[0]?.businessId} />
+          <OrderPayments trip={selectedTrip} orders={orders}>
+            <Collapse items={orderPanels} defaultActiveKey={orders[0]?.businessId} />
+          </OrderPayments>
         )}
       </Card>
     </div>

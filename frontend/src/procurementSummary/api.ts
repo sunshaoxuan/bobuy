@@ -25,7 +25,7 @@ export type Summary = Scope & {
   asOf: string; drafts: number;
   recordings: {currency:string; state:string; known:number; pendingLines:number}[];
   lines: {orderId:number; tripId:number|null; profileId:string|null; lineId:number|null; currency:string;
-    state:string; ordered:number; unit:string|null; recorded:Amount; gift:boolean; allocated:string[]}[];
+    state:string; shortage?:number|null; ordered:number; unit:string|null; recorded:Amount; gift:boolean; allocated:string[]}[];
   quantities: Record<string,Quantities>;
   pendingRequests: {unit:string; orderId:number|null}[];
   storePaid: {currency:string; known:Amount; pending:number}[];

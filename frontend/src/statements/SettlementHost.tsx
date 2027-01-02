@@ -1,11 +1,12 @@
 import { Alert, Button, Drawer, Spin } from 'antd';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useOrderPayments } from './OrderPayments';
 import type { Entry } from './SettlementEntry';
 import { useUserRole } from '../context/UserRoleContext';
 import { useI18n } from '../i18n';
 import { FeeAdjustment } from '../fees/FeeAdjustment';
 import { copy as feeCopy } from '../fees/copy';
-import { loadCandidates, loadSummary, profileNames, ReadFailure, type Bill, type Settlement } from '../procurementSummary/api';
+import { loadCandidates, loadSummary, profileNames, ReadFailure, type Bill, type Summary, type Settlement } from '../procurementSummary/api';
 import { labels, type Label } from '../procurementSummary/labels';
 import Panel from '../procurementSummary/Panel';
 import { MobileSettlement } from './MobileSettlement';
@@ -53,12 +54,12 @@ export function SettlementEntry(entry:Entry) {
   return <Launcher key={key.join('/')} merchant={merchant} entry={entry}/>;
 }
 
-async function account(entry:Entry, merchantId:number, signal:AbortSignal):Promise<Account> {
+async function account(entry:Entry, merchantId:number, signal:AbortSignal, tripSummary?:Summary):Promise<Account> {
   let profileId:string, name:string;
   if ('order' in entry) {
     const tripId = entry.trip!.id;
     // OrderHeader hides the profile id. Resolve the exact order in the authorized trip, never by alias.
-    const scope = await loadSummary({merchantId,tripIds:[tripId],profileId:null},signal);
+    const scope = tripSummary ?? await loadSummary({merchantId,tripIds:[tripId],profileId:null},signal);
     const ids = new Set(scope.lines.filter(l=>l.orderId===entry.order.id).map(l=>l.profileId));
     const [id] = ids;
     if (!id || ids.size!==1) throw new ReadFailure(true);
@@ -84,6 +85,7 @@ function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
   const [data,setData] = useState<Account|'failed'|'denied'>();
   const [session,setSession] = useState<Settlement>();
   const [updated,setUpdated] = useState<Bill>();
+  const batch = useOrderPayments();
   const latest = useRef(0);
   const controller = useRef<AbortController>();
   const context = 'order' in entry ? entry.order.businessId+' · '+entry.trip!.deliveryDate : text('history');
@@ -98,6 +100,10 @@ function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
         : Promise.reject(new ReadFailure(true)),
       onRecorded:receipt=>{
         if (signal.aborted || receipt.profile!==profileId) return;
+        if (batch && 'order' in entry) {
+          batch.refresh();
+          return;
+        }
         const runId = ++latest.current;
         setUpdated(undefined);
         loadSummary({merchantId:merchant,tripIds:[],profileId},signal).then(summary=>{
@@ -113,7 +119,7 @@ function Launcher({merchant,entry}:{merchant:number;entry:Entry}) {
     controller.current = source;
     setData(undefined);
     setUpdated(undefined);
-    account(entry,merchant,signal).then(owner=>{
+    account(entry,merchant,signal,batch?.data).then(owner=>{
       if (signal.aborted) return;
       setData(owner);
       let pending = false;
