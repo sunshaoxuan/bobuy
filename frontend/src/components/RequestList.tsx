@@ -6,10 +6,14 @@ import {subscribeToAuthChanges} from '../authStorage';
 import {localizedContent, useI18n} from '../i18n';
 import {currentOwner} from '../merchantOperation';
 import {MerchantProductRow} from './MerchantProductPicker';
-import {labels, lookupProducts, type ProductChoice} from './merchantProductLookup';
+import {useProductSummaries} from './useProductSummaries';
+import {labels, type ProductChoice} from './merchantProductLookup';
 import {history, listUnits, operation, RequestError, submit,
   type Action, type HistoryEntry, type Operation, type State, type Unit} from './requestApi';
 import {requestLabels} from './requestLabels';
+import {StockHistory} from './StockList';
+import {StockWorkspace} from './StockWorkspace';
+import {stockLabels} from './stockLabels';
 import './requestList.css';
 
 export function RequestListButton() {
@@ -55,7 +59,7 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
   const [state,setState]=useState<State>('PENDING');
   const [profile,setProfile]=useState('');
   const [rows,setRows]=useState<Unit[]>([]);
-  const [products,setProducts]=useState<Map<string,ProductChoice>>(new Map());
+  const products=useProductSummaries(rows);
   const [loading,setLoading]=useState(true);
   const [failed,setFailed]=useState(false);
   const retryRead=useRef(()=>{});
@@ -70,9 +74,12 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
   const [saved,setSaved]=useState<Operation>();
   const generation=useRef(0);
   const submitting=useRef(false);
-  const locked=busy || !!pending;
+  const [stock,setStock]=useState<Unit[]>();
+  const [stockLocked,setStockLocked]=useState(false);
+  const sl=stockLabels(locale);
+  const locked=busy || !!pending || stockLocked;
   const dirty=!!draft || !!reason || locked;
-  const protect=dirty || !!selected.length || !!action;
+  const protect=!!stock || dirty || !!selected.length || !!action;
   const blocker=useBlocker(protect);
   const actions:Action[]=state==='PENDING'?['START','CANCEL']:state==='ACTIVE'?['SHORTAGE','RETURN','CANCEL']:[];
   const quantity=Number(draft?.quantity);
@@ -135,24 +142,6 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
     }
   }
   useEffect(()=>{loadProfiles();void load();},[]);
-  // Fetch each distinct catalog identity once per page, with bounded concurrency.
-  useEffect(()=>{
-    const controller=new AbortController();
-    const ids=[...new Set(rows.map(r=>r.productId))].filter(id=>!products.has(id));
-    async function worker() {
-      while (ids.length && !controller.signal.aborted) {
-        const id=ids.shift()!;
-        try {
-          const page=await lookupProducts({},'',0,controller.signal,id);
-          const p=page.items.find(item=>item.id===id);
-          if (p && !controller.signal.aborted) setProducts(old=>new Map(old).set(id,p));
-        } catch { /* The recorded product ID remains visible. */ }
-      }
-    }
-    for(let n=0;n<4;n++) void worker();
-    return ()=>controller.abort();
-  },[rows]);
-
   function clear() {
     setSelected([]);setAction(undefined);setReason('');setError(undefined);setDraft(undefined);
   }
@@ -191,6 +180,11 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
     }
   }
 
+  if(stock) return <StockWorkspace owner={owner} profiles={profiles} requests={stock} onLock={setStockLocked}
+    onBack={changed=>{
+      setStock(undefined);
+      if(changed){setSaved(undefined);filter(state,profile);}
+    }}/>;
   const options=profiles.map(p=>({value:p.id,label:p.alias+' · '+p.profileNumber}));
   function customerPicker(edit?:Draft) {
     const label=edit?l('customer'):l('all');
@@ -207,6 +201,7 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
     </div>}
     {!draft && <div className="rq-tools">
       <strong>{l('selected')} · {selected.length}</strong>
+      {!action && <Button onClick={()=>setStock(selected)}>{sl('transfer')}</Button>}
       {!action && actions.map(a=><Button key={a} onClick={()=>{setAction(a);}}
         type={a==='START'?'primary':'default'}>{l(a)}</Button>)}
     </div>}
@@ -246,6 +241,7 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
       </div>:<>
         <div className="rq-tools">
           <Button type="primary" disabled={!!selected.length || !!action} onClick={()=>{clear();setDraft(empty);setSaved(undefined);}}>{l('add')}</Button>
+          <Button disabled={!!selected.length || !!action} onClick={()=>setStock([])}>{sl('list')}</Button>
           <Button disabled={locked || loading} onClick={()=>void load(0,state,profile,true)}>{l('refresh')}</Button>
         </div>
         <div className="rq-tools">
@@ -259,12 +255,11 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
         {!loading && !failed && !rows.length && t('table.empty')}
         {rows.map((row,i)=>{
           const id=row.requestUnitId;
-          const product=products.get(row.productId);
           const checked=selected.some(u=>u.requestUnitId===id);
           const customer=row.profileId?options.find(o=>o.value===row.profileId)?.label??t('purchase.customer'):l('none');
           return <article key={id+':'+row.revision} className={checked?'rq-checked':''}>
             <div className="rq-head">
-              <strong>{product?localizedContent(product.name,locale):t('purchase.unnamed')} · 1 {row.saleUnit}</strong>
+              <strong>{products.get(row.productId) || t('purchase.unnamed')} · 1 {row.saleUnit}</strong>
               {!!actions.length && <Button aria-pressed={checked} disabled={locked || loading || (!!action && !!selected.length) || (!checked && selected.length>=500)}
                 onClick={()=>{
                   setSaved(undefined);
@@ -272,12 +267,13 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
                   setSelected(checked?selected.filter(u=>u.requestUnitId!==id):[...selected,row]);
                 }}>{checked?'✓ ':l('select')+' '}#{i+1}</Button>}
             </div>
-            <div>{customer}{product?.number && ' · '+product.number}</div>
+            <div>{customer}</div>
             <div className="rq-note">{row.evidence}</div>
             <small>{row.requestedAt?l('time')+' '+row.requestedAt.replace('T',' '):l('unknown')}</small>
             <small>{l('recorded')} {row.recordedAt.replace('T',' ')}</small>
             {error?.unit===id && <div role="alert">{l('conflict')}</div>}
             <Source owner={owner} row={row}/>
+            {row.stockUnitId && <StockHistory owner={owner} profiles={profiles} id={row.stockUnitId}/>}
           </article>;
         })}
         {loading?t('browse.loading'):!!offset && !failed && <Button disabled={locked} onClick={()=>void load(offset)}>{labels[locale].more}</Button>}

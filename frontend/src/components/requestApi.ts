@@ -7,6 +7,7 @@ type Selection = {requestUnitId:string; revision:number};
 export type Unit = Selection & {
   state:State; profileId?:string|null; productId:string; saleUnit:string; evidence:string;
   requestedAt?:string|null; recordedAt:string; messageId?:number|null;
+  stockUnitId?:string|null;
   source?:{orderId:number;lineId:number}|null;
 };
 export type HistoryEntry = {
@@ -28,17 +29,18 @@ function verify(owner:string|null) {
   if (!owner || owner!==currentOwner()) throw new RequestError('forbidden');
 }
 
-async function call<T>(owner:string|null,path:string,write?:Operation,refresh=true):Promise<T> {
+export async function merchantCall<T>(root:'requests'|'stock',owner:string|null,path:string,
+  write?:{id?:string;body:string},refresh=true):Promise<T> {
   verify(owner);
-  const response=await authorizedFetch('/api/merchant/requests'+path,{
+  const response=await authorizedFetch('/api/merchant/'+root+path,{
     cache:'no-store',signal:AbortSignal.timeout(12000),
-    ...(write && {method:'POST',body:write.body,headers:{'X-Operation-Id':write.id}})
+    ...(write && {method:'POST',body:write.body,headers:write.id?{'X-Operation-Id':write.id}:{}})
   },{retryOnUnauthorized:false,withJsonContentType:!!write});
   verify(owner);
   if (response.status===401 && refresh) {
     await refreshAuthSession();
     verify(owner);
-    if (!write) return call<T>(owner,path,undefined,false);
+    if (!write) return merchantCall<T>(root,owner,path,undefined,false);
     throw new RequestError('pending');
   }
   if ([401,403].includes(response.status)) throw new RequestError('forbidden');
@@ -53,6 +55,10 @@ async function call<T>(owner:string|null,path:string,write?:Operation,refresh=tr
   verify(owner);
   if (result?.status!=='success' || !result.data) throw new RequestError('pending');
   return result.data;
+}
+
+function call<T>(owner:string|null,path:string,write?:Operation) {
+  return merchantCall<T>('requests',owner,path,write);
 }
 
 export function listUnits(owner:string|null,state:State,profileId:string,offset:number) {

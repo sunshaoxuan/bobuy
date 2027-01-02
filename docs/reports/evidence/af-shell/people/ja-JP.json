@@ -1,0 +1,73 @@
+{
+  "top": 117,
+  "bottom": 749,
+  "rows": [
+    [
+      205.6875,
+      276.6875
+    ],
+    [
+      276.6875,
+      347.6875
+    ],
+    [
+      347.6875,
+      418.6875
+    ],
+    [
+      418.6875,
+      489.6875
+    ],
+    [
+      489.6875,
+      560.6875
+    ],
+    [
+      560.6875,
+      631.6875
+    ],
+    [
+      631.6875,
+      702.6875
+    ],
+    [
+      702.6875,
+      773.6875
+    ]
+  ],
+  "full": 7,
+  "overflow": 0,
+  "style": {
+    "fontSize": "16px",
+    "width": "358px",
+    "height": "70px",
+    "minWidth": "0px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(45, 41, 38)",
+    "borderWidth": "0px",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "boxShadow": "none",
+    "paddingBottom": "10px"
+  },
+  "dock": {
+    "fontSize": "16px",
+    "width": "390px",
+    "height": "95px",
+    "minWidth": "0px",
+    "minHeight": "0px",
+    "borderRadius": "0px",
+    "borderColor": "rgba(0, 0, 0, 0.08) rgb(45, 41, 38) rgb(45, 41, 38)",
+    "borderWidth": "1px 0px 0px",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "boxShadow": "none",
+    "paddingBottom": "42px"
+  },
+  "hashes": {
+    "/src/pages/MobileTrip.tsx": "938003a593828e5f02a257c1bc4cee4791a87d3a7c1d0459a4beea53266b8533",
+    "/src/pages/MobileWorkNav.tsx": "c9fc0b2c80fa7a48de3d8c088f3c7fe6c20f50d43fff2d9acb7db47895f6c3fe",
+    "/src/components/StockList.tsx": "3420990430409fe634ddcc339d45d408f364dfca95fc8403527745489a568f15",
+    "/src/pages/TripPersonSummary.tsx": "035029b3a4acdac8ed5d07b3ecff57439c4f9493407cf24ec777c67051adc047",
+    "/src/pages/mobile-trip.css": "39ab68a8b2436f7d775f46e8b5a4b1cddc2159d6bd9593b9035bd120454d0164"
+  }
+}

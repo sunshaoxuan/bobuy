@@ -1,11 +1,15 @@
 import {Alert,Button,Drawer,Input,message,Spin} from 'antd';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {subscribeToAuthChanges} from '../authStorage';
+import {StockOrderDrawer} from './StockOrderDrawer';
+import {stockLabels} from './stockLabels';
+import {loadAmendmentStock,targetLine} from './amendmentStock';
 import {productSummary} from '../displayLabels';
 import type {Order} from '../api';
 import {localizedContent,useI18n} from '../i18n';
 import {currentOwner} from '../merchantOperation';
 import {MerchantProductRow} from './MerchantProductPicker';
-import {type Addition,type Operation,type Snapshot,available,deliver,Failure,floor,forget,pending,plan,read} from './amendmentApi';
+import {type Addition,type Operation,type Row,type Snapshot,available,deliver,Failure,floor,forget,pending,plan,read} from './amendmentApi';
 import {labels} from './amendmentLabels';
 import './merchantAmendment.css';
 
@@ -21,7 +25,7 @@ function Quantity({name,value,minimum,onChange}:{name:string;value:number;minimu
 }
 
 export default function MerchantAmendment({order,label,refresh}:Props) {
-  const owner=currentOwner();
+  const owner=useSyncExternalStore(subscribeToAuthChanges,currentOwner);
   return owner?<Session key={owner+'/'+order.id+'/'+order.orderRevision} owner={owner} label={label} order={order} refresh={refresh}/>:null;
 }
 
@@ -38,6 +42,10 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
   const [notice,setNotice]=useState<Notice>();
   const [busy,setBusy]=useState(false);
   const [op,setOp]=useState<Operation|undefined>(()=>pending(owner,order.id));
+  const [stock,setStock]=useState<Awaited<ReturnType<typeof loadAmendmentStock>>>();
+  const [checking,setChecking]=useState<number>();
+  const [denied,setDenied]=useState<number>();
+  const [stale,setStale]=useState(false);
   const lock=useRef(false);
   const live=useRef(true);
   const scroll=useRef<HTMLDivElement>(null);
@@ -51,10 +59,22 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
   if(!enabled&&!op&&!open)return null;
   const changes=state?plan(state,counts,added,locale):undefined;
   const issue=changes?.error?l[changes.error]:!reason.trim()?l.required:'';
-  const blocked=notice&& !['invalid','basis'].includes(notice);
-  const close=()=>{if(!lock.current)setOpen(false);};
+  const blocked=notice&& !['invalid','basis','protected'].includes(notice);
+  const close=()=>{if(!lock.current&&!stock)setOpen(false);};
+  async function manage(snapshot:Snapshot,row:Row) {
+    if(lock.current||stock||stale)return;
+    lock.current=true;setChecking(row.lineId);setDenied(undefined);
+    try {
+      const result=await loadAmendmentStock(owner,snapshot,row);
+      if(!live.current)return;
+      if(result)setStock(result);
+      else setDenied(row.lineId);
+    } catch {setDenied(row.lineId);}
+    finally {lock.current=false;setChecking(undefined);}
+  }
   async function load(reload=false) {
     if(lock.current)return;
+    if(reload && state && (reason||added.length||Object.keys(counts).length) && !window.confirm(t('operation.leave')))return;
     setOpen(true);
     const reconcile=op&&!op.body&&notice==='lost'&&reload;
     if(op&&!reconcile){setNotice('unknown');return;}
@@ -76,7 +96,7 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
         forget(owner,order.id);setOp(undefined);
         if(!allowed){setEnabled(false);setNotice('blocked');return;}
       }
-      setState(latest);setCounts({});setAdded([]);setReview(false);
+      setStale(false);setDenied(undefined);setState(latest);setCounts({});setAdded([]);setReview(false);
     } catch(e){
       if(reconcile){
         if(e instanceof Failure&&e.message==='conflict')await refresh().catch(()=>undefined);
@@ -87,6 +107,7 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
   }
   async function save(action:'send'|'check'|'retry') {
     if(lock.current)return;
+    if(stale||stock)return;
     const operation=action==='send'&&state&&changes?.edits&&!issue&&review&&!op
       ? {id:crypto.randomUUID(),revision:state.revision,body:JSON.stringify({expected:state,edits:changes.edits,reason:reason.trim()})}
       : action!=='send'?op:undefined;
@@ -106,7 +127,7 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
       else if(pendingOp&&code==='missing'&&!pendingOp.body)setNotice('lost');
       else if(pendingOp)setNotice(code==='missing'?'missing':'unknown');
       else if(code==='AMENDMENT_DISABLED'||code==='ORDER_LOCKED'){setEnabled(false);setNotice('blocked');}
-      else if(code==='D4_DISPOSITION_REQUIRED')setNotice('protected');
+      else if(code==='D4_DISPOSITION_REQUIRED'){setReview(false);setNotice('protected');}
       else if(code==='invalid'){setReview(false);setNotice('invalid');}
       else setNotice('conflict');
     } finally {lock.current=false;setBusy(false);}
@@ -121,8 +142,8 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
       const diff=qty-row.quantity;
       if(review&&!diff)return null;
       const line=order.lines.find(entry=>entry.id===id);
-      const title=productSummary(line,localizedContent(line?.names??{},locale).trim())||t('purchase.unnamed');
-      const description=[index+1,line?.itemNumber!==title&&line?.itemNumber,row.spec].filter(Boolean).join(' · ');
+      const title=productSummary(line,localizedContent(line?.names??{},locale).trim())||l.identify;
+      const description=[row.spec,line?.itemNumber!==title&&line?.itemNumber,index+1].filter(Boolean).join(' · ');
       return <section className="am-line" key={id}>
         {!review&&row.quantity>min?<MerchantProductRow rowKey={order.id+'/'+id} currency="JPY"
           current={{id:row.productId,name:title,description,unit:row.unit}} quantity={row.quantity-min}
@@ -138,7 +159,11 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
           }}>{diff?l.undo:l.remove}</Button>
         </MerchantProductRow>:
         <div className="am-bar"><b>{title}</b><small>{description}</small></div>}
-        <div className="am-stats">{l.allocated} {row.allocated} · {l.short} {row.shortage} · {l.pending} {Math.max(0,(qty||0)-min)} {row.unit}</div>
+        <div className="am-bar"><div className="am-stats">{l.allocated} {row.allocated} · {l.short} {row.shortage} · {l.pending} {Math.max(0,(qty||0)-min)} {row.unit}</div>
+          {!review&&row.allocated>0&&<Button loading={checking===id} disabled={busy||stale||checking!=null}
+            onClick={()=>void manage(state,row)}>{stockLabels(locale)('actions')}</Button>}
+        </div>
+        {denied===id&&<small role="alert">{l.stockDenied}</small>}
         <div className="am-bar">
           <strong>{row.quantity} → {Number.isNaN(qty)?'?':qty} {row.unit} {diff?('('+(diff>0?'+':'')+diff+')'):''}</strong>
           {!review&&<Quantity name={title+' '+description+' '+l.total} value={qty} minimum={min} onChange={n=>setCounts({...counts,[id]:n})}/>}
@@ -146,8 +171,8 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
       </section>;
     })}
     {added.map(({key,item,quantity},index)=>{
-      const title=productSummary({skuId:item.id,itemNumber:item.number},localizedContent(item.name,locale).trim())||t('purchase.unnamed');
-      const description=[state.rows.length+index+1,item.number!==title&&item.number,localizedContent(item.specification??{},locale)].filter(Boolean).join(' · ');
+      const title=productSummary({skuId:item.id,itemNumber:item.number},localizedContent(item.name,locale).trim())||l.identify;
+      const description=[localizedContent(item.specification??{},locale),item.number!==title&&item.number,state.rows.length+index+1].filter(Boolean).join(' · ');
       return <section className="am-line am-new" key={key}>
         <div className="am-bar"><b>{title}</b><small>{description}</small></div>
         <div className="am-bar"><strong>+{quantity||0} {item.unit} × JPY {item.price}</strong>
@@ -164,7 +189,6 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
       if(!allow(item)){setNotice('basis');return;}
       setNotice(undefined);setAdded([...added,{item,key:crypto.randomUUID(),quantity:1}]);
     }}><b>{l.add}</b></MerchantProductRow>}
-    {state.rows.some(r=>r.allocated>0)&&<small>{l.protected}</small>}
     {added.some(a=>state.rows.some(r=>String(r.lineId)===a.key))&&<small>{l.swap}</small>}
     <label>{l.reason}{review?<p>{reason}</p>:<Input.TextArea maxLength={500} autoSize={{minRows:2,maxRows:4}}
       value={reason} onChange={e=>setReason(e.target.value)}/>}</label>
@@ -174,16 +198,16 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
     <Drawer open={open} rootClassName="am-editor" width="min(100vw, 540px)" closable={false}
       title={review?l.review:l.title} onClose={close} extra={<Button onClick={close} disabled={busy}>{l.close}</Button>}
       footer={<div className="am-stack">
-        {notice&&<Alert type="warning" showIcon message={l[notice]}/>}
+        {stale?<Alert type="warning" showIcon message={l.conflict}/>:notice&&<Alert type="warning" showIcon message={l[notice]}/>}
         {op?<div className="am-bar">
           <Button loading={busy} onClick={()=>void save('check')}>{l.check}</Button>
           {notice==='lost'&&!op.body&&<Button disabled={busy} onClick={()=>void load(true)}>{l.reload}</Button>}
           {notice==='missing'&&op.body&&<Button onClick={()=>void save('retry')} disabled={busy}>{l.retry}</Button>}
-        </div>:blocked?<Button loading={busy} onClick={()=>void load(true)}>{l.reload}</Button>:state&&<>
+        </div>:blocked||stale?<Button loading={busy} onClick={()=>void load(true)}>{l.reload}</Button>:state&&<>
           {issue&&<small>{issue}</small>}
           <div className="am-actions">
             {review&&<Button disabled={busy} onClick={()=>setReview(false)}>{l.back}</Button>}
-            <Button type="primary" disabled={!!issue} loading={busy} onClick={()=>{
+            <Button type="primary" disabled={!!issue||checking!=null} loading={busy} onClick={()=>{
               if(review)void save('send');else{setNotice(undefined);setReview(true);}
             }}>{review?l.save:l.review}</Button>
           </div>
@@ -191,10 +215,18 @@ function Session({owner,order,label,refresh}:Props & {owner:string}) {
       </div>}>
       <div className="am-scroll" ref={scroll}>
         <div className="am-stack">
-          <header><strong>{label}</strong><small>v{state?.revision??op?.revision??order.orderRevision}</small></header>
+          <header><strong>{label}</strong></header>
           {busy&&!state?<Spin/>:body}
         </div>
       </div>
+      {stock&&<StockOrderDrawer session={stock.session} profiles={stock.profiles} owner={owner}
+        authorized={!stale&&currentOwner()===owner} close={()=>setStock(undefined)} refresh={()=>setStale(true)}
+        targetLabel={target=>{
+          const line=targetLine(stock.view,target);
+          return [productSummary(line,localizedContent(line?.names??{},locale).trim())||l.identify,
+            line?.spec||state?.rows.find(r=>target.orderId===state.orderId&&r.lineId===target.lineId)?.spec,
+            line?.itemNumber].filter(Boolean).join(' · ');
+        }}/>}
     </Drawer>
   </>;
 }

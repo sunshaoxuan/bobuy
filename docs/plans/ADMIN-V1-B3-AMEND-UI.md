@@ -24,7 +24,7 @@
 
 ## 验收与接入
 
-商家订单管理展开订单，GET /api/merchant/order-amendments/{orderId}/capability 明确返回 true 才显示调整入口，缺少许可时不展示。打开时重新检查并读取 #301 状态，原样提交 expected。未决回执独立保留查询入口。按账号和订单隔离，sessionStorage 只保存操作号与基础版本，请求体只留内存。断线先查回执，仍无回执仅允许人工原号原载重试。重载后无请求体且查无回执时核对当前版本与商品行再重新编辑。已分配退换交由留货管理逐件处理，本次只提供引导，不直接操作 D4。换入默认 1 件，需核对新品数量与单位。
+商家订单管理展开订单，GET /api/merchant/order-amendments/{orderId}/capability 明确返回 true 才显示调整入口，缺少许可时不展示。打开时重新检查并读取 #301 状态，原样提交 expected。未决回执独立保留查询入口。按账号和订单隔离，sessionStorage 只保存操作号与基础版本，请求体只留内存。断线先查回执，仍无回执仅允许人工原号原载重试。重载后无请求体且查无回执时核对当前版本与商品行再重新编辑。已分配行就地打开现有 D4 逐件处理抽屉，按客户、行程、行身份及版本核对授权。换入默认 1 件，需核对新品数量与单位。
 
 2027-01-02 JST，Maven 离线 MerchantAmendmentsTest#mobileCapability 1/1，模拟准入，H2 合成订单。JaCoCo 报告提示既有 MerchantMultiDrafts 三个内部类型执行数据与当前类不一致，不据此报告覆盖率。Vitest amendmentApi.test.ts 5/5。Orders.tsx 和新增测试为入口的定向 TypeScript 检查通过。复用 lockfile 一致的依赖，未安装或启动全栈。
 
@@ -44,7 +44,7 @@ Vitest MerchantAmendmentRecovery.test.tsx 3/3，测试入口定向 tsc 通过。
 
 ### 商家订单未购调整抽屉
 
-按订单行号与规格区分同名商品，目录标题复用 MerchantProductRow。并列显示已分配、缺货和待买，调整总量时保留原值与差量。底部核对区与行列表独立滚动，窄屏按钮可折行，数量加减键 44px 见方。提交结果不明时先查原回执。样例见 [B3 手机改单验收](../reports/evidence/admin-v1-b3-amend-ui/)。
+按规格、货号与展示顺序区分同名商品，目录标题复用 MerchantProductRow。并列显示已分配、缺货和待买，调整总量时保留原值与差量。底部核对区与行列表独立滚动，窄屏按钮可折行，数量加减键 44px 见方。提交结果不明时先查原回执。样例见 [B3 手机改单验收](../reports/evidence/admin-v1-b3-amend-ui/)。
 
 唯一冲突为共享规范末尾追加。主线的对话预览与多行草稿改动未修改本 PR 的订单入口和改单组件。见[手机恢复](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-recovery.png)、[桌面恢复](../reports/evidence/admin-v1-b3-amend-ui/en-US-1280-recovery.png)及[计算样式](../reports/evidence/admin-v1-b3-amend-ui/recovery-styles.json)。
 
@@ -62,4 +62,18 @@ fb919292 提取手机准入校验，#316 在相同位置新增 WITHDRAW 末件�
 
 首次 Playwright 本地 Vite 导航等待 load 超过 8 秒，未进入挂点。将导航与控件等待分离，延长本地加载窗口，继续未取得证据的视口。类型检查和无回执标题定向测试已通过，沿用结果。
 
-Orders 和恢复测试入口定向 tsc 通过，Vitest 仅运行 pending revision 3，1/1 通过。Chromium 载入真实 Orders、主线工作区样式及模拟 API，390px 四语、767px 和 1280px 英文通过。抽屉摘要与列表一致，文本及 aria-label 未出现样本内部键，保留 SKU-281。中文手机同名第二行从 3 调至 4，其他行不变，缺名无货号加购显示未命名商品和规格。核对后未提交。控件至少 44px，无横溢。以[手机编辑](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-summary-edit.png)、[手机核对](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-summary-review.png)、[桌面](../reports/evidence/admin-v1-b3-amend-ui/en-US-1280-summary-edit.png)与[计算样式](../reports/evidence/admin-v1-b3-amend-ui/summary-styles.json)为当前摘要验收，旧截图仅记录历史交互。未使用真实账号或生产。
+Orders 和恢复测试入口定向 tsc 通过，Vitest 仅运行 pending revision 3，1/1 通过。Chromium 载入真实 Orders、主线工作区样式及模拟 API，390px 四语、767px 和 1280px 英文通过。抽屉摘要与列表一致，文本及 aria-label 未出现样本内部键，保留 SKU-281。中文手机同名第二行从 3 调至 4，其他行不变，缺名无货号加购显示未命名商品和规格。核对后未提交。控件至少 44px，无横溢。以[手机编辑](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-summary-edit.png)、[手机核对](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-summary-review.png)、[桌面](../reports/evidence/admin-v1-b3-amend-ui/en-US-1280-summary-edit.png)与[计算样式](../reports/evidence/admin-v1-b3-amend-ui/summary-styles.json)为 #328 阶段摘要验收，旧截图仅记录历史交互。未使用真实账号或生产。
+
+## #313 手机作业就地处理
+
+c29a9a29 已分配行只提示另去留货管理，切页会丢未存输入。标题暴露版本，序号优先且无名商品未提示核对。按定稿 §7 与上文 UI §8，合入 4798e55c，仅改商家改单抽屉和直接接点。就地复用 D4 抽屉和授权检查，保留输入，处置后禁止旧快照写入。停用可撤下行入口，不改 D4 权限与数据。
+
+最小验证覆盖订单行、客户、行程、版本、账号及权限不符拒绝，正确行打开与返回、处置后未存保护、名称规格及缺失提示。只做直接类型检查、合成数据手机交互、四语 390px 与英文 767px、1280px 视觉，复用历史写入与回执检查。
+
+定向 tsc 首次报 TS2352，授权测试样本缺少库存批次、商品及成本字段。补全 StockAccess 样本，因两例均使用该样本，仅重跑该文件两例与原类型入口。
+
+首次 Orders 隔离挂载的模拟路由把普通客户列表误匹配为行程详情，导致 accounts.map 失败。仅修临时脚本按行程精确匹配，继续未完成的视口验收。
+
+定向 tsc 通过，Vitest amendmentStock.test.ts 2/2。复用 checkedAccess、StockOrderDrawer 及现有 D4 提交，未改业务权限。合成 API 挂载 Orders、工作区样式和真实抽屉。中文手机修改第一行 3 到 4 并填原因，第二行 500 g 客户不匹配时拦截，匹配后点一次逐件处理直达目标，返回保留原输入。模拟转公用只发一次对应第二行的 D4 请求。成功后原改单停用提交，重新读取须确认放弃未存输入，取消保留。四语 390×844、英文 767×800 与 1280×800 均验证往返、隐藏版本、控件至少 44px、无横溢。仅浏览器模拟，未测试真实设备、真实业务写入、全站导航或现场试用。
+
+[手机改单](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-stock-edit.png) · [逐件处理](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-stock-unit.png) · [桌面](../reports/evidence/admin-v1-b3-amend-ui/en-US-1280-stock-unit.png) · [计算样式](../reports/evidence/admin-v1-b3-amend-ui/stock-styles.json)

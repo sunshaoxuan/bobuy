@@ -3,27 +3,53 @@ import PriceDesk from "../components/PriceDesk";
 import {OrderProductIdentity,OrderSpecification} from '../components/OrderProductIdentity';
 import { Button, Card, Collapse, Select, Space, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, merchantWorkflows, Order, OrderLine, Trip } from '../api';
 import { useI18n } from '../i18n';
+import {currentOwner} from '../merchantOperation';
+import {PricingCounts} from '../components/PricingCounts';
+import {pricingLabels,draftOrdersChanged,type TripPricing} from '../components/draftPricing';
+import {tripPricing} from '../components/multiDraftApi';
 import MerchantDraftPanel from '../components/MerchantDraftPanel';
 import MerchantAmendment from '../components/MerchantAmendment';
 import OrderReassignmentForm from '../components/OrderReassignmentForm';
 
 const { Text } = Typography;
 
+const snapshotLabels = {
+  'zh-CN': {total:'下单时总额', unit:'下单时单价', subtotal:'下单时小计', note:'下单金额仅供参考，最终应收以账单为准。'},
+  'zh-TW': {total:'下單時總額', unit:'下單時單價', subtotal:'下單時小計', note:'下單金額僅供參考，最終應收以帳單為準。'},
+  'en-US': {total:'Total at order time', unit:'Unit price at order time', subtotal:'Subtotal at order time', note:'For reference only. See the bill for the final amount due.'},
+  'ja-JP': {total:'注文時の合計', unit:'注文時の単価', subtotal:'注文時の小計', note:'注文時の金額は参考値です。確定金額は請求書でご確認ください。'}
+};
+
 const statusOptions = ['NEW', 'CONFIRMED', 'PURCHASED', 'DELIVERED', 'SETTLED', 'CANCELLED'] as const;
 
 export default function Orders() {
-  const { t } = useI18n();
+  const { t,locale } = useI18n();
+  const labels=pricingLabels[locale];
+  const snapshot=snapshotLabels[locale];
+  const [summary,setSummary]=useState<TripPricing>();
+  const [failedTrip,setFailedTrip]=useState<number>();
+  const generation=useRef(0);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<number | null>(null);
   const [bulkUpdating, setBulkUpdating] = useState<string | null>(null);
 
   const refreshOrders = async (tripId?: number | null) => {
+    const ticket=++generation.current;
+    setFailedTrip(undefined);
+    setSummary(undefined);
+    if(tripId && tripId>0){
+      void tripPricing(currentOwner(),tripId).then(data=>{
+        if(ticket!==generation.current)return;
+        if(data.tripId!==tripId || !Array.isArray(data.orders))throw new Error();
+        setSummary(data);
+      }).catch(()=>{if(ticket===generation.current)setFailedTrip(tripId);});
+    }
     const refreshed = tripId === -1 ? await api.unassignedOrders() : await api.orders(typeof tripId === 'number' ? tripId : undefined);
-    setOrders(refreshed);
+    if(ticket===generation.current)setOrders(refreshed);
   };
 
   const refreshTrips = async () => {
@@ -86,16 +112,17 @@ export default function Orders() {
       dataIndex: 'quantity'
     },
     {
-      title: t('orders.lines.unit_price'), align: 'right',
-      onCell: () => ({ className: 'line-figure', 'data-label': t('orders.lines.unit_price') }),
+      title: snapshot.unit, align: 'right',
+      onCell: () => ({ className: 'line-figure', 'data-label': snapshot.unit }),
       dataIndex: 'unitPrice',
-      render: (value) => (typeof value === 'number' ? value.toFixed(2) : '0.00')
+      render: (value) => (typeof value === 'number' ? value.toFixed(2) : labels.incomplete)
     },
     {
-      title: t('orders.lines.total'), align: 'right',
-      onCell: () => ({ className: 'line-figure', 'data-label': t('orders.lines.total') }),
+      title: snapshot.subtotal, align: 'right',
+      onCell: () => ({ className: 'line-figure', 'data-label': snapshot.subtotal }),
       render: (_value, record) => {
-        const total = (record.unitPrice ?? 0) * (record.quantity ?? 0);
+        if(record.unitPrice==null || record.quantity==null)return labels.incomplete;
+        const total = record.unitPrice * record.quantity;
         return total.toFixed(2);
       }
     }
@@ -112,6 +139,15 @@ export default function Orders() {
     refreshOrders(selectedTripId);
   }, [selectedTripId, trips]);
 
+  useEffect(()=>{
+    function created(event:Event){
+      if((event as CustomEvent).detail===selectedTripId)void refreshOrders(selectedTripId);
+    }
+    draftOrdersChanged.addEventListener('created',created);
+    return ()=>draftOrdersChanged.removeEventListener('created',created);
+  },[selectedTripId]);
+  const pricing=summary?.tripId===selectedTripId?summary:undefined;
+  const counts=new Map(pricing?.orders.map(item=>[item.orderId,item]));
   const selectedTrip = trips.find((trip) => trip.id === selectedTripId);
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
   const bulkDisabled = typeof selectedTripId !== 'number' || selectedTripId < 0 || orders.length === 0 || settlementFrozen;
@@ -128,8 +164,9 @@ export default function Orders() {
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <Text>
-            {t('orders.header.total')}: {order.totalAmount?.toFixed(2)}
+            {snapshot.total}: {order.lines?.some(line=>line.unitPrice==null) ? labels.incomplete : order.totalAmount?.toFixed(2)??labels.incomplete}
           </Text>
+          {counts.has(order.id) && <PricingCounts counts={counts.get(order.id)!}/>}
           <Tag color="gold">{t(`enum.order_status.${order.status}`)}</Tag>
           {order.held&&<Tag color="orange">{t('workflow.held')}</Tag>}
         </div>
@@ -151,6 +188,7 @@ export default function Orders() {
             <Text type="secondary">{t('orders.header.payment_status')}</Text>
             <Tag color="blue">{t(`enum.payment_status.${order.paymentStatus ?? 'UNPAID'}`)}</Tag>
           </div>
+        <Typography.Paragraph type="secondary">{snapshot.note}</Typography.Paragraph>
         {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order} label={orderLabel(order,i,t('support.order'))}/>}
         {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && <OrderReassignmentForm
           order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: productSummary(line), quantity: line.quantity, unitPrice: line.unitPrice}))}}
@@ -216,6 +254,8 @@ export default function Orders() {
                   {settlementFrozen ? <Tag color="red">{selectedTrip.status==='CANCELLED'?t('enum.trip_status.CANCELLED'):selectedTrip.settlementFreezeStage}</Tag> : <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
                 </div>
               </div>
+              {pricing && pricing.orders.length>0 && <PricingCounts counts={pricing} trip/>}
+              {failedTrip===selectedTripId && <div role="status">{labels.failed}</div>}
               <div>
                 <Text type="secondary">{t('orders.trip.actions.title')}</Text>
                 <div>

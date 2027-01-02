@@ -1,0 +1,25 @@
+{
+  "hashes": {
+    "/src/App.tsx": "6063f8618163059e29e13029bce0226c2bf2961c901ac5b34a50d0cfe14205c9",
+    "/src/pages/TripDetail.tsx": "56bfe357fffcae3f50a425f43240d97560efaffd22e39c5afefcecf1c75aac5e",
+    "/src/pages/MobileTrip.tsx": "e677e79d10a36e26c6b256482dd60c7e5a87f70a4992aacc72f00b8c9643610a",
+    "/src/pages/MobileWorkNav.tsx": "c0e42968069a26acaa7333466930e93217c97c716bf2815d4006279432a5a62c",
+    "/src/pages/mobile-trip.css": "3a7eb9810219f360f17f62c3d767739b54c29de730f5d23e0c48287a7bf5cbcf",
+    "/src/pages/mobile-work-nav.css": "c2ad8171432bc93c16c77503b91d75a9021e5ccb2cee01784ce78d27375c6716",
+    "/src/pages/PickingRoute.tsx": "31a2836a4d377380838f5b334bf8ae36704d04b008d00533c17b6d68f43d4012",
+    "/src/pages/PickingMaster.tsx": "b66fdef504139eef247d84efb0ab41656eb183b58e332249a22aadfbc23fb979"
+  },
+  "results": {
+    "zh-CN-390-pick": {
+      "overflow": 0,
+      "items": [
+        ["作业", 8, 79.59375, 792, 836, 0, null, "71.5938px", "44px", "44px", "auto", "8px", "rgb(45, 41, 38)", "0px", "rgb(243, 243, 243)", "none"],
+        ["录单", 83.59375, 155.1875, 792, 836, 0, null, "71.5938px", "44px", "44px", "auto", "8px", "rgb(45, 41, 38)", "0px", "rgb(243, 243, 243)", "none"],
+        ["采购", 159.1875, 230.796875, 792, 836, 0, null, "71.6094px", "44px", "44px", "auto", "8px", "rgb(45, 41, 38)", "0px", "rgb(243, 243, 243)", "none"],
+        ["拣货", 234.796875, 306.390625, 792, 836, 0, "page", "71.5938px", "44px", "44px", "auto", "8px", "rgb(255, 255, 255)", "0px", "rgb(37, 37, 41)", "none"],
+        ["交付", 310.390625, 381.984375, 792, 836, 0, null, "71.5938px", "44px", "44px", "auto", "8px", "rgb(45, 41, 38)", "0px", "rgb(243, 243, 243)", "none"]
+      ]
+    }
+  },
+  "columns": ["label", "left", "right", "top", "bottom", "overflow", "ariaCurrent", "width", "height", "minWidth", "minHeight", "borderRadius", "borderColor", "borderWidth", "backgroundColor", "boxShadow"]
+}
