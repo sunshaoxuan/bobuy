@@ -151,3 +151,104 @@ it.each([
   const summary = await screen.findByText(/Parcels left 0/);
   expect(summary.textContent).toBe('Parcels left 0/'+stop.packages.length+(expected ? ' · '+expected : ''));
 });
+
+const unit = (tripId:number, index=0, attempt=0) => ({
+  token:{tripId,profileId:'p1',allocationId:'a'+tripId+index,reviewRevision:4,
+    target:{orderId:tripId*10,orderRevision:1,lineId:1,revision:2},
+    unit:{stockUnitId:'s'+tripId+index,revision:3}},
+  attempt,supplementId:'address'+tripId
+});
+const batched = (attempt=0) => [8,9].map(tripId => ({tripId,orderId:tripId*10,
+  units:tripId===8 ? [unit(8,0,attempt),unit(8,1)] : [unit(9,0,attempt)]}));
+async function openVisit(attempt=0) {
+  send.mockImplementation(async (path:string) => {
+    if (path.endsWith('/self-delivery')) return ok({tripId:'7',orders:[]});
+    const id = Number(path.split('/trips/')[1].split('/')[0]);
+    const orderId = id*10;
+    if (path.endsWith('/customers')) return ok({trip:view(id).trip,entries:[{profileId:'p1',
+      order:{id:orderId,tripId:id,businessId:'B'+id,orderRevision:1,lines:[{id:1,itemName:'Tea'+id}]}}]});
+    if (path.endsWith('/companions')) return ok(batched(attempt));
+    const units = id===7 ? [unit(7,0,attempt)] : batched(attempt)[id-8].units;
+    return ok({tripId:id,revision:1,stops:[{orderId,profileId:'p1',remaining:1,supplementId:'address'+id,
+      address:{city:'Tokyo',addressLine:'1'}, packages:units.map(({token,attempt}) => ({
+        attempt,outcome:attempt ? 'FAILED' : null,portion:{deliverable:true,token}
+      }))}]});
+  });
+  render(trip(7));
+  fireEvent.click(await screen.findByText(attempt ? 'Redeliver' : 'Review parcels'));
+  fireEvent.click(screen.getByText('Find parcels from other trips'));
+}
+const clickText = (value:string) => fireEvent.click(screen.getByText(value));
+const posts = () => send.mock.calls.filter(([,init])=>init.method==='POST');
+
+it.each([0,1])('selects explicit cross-trip portions and reconciles one receipt, previous failures %i', async attempt => {
+  await openVisit(attempt);
+  await screen.findByText('Trip #9 · Order #B9');
+  const boxes = screen.getAllByRole('checkbox');
+  expect(boxes).toHaveLength(4);
+  boxes.forEach(box => expect(box).not.toBeChecked());
+  fireEvent.click(boxes[1]);
+  expect(screen.getByRole('button',{name:'Mark delivered'})).toBeDisabled();
+  fireEvent.click(boxes[0]);
+  fireEvent.click(boxes[3]);
+  expect(screen.getByRole('button',{name:'Record pickup'})).toBeDisabled();
+  clickText(attempt ? 'Mark delivered' : 'Record failure');
+  if (!attempt) fireEvent.change(screen.getByRole('textbox'),{target:{value:'Away'}});
+  send.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(new Response(null,{status:404}));
+  clickText('Confirm · 3');
+  const check = await screen.findByText('Check result');
+  const [path,init] = posts()[0];
+  expect(JSON.parse(init.body)).toEqual({tripId:7,units:[7,8,9].map(id=>unit(id,0,attempt)),
+    outcome:attempt ? 'DELIVERED' : 'FAILED',reason:attempt ? null : 'Away'});
+  const operationId = path.split('/').pop();
+  send.mockResolvedValueOnce(ok({tripId:7,operationId}));
+  fireEvent.click(check);
+  await screen.findByText(/Saved /);
+  expect(posts()).toHaveLength(1);
+  expect(send.mock.calls.filter(([url])=>url==='/api/merchant/delivery/results/'+operationId)).toHaveLength(2);
+});
+
+it('keeps local delivery available when cross-trip discovery fails', async () => {
+  send.mockResolvedValueOnce(ok({...route(7),stops:[route(7).stops[0]]}))
+    .mockResolvedValueOnce(ok({trip:view(7).trip,entries:[{profileId:'p1',order:{...view(7).entries[0].order,
+      lines:[{id:1,itemName:'Tea'}]}}]})).mockResolvedValueOnce(ok({tripId:'7',orders:[]}))
+    .mockResolvedValueOnce(new Response(null,{status:503}));
+  render(trip(7));
+  fireEvent.click(await screen.findByText('Review parcels'));
+  clickText('Find parcels from other trips');
+  await screen.findByText(/Other trips unavailable/);
+  expect(send.mock.calls[3][0]).toBe('/api/merchant/delivery/trips/7/orders/1/companions');
+  fireEvent.click(screen.getByRole('checkbox'));
+  clickText('Mark delivered');
+  send.mockImplementationOnce(async path=>ok({tripId:7,operationId:path.split('/').pop()}));
+  load();
+  clickText('Confirm · 1');
+  await screen.findByText(/Saved /);
+  expect(JSON.parse(posts()[0][1].body).units.map((u:ReturnType<typeof unit>)=>u.token.tripId)).toEqual([7]);
+});
+
+it('drops a stale cross-trip selection after a conflict without replay', async () => {
+  await openVisit();
+  await screen.findByText('Trip #8 · Order #B8');
+  screen.getAllByRole('checkbox').slice(0,2).forEach(b=>fireEvent.click(b));
+  clickText('Mark delivered');
+  send.mockResolvedValueOnce(new Response(null,{status:409}));
+  clickText('Confirm · 2');
+  await screen.findByText(/Records changed/);
+  clickText('Reload');
+  fireEvent.click(await screen.findByText('Review parcels'));
+  expect(screen.getByRole('checkbox')).not.toBeChecked();
+  expect(posts()).toHaveLength(1);
+});
+
+it('shows each cross-trip order under one visit and separates failed attempts', async () => {
+  load();
+  const rows = [7,8,9].map(tripId=>({tripId,orderId:tripId*10,profileId:'p1',actorId:1,
+    occurredAt:'2027-01-01T00:00:00Z',visitId:'v',operationId:'done',outcome:'DELIVERED'}));
+  send.mockResolvedValueOnce(ok([...rows,...rows.map(r=>({...r,operationId:'fail',visitId:null,outcome:'FAILED'}))]));
+  render(trip(7));
+  fireEvent.click((await screen.findAllByText('Delivery history'))[0]);
+  await screen.findByText('Delivered');
+  expect(screen.getByText('Delivery failed')).toBeVisible();
+  for (const id of [7,8,9]) expect(screen.getAllByText('Trip #'+id+' · Order #'+id+'0 · Parcels 1')).toHaveLength(2);
+});
