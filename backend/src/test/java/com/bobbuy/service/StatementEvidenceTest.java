@@ -2,7 +2,6 @@ package com.bobbuy.service;
 
 import static java.util.UUID.randomUUID;
 import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 import com.bobbuy.fees.FeeRules;
@@ -30,6 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:e_eligibility;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
+@org.springframework.test.context.jdbc.SqlConfig(commentPrefixes={"--","SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
@@ -37,7 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
       "/db/migration/V77__merchant_purchase.sql", "/db/migration/V78__merchant_fee_rules.sql",
       "/db/migration/V79__merchant_price_revision.sql", "/db/migration/V82__merchant_receipts.sql",
       "/db/migration/V83__merchant_pick_review.sql", "/db/migration/V85__merchant_trip_admission.sql",
-      "/db/migration/V86__customer_statements.sql", "/db/migration/V88__order_amendment.sql",
+      "/db/migration/V86__customer_statements.sql", "/db/migration/V87__draft_pricing.sql",
+      "/db/migration/V88__order_amendment.sql",
       "/db/migration/V89__merchant_self_delivery.sql"})
 class StatementEvidenceTest {
     @Autowired Statements statements;
@@ -55,7 +56,6 @@ class StatementEvidenceTest {
     @Autowired ObjectMapper json;
     @MockBean TripAdmission.SyntheticPermit permit;
     @MockBean MerchantReceipts.Admission receiptAdmission;
-    @MockBean EvidenceProvider supply;
 
     private final UUID profile = randomUUID(), visit = randomUUID();
     private final OrderDeliverySnapshot address = new OrderDeliverySnapshot(1,"Test",null,"Japan","千代田区","1",null,"JP-13101");
@@ -111,7 +111,6 @@ class StatementEvidenceTest {
                 """).params(allocation,randomUUID(),trip,profile,order,line,saved.getOrderRevision(),stock).update();
         }
         stocks = purchases.allocations(order,line);
-        var units = new ArrayList<Unit>();
         for (var stock : stocks) {
             var ticket = new MerchantReceipts.Ticket(trip,null,null,null,"JPY",BigDecimal.valueOf(400));
             String image = Base64.getEncoder().encodeToString(randomUUID().toString().getBytes());
@@ -121,12 +120,7 @@ class StatementEvidenceTest {
             var receiptLine = new MerchantReceipts.Line(row,"Product",stock.item(),1,null,share.net(),BigDecimal.ZERO,
                     false,List.of(share));
             receipts.confirm(randomUUID(),new MerchantReceipts.Review(id,0,List.of(receiptLine),Set.of()));
-            var basis = new MerchantSharePricing.Basis(Currency.getInstance("JPY"),"large","box",MerchantSharePricing.Mode.PIECE);
-            var key = new MerchantSharePricing.Key(order,line,stock.allocationId().toString());
-            var cost = new MerchantSharePricing.Allocation(key,basis,share.net(),id+"/"+row+"/1");
-            units.add(new Unit(stock.allocationId(),stock.unit().stockUnitId(),5,null,cost));
         }
-        when(supply.current(eq(1000L),any())).thenReturn(new Supply(units,0,null));
         for (int i=0;i<2;i++) {
             var current = prices.prices(order).items().get(i);
             prices.revise(randomUUID(),new Edit(current.target(),BigDecimal.valueOf(500),false,"price"));
@@ -189,7 +183,10 @@ class StatementEvidenceTest {
         handoff(b,false);
         assertThat(ledger.frozen(a.unit().stockUnitId())).isTrue();
         assertThat(eligible(a)).isTrue();
+        var billedTarget = new Target(order,line,a.allocationId(),2,5);
+        assertThat(candidates.verified(1000,profile,billedTarget,a.unit().stockUnitId())).isFalse();
         var preview = statements.preview(profile,draft(a));
+        assertThat(preview.snapshot().shares().get(0).target()).isEqualTo(billedTarget);
         assertThat(preview.snapshot().shares().get(0).proof().revision()).isEqualTo(2);
         assertThat(preview.snapshot().shares().get(0).proof().visitId()).isEqualTo(visit);
         assertThat(preview.snapshot().amounts().total()).isEqualTo(600);

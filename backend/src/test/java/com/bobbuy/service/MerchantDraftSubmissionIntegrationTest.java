@@ -241,6 +241,28 @@ class MerchantDraftSubmissionIntegrationTest {
         assertThat(prices.prices(id).knownAmount()).isEqualByComparingTo("1002");
     }
 
+    @Autowired MerchantGiftEvidence gifts;
+
+    @Test void weightedGiftIsNotAPriceOrDeliveryApproval() {
+        long id = place(special(Pricing.GIFT,PriceMode.PER_100G,2,"sample"));
+        purchase(id,List.of(new MerchantPurchases.Piece(BigDecimal.valueOf(700),BigDecimal.valueOf(318))));
+        long line = orders.findById(id).orElseThrow().getLines().get(0).getId();
+        var stock = purchases.allocations(id,line).get(0);
+        assertThat(gifts.current(id,line,stock.allocationId(),stock.unit())).isTrue();
+        assertThat(gifts.current(id,line,UUID.randomUUID(),stock.unit())).isFalse();
+        assertThat(gifts.current(id,line,stock.allocationId(),new MerchantPurchases.Selection(
+                stock.unit().stockUnitId(),stock.unit().revision()+1))).isFalse();
+        var result = prices.prices(id);
+        assertThat(result.items()).hasSize(2).allMatch(MerchantPriceRevisions.Item::gift)
+                .noneMatch(MerchantPriceRevisions.Item::billable);
+        assertThat(result.pendingCount()).isZero();
+        assertThat(result.estimatedCount()).isZero();
+        assertThat(result.knownAmount()).isZero();
+        login(1002);
+        assertThatThrownBy(() -> gifts.current(id,line,stock.allocationId(),stock.unit()))
+                .isInstanceOf(ApiException.class);
+    }
+
     @Test void explicitGift() {
         assertThatThrownBy(() -> special(Pricing.GIFT,PriceMode.PIECE,1," ")).isInstanceOf(ApiException.class);
         UUID draft = special(Pricing.GIFT,PriceMode.PIECE,1,"sample");

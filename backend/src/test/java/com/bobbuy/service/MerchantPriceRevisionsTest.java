@@ -21,16 +21,19 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.SqlConfig;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:c2_revision;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
+@SqlConfig(commentPrefixes = {"--", "SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
-      "/db/migration/V79__merchant_price_revision.sql", "/db/migration/V79__merchant_price_revision.sql"})
+      "/db/migration/V79__merchant_price_revision.sql", "/db/migration/V79__merchant_price_revision.sql",
+      "/db/migration/V87__draft_pricing.sql"})
 class MerchantPriceRevisionsTest {
     @Autowired MerchantPriceRevisions prices;
     @Autowired BobbuyStore store;
@@ -90,6 +93,43 @@ class MerchantPriceRevisionsTest {
         return new Edit(target,amount == null ? null : BigDecimal.valueOf(amount),false,"review");
     }
     private Receipt refresh() { return prices.revise(UUID.randomUUID(), edit(first().target(),null)); }
+
+    @Test void legacyZeroIsNotGift(@Autowired com.bobbuy.repository.OrderHeaderRepository orders) {
+        var legacy = orders.findById(order).orElseThrow();
+        legacy.getLines().get(0).setUnitPrice(0);
+        legacy.setTotalAmount(0);
+        orders.saveAndFlush(legacy);
+        assertThat(orders.findById(order).orElseThrow().getLines().get(0).getUnitPrice()).isZero();
+        assertThatThrownBy(() -> prices.prices(order)).isInstanceOf(Conflict.class).hasMessage("No active placement");
+        place(Mode.PIECE,null);
+        supply(unit(1,null));
+        var result = prices.prices(order);
+        assertThat(result.items()).noneMatch(Item::gift);
+        assertThat(result.pendingCount()).isEqualTo(2);
+        assertThat(result.knownAmount()).isNull();
+    }
+
+    @Test void giftNeverAcceptsAutomaticOrManualPricing() {
+        place(Mode.PIECE,null);
+        db.sql("insert into bb_draft_order_gift(order_id,line_id,actor_id,reason) values (?,?,1000,'sample')")
+                .params(order,line).update();
+        when(provider.current(eq(1000L),any())).thenReturn(new Supply(List.of(unit(1,700)),0,
+                new Rate(basis,BigDecimal.valueOf(900),"catalog")));
+        var item = first();
+        assertThat(item.gift()).isTrue();
+        assertThat(item.evidence().detail().finalPrice()).isNull();
+        assertThat(item.evidence().detail().defaultPrice()).isNull();
+        assertThat(item.needsRefresh()).isFalse();
+        var target = item.target();
+        for (Runnable action : List.<Runnable>of(
+                () -> prices.revise(UUID.randomUUID(),edit(target,null)),
+                () -> prices.revise(UUID.randomUUID(),edit(target,500)),
+                () -> prices.confirm(UUID.randomUUID(),target,"confirm"),
+                () -> tx.executeWithoutResult(t -> prices.bill(UUID.randomUUID(),target,"bill")))) {
+            assertThatThrownBy(action::run).isInstanceOf(Conflict.class).hasMessage("GIFT_NOT_CHARGEABLE");
+        }
+        assertThat(prices.history(order,line,a)).isEmpty();
+    }
 
     @Test void pendingReplayAndScope() {
         assertThatThrownBy(() -> prices.prices(order)).isInstanceOf(Conflict.class);

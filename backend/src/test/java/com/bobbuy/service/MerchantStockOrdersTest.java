@@ -32,6 +32,7 @@ import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:d4_orders;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+    "bobbuy.rollout.stock-merchants=1000",
     "bobbuy.seed.force-reset-on-invoke=false"})
 @org.springframework.test.context.jdbc.SqlConfig(commentPrefixes={"--","SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
@@ -138,6 +139,8 @@ class MerchantStockOrdersTest {
     @MockBean MerchantDraftSubmission.PricingPermission pricing;
     @Autowired DeliveryLedger delivery;
     @Autowired DeliveryWork work;
+    @Autowired TripAdmission flow;
+    @MockBean TripAdmission.SyntheticPermit permit;
     @MockBean MerchantPicking.Evidence reviewFacts;
     @MockBean MerchantPicking.Admission reviewGate;
     @MockBean MerchantPriceRevisions.EvidenceProvider evidence;
@@ -338,6 +341,8 @@ class MerchantStockOrdersTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.EnumSource(Outcome.class)
     void deliveryOutcome(Outcome outcome) {
+        when(permit.includes(1000,trip)).thenReturn(true);
+        flow.activate(trip);
         join();
         var added=add(target());
         var t=added.decision().target();

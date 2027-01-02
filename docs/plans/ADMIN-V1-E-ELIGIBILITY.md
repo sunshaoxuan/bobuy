@@ -34,3 +34,11 @@ Maven 3.9.9 离线执行 `mvn -o -B -Dtest=StatementEvidenceTest#incrementalAllo
 ## 同步主线 d9b0ee43
 
 带入 [#305 的共享测试修复及 5/5 证据](ADMIN-V1-D4-ORDERS.md#305-共享测试修复)，不重复修改或运行 StatementsTest。主线价格修订变化仅处理已移除分配的历史证据，本批样例两份分配均在，复用上述测试。只核对合并差异、冲突标记和共享测试文件与主线一致性。
+
+## #315 同步 cc5bd6b4 后的真实供给验证
+
+#311 在查价和出账时读取 V87 赠送表，原 H2 缺表。#297 的真实 C2 由实物版本乘二加核票标志派生版本，原模拟供给固定为 5，无法验证实际转换。加入 V87 并删除供给替身，沿用 V85 合成许可、D2 准入和 V89 合成交付记录。仅运行 StatementEvidenceTest#frozenDeliveryStillBillsExactlyOnce，核实 V77 版本 2 用于候选，核票后版本 5 用于锁定试算及出账，重复出账和同访运费保护仍有效。沿用 #319 准入锁和 #311 赠送限制，不改写方或共享测试。
+
+首次加载 V87 在第 1 条 SET LOCAL lock_timeout 触发 H2 语法错误，未进入业务断言。按 MerchantPriceSupplyTest 的 SqlConfig 只略过该 PostgreSQL 设置，保留建表和约束，复验原单项。
+
+复验 mvn -o -B -Dtest=StatementEvidenceTest#frozenDeliveryStillBillsExactlyOnce test 通过 1/1，23.94 秒。真实 MerchantPriceSupply、MerchantReceiptNet 和 D2 确认生成版本 5，候选接受 2 拒绝 5，锁定试算目标为 5，首次出账 600、重放和同访第二份免重复运费通过。仅验证普通商品链，未另测赠送、V85 停用或实际配送写入。
