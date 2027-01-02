@@ -145,3 +145,29 @@ it('drops the old lookup when switching customer and waits for IME completion',a
  expect(screen.queryByRole('dialog')).toBeNull();
  expect(mocks.merchantLink).not.toHaveBeenCalled();
 });
+
+it('distinguishes repeat orders by visible creation time and blocks unresolved order keys',async()=>{
+ const base={tripId:2,customerId:77,merchantCustomerAlias:'林',orderRevision:4,lines:[{itemName:'牛奶',quantity:2}]};
+ const orders=['08:00:00.001','08:00:00.002','09:30:15','11:00:00',null,null].map((time,i)=>({
+  ...base,id:83000+i,createdAt:time?'2027-01-02T'+time:null
+ }));
+ mocks.orders.mockResolvedValue([...orders,{...orders[0],id:84000,merchantCustomerAlias:'陈'}]);
+ mocks.customers.mockResolvedValue([]);
+ mocks.trips.mockResolvedValue([{id:2,deliveryDate:'2027-01-03',deliveryArea:'東京'}]);
+ mocks.authorizedFetch.mockResolvedValue({ok:true,json:async()=>({data:orders[2]})});
+ render(<I18nProvider><LiveCarts/></I18nProvider>);
+ fireEvent.click(screen.getByText('按订单查找顾客'));
+ const blocked=await screen.findAllByRole('button',{name:/无法区分/});
+ expect(blocked).toHaveLength(4);
+ for(const button of blocked){expect(button).toBeDisabled();fireEvent.click(button);}
+ expect(screen.queryByText('核对订单顾客')).toBeNull();
+ expect(screen.getByRole('button',{name:/陈.*牛奶/})).not.toHaveTextContent('下单时间');
+ expect(screen.getByRole('button',{name:/11:00:00/})).toBeEnabled();
+ fireEvent.click(screen.getByRole('button',{name:/09:30:15/}));
+ expect(mocks.authorizedFetch).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByText('核对订单顾客'));
+ await screen.findByText('顾客 · 林');
+ expect(screen.getAllByText(/下单时间.*09:30:15/)).toHaveLength(2);
+ expect(mocks.authorizedFetch).toHaveBeenCalledWith('/api/orders/83002',{cache:'no-store'});
+ expect(mocks.merchantAddForTarget).not.toHaveBeenCalled();
+});

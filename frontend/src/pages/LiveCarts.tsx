@@ -112,7 +112,8 @@ export default function LiveCarts() {
   {choice&&!targetOrder&&<Button disabled={busy} onClick={checkOrder}>{t('adminA.lookup')}</Button>}
   {targetOrder&&choice&&<>
    <div className="request-verified" role="status"><strong>{t('purchase.customer')} · {choice.customer}</strong>
-    <div>{choice.date}</div><div>{choice.items}</div></div>
+    <div>{choice.date}</div><div>{choice.items}</div>
+    {choice.placed&&<div>{l.placed} · {choice.placed}</div>}</div>
    {!text.trim()&&<span>{t('purchase.err.CART_REQUEST_TEXT_INVALID')}</span>}
    <Button type="primary" disabled={busy||!text.trim()} onClick={()=>void submit(true,'order')}>{t('purchase.order_add')}</Button>
   </>}

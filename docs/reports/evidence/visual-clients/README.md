@@ -11,3 +11,5 @@
 | 390-en-US | [列表](customers-390-en-US-list.png) · [编辑](customers-390-en-US-edit.png) | [空态](order-desk-390-en-US-empty.png) · [结果](order-desk-390-en-US-result.png) | [列表](live-carts-390-en-US-list.png) · [预览](live-carts-390-en-US-preview.png) · [核对](live-carts-390-en-US-verified.png) |
 | 767-zh-CN | [列表](customers-767-zh-CN-list.png) · [编辑](customers-767-zh-CN-edit.png) | [空态](order-desk-767-zh-CN-empty.png) · [结果](order-desk-767-zh-CN-result.png) | [列表](live-carts-767-zh-CN-list.png) · [预览](live-carts-767-zh-CN-preview.png) · [核对](live-carts-767-zh-CN-verified.png) |
 | 1280-zh-CN | [列表](customers-1280-zh-CN-list.png) · [编辑](customers-1280-zh-CN-edit.png) | [空态](order-desk-1280-zh-CN-empty.png) · [结果](order-desk-1280-zh-CN-result.png) | [列表](live-carts-1280-zh-CN-list.png) · [预览](live-carts-1280-zh-CN-preview.png) · [核对](live-carts-1280-zh-CN-verified.png) |
+
+同客户重复订单核对  [1280-zh-CN](live-carts-1280-zh-CN-repeat.png) · [390-en-US](live-carts-390-en-US-repeat.png) · [390-ja-JP](live-carts-390-ja-JP-repeat.png) · [390-zh-CN](live-carts-390-zh-CN-repeat.png) · [390-zh-TW](live-carts-390-zh-TW-repeat.png) · [767-zh-CN](live-carts-767-zh-CN-repeat.png)

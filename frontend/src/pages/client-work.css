@@ -38,3 +38,8 @@
 @media(max-width:767px){
   .merchant-content .merchant-text-request .request-layout section > .ant-btn { justify-self:stretch; }
 }
+.merchant-text-request .request-order-list { grid-auto-rows:max-content; }
+.merchant-text-request .request-order-list button:has(span:nth-of-type(3)) span { width:100%; }
+.merchant-text-request .request-order-list button:disabled {
+  background:#f3f3f3; color:#55555d; opacity:1;
+}
