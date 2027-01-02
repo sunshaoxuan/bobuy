@@ -8,7 +8,7 @@ import {multiLabels} from './multiDraftLabels';
 import {submissionLabels} from './submissionLabels';
 
 type Props={
-  catalog:Record<string,ProductChoice>;loading:boolean;owner:string|null;base:Summary;content:Content;reviewing:boolean;review:(open:boolean)=>void;
+  catalog:Record<string,ProductChoice>;loading:boolean;paused?:boolean;owner:string|null;base:Summary;content:Content;reviewing:boolean;review:(open:boolean)=>void;
   reload:()=>void;complete:(result:SubmissionResult)=>void;
 };
 
@@ -28,7 +28,7 @@ export function OrderReceipt({result,content}:{result:SubmissionResult;content:C
   </div>;
 }
 
-export default function DraftSubmission({catalog,loading,owner,base,content,reviewing,review,reload,complete}:Props) {
+export default function DraftSubmission({catalog,loading,paused,owner,base,content,reviewing,review,reload,complete}:Props) {
   const {locale,t}=useI18n();
   const l=submissionLabels[locale];
   const m=multiLabels[locale];
@@ -56,12 +56,12 @@ export default function DraftSubmission({catalog,loading,owner,base,content,revi
   },[owner,base,attempt]);
 
   async function submit() {
-    if (loading || !gate?.allowed || gate.revision!==revision || missing || flight.current || blocked) return;
+    if ((paused && !pending) || loading || !gate?.allowed || gate.revision!==revision || missing || flight.current || blocked) return;
     flight.current=true;setBusy(true);setError(undefined);
     try {
       const op=pending??submission(base,content,reasons);
       setPending(op);
-      complete(await submitOrder(owner,op,!!pending));
+      complete(await submitOrder(owner,op,!!pending,paused));
     } catch(e) {
       const failure=e instanceof DraftError?e:new DraftError('pending');
       setError(failure);
@@ -100,12 +100,13 @@ export default function DraftSubmission({catalog,loading,owner,base,content,revi
           <Input.TextArea value={reasons[fragmentId]} maxLength={500} rows={2} placeholder={l.reason}
             disabled={busy||!!pending||blocked} onChange={e=>setEntries({...entries,[fragmentId]:{text,reason:e.target.value}})}/>
         </label>)}
+        {paused && !pending && <span role="alert">{l.closed}</span>}
         {missing && <span>{l.required}</span>}
         {error && <div role="alert">{message(error.code)}</div>}
         <div className="md-bar">
           {!pending && <Button disabled={busy} onClick={()=>review(false)}>{t('common.cancel')}</Button>}
           {error?.state==='conflict' && <Button onClick={()=>{review(false);reload();}}>{l.reload}</Button>}
-          {!blocked && <Button type="primary" disabled={missing} loading={busy} onClick={()=>void submit()}>
+          {!blocked && <Button type="primary" disabled={missing || (!!paused && !pending)} loading={busy} onClick={()=>void submit()}>
             {pending&&!busy?l.retry:l.submit}</Button>}
         </div>
       </div>

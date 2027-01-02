@@ -109,7 +109,7 @@ export function submission(base:Summary,content:Content,reasons:Record<string,st
 }
 export type Submission=ReturnType<typeof submission>;
 
-export function submitOrder(owner:string|null,op:Submission,retry=false) {
+export function submitOrder(owner:string|null,op:Submission,retry=false,lookupOnly=false) {
   function validate(r:SubmissionResult) {
     const ids=op.lines.map(line=>r.lineIds?.[line]);
     if (r.draftId!==op.draftId || r.revision!==op.revision || !Number.isSafeInteger(r.orderId) ||
@@ -119,6 +119,7 @@ export function submitOrder(owner:string|null,op:Submission,retry=false) {
     return r;
   }
   const lookup=async()=>validate(await request<SubmissionResult>(owner,'/operations/submit/'+op.id));
+  if (retry && lookupOnly) return lookup().catch(()=>{throw new DraftError("pending");});
   return deliver(owner,op,retry,lookup,validate);
 }
 

@@ -12,6 +12,7 @@ import { tripGroups, type Person } from './tripGroups';
 import { useTripList } from '../components/useTripList';
 import {MerchantProductField,MerchantProductRow} from '../components/MerchantProductPicker';
 import './mobile-trip.css';
+import MultiDraftEditor from '../components/MultiDraftEditor';
 import MobilePurchases from './MobilePurchases';
 
 const tabs = ['trips','clients','people','items','manage'] as const;
@@ -69,6 +70,7 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [offline,setOffline] = useState(!navigator.onLine);
   const [edit,setEdit] = useState<Edit>();
+  const [draft,setDraft] = useState<{profile:MerchantProfile; trigger:HTMLButtonElement}>();
   const request = useRef(0);
   const foreground = useRef(0);
   const refresh = useCallback(async (priority = false) => {
@@ -111,7 +113,19 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
   if (!snapshot) return warning || <Spin/>;
   const {view,profiles} = snapshot;
   const active = !view.trip.settlementFrozen && ['PUBLISHED','IN_PROGRESS'].includes(view.trip.status);
+  const legacy = view.orderMode==='LEGACY' || view.orderMode===undefined;
+  const writable = view.orderMode==='ACTIVE' && active && view.bookable && view.trip.id===id;
   const {people,categories} = tripGroups(view,profiles);
+  const byProfile = new Map(profiles.map(profile=>[profile.id,profile]));
+  function createButton(person:Person) {
+    if (!active || !view.bookable || !person.createAs) return null;
+    if (legacy) return <Button type="primary" disabled={offline}
+      onClick={()=>setEdit({person})}>{t('tripNav.create')}</Button>;
+    const profile = 'profileId' in person.createAs && byProfile.get(person.createAs.profileId);
+    if (!writable || !profile) return null;
+    return <Button type="primary" disabled={offline}
+      onClick={event=>setDraft({profile,trigger:event.currentTarget})}>{t('tripNav.create')}</Button>;
+  }
   const describe = (line:OrderLine) => [
     localizedContent(line.names ?? {},locale) || line.itemName, line.itemNumber || line.skuId,
     line.model,line.packaging,line.spec!==line.saleUnit && line.spec,
@@ -128,14 +142,13 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
         <h3>{person.name}</h3>
-        {active && view.bookable && person.createAs &&
-          <Button type="primary" disabled={offline} onClick={() => setEdit({person})}>{t('tripNav.create')}</Button>}
+        {createButton(person)}
       </div>
       {person.orders.map(entry => {
         const {order} = entry;
-        const editable = active && entry.editable;
+        const editable = legacy && active && entry.editable;
         const next = order.held || view.trip.status==='CANCELLED' ? [] :
-          (transitions[order.status] ?? []).filter(status => !view.trip.settlementFrozen || status==='SETTLED');
+          (transitions[order.status] ?? []).filter(status => legacy ? !view.trip.settlementFrozen || status==='SETTLED' : writable && status==='CONFIRMED');
         return <section key={order.id} className="trip-order">
           <strong>#{order.id} · {t('enum.order_status.'+order.status)}</strong>
           {order.lines.map((line,index) => <div key={line.id ?? index} className="trip-line">
@@ -171,7 +184,14 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
     </MobilePurchases>}
     {tab==='people' && !people.size && active &&
       <div className="trip-actions"><Button type="primary" onClick={() => switchTo('clients')}>{t('tripNav.choose')}</Button></div>}
-    {edit && (active || edit.status) && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
+    {draft && <MultiDraftEditor profiles={[draft.profile]} trips={[view.trip]} profileId={draft.profile.id}
+      tripId={id} browse scoped={{writable:writable && !offline && byProfile.has(draft.profile.id),
+        submitted:()=>void refresh(true)}} amended={()=>void refresh(true)}
+      close={()=>{
+        setDraft(undefined);
+        draft.trigger.focus({preventScroll:true});
+      }}/>}
+    {edit && (legacy || (writable && edit.status==='CONFIRMED')) && (active || edit.status) && <OrderEditor edit={edit} id={id} description={edit.line && describe(edit.line)}
       close={() => setEdit(undefined)} saved={saved}/>}
   </div>;
 }

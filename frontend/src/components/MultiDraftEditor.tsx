@@ -17,11 +17,12 @@ import {previewLabels} from './previewLabels';
 
 type Props={
   profiles:MerchantProfile[];trips:Trip[];profileId?:string;tripId?:number|null;
+  scoped?:{writable:boolean;submitted:()=>void};
   browse:boolean;amended:(trip:number)=>void;close:()=>void;
 };
 type Filter='DRAFT'|'VOIDED';
 
-export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse,amended,close}:Props) {
+export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse,amended,close,scoped}:Props) {
   const {locale,t}=useI18n();
   const l=multiLabels[locale];
   const [owner]=useState(currentOwner);
@@ -61,14 +62,14 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
   function context(row:Summary) {
     const person=profiles.find(p=>p.id===row.profileId);
     const trip=trips.find(r=>r.id===row.tripId);
-    return <span>{person?customer(person):l.profile} · {trip?tripName(trip):row.tripId??l.noTrip}
+    return <span>{person?customer(person):l.profile} · {scoped && trip && '#'+trip.id+' · '}{trip?tripName(trip):row.tripId??l.noTrip}
       <small>{new Date(row.updatedAt).toLocaleString(locale)} · {row.draftId.slice(0,8)} · v{row.revision}</small>
     </span>;
   }
   const available=(trip:Trip)=>trip.status==='PUBLISHED' && !trip.settlementFrozen && trip.deliveryDate>=new Date().toLocaleDateString('sv-SE');
   const tripOptions=trips.filter(trip=>available(trip)||trip.id===input.tripId)
     .map(trip=>({value:trip.id,label:tripName(trip),disabled:!available(trip)}));
-  const locked=input.tripId!=null && !trips.some(trip=>trip.id===input.tripId && available(trip));
+  const locked=scoped ? !scoped.writable : input.tripId!=null && !trips.some(trip=>trip.id===input.tripId && available(trip));
 
   useEffect(()=>{
     if (!warning && !busy) return;
@@ -76,16 +77,25 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     window.addEventListener('beforeunload',warn);
     return ()=>window.removeEventListener('beforeunload',warn);
   },[warning,busy]);
+  const fixed=!!scoped;
+  function inScope(row:Summary) {
+    return !fixed || (row.profileId===profileId && row.tripId===tripId);
+  }
+  const initialList=useRef(fixed);
   useEffect(()=>{
     if (!filter) return;
     const ticket=++generation.current;
     setRecords([]);setFailed(false);setBusy(true);
     listDrafts(owner,filter).then(rows=>{
-      if (ticket===generation.current) setRecords(rows.filter(r=>r.state===filter && r.orderId==null));
+      if (ticket!==generation.current) return;
+      const matches=rows.filter(r=>inScope(r) && r.state===filter && r.orderId==null);
+      setRecords(matches);
+      if (initialList.current && filter==='DRAFT' && !matches.length) {setBusy(false);setFilter(undefined);}
+      initialList.current=false;
     }).catch(()=>{if(ticket===generation.current)setFailed(true);})
       .finally(()=>{if(ticket===generation.current)setBusy(false);});
     return ()=>{generation.current++;};
-  },[filter,owner,attempt]);
+  },[filter,owner,attempt,fixed,profileId,tripId]);
 
   function edit(next:DraftInput) {
     setInput(next);setDirty(true);setStatus(undefined);
@@ -106,7 +116,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     try {
       const draft=await readDraft(owner,id);
       if (ticket!==generation.current) return;
-      if (draft.draftId!==id || draft.state==='SUBMITTED' || draft.orderId!=null) {
+      if (!inScope(draft) || draft.draftId!==id || draft.state==='SUBMITTED' || draft.orderId!=null) {
         setFailed(true);return;
       }
       setMode(undefined);setBase(draft);setVoidReason(draft.voidReason);setFilter(undefined);
@@ -160,11 +170,11 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
         :stopped?null:reason!==undefined?<><Button disabled={busy} onClick={()=>setReason(undefined)}>{t('common.cancel')}</Button>
           <Button danger disabled={!reason.trim()} loading={busy} onClick={()=>void save(reason.trim())}>{l.confirm}</Button></>
         :<>
-          {base && !readonly && !dirty && !locked && input.content.lines.length>0 &&
-            <DraftSubmission key={base.draftId} catalog={catalog} loading={busy} owner={owner} base={base} content={input.content}
+          {base && !readonly && !dirty && (!locked || (fixed && reviewing)) && input.content.lines.length>0 &&
+            <DraftSubmission key={base.draftId} catalog={catalog} loading={busy} paused={fixed && locked} owner={owner} base={base} content={input.content}
               reviewing={reviewing} review={review} reload={()=>void open(base.draftId)}
-              complete={receipt=>{review(false);setResult(receipt);}}/>}
-          {!readonly && <Button type="primary" disabled={!!missing||locked||(!dirty && !!base)} loading={busy}
+              complete={receipt=>{review(false);setResult(receipt);scoped?.submitted();}}/>}
+          {!readonly && <Button type="primary" disabled={!!missing||locked||(!dirty && (!!base||fixed))} loading={busy}
             onClick={()=>void save()}>{t('workflow.save_draft')}</Button>}
           <Button disabled={busy} onClick={()=>void leave(()=>setFilter('DRAFT'))}>{l.list}</Button>
           {base && !readonly && !dirty && !locked && <Button danger disabled={busy} onClick={()=>setReason('')}>{l.void}</Button>}
@@ -185,6 +195,12 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
           fragments:[{fragmentId:crypto.randomUUID(),text:original}]}});
       }}
       open={open} amended={id=>{setDirty(false);amended(id);}}/>:result?<OrderReceipt result={result} content={input.content}/>:filter?<div className="md-stack">
+      {fixed && person && trip && <div className="md-summary">{customer(person)} · #{trip.id} · {tripName(trip)}</div>}
+      {fixed && filter==='DRAFT' && !busy && !failed && !locked &&
+        <Button type="primary" onClick={()=>{
+          setInput({profileId:profileId!,tripId:tripId!,content:{source:'MANUAL',currency:'JPY',lines:[],fragments:[]}});
+          setBase(undefined);setStatus(undefined);setCatalog({});setFilter(undefined);
+        }}>{l.start}</Button>}
       <div className="md-bar">{(['DRAFT','VOIDED'] as const).map(state=><Button key={state}
         aria-pressed={state===filter} type={state===filter?'primary':'default'} onClick={()=>setFilter(state)}>
         {state==='DRAFT'?l.draft:l.voided}</Button>)}</div>
@@ -194,6 +210,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
       </Button>)}
     </div>:<div className="md-stack">
       {base?<div className="md-summary">{context(base)}{voidReason && <div>{voidReason}</div>}</div>
+      :fixed && person && trip?<div className="md-summary">{customer(person)} · #{trip.id} · {tripName(trip)}</div>
       :<div className="md-context">
         <Select showSearch optionFilterProp="label" aria-label={l.profile} placeholder={l.profile}
           disabled={disabled} value={input.profileId||undefined} onChange={profileId=>void changeScope({...input,profileId})}

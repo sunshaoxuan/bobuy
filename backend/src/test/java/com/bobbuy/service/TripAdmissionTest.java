@@ -37,6 +37,7 @@ class TripAdmissionTest {
     @Autowired BobbuyStore store;
     @Autowired ProductRepository products;
     @Autowired TripAdmission flow;
+    @Autowired TripCustomers customers;
     @Autowired ProcurementHudService hud;
     @Autowired com.bobbuy.repository.ProcurementReceiptRepository receipts;
     @Autowired JdbcClient db;
@@ -173,7 +174,9 @@ class TripAdmissionTest {
 
     @Test void realSubmissionAllocationStopAndReplay() {
         assertThat(flow.review(trip).eligible()).isTrue();
+        assertThat(customers.view(trip).orderMode()).isEqualTo(TripAdmission.Mode.LEGACY);
         activate(trip);
+        assertThat(customers.view(trip).orderMode()).isEqualTo(TripAdmission.Mode.ACTIVE);
         denied(() -> legacy(trip));
         denied(() -> hud.saveProcurementReceiptReconciliation(trip,1L,null,null));
         var id = draft();
@@ -187,6 +190,7 @@ class TripAdmissionTest {
         denied(() -> hud.manualReconcile(trip,product.getId(),placed.businessId(),"another",1));
         var second = submit.submit(UUID.randomUUID(),draft(),input);
         flow.stop(trip);
+        assertThat(customers.view(trip).orderMode()).isEqualTo(TripAdmission.Mode.READ_ONLY);
         flow.stop(trip);
         denied(() -> flow.activate(trip));
         denied(() -> store.updateOrderStatus(second.orderId(),OrderStatus.CONFIRMED));
