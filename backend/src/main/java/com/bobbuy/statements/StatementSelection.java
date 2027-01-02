@@ -40,8 +40,18 @@ public class StatementSelection {
         this.db = db;
     }
 
+    private StatementEligibility adapter() {
+        return eligibility.orElseThrow(() -> new Statements.Conflict("ELIGIBILITY_UNAVAILABLE"));
+    }
+
+    void requireCollection(List<Share> shares) {
+        check(shares != null && !shares.isEmpty(), "NO_SHARES");
+        // Same profile then ascending trip lock order as issue. Use only the authorized snapshot.
+        shares.stream().mapToLong(Share::tripId).distinct().sorted().forEachOrdered(adapter()::requireCollection);
+    }
+
     Selected resolve(long merchant, UUID profile, Statements.Draft draft) {
-        var adapter = eligibility.orElseThrow(() -> new Statements.Conflict("ELIGIBILITY_UNAVAILABLE"));
+        var adapter = adapter();
         check(draft != null && draft.items() != null && !draft.items().isEmpty(), "NO_SHARES");
         var grouped = new TreeMap<Long, Set<UUID>>();
         Set<UUID> allocations = new HashSet<>();
@@ -81,6 +91,7 @@ public class StatementSelection {
             for (UUID id : grouped.get(order.getId())) {
                 var item = current.items().stream().filter(i -> i.target() != null && id.equals(i.target().allocationId()))
                         .findFirst().orElseThrow(() -> new Statements.Conflict("UNKNOWN_SHARE"));
+                check(!item.gift(), "GIFT_NOT_CHARGEABLE");
                 check(item.billable(), "SHARE_NOT_CONFIRMED");
                 UUID stock = item.evidence().unit().stockUnitId();
                 check(stocks.add(stock) && db.queryForObject("""

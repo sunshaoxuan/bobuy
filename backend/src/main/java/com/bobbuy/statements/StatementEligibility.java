@@ -11,6 +11,9 @@ import java.util.UUID;
  * Keep this proof stable through commit. The UUID is the actual F1 visit, never a planned stop.
  */
 public interface StatementEligibility {
+    /** Lock a frozen statement's trip for a new receipt without reopening billed items. */
+    void requireCollection(long tripId);
+
     record Proof(long revision, boolean pickup, UUID visitId) {}
     Optional<Proof> lock(long merchant, UUID profile, Target target, UUID stockId);
 }

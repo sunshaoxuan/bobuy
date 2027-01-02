@@ -1,0 +1,168 @@
+{
+  "assets": {
+    "/src/pages/ProcurementHUD.tsx": "1da5e0e9988f4c2ff635ff5883857e0cab7eb11654820d9edcb431bc461843f5",
+    "/src/pages/MobileTrip.tsx": "54079aaad80a2732fd40bc52311da6105053ab4c01310b99c33184e76d7630ae",
+    "/src/pages/MobilePurchases.tsx": "9e6decb9c5c8f5ea34f9f86efadf49ef3cd7559a010a27519bc5b4e9d9221e11",
+    "/src/locales/mobilePurchases.ts": "836218f7dc6303a3fc5b7273d8eaed4bb75584aaf985981645af2b6bd19752ef",
+    "/src/pages/PurchaseLabels.tsx": "4f1b2d409101fbe59c2420bce6388938ca395b29d2a89ba56fa4e57495978575",
+    "/src/pages/mobile-purchases.css": "05fc072fe2226777c2ef30bdf2976980ea5879d70fb37a8a4a1fc03e9a409dd8",
+    "/src/pages/PurchaseListing.tsx": "5d8a2290640096833420b1251c60c885867d2d37c731b371dc2a6963bff68f1b"
+  },
+  "overflow": 0,
+  "controls": [
+    [
+      "关联已有商品",
+      {
+        "width": "116px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "拍新品价签",
+      {
+        "width": "102px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "选择供应商コストコ",
+      {
+        "width": "234.203px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "拍 照",
+      {
+        "width": "63.7969px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(37, 37, 41)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "A",
+      {
+        "width": "48px",
+        "height": "48px",
+        "minWidth": "auto",
+        "minHeight": "auto",
+        "borderRadius": "0px",
+        "borderColor": "rgb(0, 0, 238)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "INPUT",
+      {
+        "width": "282px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "类目食品 / 菓子",
+      {
+        "width": "282px",
+        "height": "44px",
+        "minWidth": "0px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "保存采购档案",
+      {
+        "width": "282px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(37, 37, 41)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(37, 37, 41)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "A",
+      {
+        "width": "48px",
+        "height": "48px",
+        "minWidth": "auto",
+        "minHeight": "auto",
+        "borderRadius": "0px",
+        "borderColor": "rgb(0, 0, 238)",
+        "borderWidth": "0px",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "关联到这条草稿",
+      {
+        "width": "130px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "另拍商品正面",
+      {
+        "width": "282px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ]
+  ]
+}

@@ -8,7 +8,7 @@ export default function ProcurementHUD() {
   const [params] = useSearchParams();
   const screens = Grid.useBreakpoint();
   if (screens.md === undefined) return null;
-  if (!screens.md) return <MobileTrip />;
+  if (!screens.md || (params.get('view')==='items' && params.get('d1')==='1' && params.has('trip'))) return <MobileTrip />;
   const id = params.get('trip');
   if (id === null) return <ProcurementDashboard />;
   return <VisibleTrip tripId={id}>{trip =>

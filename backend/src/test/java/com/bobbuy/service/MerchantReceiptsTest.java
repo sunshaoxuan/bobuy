@@ -3,6 +3,11 @@ package com.bobbuy.service;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import com.bobbuy.api.MobileReceiptController;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.bobbuy.api.response.ApiException;
 import com.bobbuy.model.*;
@@ -94,6 +99,58 @@ class MerchantReceiptsTest {
     }
 
     private Review review(UUID id, Line... rows) { return new Review(id,0,List.of(rows),Set.of()); }
+
+    @Autowired MobileReceiptController mobile;
+    @Autowired ObjectMapper json;
+
+    @Test void mobileConflictCodes() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(mobile).build();
+        var path = "/api/merchant/trips/"+trip+"/receipts/confirm";
+        var a = buy(trip,1).get(0);
+        String number = key().toString();
+        var id = receipts.upload(key(),image(trip,number,400)).receiptId();
+        var stale = new Share(a.purchaseLineId(),new Selection(a.unit().stockUnitId(),2),yen(400),yen(0));
+        var old = new Line(key(),"box",box,1,null,yen(400),yen(0),false,List.of(stale));
+        mvc.perform(post(path).header("X-Operation-Id",key()).contentType("application/json")
+                .content(json.writeValueAsBytes(review(id,old)))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("PURCHASE_STALE"));
+        receipts.upload(key(),image(trip,number,400));
+        mvc.perform(post(path).header("X-Operation-Id",key()).contentType("application/json")
+                .content(json.writeValueAsBytes(review(id,line(a))))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("RECEIPT_DUPLICATE_REVIEW"));
+        assertThat(receipts.detail(id).review().revision()).isZero();
+    }
+
+    @Test void mobileHttp() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(mobile).build();
+        var root = "/api/merchant/trips/"+trip+"/receipts";
+        var op = key();
+        var input = image(trip,"A",400);
+        var stock = buy(trip,1).get(0);
+        mvc.perform(post(root+"/upload").header("X-Operation-Id",op).contentType("application/json")
+                .content(json.writeValueAsBytes(input))).andExpect(status().isBadRequest());
+        var body = json.writeValueAsBytes(new Upload(input.ticket(),"shop.jpg","data:image/jpeg;base64,/9j/AA=="));
+        mvc.perform(post(root+"/upload").header("X-Operation-Id",op).contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.reused").value(false));
+        UUID id = receipts.uploadResult(op).receiptId();
+        mvc.perform(post(root+"/upload").header("X-Operation-Id",key()).contentType("application/json").content(body))
+                .andExpect(jsonPath("$.data.reused").value(true));
+        when(ocr.recognize(anyString(),anyString(),anyList())).thenReturn(Map.of("receiptItems",List.of(Map.of("name","box"))));
+        mvc.perform(post(root+"/recognize").header("X-Operation-Id",key()).contentType("application/json")
+                .content(json.writeValueAsBytes(id))).andExpect(status().isOk());
+        mvc.perform(get(root+"/"+id)).andExpect(jsonPath("$.data.scans[0].items[0].name").value("box"));
+        var confirm = key();
+        mvc.perform(post(root+"/confirm").header("X-Operation-Id",confirm).contentType("application/json")
+                .content(json.writeValueAsBytes(review(id,line(stock))))).andExpect(jsonPath("$.data.reconciled").value(true));
+        mvc.perform(get(root)).andExpect(jsonPath("$.data.units[0].receiptId").value(id.toString()));
+        Long other = store.createTrip(new Trip(null,1000L,"D2",LocalDate.now().plusDays(3),TripStatus.PUBLISHED,null)).getId();
+        mvc.perform(get("/api/merchant/trips/"+other+"/receipts/"+id)).andExpect(status().isNotFound());
+        when(gate.allowed(1000L,trip)).thenReturn(false);
+        mvc.perform(get(root)).andExpect(status().isForbidden());
+        mvc.perform(get(root+"/operations/confirm/"+confirm)).andExpect(jsonPath("$.data.revision").value(1));
+        login(2000);
+        assertThatThrownBy(() -> mobile.enabled(trip)).isInstanceOf(ApiException.class);
+    }
 
     @Test void splitPrivateAndPendingDoNotBlockVerifiedShares() {
         var batch = buy(trip,2);

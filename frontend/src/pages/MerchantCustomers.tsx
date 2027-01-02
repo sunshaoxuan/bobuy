@@ -7,6 +7,8 @@ import {
 import { storefrontApi, merchantWorkflows, type MerchantCustomer, type MerchantProfile, type MerchantProfileFields } from '../api';
 import { useI18n } from '../i18n';
 import './merchant-customers.css';
+import FeeDrawer from '../fees/FeeDrawer';
+import { copy } from '../fees/copy';
 
 export function ProfileEditor({ profile, onSaved, onCancel, checkRevision, onSavingChange }: {
   onSavingChange?: (saving: boolean) => void;
@@ -194,6 +196,7 @@ function sortProfiles(profiles: MerchantProfile[], locale: string, { field, asce
 
 export default function MerchantCustomers() {
   const { t, locale } = useI18n();
+  const [fees, setFees] = useState(false);
   const [customers, setCustomers] = useState<MerchantCustomer[]>();
   const [profiles, setProfiles] = useState<MerchantProfile[]>();
   const [sort, setSort] = useState<ProfileSort>({ field: 'number', ascending: false });
@@ -229,12 +232,14 @@ export default function MerchantCustomers() {
   return <section className="merchant-customers">
     <div className="customer-bar">
       <h1 className="section-title">{t('nav.customers')}</h1>
+      {editor && <Button disabled={busy} onClick={() => setFees(true)}>{copy(locale)('title')}</Button>}
       {editor === undefined && <Button type="primary" icon={<PlusOutlined />} disabled={busy || !profiles}
         onClick={() => setEditor(null)}>{t('customers.new')}</Button>}
     </div>
+    {editor && fees && <FeeDrawer key={editor.id} profile={editor} close={() => setFees(false)} />}
     {loadFailed && <Alert type="error" message={t('customers.load_failed')} />}
     {error && <Alert type="error" message={t(error)} />}
-    {editor !== undefined ? <ProfileEditor profile={editor} onSaved={saved} onCancel={() => setEditor(undefined)} /> : <>
+    {editor !== undefined ? <ProfileEditor onSavingChange={setBusy} profile={editor} onSaved={saved} onCancel={() => setEditor(undefined)} /> : <>
       <div id="customer-profiles">
         <h2 id="customer-profiles-title">{t('customers.profiles')}{profiles && <span>{profiles.length}</span>}</h2>
         {!!profiles?.length && <div className="customer-sort" role="group" aria-label={t('customers.sort')}>

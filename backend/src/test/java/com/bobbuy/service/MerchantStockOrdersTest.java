@@ -5,6 +5,11 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 import com.bobbuy.model.*;
+import com.bobbuy.security.RoleInjectionFilter;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.bobbuy.service.MerchantStockEntry.SelectionInput;
+import java.util.concurrent.*;
 import com.bobbuy.selfdelivery.DeliveryLedger;
 import com.bobbuy.selfdelivery.DeliveryLedger.Outcome;
 import com.bobbuy.selfdelivery.DeliveryWork;
@@ -30,8 +35,10 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
 
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:d4_orders;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+    "bobbuy.rollout.stock-merchants=1000",
     "bobbuy.seed.force-reset-on-invoke=false"})
 @org.springframework.test.context.jdbc.SqlConfig(commentPrefixes={"--","SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
@@ -41,7 +48,7 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V75__merchant_request_units.sql","/db/migration/V77__merchant_purchase.sql",
       "/db/migration/V79__merchant_price_revision.sql","/db/migration/V82__merchant_receipts.sql",
       "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql",
-      "/db/migration/V86__customer_statements.sql","/db/migration/V87__draft_pricing.sql",
+      "/db/migration/V85__merchant_trip_admission.sql","/db/migration/V86__customer_statements.sql","/db/migration/V87__draft_pricing.sql",
       "/db/migration/V88__order_amendment.sql","/db/migration/V89__merchant_self_delivery.sql",
       "/db/migration/V90__stock_dispositions.sql"})
 class MerchantStockOrdersTest {
@@ -138,6 +145,8 @@ class MerchantStockOrdersTest {
     @MockBean MerchantDraftSubmission.PricingPermission pricing;
     @Autowired DeliveryLedger delivery;
     @Autowired DeliveryWork work;
+    @Autowired TripAdmission flow;
+    @MockBean TripAdmission.SyntheticPermit permit;
     @MockBean MerchantPicking.Evidence reviewFacts;
     @MockBean MerchantPicking.Admission reviewGate;
     @MockBean MerchantPriceRevisions.EvidenceProvider evidence;
@@ -328,7 +337,17 @@ class MerchantStockOrdersTest {
         join();
         var t=single(type);
         var input=new RequestLineBridge.Withdraw(new OrderLineRef.Key(t.orderId(),t.lineId()),t.orderRevision(),1,"source",monday);
-        assertThatThrownBy(() -> stock.withdraw(key,input)).hasMessage(type==Pricing.DEFAULT?"USE_ORDER_CANCELLATION":"STOCK_PRICE_REVIEW");
+        if (type==Pricing.DEFAULT) {
+            var receipt=stock.withdraw(key,input);
+            assertThat(stock.withdraw(key,input)).isEqualTo(receipt);
+            var request=requests.get(receipt.units().get(0).requestUnitId());
+            assertThat(request.source()).isEqualTo(input.source());
+            assertThat(request.requestedAt()).isEqualTo(monday);
+            assertThat(request.state()).isEqualTo(MerchantRequests.State.PENDING);
+            assertCancelled(t.orderId());
+            return;
+        }
+        assertThatThrownBy(() -> stock.withdraw(key,input)).hasMessage("STOCK_PRICE_REVIEW");
         if (type!=Pricing.DEFAULT) assertThatThrownBy(() -> add(t)).hasMessage("STOCK_PRICE_REVIEW");
         assertThat(changes.state(t.orderId()).rows()).hasSize(1);
         assertThat(db.sql("select count(*) from bb_order_amendment where order_id=?").param(t.orderId())
@@ -338,6 +357,8 @@ class MerchantStockOrdersTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.EnumSource(Outcome.class)
     void deliveryOutcome(Outcome outcome) {
+        when(permit.includes(1000,trip)).thenReturn(true);
+        flow.activate(trip);
         join();
         var added=add(target());
         var t=added.decision().target();
@@ -400,5 +421,212 @@ class MerchantStockOrdersTest {
         assertThat(purchases.stock(units.get(0).stockUnitId()).unit()).isEqualTo(units.get(0));
         assertThat(purchases.allocations(t.orderId(),t.lineId())).isEmpty();
         assertThat(changes.state(t.orderId()).rows().get(0).purchaseRevision()).isEqualTo(t.revision());
+    }
+
+    @Autowired MerchantStockEntry entry;
+
+    private void assertCancelled(long id) {
+        var order=orders.findById(id).orElseThrow();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(order.getLines()).isNotEmpty();
+        assertThat(db.sql("select count(*) from bb_order_amendment where order_id=? and after_qty=0 and reason<>''")
+                .param(id).query(Integer.class).single()).isPositive();
+        assertThat(db.sql("select count(*) from bb_order_line_ref where order_id=? and not inactive")
+                .param(id).query(Integer.class).single()).isZero();
+        assertThat(purchases.demand(trip).stream().flatMap(s -> s.households().stream()))
+                .noneMatch(d -> d.target().orderId()==id);
+    }
+
+    private List<Selection> receive(int count) {
+        return stock.receive(UUID.randomUUID(),new Intake(purchase(null,count),null,null)).units();
+    }
+
+    @Test void entryMixedNoOrderAndLastHold() throws Exception {
+        activate();
+        var other=join();
+        when(gate.allowed(1000,trip)).thenReturn(true);
+        when(pricing.allows(eq(1000L),any(),any())).thenReturn(true);
+        var units=stock.receive(UUID.randomUUID(),new Intake(purchase(null,2),null,ask(1))).units();
+        var weighed=new Purchase(null,Instant.parse("2025-01-01T03:00:00Z"),List.of(
+                new PurchaseLine(item(Mode.PER_100G),List.of(new Piece(BigDecimal.TEN,new BigDecimal("318.5"))))));
+        var pack=stock.receive(UUID.randomUUID(),new Intake(weighed,null,null)).units().get(0);
+        var selected=List.of(units.get(0),pack);
+        assertThatThrownBy(() -> entry.preview(new SelectionInput(trip,other,selected))).hasMessageStartingWith("ENTRY_STALE");
+        var plan=entry.preview(new SelectionInput(trip,profile,selected));
+        assertThat(plan.addedCount()).isEqualTo(2);
+        assertThat(plan.createOrder()).isTrue();
+        assertThat(orders.findByTripId(trip)).isEmpty();
+        var json=new com.fasterxml.jackson.databind.ObjectMapper();
+        var result=entry.confirm(key,json.readValue(json.writeValueAsBytes(plan),MerchantStockEntry.Preview.class));
+        assertThat(entry.confirm(key,plan)).isEqualTo(result);
+        assertThat(entry.result(key)).isEqualTo(result);
+        assertThat(result.orderIds()).hasSize(1);
+        var id=result.orderIds().get(0);
+        assertThat(orders.findById(id).orElseThrow().getTotalAmount()).isNull();
+        assertThat(purchases.stock(units.get(1).stockUnitId()).state()).isEqualTo("AVAILABLE");
+        assertThat(purchases.stock(pack.stockUnitId()).packageId()).isEqualTo(pack.stockUnitId());
+        for (var s:result.units()) {
+            var current=purchases.stock(s.stockUnitId());
+            var t=purchases.demand(trip).stream().flatMap(g -> g.households().stream()).map(Demand::target)
+                    .filter(v -> current.lineId()==v.lineId()).findFirst().orElseThrow();
+            stock.move(UUID.randomUUID(),move(t,List.of(s),Action.KEEP_FOR_CUSTOMER));
+            assertThat(purchases.stock(s.stockUnitId()).state()).isEqualTo("RESERVED");
+        }
+        assertCancelled(id);
+        assertThat(stock.trace(units.get(0).stockUnitId()).requests().get(0).requestedAt()).isEqualTo(monday);
+    }
+
+    @Test void entryMatchThenSupplement() {
+        activate();
+        join();
+        var t=single(Pricing.DEFAULT);
+        var units=receive(3);
+        var plan=entry.preview(new SelectionInput(trip,profile,units.subList(0,2)));
+        assertThat(plan.matchedCount()).isOne();
+        assertThat(plan.addedCount()).isOne();
+        assertThat(plan.rows().get(0).target()).isEqualTo(t);
+        var invalid=new MerchantStockEntry.Preview(plan.selection(),0,2,true,plan.rows());
+        assertThatThrownBy(() -> entry.confirm(key,invalid)).hasMessage("ENTRY_CHANGED");
+        var result=entry.confirm(key,plan);
+        assertThat(result.orderIds()).hasSize(2).contains(t.orderId());
+        assertThat(purchases.demand(trip).get(0).total()).isEqualTo(new Balance(2,2,0));
+        assertThat(purchases.batchUnits(purchases.stock(units.get(0).stockUnitId()).batchId())).hasSize(3);
+        assertThat(purchases.stock(units.get(2).stockUnitId()).state()).isEqualTo("AVAILABLE");
+    }
+
+    @Test void entryRace() throws Exception {
+        activate();
+        var other=join();
+        when(gate.allowed(1000,trip)).thenReturn(true);
+        var units=receive(1);
+        var plans=List.of(profile,other).stream().map(p -> entry.preview(new SelectionInput(trip,p,units))).toList();
+        var pool=Executors.newFixedThreadPool(2);
+        var barrier=new CyclicBarrier(2);
+        try {
+            var futures=plans.stream().map(plan -> pool.submit(() -> {
+                login(1000);
+                try {
+                    barrier.await(5,TimeUnit.SECONDS);
+                    entry.confirm(UUID.randomUUID(),plan);
+                    return true;
+                } catch (Conflict stale) {
+                    assertThat(stale).hasMessageStartingWith("ENTRY_STALE");
+                    return false;
+                } finally { clear(); }
+            })).toList();
+            assertThat(List.of(futures.get(0).get(15,TimeUnit.SECONDS),futures.get(1).get(15,TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true,false);
+            assertThat(orders.findByTripId(trip)).hasSize(1);
+            assertThat(stock.trace(units.get(0).stockUnitId()).allocations()).hasSize(1);
+        } finally { pool.shutdownNow(); }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value=Pricing.class,names={"GIFT","PENDING"})
+    void entrySpecialNeeds(Pricing type) {
+        activate();
+        join();
+        single(type);
+        var input=new SelectionInput(trip,profile,receive(1));
+        assertThatThrownBy(() -> entry.preview(input)).hasMessage("STOCK_PRICE_REVIEW");
+        assertThat(orders.findByTripId(trip)).hasSize(1);
+    }
+
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+    @Autowired com.fasterxml.jackson.databind.ObjectMapper json;
+
+    @Test void entryHttp() throws Exception {
+        activate();
+        join();
+        single(Pricing.DEFAULT);
+        var selected=new SelectionInput(trip,profile,receive(2));
+        String base="/api/merchant/stock";
+        var preview=mvc.perform(post(base+"/entry/preview").header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+                .header(RoleInjectionFilter.USER_HEADER,"1000").contentType("application/json")
+                .content(json.writeValueAsBytes(selected))).andExpect(status().isOk()).andReturn().getResponse();
+        var plan=json.readTree(preview.getContentAsByteArray()).get("data");
+        assertThat(plan.get("matchedCount").asInt()).isOne();
+        assertThat(plan.get("addedCount").asInt()).isOne();
+        assertThat(orders.findByTripId(trip)).hasSize(1);
+        var confirmed=mvc.perform(post(base+"/entry/confirm").header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+                .header(RoleInjectionFilter.USER_HEADER,"1000").header("X-Operation-Id",key)
+                .contentType("application/json").content(json.writeValueAsBytes(plan)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var receipt=mvc.perform(get(base+"/operations/entry/"+key).header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+                .header(RoleInjectionFilter.USER_HEADER,"1000")).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(json.readTree(receipt.getContentAsByteArray()).get("data"))
+                .isEqualTo(json.readTree(confirmed.getContentAsByteArray()).get("data"));
+        assertThat(orders.findByTripId(trip)).hasSize(2);
+    }
+
+    @Autowired MerchantStockAccess access;
+
+    private void activate() {
+        when(permit.includes(1000,trip)).thenReturn(true);
+        flow.activate(trip);
+    }
+
+    @Test void stockAccessHttp() throws Exception {
+        var other=join();
+        String path="/api/merchant/stock/trips/"+trip+"/access";
+        assertThat(access.snapshot(trip).entryProfiles()).isEmpty();
+        activate();
+        var added=add(target());
+        var t=added.decision().target();
+        var unit=added.units().get(0);
+        var source=new OrderLineRef.Key(t.orderId(),t.lineId());
+        tx.executeWithoutResult(status -> requests.insert(1000,UUID.randomUUID(),
+                new MerchantRequests.Create(profile,product.getId(),"box",1,"prior",monday,null),monday,source));
+        var response=mvc.perform(get(path).header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+                .header(RoleInjectionFilter.USER_HEADER,"1000")).andExpect(status().isOk()).andReturn().getResponse();
+        var data=json.readValue(json.readTree(response.getContentAsByteArray()).get("data").toString(),
+                MerchantStockAccess.Snapshot.class);
+        assertThat(data.owner()).isEqualTo("1000");
+        assertThat(data.tripId()).isEqualTo(trip);
+        assertThat(data.entryProfiles()).containsExactlyInAnyOrder(profile,other);
+        var row=data.lines().stream().filter(l -> l.target().equals(t)).findFirst().orElseThrow();
+        assertThat(row.withdrawable()).isEqualTo(added.decision().balance().pending()-1);
+        assertThat(row.profileId()).isEqualTo(profile);
+        assertThat(row.units()).singleElement().satisfies(u -> {
+            assertThat(u.entry().stock().unit()).isEqualTo(unit);
+            assertThat(u.entry().stock().allocationId()).isEqualTo(added.decision().allocations().get(unit.stockUnitId()));
+            assertThat(u.actions()).containsExactlyInAnyOrder("KEEP_FOR_CUSTOMER","PUBLIC","RETURN_STORE");
+        });
+        mvc.perform(get(path).header(RoleInjectionFilter.ROLE_HEADER,"AGENT")
+                .header(RoleInjectionFilter.USER_HEADER,"1002")).andExpect(status().isForbidden());
+    }
+
+    @Test void stockAccessStop() {
+        activate();
+        join();
+        add(target());
+        var selection=new SelectionInput(trip,profile,receive(1));
+        var plan=entry.preview(selection);
+        flow.stop(trip);
+        var snapshot=access.snapshot(trip);
+        assertThat(snapshot.entryProfiles()).isEmpty();
+        assertThat(snapshot.lines()).isEmpty();
+        assertThatThrownBy(() -> entry.preview(selection)).hasMessage("STOCK_ORDER_DISABLED");
+        assertThatThrownBy(() -> entry.confirm(key,plan)).isInstanceOf(com.bobbuy.api.response.ApiException.class);
+    }
+
+    @Test void stockAccessTransferAndProtection() {
+        activate();
+        var other=join();
+        var added=stock.move(key,move(target(),receive(1),Action.ADD));
+        var source=added.decision().target();
+        profile=other;
+        var dest=target();
+        var row=access.snapshot(trip).lines().stream().filter(l -> l.target().equals(source)).findFirst().orElseThrow();
+        assertThat(row.destinations()).contains(new MerchantStockAccess.Destination(other,dest));
+        assertThat(row.units().get(0).actions()).contains("RETURN_PUBLIC","TRANSFER");
+        var token=picking.board(trip).rows().stream().flatMap(r -> r.portions().stream()).findFirst().orElseThrow().token();
+        var picked=picking.review(UUID.randomUUID(),new MerchantPicking.Change(token,true)).token();
+        assertThat(access.snapshot(trip).lines().stream().flatMap(l -> l.units().stream()))
+                .singleElement().satisfies(u -> assertThat(u.actions()).isEmpty());
+        work.record(UUID.randomUUID(),new DeliveryWork.Attempt(trip,List.of(new DeliveryWork.Unit(picked,0,null)),
+                Outcome.PICKUP,null));
+        assertThat(access.snapshot(trip).lines().stream().flatMap(l -> l.units().stream()))
+                .singleElement().satisfies(u -> assertThat(u.actions()).containsExactly("CORRECTION"));
     }
 }

@@ -132,7 +132,13 @@ public class Statements {
             check(request.version == detail.current.version, "REFRESH_BALANCE");
             long net = request.payment.net();
             if (net > 0) {
+                // A previously issued inconsistent statement must not collect more. Allow corrections.
+                check(db.queryForObject("""
+                        select count(*) from bb_statement_share s join bb_draft_order_gift g
+                        on g.order_id=s.order_id and g.line_id=s.line_id where s.statement_id=?
+                        """, Long.class, request.statementId) == 0, "GIFT_NOT_CHARGEABLE");
                 check(net <= detail.outstanding, "CHECK_REMAINING");
+                selection.requireCollection(detail.snapshot.shares);
             }
             var result = event(merchant, request.profile, request.statementId, operation, detail.current, 0, net);
             payments.append(merchant, request.statementId, operation, request.payment);
