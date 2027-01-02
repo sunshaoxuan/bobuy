@@ -27,6 +27,57 @@ export async function loadPicking(id:number):Promise<PickView> {
   return data;
 }
 
+// Older servers append a profile number. Never use that suffix to distinguish people.
+function customerLabels(rows:Row[], fallback:string, check:string, product:(r:Row)=>string) {
+  const labels = new Map<string,string>();
+  const baskets = new Map<string,Row[]>();
+  for (const row of rows) {
+    if (!labels.has(row.profileId)) {
+      const value = (row.customer ?? '').replace(/\s*#\d+\s*$/,'');
+      const time = value.match(/ · \d\d\/\d\d \d\d:\d\d:\d\d$/)?.[0] ?? '';
+      const alias = value.slice(0,value.length-time.length).split(/[（(]/,1)[0].trim();
+      const internal = /^(?:[a-f0-9-]{16,}|[a-z]\d{4,}|(?:profile|customer|user|member|account|draft|order|id|uid)[-_: ]*\d+)$/i;
+      const safe = /^[\p{L}\p{M}\p{So}\p{Sk}\p{Nd}\u200D .·・’'-]+$/u.test(alias)
+        && /\p{L}/u.test(alias) && !internal.test(alias) && (alias.match(/\p{Nd}/gu)?.length ?? 0)<5;
+      labels.set(row.profileId,(safe ? alias : fallback)+time);
+      baskets.set(row.profileId,[]);
+    }
+    baskets.get(row.profileId)!.push(row);
+  }
+  function qualifyDuplicates(hint:(id:string)=>string) {
+    const counts = new Map<string,number>();
+    for (const label of labels.values()) {
+      const key = label.toLowerCase();
+      counts.set(key,(counts.get(key) ?? 0)+1);
+    }
+    labels.forEach((label,id)=>{
+      if (counts.get(label.toLowerCase())! > 1) labels.set(id,label+' · '+hint(id));
+    });
+  }
+  // Prefer one distinguishing line, including when the first item is shared.
+  const hints = new Map<string,Set<string>>();
+  const uses = new Map<string,number>();
+  baskets.forEach((basket,id)=>{
+    const options = new Set(basket.map(row=>{
+      const title = Array.from(product(row));
+      const short = title.length>14 ? title.slice(0,14).join('')+'…' : title.join('');
+      const grams = row.portions.find(p=>p.grams)?.grams;
+      return short+' × '+row.requested+(grams ? ' · '+grams+' g' : '');
+    }));
+    hints.set(id,options);
+    for (const hint of options) {
+      const key = labels.get(id)!.toLowerCase()+'|'+hint;
+      uses.set(key,(uses.get(key) ?? 0)+1);
+    }
+  });
+  qualifyDuplicates(id=>{
+    const options = [...hints.get(id)!];
+    return options.find(h=>uses.get(labels.get(id)!.toLowerCase()+'|'+h)===1) ?? options[0];
+  });
+  qualifyDuplicates(()=>check);
+  return labels;
+}
+
 export default function MobilePicking({trip,initial}:{trip:number;initial:PickView}) {
   const {locale} = useI18n();
   const t = pickText[locale];
@@ -72,6 +123,7 @@ export default function MobilePicking({trip,initial}:{trip:number;initial:PickVi
     groups.get(key)!.push(row);
   }
   const name = (r:Row) => [localizedContent(r.product ?? {},locale) || t.other,r.item.spec,r.item.unit].join(' · ');
+  const customers = customerLabels(view.rows,t.customer,t.checkName,name);
   const picked = view.rows.reduce((n,r)=>n+r.portions.filter(p=>p.state==='PICKED').length,0);
   const total = view.rows.reduce((n,r)=>n+r.portions.length,0);
   return <section className="d3-board" aria-busy={busy}>
@@ -84,13 +136,12 @@ export default function MobilePicking({trip,initial}:{trip:number;initial:PickVi
     {!view.writable && <p>{t.read}</p>}
     {!view.rows.length && <p>{t.empty}</p>}
     {[...groups].map(([key,rows])=><section key={key}>
-      <h3>{mode==='person' ? rows[0].customer : mode==='category' ?
+      <h3>{mode==='person' ? customers.get(rows[0].profileId) : mode==='category' ?
         localizedContent(rows[0].category ?? {},locale) || t.other : name(rows[0])}</h3>
-      {rows.map((r,i)=><article key={r.orderId+'-'+r.lineId}>
+      {rows.map(r=><article key={r.orderId+'-'+r.lineId}>
         <div className="pick-identity">
-          <span>{String(i+1).padStart(2,'0')}</span>
-          <strong>{mode==='item' ? r.customer : name(r)}</strong>
-          {mode==='category' && <span>{r.customer}</span>}
+          <strong>{mode==='item' ? customers.get(r.profileId) : name(r)}</strong>
+          {mode==='category' && <span>{customers.get(r.profileId)}</span>}
         </div>
         <div>{t.requested} {r.requested} · {t.pending} {r.pending} · {t.shortage} {r.shortage}</div>
         {r.portions.map((p,i)=>{
