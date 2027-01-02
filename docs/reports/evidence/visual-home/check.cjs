@@ -82,16 +82,18 @@ const data = {
   '/api/financial/audit/87121/check-integrity': {
     isValid: true
   },
-  '/api/chat/trips/87121': [{
-    id: 1,
+  '/api/chat/trips/87121': ['Green tea','Coffee','Milk','INTERNAL_STATE'].map((productName, index) => ({
     type: 'IMAGE',
-    senderId: 79321,
+    id: index + 1,
+    createdAt: '2027-01-02T0' + index + ':45:00Z',
+    senderId: [79321,793210,793210,null][index],
     metadata: {
-      operatorId: 79321,
-      imageFlowStatus: 'PUBLISHED_TO_MARKET',
+      productName,
+      operatorId: [79321,undefined,79321,undefined][index],
+      imageFlowStatus: index===2 ? 'PUBLISH_FAILED' : 'PUBLISHED_TO_MARKET',
       candidateSelectionResult: 'EXACT_MATCH'
     }
-  }]
+  }))
 };
 (async () => {
   const browser = await chromium.launch({
@@ -101,7 +103,8 @@ const data = {
     for (const [width, lang] of [[390, 'zh-CN'], [1280, 'zh-CN'], ...(before ? [] : [[767, 'en-US'], [390, 'ja-JP'], [390, 'zh-TW'], [390, 'en-US']])]) {
       const bounds = process.argv.includes('bounds');
       if (bounds && !(width === 390 && lang === 'ja-JP' || width === 1280)) continue;
-      const key = (bounds ? 'bounds-' : '') + (risk ? "risk-" : "") + (before ? 'before-' : '') + lang + '-' + width;
+      const auditOnly = process.argv.includes('audit');
+      const key = (auditOnly ? 'actor-' : '') + (bounds ? 'bounds-' : '') + (risk ? "risk-" : "") + (before ? 'before-' : '') + lang + '-' + width;
       const file = dir + key + '.json';
       const previous = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null;
       const repair = process.argv.includes('repair');
@@ -172,6 +175,46 @@ const data = {
           path: dir + key + '-' + name + '.png',
           fullPage: !['menu', 'delete', 'cancel', 'record', 'list', 'bottom'].includes(name)
         });
+      }
+      async function audit() {
+        await go('audit/87121', '.audit-entry');
+        const rows = p.locator('.zen-val-block');
+        const operator = p.locator('[data-testid="zen-audit-operator-filter"]');
+        const select = async (control, index) => {
+          await control.click();
+          await p.locator('.ant-select-dropdown:visible .ant-select-item-option').nth(index).click();
+          await p.locator('.ant-select-dropdown:visible').waitFor({state:'hidden'});
+        };
+        await snap('audit', '.zen-audit-container');
+        assert.equal(await rows.count(), 4);
+        await operator.click();
+        const options = p.locator('.audit-reference-options:visible .ant-select-item-option');
+        await options.first().waitFor();
+        assert.equal(await options.count(), 4);
+        await snap('options','.audit-reference-options');
+        stats.optionHeights=await options.evaluateAll(list=>list.map(o=>o.offsetHeight));
+        await options.nth(1).click();
+        await p.locator('.ant-select-dropdown:visible').waitFor({state:'hidden'});
+        assert.equal(await rows.count(),2);
+        assert((await rows.allTextContents()).join().includes('Milk'));
+        await snap('filtered','.zen-audit-container');
+        await select(p.locator('.audit-filters .ant-select').nth(1),6);
+        assert.equal(await rows.count(),1);
+        assert((await rows.first().innerText()).includes('Milk'));
+        await select(p.locator('.audit-filters .ant-select').nth(1),0);
+        await select(operator,2);
+        assert.equal(await rows.count(),1);
+        assert((await rows.first().innerText()).includes('Coffee'));
+        await select(operator,0);
+        assert.equal(await rows.count(),4);
+        assert(!writes.length);
+        stats.matches=[4,2,1,1,4];
+      }
+      if (auditOnly) {
+        await audit();
+        fs.writeFileSync(file, JSON.stringify({assets,stats,writes})+'\n');
+        await p.close();
+        continue;
       }
       if (bounds) {
         await go('trips', '.trip-visibility');
@@ -269,12 +312,7 @@ const data = {
       await snap('ledger', '.trip-detail');
       await p.locator('.trip-detail > a').first().click();
       await p.locator('.trip-visibility').waitFor();
-      await go('audit/87121', '.audit-entry');
-      await snap('audit', '.zen-audit-container');
-      await p.locator('#none,.audit-filters input').first().fill('no-match');
-      await p.locator('.zen-val-block').waitFor({
-        state: 'hidden'
-      });
+      await audit();
       assert(!writes.length);
       fs.writeFileSync(dir + key + '.json', JSON.stringify({
         assets,
