@@ -53,6 +53,12 @@ describe('wired own-order journey',()=>{
   });
   it('keeps the order list usable when opening the edit view fails',async()=>{
     mocks.view.mockRejectedValueOnce(new Error('temporary read error'));render(page());fireEvent.click(await screen.findByText('Edit order'));await screen.findByText('temporary read error');
-    expect(screen.getByText('Order · 1')).toBeTruthy();mocks.view.mockResolvedValue(view);fireEvent.click(screen.getByText('Edit order'));await screen.findByLabelText('Quantity Tea · pack');
+    expect(screen.getByText('Order · 1')).toBeInTheDocument();
+    mocks.view.mockResolvedValue(view);
+    const retry = screen.getByText('Edit order').closest('button')!;
+    await waitFor(() => expect(retry).not.toHaveClass('ant-btn-loading'));
+    fireEvent.click(retry);
+    expect(mocks.view).toHaveBeenNthCalledWith(2, row.id);
+    expect(await screen.findByLabelText('Quantity Tea · pack')).toBeInTheDocument();
   });
 });
