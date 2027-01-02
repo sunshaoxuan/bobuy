@@ -19,7 +19,9 @@ const preview={importId:'private-import',status:'PREVIEWED',productCountBefore:4
 const extra=process.argv.includes('--invalid');
 const menuOnly=process.argv.includes('--menu');
 const importsOnly=process.argv.includes('--imports');
-const output=dir+(importsOnly?'imports':before?'before':'after')+'.json';
+const layoutOnly=process.argv.includes('--import-layout');
+const other={...item,id:62,itemNumber:'98110',name:'季節限定 · OrganicBreakfastTeaSelectionForAfternoonGatherings500g',catalogDriven:true};
+const output=dir+(layoutOnly?'import-layout':importsOnly?'imports':before?'before':'after')+'.json';
 const results=fs.existsSync(output)?JSON.parse(fs.readFileSync(output)):{};
 const cases=process.argv.slice(2).filter(x=>!x.startsWith('--'));
 async function check(locale,width,platform=false){
@@ -30,7 +32,7 @@ async function check(locale,width,platform=false){
  const user={id:1000,name:'田中',username:'demo',roles:platform?['CUSTOMER']:['AGENT'],platformAdmin:platform};
  await page.addInitScript(({locale,user})=>{localStorage.setItem('bobbuy_locale',locale);localStorage.setItem('bobbuy_auth_user',JSON.stringify(user));localStorage.setItem('bobbuy_access_token','fixture')},{locale,user});
  const errors=[];
- page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
+ page.on('pageerror',e=>{console.log(e.stack);errors.push(e.message)});
  await page.route('**/*',route=>{
   const req=route.request(),u=new URL(req.url()),p=u.pathname;
   if(u.origin!==url)return route.abort();
@@ -39,7 +41,7 @@ async function check(locale,width,platform=false){
   if(req.method()!=='GET' && !p.endsWith('/preview')){errors.push(p);return route.abort();}
   const data=p.includes('/product-reviews/')?{average:null,count:0,distribution:[]}:p.endsWith('/issue-date')?{issueDate:'2026-12-19',source:'REVIEWED_SOURCE',reviewedBy:85927,reviewedAt:date,sourceRef:'https://example.org/tea',sourceHash:'a'.repeat(64),version:9642}:({'/api/category-tree/import/preview':{revision:'9642',fileHash:'fixture',valid:true,rows:[{...nodes[2],row:2,action:'UPDATE',errors:[]}]},'/api/auth/me':user,'/api/category-tree':nodes,'/api/category-path-import/preview':invalid?{...preview,unmatched:2,matched:0,deferred:0,newNodes:0,rows:preview.rows.map((r,i)=>({...r,outcome:'UNMATCHED',reason:i?'Operation must be KEEP or ASSIGN':'Product identity/version changed; export or preview again'}))}:preview,
    '/api/merchant/recommendations':[post,{...post,id:72,title:'春のお茶便り',published:true,publishedAt:date,publisherName:'田中'}],
-   '/api/merchant/recommendations/71':{post,body:'冬天的午后，泡一杯热茶。',items:[{...item,translationSource:'b'.repeat(64)}]},
+   '/api/merchant/recommendations/71':{post,body:'冬天的午后，泡一杯热茶。',items:[{...item,translationSource:'b'.repeat(64)},...(layoutOnly?[other]:[])]},
    '/api/merchant/recommendation-taxonomy':{categories:[],suppliers:[]}})[p]??[];
   return route.fulfill({json:{status:'success',data}});
  });
@@ -134,7 +136,55 @@ async function check(locale,width,platform=false){
   assert.equal(await table.count(),0);
   console.log(kind,'OK',{checkInvalid,checkDownload});
  }
+ async function checkLayout(){
+  await page.goto(url+'/admin/recommendations?post=71');
+  const gallery=page.locator('.rec-gallery-admin');
+  const chooseLabel={'zh-CN':'批量选择已核官方图片','zh-TW':'批次選取已核官方圖片','en-US':'Select verified official image files','ja-JP':'確認済み公式画像を一括選択'};
+  const choose=gallery.getByRole('button',{name:chooseLabel[locale],exact:true});
+  await choose.waitFor();
+  const names=['OrganicBreakfastTeaSelectionForAfternoonGatherings500g.png','tea.jpg'];
+  const chooser=page.waitForEvent('filechooser');
+  await choose.focus();await choose.press('Enter');
+  const picker=await chooser;
+  assert.ok(picker.isMultiple());
+  await picker.setFiles(names.map((name,i)=>({name,mimeType:i?'image/jpeg':'image/png',buffer:Buffer.from('fixture')})));
+  await gallery.locator('li').first().waitFor();
+  assert.deepEqual(await gallery.locator('.rec-gallery-files li').allTextContents(),names);
+  const selected=gallery.locator('.ant-select-selection-item');
+  const readable=async locator=>locator.evaluateAll(els=>els.every(e=>e.clientWidth>0&&e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1));
+  assert.ok((await selected.innerText()).includes(item.name));
+  await gallery.locator('[role=group]').first().evaluate(e=>e.scrollIntoView({block:'center'}));
+  await shot('gallery-layout','.rec-gallery-admin');
+  assert.ok(await readable(selected),'selected name clipped');
+  await gallery.locator('.ant-select-selector').click();
+  const options=page.locator('.rec-gallery-options:visible .ant-select-item-option-content');
+  await options.nth(1).waitFor();
+  assert.ok(await readable(options),'option name clipped');
+  await options.nth(1).click();
+  await gallery.getByText(other.name,{exact:true}).first().waitFor();
+  assert.equal(await selected.innerText(),other.name);
+  assert.ok(await readable(selected),'catalog name clipped');
+  const translations=page.locator('.rec-localization');
+  const payload=[{itemId:item.id,sourceHash:'b'.repeat(64),translations:{'zh-CN':{name:'茶会红茶',specification:'500g'},'zh-TW':{name:'茶會紅茶'},'en-US':{name:'Tea time'}}}];
+  await translations.locator('[role=group] button').first().evaluate((target,text)=>{
+   const clipboardData=new DataTransfer();
+   clipboardData.setData('text/plain',text);
+   target.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}));
+  },JSON.stringify(payload));
+  await translations.locator('[role=group] + button').click();
+  const cells=translations.locator('tbody tr.ant-table-row td');
+  await cells.first().waitFor();
+  const values=await cells.allTextContents();
+  assert.equal(values.length,5);
+  for(const [i,value] of [item.itemNumber,item.name,'茶会红茶','茶會紅茶','Tea time'].entries())assert.ok(values[i].includes(value),value);
+  assert.ok(values[2].includes('500g'));
+  await translations.locator('table').evaluate(e=>e.scrollIntoView({block:'center'}));
+  await shot('translations-layout','.rec-localization');
+  assert.ok(await readable(cells),'translation cells clipped');
+  assert.equal(await translations.locator('.ant-table-content').evaluate(e=>e.scrollWidth-e.clientWidth),0);
+ }
  try{
+ if(layoutOnly){await checkLayout();return;}
  if(importsOnly){
   await page.goto(url+'/admin/recommendations?post=71');
   for(const kind of ['gallery','translations'])await checkImport(kind,true,true);
@@ -223,7 +273,11 @@ async function check(locale,width,platform=false){
  finally{await page.close();fs.writeFileSync(output,JSON.stringify(results,null,2)+'\n');assert.deepEqual(errors,[]);}
 }
 try{
- if(menuOnly)await check('zh-CN',390,true);
+ if(layoutOnly){
+  for(const locale of ['zh-CN','en-US','ja-JP','zh-TW'])await check(locale,390);
+  for(const width of [767,1280])await check('zh-CN',width);
+ }
+ else if(menuOnly)await check('zh-CN',390,true);
  else if(extra||importsOnly)await check('zh-CN',390);
  else {
  await check('zh-CN',390);

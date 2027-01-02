@@ -59,3 +59,24 @@ CategoryPathImport 的 flags 测试导出未匹配行时，旧下载替身返回
 [图集异常](../reports/evidence/visual-content/after-zh-CN-390-gallery-invalid.png) · [图集预览](../reports/evidence/visual-content/after-zh-CN-390-gallery-preview.png) · [翻译异常](../reports/evidence/visual-content/after-zh-CN-390-translations-invalid.png) · [翻译预览](../reports/evidence/visual-content/after-zh-CN-390-translations-preview.png) · [计算样式](../reports/evidence/visual-content/imports.json)
 
 四张画面的页面横向溢出为 0，抽查控件均达到 44px。组合视觉待 PM 处理：翻译预览表可视宽度 328px，表内需横滑 322px 才能读齐各语言，超长原名首屏只见部分文字。当前 Chromium 的图集原生文件按钮显示英文 Choose Files，图集管理下拉选中长名省略。未改应用或作整体视觉通过结论。
+
+## PM 二验退回修复
+
+基于 f4d8a2ac。按上文实拍与本文件第 8 节，仅修推荐后台的翻译预览表内横滑 322px、图集文件原生英文按钮、图集管理当前商品长名省略。保留字段、校验、保存与上传路径。最小验证为合成翻译预览、图集本地化多选与长名切换，覆盖四语 390、简中 767 和 1280，检查表内滚动、名称和触控尺寸，定向检查两个组件类型。原粘贴异常、模板下载等证据复用。停用可回退本次增量，PM 统一交付。
+
+两个组件定向 tsc 通过。首次布局脚本在页面初始化时报 Cannot read properties of null (reading 'useState')，无有效画面。共用依赖下的 Vite 预打包目录正在更新，隔离本树预览缓存并对 React 去重，仍复用已匹配依赖。只继续缺失的布局检查。
+
+### 退回复验结果
+
+局部缓存下执行 frontend 内 node scripts/visual-content.mjs --import-layout 通过。390 翻译表内横向溢出由 322px 降至 0，按货号、日文原名与三语译文纵向排列，规格换行保留。宽容器仍为五列表。四语按钮均经回车唤起多选，PNG、JPEG 文件名完整列出。检查下拉选项与选中名称，切至主档商品后长名仍完整。12 个样本的文档横向溢出均为零，未检出小于 44px 的受测控件。未提交保存或上传，未触及商城。上文组合初测的三项问题由本节覆盖，PM 负责合并和最终验收。
+
+[计算样式](../reports/evidence/visual-content/import-layout.json)
+
+|视口|图集选图及长名|翻译预览|
+|---|---|---|
+|zh-CN-390|[实拍](../reports/evidence/visual-content/after-zh-CN-390-gallery-layout.png)|[实拍](../reports/evidence/visual-content/after-zh-CN-390-translations-layout.png)|
+|zh-TW-390|[实拍](../reports/evidence/visual-content/after-zh-TW-390-gallery-layout.png)|[实拍](../reports/evidence/visual-content/after-zh-TW-390-translations-layout.png)|
+|ja-JP-390|[实拍](../reports/evidence/visual-content/after-ja-JP-390-gallery-layout.png)|[实拍](../reports/evidence/visual-content/after-ja-JP-390-translations-layout.png)|
+|en-US-390|[实拍](../reports/evidence/visual-content/after-en-US-390-gallery-layout.png)|[实拍](../reports/evidence/visual-content/after-en-US-390-translations-layout.png)|
+|zh-CN-767|[实拍](../reports/evidence/visual-content/after-zh-CN-767-gallery-layout.png)|[实拍](../reports/evidence/visual-content/after-zh-CN-767-translations-layout.png)|
+|zh-CN-1280|[实拍](../reports/evidence/visual-content/after-zh-CN-1280-gallery-layout.png)|[实拍](../reports/evidence/visual-content/after-zh-CN-1280-translations-layout.png)|

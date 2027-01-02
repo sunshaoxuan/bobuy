@@ -15,6 +15,14 @@ export default function RecommendationLocalization({detail,onChange}:{detail:Rec
  return <section className="rec-localization"><h2>{t('translation.title')}</h2><Alert type="info" message={t('translation.hint')} showIcon/>
   {detail.items.some(i=>i.catalogDriven)&&<Alert type="info" message={t('master.offer_only')}/>}<Button onClick={exportRows}>{t('translation.export')}</Button><CatalogImportText label={t('translation.json')} loaded={!!value} disabled={busy} onReplace={text=>{setValue(text);setError('');setRows([]);}}/>
   <Button disabled={!value.trim()||busy} onClick={preview}>{t('rec.batch_preview')}</Button>{error&&<Alert type="error" message={error}/>}
-  {rows.length>0&&<><Table rowKey="itemId" pagination={{pageSize:8,showSizeChanger:false}} dataSource={rows} scroll={{x:650}} columns={[{title:t('rec.code'),render:(_,row)=>detail.items.find(i=>i.id===row.itemId)?.itemNumber},{title:languageLabels['ja-JP'],render:(_,row)=>detail.items.find(i=>i.id===row.itemId)?.name},...(['zh-CN','zh-TW','en-US'] as const).map(locale=>({title:languageLabels[locale],render:(_:unknown,row:LocalizationRow)=><span style={{whiteSpace:'pre-wrap'}}>{previewText(row.translations[locale])}</span>}))]}/><Button type="primary" loading={busy} onClick={()=>void save()}>{t('translation.save')}</Button></>}
+  {rows.length>0&&<><Table<LocalizationRow> className="rec-translation-preview" rowKey="itemId"
+    pagination={{pageSize:8,showSizeChanger:false}} dataSource={rows} tableLayout="fixed" columns={[
+     {title:t('rec.code'),render:(_:unknown,row:LocalizationRow)=>detail.items.find(i=>i.id===row.itemId)?.itemNumber},
+     {title:languageLabels['ja-JP'],render:(_:unknown,row:LocalizationRow)=>detail.items.find(i=>i.id===row.itemId)?.name},
+     ...(['zh-CN','zh-TW','en-US'] as const).map(locale=>({
+      title:languageLabels[locale],render:(_:unknown,row:LocalizationRow)=>previewText(row.translations[locale])
+     }))
+    ].map(column=>({...column,onCell:()=>({'data-label':column.title} as React.TdHTMLAttributes<HTMLTableCellElement>)}))}/>
+  <Button type="primary" loading={busy} onClick={()=>void save()}>{t('translation.save')}</Button></>}
  </section>;
 }
