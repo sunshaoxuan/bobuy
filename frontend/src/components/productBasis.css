@@ -1,0 +1,27 @@
+.product-basis {
+  grid-column:1/-1; display:grid; min-width:0; gap:10px; padding:14px;
+  color:var(--zen-ink,#252529); background:var(--zen-bg,#f7f7f7);
+  border:1px solid var(--zen-line,#ddd); border-radius:12px;
+}
+.product-basis .basis-modes,.product-basis .basis-fields {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
+}
+.product-basis .basis-fields label {display:grid; gap:4px; min-width:0; font-size:14px}
+.product-basis .basis-cost {grid-column:1/-1}
+.product-basis .basis-modes .ant-btn,.product-basis .basis-fields .ant-input,
+.product-basis .basis-fields .ant-select,.product-basis .basis-fields .ant-select-selector {
+  width:100%; min-width:0; min-height:44px; height:auto; border-radius:8px; font-size:16px;
+}
+.product-basis .basis-modes button[aria-pressed=true],.product-basis .basis-modes button:active {
+  background:var(--zen-ink,#252529); border-color:var(--zen-ink,#252529); color:#fff;
+}
+.product-basis small {font-size:13px; line-height:1.5; color:var(--zen-muted,#555); overflow-wrap:anywhere}
+.product-basis [role=alert]{color:#a32b24}
+.product-basis :focus-visible {outline:2px solid #795908; outline-offset:2px}
+@media (hover:hover) and (pointer:fine){
+  .product-basis .basis-modes button:not(:disabled):hover {color:white;background:#45454c;border-color:#45454c}
+}
+.product-basis .basis-fields .ant-input:focus,.product-basis .basis-fields .ant-select-focused .ant-select-selector {
+  border-color:#795908; box-shadow:none;
+}
+.product-basis small {color:#595756}

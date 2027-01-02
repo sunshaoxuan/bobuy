@@ -180,7 +180,7 @@ public class MerchantStock {
         return hold(key,stock,previous,change.profileId(),request==null ? null : request.requestUnitId(),"ASSIGN",change.reason());
     }
 
-    private UUID profile(Stock stock) {
+    UUID profile(Stock stock) {
         return db.sql("select reserved_profile_id from bb_stock_unit where id=?").param(stock.unit().stockUnitId())
                 .query(UUID.class).optional().orElse(null);
     }
@@ -215,6 +215,16 @@ public class MerchantStock {
 
     @Transactional
     public Receipt move(UUID key, Move move) {
+        return move(key,move,false);
+    }
+
+    // The disposition transaction performs its own V88 reduction using the outer operation ID.
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    Receipt releaseForDisposition(UUID key, Move move) {
+        return move(key,move,true);
+    }
+
+    private Receipt move(UUID key, Move move, boolean disposition) {
         scope.merchant();
         return operations.execute(MOVE,key,move,() -> {
             reason(move.reason());
@@ -266,6 +276,16 @@ public class MerchantStock {
                         request,move.action().name(),move.reason()));
             }
             writer.refresh(move,decision);
+            if (!disposition && move.action()==Action.KEEP_FOR_CUSTOMER) {
+                var t=decision.target();
+                writer.removeUnbought(key,new RequestLineBridge.Withdraw(new Key(t.orderId(),t.lineId()),
+                        t.orderRevision(),result.size(),move.reason(),null));
+                long revision=db.sql("select order_revision from bb_order_header where id=?")
+                        .param(t.orderId()).query(Long.class).single();
+                var b=decision.balance();
+                decision=new Decision(decision.decisionId(),new Target(t.orderId(),t.lineId(),revision,t.revision()),
+                        new Balance(b.requested()-result.size(),b.allocated(),b.shortage()),decision.allocations());
+            }
             return new Receipt(List.copyOf(result),null,decision);
         },this::authorize);
     }

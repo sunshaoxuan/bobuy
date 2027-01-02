@@ -47,3 +47,9 @@ Vitest MerchantAmendmentRecovery.test.tsx 3/3，测试入口定向 tsc 通过。
 按订单行号与规格区分同名商品，目录标题复用 MerchantProductRow。并列显示已分配、缺货和待买，调整总量时保留原值与差量。底部核对区与行列表独立滚动，窄屏按钮可折行，数量加减键 44px 见方。提交结果不明时先查原回执。样例见 [B3 手机改单验收](../reports/evidence/admin-v1-b3-amend-ui/)。
 
 唯一冲突为共享规范末尾追加。主线的对话预览与多行草稿改动未修改本 PR 的订单入口和改单组件。见[手机恢复](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-recovery.png)、[桌面恢复](../reports/evidence/admin-v1-b3-amend-ui/en-US-1280-recovery.png)及[计算样式](../reports/evidence/admin-v1-b3-amend-ui/recovery-styles.json)。
+
+## #313 同步 #316 与 #309
+
+fb919292 提取手机准入校验，#316 在相同位置新增 WITHDRAW 末件取消、赠送行限制和待价分支。合入 bb4d784e，合并时仅共用订单锁定与计价模式校验，手机准入不使用撤回例外。保留主线 V87 测试夹具、V88 写入和 #309 公共 QUANTITY。因共用判断与夹具改变，离线 H2 仅验 MerchantAmendmentsTest 的 mobileCapability、manualSwapAndReplay、withdrawAndFreeze。比对主线写入分支与原 PR 前端，复用 #316 的末件与处置验证、#309 查询验证和本 PR 无回执恢复证据，不重跑其他检查。停用沿用上文。
+
+唯一冲突 MerchantAmendments.java 已解决。与主线比对，WITHDRAW 末件取消、赠送零价及禁止增量、称重待价、公共 QUANTITY 均保留。手机入口沿用正价按件限制。上述三项离线 H2 测试 3/3 通过，失败、错误、跳过均为 0。复用 [#316](https://github.com/sunshaoxuan/bobuy/pull/316) 含 protectLastAndSpecial 的 12/12 及 [#309](https://github.com/sunshaoxuan/bobuy/pull/309) 查询证据。改单前端与 fb919292 一致。未测真实 PostgreSQL 或生产。

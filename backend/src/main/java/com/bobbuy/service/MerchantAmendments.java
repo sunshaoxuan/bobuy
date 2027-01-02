@@ -16,8 +16,8 @@ import org.springframework.transaction.annotation.Propagation;
 
 @Service
 public class MerchantAmendments {
-    // V74 is immutable. D1 and C2 use this expression with the same placement alias.
-    static final String QUANTITY = """
+    // V74 is immutable. D1, C2 and E2 use this expression with the same placement alias.
+    public static final String QUANTITY = """
         coalesce((select a.after_qty from bb_order_amendment a
                   where a.order_id=s.order_id and a.line_id=s.line_id
                   order by a.after_revision desc limit 1),s.quantity)
@@ -163,7 +163,7 @@ public class MerchantAmendments {
         try {
             var current = snapshot(order,owner.merchantId());
             if (current==null) return false;
-            requireEditable(order,current);
+            requireEditable(order,current,false);
             return order.getLines().stream().allMatch(line -> {
                 Double price = line.getUnitPrice();
                 return price!=null && Double.isFinite(price) && price>0;
@@ -173,14 +173,14 @@ public class MerchantAmendments {
         }
     }
 
-    private void requireEditable(OrderHeader order, State expected) {
+    private void requireEditable(OrderHeader order, State expected, boolean withdrawal) {
         require((order.getStatus()==OrderStatus.NEW || order.getStatus()==OrderStatus.CONFIRMED)
             && !order.isHeld() && order.getPaymentStatus()==PaymentStatus.UNPAID
             && order.getReceiptConfirmedAt()==null && order.getBillingConfirmedAt()==null
             && order.getDeliveryStatus()==DeliveryStatus.PENDING_DELIVERY
             && order.getLines().stream().noneMatch(l -> l.isPickingConfirmed() || l.getPurchasedQuantity()!=0),
             "ORDER_LOCKED");
-        require(expected.rows().stream().allMatch(r -> "PIECE".equals(r.mode())), "PRICE_REVIEW");
+        require(withdrawal || expected.rows().stream().allMatch(r -> "PIECE".equals(r.mode())), "PRICE_REVIEW");
     }
 
     private Receipt write(UUID key, Input input, String channel) {
@@ -196,8 +196,13 @@ public class MerchantAmendments {
             "AMENDMENT_DISABLED");
         var order = writers.order(expected.orderId());
         require(expected.equals(snapshot(order,owner.merchantId())),"AMENDMENT_CHANGED");
-        requireEditable(order,expected);
+        boolean withdrawal="WITHDRAW".equals(channel);
+        requireEditable(order,expected,withdrawal);
+        boolean cancel=withdrawal && expected.rows().size()==1 && input.edits().size()==1
+                && input.edits().get(0).quantity()==0;
         var draft = refs.requireActive(order.getId(),expected.rows().get(0).lineId()).draftId();
+        var gifts = db.sql("select line_id from bb_draft_order_gift where order_id=?")
+                .param(order.getId()).query(Long.class).set();
         var seen = new HashSet<Long>();
         var audit = new ArrayList<OrderAmendment>();
         var additions = new ArrayList<Edit>();
@@ -213,11 +218,12 @@ public class MerchantAmendments {
             var row = expected.rows().stream().filter(r -> r.lineId()==edit.lineId()).findFirst()
                 .orElseThrow(() -> new Conflict("LINE_CHANGED"));
             require(edit.quantity()!=row.quantity(),"NO_CHANGE");
+            require(!gifts.contains(row.lineId()) || edit.quantity()<row.quantity(),"GIFT_INCREASE_FORBIDDEN");
             require(edit.quantity()>=row.allocated(),"D4_DISPOSITION_REQUIRED");
             require(edit.quantity()>=row.allocated()+row.shortage(),"SHORTAGE_PROTECTED");
             var line = find(order,row.lineId());
             if (edit.quantity()==0) {
-                order.getLines().removeIf(l -> Objects.equals(l.getId(),edit.lineId()));
+                if (!cancel) order.getLines().removeIf(l -> Objects.equals(l.getId(),edit.lineId()));
                 em.find(OrderLineRef.class,new Key(order.getId(),row.lineId())).deactivate();
             } else line.setQuantity(edit.quantity());
             audit.add(event(row,edit.quantity()));
@@ -226,13 +232,30 @@ public class MerchantAmendments {
         for (var edit : additions) audit.add(add(order,owner.merchantId(),draft,edit));
         require(!order.getLines().isEmpty(),"USE_ORDER_CANCELLATION");
         order.retainProductIdentities();
-        BigDecimal total = BigDecimal.ZERO;
-        for (var line : order.getLines()) {
-            Double price = line.getUnitPrice();
-            require(price!=null && Double.isFinite(price) && price>0,"PRICE_REVIEW");
-            total = total.add(BigDecimal.valueOf(price).multiply(BigDecimal.valueOf(line.getQuantity())));
+        if (cancel) {
+            // Keep the original JSON and amount for audit. V72 is inactive and V88 records zero remaining.
+            order.setStatus(OrderStatus.CANCELLED);
+            order.setStatusUpdatedAt(java.time.LocalDateTime.now());
+        } else {
+            BigDecimal total = BigDecimal.ZERO;
+            boolean incomplete=false;
+            for (var line : order.getLines()) {
+                Double price = line.getUnitPrice();
+                if (gifts.contains(line.getId())) {
+                    require(price != null && price == 0d,"PRICE_REVIEW");
+                    continue;
+                }
+                if (withdrawal && price==null && expected.rows().stream()
+                        .anyMatch(r -> r.lineId()==line.getId() && "PER_100G".equals(r.mode()))) {
+                    incomplete=true;
+                    continue;
+                }
+                require(price!=null && Double.isFinite(price) && price>0,"PRICE_REVIEW");
+                total = total.add(BigDecimal.valueOf(price).multiply(BigDecimal.valueOf(line.getQuantity())));
+            }
+            if (incomplete) order.markAmountIncomplete();
+            else order.setTotalAmount(total.doubleValue());
         }
-        order.setTotalAmount(total.doubleValue());
         em.flush();
         require(order.getOrderRevision()>expected.revision(),"REVISION_REQUIRED");
         for (var event : audit) {
@@ -246,7 +269,7 @@ public class MerchantAmendments {
             em.persist(event);
         }
         em.flush();
-        snapshot(order,owner.merchantId());
+        if (!cancel) snapshot(order,owner.merchantId());
         return new Receipt(order.getId(),order.getOrderRevision());
     }
 

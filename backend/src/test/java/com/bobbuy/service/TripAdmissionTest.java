@@ -29,7 +29,7 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
-      "/db/migration/V77__merchant_purchase.sql",
+      "/db/migration/V77__merchant_purchase.sql", "/db/migration/V82__merchant_receipts.sql",
       "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V85__merchant_trip_admission.sql"})
 class TripAdmissionTest {
     @Autowired MerchantDraftSubmission submit;

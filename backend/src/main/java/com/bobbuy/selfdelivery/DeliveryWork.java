@@ -34,6 +34,7 @@ public class DeliveryWork {
     }
     private static final Operation<Attempt,Receipt> ATTEMPT = new Operation<>("delivery-attempt",Receipt.class);
     private static final Operation<Sort,Receipt> SORT = new Operation<>("delivery-sort",Receipt.class);
+    private final TripAdmission admission;
     private final MerchantWorkScope scope;
     private final MerchantOperations operations;
     private final MerchantPicking picking;
@@ -45,7 +46,8 @@ public class DeliveryWork {
 
     public DeliveryWork(MerchantWorkScope scope, MerchantOperations operations, MerchantPicking picking,
             OrderWriteCoordinator writers, OrderHeaderRepository orders, DeliveryLedger ledger,
-            JdbcClient db, ObjectMapper json) {
+            JdbcClient db, ObjectMapper json, TripAdmission admission) {
+        this.admission = admission;
         this.scope = scope;
         this.operations = operations;
         this.picking = picking;
@@ -92,7 +94,7 @@ public class DeliveryWork {
                 var e = latest.get(p.token().allocationId());
                 if (e == null) return new Package(p,0,null,null);
                 var current = e.outcome()==Outcome.FAILED ? p : new Portion(p.token(),p.purchaseLineId(),
-                        p.packageId(),p.grams(),p.receipt(),MerchantPicking.State.FROZEN,false);
+                        p.packageId(),p.grams(),p.receipt(),MerchantPicking.State.FROZEN,p.priceConfirmed(),false);
                 return new Package(current,e.attempt(),e.outcome(),e.reason());
             }).toList();
             var address = o.getDeliverySnapshot();
@@ -122,11 +124,8 @@ public class DeliveryWork {
     }
 
     private long lockTrip(long trip) {
-        long owner = scope.legacyTrip(trip).merchantId();
-        var t = writers.trip(trip);
-        require(Objects.equals(owner,t.getAgentId()) && !t.isDeleted() && t.getStatus()!=null
-                && !t.isSettlementFrozen(),"DELIVERY_FROZEN");
-        return owner;
+        admission.requireActive(trip);
+        return scope.merchant().merchantId();
     }
 
     @Transactional
@@ -161,6 +160,10 @@ public class DeliveryWork {
             require(t!=null && t.target()!=null && !missing(a) && a.version()==1 && !blank(a.contactName()),
                     "DELIVERY_ADDRESS");
             long id = t.target().orderId();
+            var anchor = scope.order(id);
+            require(Objects.equals(anchor.tripId(),t.tripId()),"DELIVERY_TARGET");
+            writers.trips(Arrays.asList(anchor.heldFromTripId(),t.tripId()));
+            lockTrip(t.tripId());
             var s = scope.lockForEdit(id);
             var order = writers.order(id);
             require(Objects.equals(s.tripId(),t.tripId()) && t.profileId()!=null && t.profileId().equals(s.profileId())

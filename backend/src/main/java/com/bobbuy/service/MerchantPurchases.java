@@ -201,6 +201,17 @@ public class MerchantPurchases {
             where b.merchant_id=?
             """;
 
+    Map<UUID,Stock> availableFor(UUID profile, List<UUID> ids) {
+        long owner=scope.profile(profile).merchantId();
+        var result=new HashMap<UUID,Stock>();
+        db.sql(STOCK_SQL.replace("b.merchant_id=?", "b.merchant_id=:owner") + """
+             and u.id in (:ids) and a.id is null and ((u.state='AVAILABLE' and u.reserved_profile_id is null)
+                 or (u.state='RESERVED' and u.reserved_profile_id=:profile))
+            """).param("owner",owner).param("ids",ids).param("profile",profile)
+                .query(MerchantPurchases::mapStock).list().forEach(s -> result.put(s.unit().stockUnitId(),s));
+        return result;
+    }
+
     private Stock readStock(long owner, UUID id) {
         return db.sql(STOCK_SQL + " and u.id=?").params(owner,id).query(MerchantPurchases::mapStock)
                 .optional().orElseThrow(() -> new Conflict("PURCHASE_STOCK"));
@@ -327,10 +338,28 @@ public class MerchantPurchases {
     }
 
     private record Snapshot(long orderId, long lineId, UUID draftId, UUID source, UUID profile,
-                            Item item, long revision, Balance balance) {}
+                            Item item, long revision, Balance balance, boolean priced) {}
 
     // Sum shortage independently of the one-to-many allocation join.
     private List<Snapshot> snapshots(long owner, long trip, Target only) {
+        return snapshots(owner,trip,only,null);
+    }
+
+    record Need(Item item,Target target,int pending,boolean priced) {}
+
+    List<Need> needs(long trip, UUID profile) {
+        var result=new ArrayList<Need>();
+        for (var s : snapshots(scope.legacyTrip(trip).merchantId(),trip,null,profile)) {
+            var order=entities.find(OrderHeader.class,s.orderId());
+            if (!eligible(order) || !Objects.equals(order.getTripId(),trip) || !matches(order,s)
+                    || s.balance().pending()==0) continue;
+            result.add(new Need(s.item(),new Target(s.orderId(),s.lineId(),order.getOrderRevision(),s.revision()),
+                    s.balance().pending(),s.priced()));
+        }
+        return result;
+    }
+
+    private List<Snapshot> snapshots(long owner, long trip, Target only, UUID profile) {
         var sql = """
             select s.*,d.profile_id,%s as requested,
                 (select coalesce(max(x.revision),0) from bb_purchase_decision x
@@ -345,13 +374,16 @@ public class MerchantPurchases {
             join bb_merchant_multi_draft d on d.id=s.draft_id and d.order_id=s.order_id and d.merchant_id=r.merchant_id
             where d.merchant_id=:owner and d.trip_id=:trip and d.state='SUBMITTED' and r.inactive=false
             """.formatted(MerchantAmendments.QUANTITY);
+        if (profile!=null) sql += " and d.profile_id=:profile";
         if (only != null) sql += " and s.order_id=:orderId and s.line_id=:lineId";
         var query = db.sql(sql+" order by s.order_id,s.line_id").param("owner",owner).param("trip",trip);
+        if (profile!=null) query.param("profile",profile);
         if (only != null) query.param("orderId",only.orderId()).param("lineId",only.lineId());
         return query.query((r,n) -> new Snapshot(r.getLong("order_id"),r.getLong("line_id"),
                 r.getObject("draft_id",UUID.class),r.getObject("draft_line_id",UUID.class),
                 r.getObject("profile_id",UUID.class),item(r),r.getLong("current_rev"),
-                new Balance(r.getInt("requested"),r.getInt("assigned"),r.getInt("missing")))).list();
+                new Balance(r.getInt("requested"),r.getInt("assigned"),r.getInt("missing")),
+                r.getBigDecimal("manual_rate")!=null || r.getBigDecimal("snapshot_rate")!=null)).list();
     }
 
     private boolean eligible(OrderHeader order) {
