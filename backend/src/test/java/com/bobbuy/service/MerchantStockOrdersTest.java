@@ -560,12 +560,10 @@ class MerchantStockOrdersTest {
     }
 
     @Autowired MerchantStockAccess access;
-    @MockBean TripAdmission.SyntheticPermit permit;
 
     private void activate() {
         when(permit.includes(1000,trip)).thenReturn(true);
-        db.sql("insert into bb_merchant_trip_admission(trip_id,merchant_id,mode,activated_at) values (?,1000,'ACTIVE',current_timestamp)")
-                .param(trip).update();
+        flow.activate(trip);
     }
 
     @Test void stockAccessHttp() throws Exception {
@@ -604,8 +602,7 @@ class MerchantStockOrdersTest {
         add(target());
         var selection=new SelectionInput(trip,profile,receive(1));
         var plan=entry.preview(selection);
-        db.sql("update bb_merchant_trip_admission set mode='READ_ONLY',stopped_at=current_timestamp where trip_id=?")
-                .param(trip).update();
+        flow.stop(trip);
         var snapshot=access.snapshot(trip);
         assertThat(snapshot.entryProfiles()).isEmpty();
         assertThat(snapshot.lines()).isEmpty();

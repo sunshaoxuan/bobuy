@@ -40,3 +40,7 @@ units 每项 {entry, actions}，entry 沿用 D4 Entry，保留 stock.allocationI
 PM 提供 #293 job 164808354416 与 #302 job 164808105416 证据。#308 后 MerchantStockOrdersTest 17 项中 2 失败 12 错，add:170 报 error.merchant.trip_scope，protectLastAndSpecial:332 失败。既有准入夹具证据失效。仅合入主线、协调 #311 的赠送免计与末行取消、入单逻辑，独立修复该类的合成库存与行程许可。只运行该类，保留停用、越权、冻结断言和生产默认关闭。
 
 PM 更新范围。#319 e1500cc2 已修复共享夹具，复用其单商家库存许可、旧例原生 CI 与 SyntheticPermit。合入后仅运行 #316 新增 entry*、stockAccess* 及末行改变的 protectLastAndSpecial、pickUndoReleaseAndPricing、cancellation、transferConflictRollsBackRequestAndAllocation。#311 改变合计逻辑，#308 与 #319 改变库存及交付前置，#316 的 V85 激活改用真实服务。其余旧例不重复。
+
+最终按 PM 补充指示收窄。#319 的旧例复用，取消前列 pickUndoReleaseAndPricing、cancellation、transferConflictRollsBackRequestAndAllocation 重跑。只选 entry*、stockAccess* 和 #316 改写的 protectLastAndSpecial。#311 赠送行价格必须为零、禁止增量的检查均保留，非取消重算先跳过零价赠送，再处理称重未定价；末行取消保留原金额和 JSON。
+
+临时本地组合 4d8b9b08 与 #319 e1500cc2，去除重复 permit，改调 flow.activate(trip) 与 flow.stop(trip)。Maven 3.9.9 离线 MerchantStockOrdersTest#stockAccess*+entry*+protectLastAndSpecial 共 12/12 通过，Surefire 26.30 秒。H2 PostgreSQL 模式，真实 V85 生命周期，合成库存商家 1000 和逐行程许可，D1、D3 门禁及价格证据仍用测试替身。未执行真实 PostgreSQL、全量或生产验证。
