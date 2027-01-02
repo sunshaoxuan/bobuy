@@ -39,7 +39,7 @@ function Filters({trip,trips,merchant,onSettlement}:Props & {merchant:number}) {
     <header><h2>{text('title')}</h2><span>{history ? text('history') : [trip,...(other ?? []).filter(r=>extra.includes(r.id))].map(r=>[r.deliveryArea,r.deliveryDate].filter(Boolean).join(' · ')).join(' / ')}</span></header>
     <div className="e2-tools">
       {namesFailed ? <Button onClick={()=>setReload(n=>n+1)}>{text('profiles')} · {t('tripNav.retry')}</Button> :
-        <Select showSearch optionFilterProp="label" aria-label={text('all')} loading={!names}
+        <Select showSearch optionFilterProp="label" popupClassName="customer-options" virtual={false} aria-label={text('all')} loading={!names}
           value={profile ?? ''} onChange={v=>{setProfile(v || null);setHistory(false);}}
           options={[{value:'',label:text('all')},...Array.from(names ?? [],([value,label])=>({value,label}))]}/>}
       {!!other?.length && !history && <Select mode="multiple" aria-label={text('trips')} placeholder={text('trips')}

@@ -11,8 +11,9 @@ import './merchant-customers.css';
 import FeeDrawer from '../fees/FeeDrawer';
 import { copy } from '../fees/copy';
 
-export function ProfileEditor({ profile, onSaved, onCancel, checkRevision, onSavingChange }: {
+export function ProfileEditor({ profile, displayName, onSaved, onCancel, checkRevision, onSavingChange }: {
   onSavingChange?: (saving: boolean) => void;
+  displayName?: string;
   checkRevision?: boolean;
   profile: MerchantProfile | null;
   onSaved: (saved: MerchantProfile) => void;
@@ -52,7 +53,7 @@ export function ProfileEditor({ profile, onSaved, onCancel, checkRevision, onSav
     initialValues={{ alias: profile?.alias, phone: profile?.phone ?? '', addresses: profile?.addresses ?? [], socials: profile?.socials ?? [] }}>
     <div className="customer-bar">
       <h2>{t(profile ? 'customers.edit' : 'customers.new')}</h2>
-      {profile && <span>{t('customers.profile_number', { id: profile.profileNumber })}</span>}
+      {profile && <span>{displayName ?? t('customers.profile_number', { id: profile.profileNumber })}</span>}
     </div>
     {!profile && <p>{t('customers.hint')}</p>}
     <div className="customer-fields">

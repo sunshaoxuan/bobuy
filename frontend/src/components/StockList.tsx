@@ -1,3 +1,4 @@
+import {customerLabels,localTime} from './merchantDisplay';
 import {Button,Drawer,Select} from 'antd';
 import {useEffect,useState,type ReactNode} from 'react';
 import {useI18n} from '../i18n';
@@ -13,8 +14,7 @@ import './stock.css';
 import {useProductSummaries} from './useProductSummaries';
 
 export function profileName(profiles:MerchantProfile[],id:string|null|undefined,shared:string) {
-  const p=profiles.find(v=>v.id===id);
-  return p?p.alias+' · '+p.profileNumber:id?'…':shared;
+  return id?customerLabels(profiles).get(id)??'…':shared;
 }
 export function stockTitle({stock:s}:Entry,product?:string) {
   return [product,s.item.spec,s.item.unit,'#'+s.ordinal,
@@ -34,31 +34,31 @@ export function StockHistory({owner,id,profiles}:{owner:string;id:string;profile
   return <details onToggle={e=>{if(e.currentTarget.open && !data) load();}}>
     <summary>{l('trace')}</summary>
     {failed?<Button onClick={load}>{t('tripNav.retry')}</Button>:!data?t('browse.loading'):<>
-      <div>{stockTitle(data.entry)} · {data.entry.stock.purchasedAt}</div>
+      <div>{stockTitle(data.entry)} · {localTime(data.entry.stock.purchasedAt,locale)}</div>
       {origin.ticket && <div className="rq-event">
-        <b>{l('ticket')} · v{origin.ticket.revision}</b>
+        <b>{l('ticket')}</b>
         <div>{l('net')} {origin.ticket.currency} {origin.ticket.net} · {l('discount')} {origin.ticket.discount}</div>
       </div>}
       {origin.events.map(e=><div className="rq-event" key={e.result.operationId}>
         <b>{l(e.result.action)}</b>
-        <div>{e.reason} · {e.recordedAt}</div>
+        <div>{e.reason} · {localTime(e.recordedAt,locale)}</div>
       </div>)}
       {data.requests.map(u=><div className="rq-event" key={u.requestUnitId}>
         <b>{name(u.profileId)} · {r(u.state)}</b>
         <div>{u.messageId!=null?r('message'):u.source?r('order'):r('manual')} · {u.evidence}</div>
-        <div>{u.requestedAt?r('time')+' '+u.requestedAt.replace('T',' '):r('unknown')}</div>
-        <div>{r('recorded')} {u.recordedAt}</div>
+        <div>{u.requestedAt?r('time')+' '+localTime(u.requestedAt,locale):r('unknown')}</div>
+        <div>{r('recorded')} {localTime(u.recordedAt,locale)}</div>
       </div>)}
       {data.events.map(e=><div className="rq-event" key={e.operationId}>
         <b>{e.action==='ASSIGN'?l('assign'):e.action==='FULFILL'?r('FULFILL'):
           e.action==='ADD'||e.action==='RETURN_PUBLIC'||e.action==='KEEP_FOR_CUSTOMER'?l(e.action):l('trace')}</b>
         <div>{name(e.previousProfileId)} → {name(e.profileId)}</div>
-        {e.reason!=='STOCK_RECEIVE' && e.reason}
-        <div>{e.at}</div>
+        {e.reason!=='STOCK_RECEIVE' && e.reason!=='Stock entry' && e.reason}
+        <div>{localTime(e.at,locale)}</div>
       </div>)}
       {data.allocations.map(a=><div className="rq-event" key={a.assignedAt}>
         {r('order')}
-        <div>{a.assignedAt} {a.releasedAt && ' → '+a.releasedAt}</div>
+        <div>{localTime(a.assignedAt,locale)} {a.releasedAt && ' → '+localTime(a.releasedAt,locale)}</div>
       </div>)}
     </>}
   </details>;
@@ -88,11 +88,12 @@ function Pages({owner,profiles,profile,tripId,control,match}:Props) {
     return ()=>{active=false;};
   },[offset,attempt]);
   const products=useProductSummaries(rows);
+  const names=customerLabels(profiles);
   const visible=rows.filter(({stock:s})=>!match || (s.item.productId===match.productId && s.item.unit===match.saleUnit));
   return <>
     {visible.map(e=><article key={e.stock.unit.stockUnitId}>
       <div className="rq-head"><strong>{stockTitle(e,products.get(e.stock.item.productId) || t('purchase.unnamed'))}</strong>{control?.(e,products.get(e.stock.item.productId))}</div>
-      <small>{profileName(profiles,e.profileId,stockLabels(locale)('shared'))} · {e.stock.purchasedAt.replace('T',' ')}</small>
+      <small>{e.profileId?names.get(e.profileId)??'…':stockLabels(locale)('shared')} · {localTime(e.stock.purchasedAt,locale)}</small>
       <StockHistory owner={owner} profiles={profiles} id={e.stock.unit.stockUnitId}/>
     </article>)}
     {!visible.length && !loading && !failed && !more && t('table.empty')}
@@ -104,9 +105,10 @@ function Pages({owner,profiles,profile,tripId,control,match}:Props) {
 export function StockFilter({profiles,value,onChange,disabled}:{disabled?:boolean;profiles:MerchantProfile[];value:string;onChange:(id:string)=>void}) {
   const {locale}=useI18n();
   const l=stockLabels(locale);
-  return <Select disabled={disabled} aria-label={l('reserved')} showSearch optionFilterProp="label"
+  const labels=customerLabels(profiles);
+  return <Select disabled={disabled} aria-label={l('reserved')} showSearch optionFilterProp="label" popupClassName="customer-options" virtual={false}
     value={!value || profiles.some(p=>p.id===value)?value:undefined} onChange={onChange}
-    options={[{label:l('shared'),value:''},...profiles.map(p=>({value:p.id,label:p.alias+' · '+p.profileNumber}))]}/>;
+    options={[{label:l('shared'),value:''},...profiles.map(p=>({value:p.id,label:labels.get(p.id)}))]}/>;
 }
 
 // One counts request per trip snapshot, never per customer.

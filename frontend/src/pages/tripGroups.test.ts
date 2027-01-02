@@ -19,7 +19,7 @@ it('keeps trip membership and order history while summing only active quantities
   const groups = () => tripGroups(view,[{id:'profile',profileNumber:'C1',alias:'A',phone:null,addresses:[],socials:[],accountId:1}]);
   const {people,categories} = groups();
   expect(people.size).toBe(2);
-  expect(people.get('user-20888')?.name).toBe('B · 2');
+  expect(people.get('user-20888')?.name).toBe('B');
   expect(people.get('profile')!.orders).toHaveLength(3);
   const tea = categories.get('tea')!;
   expect([...tea.totals]).toEqual([['box',9],['kg',2]]);
@@ -49,4 +49,13 @@ it('separates a linked profile display key from the trip order customer in eithe
     expect(person.orders).toEqual(entries);
     expect(person.orders.find(e => e.order.id===1)?.profileId).toBeUndefined();
   }
+});
+
+it('distinguishes identical aliases without exposing keys, full phone or profile numbers',()=>{
+  const profiles=['first','second','third'].map((id,i)=>({id,profileNumber:'C'+i,alias:'Lin',
+    addresses:[],socials:[],phone:i===0?'090-5555-1234':null}));
+  const {people}=tripGroups({accounts:{7:'Lin'},members:profiles.map(p=>p.id),entries:[],categories:{},bookable:true,
+    trip:{id:1,agentId:1,status:'PUBLISHED',deliveryArea:'A',deliveryDate:'',executionDate:''}},profiles);
+  expect([...people.values()].map(p=>p.name)).toEqual(['Lin · ••••1234','Lin · B','Lin · C']);
+  for(const p of profiles)expect(people.get(p.id)?.createAs).toEqual({profileId:p.id});
 });

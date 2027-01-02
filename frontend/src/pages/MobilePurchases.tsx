@@ -1,3 +1,4 @@
+import {customerLabels,letter} from '../components/customerLabels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Input, Spin } from 'antd';
 import { CameraOutlined } from '@ant-design/icons';
@@ -28,6 +29,7 @@ type Props = {view:TripView;profiles:MerchantProfile[];offline:boolean;children:
 export default function MobilePurchases({view,profiles,offline,children}:Props) {
   const {locale,t} = useI18n();
   const l = purchaseText(locale);
+  const names=customerLabels(profiles,t('purchase.customer'));
   const trip = view.trip.id;
   const path = '/api/merchant/trips/'+trip+'/purchases';
   const [board,setBoard] = useState<Board>();
@@ -87,9 +89,10 @@ export default function MobilePurchases({view,profiles,offline,children}:Props) 
           // Keep sibling photo queues alive when another source advances the draft revision.
           const id=[trip,s.draft,s.line?'line':'fragment',s.line||s.fragments[0].fragmentId].join('/');
           const disabled=offline || failed || linking;
-          const name=profiles.find(p=>p.id===s.profileId)?.alias || t('purchase.customer')+' '+(i+1);
+          const name=names.get(s.profileId) || t('purchase.customer')+' '+letter(i);
           return <section key={id} className="d1-line">
-            <strong>{name} · {s.quantity ? [s.spec,'×',s.quantity,s.unit].join(' ') : l('draftOne')}</strong>
+            <div className="trip-person-quantity"><strong>{name}</strong>
+              <span>{s.quantity ? [s.spec,s.quantity,s.unit||t('tripNav.units')].join(' ') : l('draftOne')}</span></div>
             {s.fragments.map(f=><div key={f.fragmentId}>{f.text}</div>)}
             {board.writable && <>
               <MerchantProductRow rowKey={id+'/'+s.revision} current={{name,unit:s.unit}} currency={s.currency} tripId={trip}
@@ -100,7 +103,7 @@ export default function MobilePurchases({view,profiles,offline,children}:Props) 
           </section>;
         })}
       </details>}
-      {board.rows.map(row => <PurchaseCard key={JSON.stringify(row.summary.item)} row={row} profiles={profiles}
+      {board.rows.map(row => <PurchaseCard key={JSON.stringify(row.summary.item)} row={row} names={names}
         hidden={!!selected && selected!==(category(row)?.id || '_')} writable={board.writable && !offline && !failed}
         photos={board.photos} path={path} trip={trip} load={load}/>)}
     </>}
@@ -109,21 +112,23 @@ export default function MobilePurchases({view,profiles,offline,children}:Props) 
 
 type Pack = {grams:string;cost:string;photo?:string};
 type Draft = {count?:string;packs?:Pack[];missing?:string;reason?:string};
-type CardProps = {row:PurchaseRow;profiles:MerchantProfile[];hidden:boolean;writable:boolean;photos:boolean;
+type CardProps = {row:PurchaseRow;names:Map<string,string>;hidden:boolean;writable:boolean;photos:boolean;
   path:string;trip:number;load:()=>Promise<void>};
 const money = (n:string) => /^\d{1,12}(\.\d{1,8})?$/.test(n) && Number(n)>0;
 const integer = (n:string) => /^\d+$/.test(n) && Number.isSafeInteger(Number(n));
 
-function PurchaseCard({row,profiles,hidden,writable,photos,path,trip,load}:CardProps) {
-  const {locale} = useI18n();
+function PurchaseCard({row,names,hidden,writable,photos,path,trip,load}:CardProps) {
+  const {locale,t} = useI18n();
   const l = purchaseText(locale);
   const {item,total,households} = row.summary;
   const weighted = item.mode==='PER_100G';
   const rows = [...households].sort((a,b)=>Number(!pending(a.balance))-Number(!pending(b.balance)));
+  const quantity=(n:number)=>n+' '+(weighted?l('packs'):item.unit||t('tripNav.units'));
   const name = (h:Demand) => {
-    const p = profiles.find(p=>p.id===h.profileId);
-    const label = p ? p.alias+' · '+p.profileNumber : String(households.indexOf(h)+1);
-    return households.filter(x=>x.profileId===h.profileId).length>1 ? label+' · '+(households.indexOf(h)+1) : label;
+    const label=names.get(h.profileId);
+    if(!label)return t('purchase.customer')+' '+letter(households.indexOf(h));
+    const same=households.filter(x=>x.profileId===h.profileId);
+    return same.length>1 ? label+' · '+letter(same.indexOf(h)) : label;
   };
   const [editing,setEditing] = useState(false);
   const [price,setPrice] = useState('');
@@ -201,7 +206,8 @@ function PurchaseCard({row,profiles,hidden,writable,photos,path,trip,load}:CardP
     <div>{item.spec} · {l(weighted?'weight':'piece')} {row.quote && item.currency+' '+row.quote.amount+' / '+(weighted?'100 g':item.unit)}</div>
     <div className="d1-totals">{l('total')} {total.requested} · {l('prepared')} {row.prepared} · {l('bought')} {total.allocated-row.prepared} · {l('missing')} {total.shortage}</div>
     {rows.map(h=><div key={identity(h)} className="d1-line">
-      <b>{name(h)} × {h.balance.requested}</b> · {l('pending')} {pending(h.balance)}
+      <div className="trip-person-quantity"><b>{name(h)}</b>
+        <span>{quantity(h.balance.requested)} · {l('pending')} {quantity(pending(h.balance))}</span></div>
       {h.descriptions.map((f,i)=><div key={i}>{f.text}</div>)}
     </div>)}
     {!!remaining && writable && <div className="trip-actions">
@@ -216,7 +222,7 @@ function PurchaseCard({row,profiles,hidden,writable,photos,path,trip,load}:CardP
     {editing && !retry && (reviewing ? <section className="d1-review">
       <strong>{l('preview')}</strong>
       {splits.map(s=><p key={s.target.orderId+'/'+s.target.lineId}>
-        {name(rows.find(h=>h.target===s.target)!)} · {l('bought')} {s.pieces.length} · {l('missing')} {s.shortage} {s.reason}
+        <b>{name(rows.find(h=>h.target===s.target)!)}</b><br/>{l('bought')} {quantity(s.pieces.length)} · {l('missing')} {quantity(s.shortage)} {s.reason}
         {weighted ? s.pieces.map((p,i)=><span key={i}>{p.grams} g · {item.currency} {p.originalCost}</span>) :
           !!s.pieces.length && <span>{s.pieces.length} × {item.currency} {price}</span>}
       </p>)}
@@ -230,7 +236,7 @@ function PurchaseCard({row,profiles,hidden,writable,photos,path,trip,load}:CardP
         const key = identity(h), d = drafts[key] ?? {}, packs = d.packs ?? [];
         if (!pending(h.balance) && !drafts[key]) return null;
         return <div key={key} className="d1-line">
-          <b>{name(h)} · {l('pending')} {pending(h.balance)}</b>
+          <div className="trip-person-quantity"><b>{name(h)}</b><span>{l('pending')} {quantity(pending(h.balance))}</span></div>
           {packs.map((p,i)=><div className="trip-actions" key={i}>
             {input(l('grams'),p.grams,grams=>edit(key,{packs:packs.map(x=>x===p?{...p,grams}:x)}),true)}
             {input(l('cost'),p.cost,cost=>edit(key,{packs:packs.map(x=>x===p?{...p,cost}:x)}),true)}

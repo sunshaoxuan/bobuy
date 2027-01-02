@@ -1,3 +1,4 @@
+import {customerCaption,municipality,localTime} from '../components/merchantDisplay';
 import { useEffect, useState } from 'react';
 import { Button, Drawer, Input, Select, Spin } from 'antd';
 import { authorizedFetch, masterDataApi, type MerchantProfile, type GeographicArea } from '../api';
@@ -113,7 +114,7 @@ function Rule({profileId, area, admin, lock, locked}: {
       <div>{feeText('current')}<strong>{describe(rules.effective)}</strong></div>
       <div>{feeText('base')}<span>{describe(rules.base)}</span></div>
       <div>{feeText('customer')}<span>{custom ? describe(rules.agreement) : feeText('inherited')}</span></div>
-      {rules.effective && <small>v{rules.effective.version} · {new Date(rules.effective.effectiveAt).toLocaleString(locale)}</small>}
+      {rules.effective && <small>{localTime(rules.effective.effectiveAt,locale)}</small>}
     </div>}
     {busy && <Spin />}
     {saved && <span role="status">{feeText('saved')}</span>}
@@ -151,16 +152,17 @@ export default function FeeDrawer({ profile, close }: Props) {
   const [pref, setPref] = useState<string>();
   const [city, setCity] = useState<string>();
   const [locked, lock] = useState(false);
+  const areas=[...new Set(profile.addresses.map(municipality).filter(Boolean))];
   const props = {profileId:profile.id, admin:!!user?.platformAdmin, lock, locked};
   return <Drawer open width={540} rootClassName="fee-drawer" closable={false} maskClosable={!locked}
-    keyboard={!locked} onClose={close} title={feeText('title') + ' · ' + profile.alias + ' · ' + profile.profileNumber}
+    keyboard={!locked} onClose={close} title={feeText('title') + ' · ' + customerCaption(profile)}
     extra={<Button disabled={locked} onClick={close}>{feeText('close')}</Button>}>
     <div className="fee-ui">
       {!isMerchant && !user?.platformAdmin ? feeText('denied') : <>
         <section className="fee-stack"><h3>{feeText('service')}</h3><Rule {...props} /></section>
         <section className="fee-stack">
           <h3>{feeText('freight')}</h3>
-          {!!profile.addresses.length && <div>{profile.addresses.join(' · ')}</div>}
+          {!!areas.length && <div>{areas.join(' · ')}</div>}
           <div className="fee-row">
             <Area parent="JP" value={pref} disabled={locked} onChange={code => { setPref(code); setCity(undefined); }} />
             {pref && <Area key={pref} parent={pref} value={city} disabled={locked} onChange={setCity} />}

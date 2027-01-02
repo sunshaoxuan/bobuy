@@ -75,7 +75,7 @@ const messages: Dictionary = {
   "tripNav.manage": "管理",
   "tripNav.join": "加入行程",
   "tripNav.choose": "选择客户",
-  "tripNav.search": "姓名或编号",
+  "tripNav.search": "搜索客户",
   "tripNav.joining": "正在加入…",
   "tripNav.retryBatch": "重试 {count} 人",
   "tripNav.batch": "加入 {count} 人",

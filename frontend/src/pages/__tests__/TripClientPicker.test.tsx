@@ -65,7 +65,7 @@ function openProfile(create: boolean) {
   render(<I18nProvider>
     <TripClientPicker view={view} profiles={profiles} offline={false} refresh={refresh} onJoined={vi.fn()}/>
   </I18nProvider>);
-  const open = screen.getByRole('button',{name:create ? /New profile$/ : 'Edit profile · Lin · a'});
+  const open = screen.getByRole('button',{name:create ? /New profile$/ : 'Edit profile · Lin · A'});
   fireEvent.click(open);
   const alias = screen.getByLabelText(/Customer name/);
   fireEvent.change(alias,{target:{value:'Lin 2'}});
