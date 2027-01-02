@@ -1,3 +1,5 @@
+import ProductBasisFields,{basisError} from '../components/ProductBasisFields';
+import type {ProductBasis} from '../api';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Table, Alert, Spin,
@@ -65,6 +67,7 @@ interface StockItem {
   category: string;
   categoryPath?: string;
   price: number;
+  merchantBasis?:ProductBasis;
   actualSale?:MerchantArchiveRow["currentRegular"];
   mediaCount?:number;
   rating?:number|null;
@@ -110,6 +113,7 @@ export function stockItemFromResponse(res:MobileProductResponse):StockItem {
         categoryPath: res.categoryPath,
         category: res.product.categoryId || '',
         price: res.product.basePrice,
+        merchantBasis:res.merchantBasis??undefined,
         actualSale:res.currentRegular??undefined,
         stock: 0, // Placeholder
         unit: 'pc',
@@ -285,6 +289,9 @@ export default function StockMaster({
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [activeTabKey, setActiveTabKey] = useState<string>('basic');
   const [form] = Form.useForm();
+  const [currencies,setCurrencies]=useState<Record<string,number>>({});
+  useEffect(()=>{void api.productBasisOptions?.().then(setCurrencies).catch(()=>setCurrencies({}));},[]);
+  const basisEnabled=Object.keys(currencies).length>0;
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md === false;
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -548,7 +555,7 @@ export default function StockMaster({
     try {
       if (item.isNew) { 
         const response = item.createRequestId ? await api.createProduct({
-          requestId:item.createRequestId!,name:item.nameL10n,description:item.descriptionL10n,
+          merchantBasis:item.merchantBasis,requestId:item.createRequestId!,name:item.nameL10n,description:item.descriptionL10n,
           specification:item.specificationL10n,brand:item.brand,itemNumber:item.sku,
           categoryNodeId:item.categoryNodeId??null,categoryNodeIds:item.categoryNodeIds,attributes:normalizeStructuredAttributes(item.dynamicAttributes),
           merchantSkus:item.merchantSkus,storageCondition:item.storageCondition,orderMethod:item.orderMethod,
@@ -571,18 +578,23 @@ export default function StockMaster({
       } else {
         // Existing products use the product patch API. Selling prices are
         // deliberately absent and are reviewed through productPricingApi.
-        await api.patchProduct(item.key,item.catalogDriven?{
+        const response=await api.patchProduct(item.key,item.catalogDriven?{
+          merchantBasis:item.merchantBasis,
           storageCondition:item.storageCondition,orderMethod:item.orderMethod,
           merchantSkus:item.merchantSkus,priceTiers:item.priceTiers,
           categoryNodeIds:item.categoryNodeIds,primaryCategoryNodeId:item.categoryNodeId??null,categoryRevision:item.categoryRevision
         }:{
-          name:item.nameL10n,description:item.descriptionL10n,brand:item.brand,
+          merchantBasis:item.merchantBasis,name:item.nameL10n,description:item.descriptionL10n,brand:item.brand,
           categoryId:item.category,itemNumber:item.sku,attributes:item.dynamicAttributes,
           mediaGallery:item.mediaGallery?.map(m=>({url:m.url,type:m.type.toUpperCase(),title:m.title,visible:m.visible !== false})),
           storageCondition:item.storageCondition,orderMethod:item.orderMethod,
           merchantSkus:item.merchantSkus,priceTiers:item.priceTiers,
           categoryNodeIds:item.categoryNodeIds,primaryCategoryNodeId:item.categoryNodeId??null,categoryRevision:item.categoryRevision
         });
+        if(response?.merchantBasis){
+          item.merchantBasis=response.merchantBasis;
+          if(editingItem?.key===item.key)form.setFieldValue(['merchantBasis','revision'],response.merchantBasis.revision);
+        }
         setSyncStatus('saved');
       }
       refreshArchive();
@@ -658,6 +670,7 @@ export default function StockMaster({
     if (!editingItem) {
       return;
     }
+    if(basisError(values.merchantBasis,currencies)){setSyncStatus('idle');return;}
     const currentItem = editingItem;
     if (!currentItem) return;
     const rawValues = values as Partial<StockItem> & { merchantSkuEntries?: MerchantSkuEntry[] };
@@ -930,7 +943,7 @@ export default function StockMaster({
       </div>}
 
       <div ref={setPhotoQueueTarget}/>
-      <ProductCatalogPanel id={catalogId} onChoose={setCatalogId} entries={dataSource.filter(row=>!row.isNew)} quickPublishMerchantSubject={quickPublishMerchantSubject}
+      <ProductCatalogPanel currencies={currencies} id={catalogId} onChoose={setCatalogId} entries={dataSource.filter(row=>!row.isNew)} quickPublishMerchantSubject={quickPublishMerchantSubject}
         searchEntries={pickArchiveProduct} getExportIds={api.merchantArchiveExport} onSaved={refreshArchive}/>
       <div className="record-view-bar product-cart-toolbar">
         {embedded&&<Segmented aria-label={t('products.view')} value={recordView} onChange={value=>setRecordView(value as 'gallery'|'manage')} options={[{label:t('products.gallery'),value:'gallery'},{label:t('products.manage'),value:'manage'}]}/>}
@@ -1050,6 +1063,8 @@ export default function StockMaster({
                         applySuggestionText={t('stock.l10n.ai_apply')}
                       />
                     </Form.Item>
+                    {basisEnabled&&(!editingItem?.isNew||editingItem.createRequestId)&&
+                      <Form.Item name="merchantBasis"><ProductBasisFields currencies={currencies} saleUnit={editingItem?.actualSale?.unit}/></Form.Item>}
                     <Form.Item name="sku" label={t('stock.item.sku')}>
                        <Input placeholder={t('stock.item.sku_placeholder')} />
                     </Form.Item>

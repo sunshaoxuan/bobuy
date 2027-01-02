@@ -34,3 +34,9 @@
 units 每项 {entry, actions}，entry 沿用 D4 Entry，保留 stock.allocationId 和 stock.unit.{stockUnitId, revision}。复核未撤、D3 无准入、赠送或待价保护时不提供普通处置。交付、自取或已出账实物仅 CORRECTION。普通件可 KEEP_FOR_CUSTOMER、PUBLIC、RETURN_STORE，公用来源可 RETURN_PUBLIC，有其他目标可 TRANSFER。任何动作均须经写端重新校验。跨商家拒绝，停用或未获准时 entryProfiles 与 lines 均为空。#308 仅对照源代码，未并入候选。未提供生产 D3 准入。
 
 2027-01-02 JST，离线 Maven MerchantStockOrdersTest#stockAccess*+entry* 9/9 通过，零错误、失败、跳过，Surefire 32.95 秒。MockMvc 检查字段、版本、无单客户、额外占用与异商家 403。停用撤权且拒绝旧预览确认。验证同品转交、复核、自取只准更正。使用 H2 PostgreSQL 模式、真实 V85 行及合成许可、D3 准入与价格证据。未验证真实 PG、浏览器或生产。
+
+## 主线 9d9a02f6 适配
+
+PM 提供 #293 job 164808354416 与 #302 job 164808105416 证据。#308 后 MerchantStockOrdersTest 17 项中 2 失败 12 错，add:170 报 error.merchant.trip_scope，protectLastAndSpecial:332 失败。既有准入夹具证据失效。仅合入主线、协调 #311 的赠送免计与末行取消、入单逻辑，独立修复该类的合成库存与行程许可。只运行该类，保留停用、越权、冻结断言和生产默认关闭。
+
+PM 更新范围。#319 e1500cc2 已修复共享夹具，复用其单商家库存许可、旧例原生 CI 与 SyntheticPermit。合入后仅运行 #316 新增 entry*、stockAccess* 及末行改变的 protectLastAndSpecial、pickUndoReleaseAndPricing、cancellation、transferConflictRollsBackRequestAndAllocation。#311 改变合计逻辑，#308 与 #319 改变库存及交付前置，#316 的 V85 激活改用真实服务。其余旧例不重复。

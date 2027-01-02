@@ -16,6 +16,7 @@ public class FieldLabelListing {
                           Map<String,String> specifications,Map<String,String> descriptions) {}
     public record Binding(String productId,long version,boolean createdHere,String unit,String imageState,
                           OfficialImageCandidateFinder.Candidate candidate) {}
+    @org.springframework.beans.factory.annotation.Autowired private MerchantProductPricing basis;
     private final JdbcTemplate db;
     private final ProductPhotoIntakeService intake;
     private final ProductRepository products;
@@ -77,6 +78,7 @@ public class FieldLabelListing {
         var data=created.getCatalogData();
         created.setCatalogData(new ProductCatalogData(data.specification(),null,f.packaging(),List.of(details.categoryNodeId()),
                 c.supplierId(),null,null,null));
+        basis.fromLabel(created,f);
         products.saveAndFlush(created);
         var stored=intake.lockLabelProduct(c.supplierId(),c.market(),f.itemNumber()).orElseThrow();
         if(!created.getId().equals(stored.getId()) || stored.getVisibilityStatus()!=ProductVisibility.DRAFTER_ONLY
