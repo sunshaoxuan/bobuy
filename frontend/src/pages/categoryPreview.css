@@ -1,0 +1,21 @@
+@media(max-width:767px){
+ .content-category-preview .ant-table-thead {position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+ .content-category-preview .ant-table-content table {width:100%!important;display:block}
+ .content-category-preview .ant-table-content :is(colgroup,.ant-table-measure-row){display:none}
+ .content-category-preview .ant-table-tbody {display:block}
+ .content-category-preview .ant-table-tbody .ant-table-row {display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px;border-bottom:var(--work-rule)}
+ .content-category-preview .ant-table-tbody .ant-table-row td {padding:0;min-width:0;border:none;overflow-wrap:anywhere;white-space:normal}
+ .content-category-preview .ant-table-tbody td:nth-child(n+3){grid-column:1/-1}
+ .content-category-preview .ant-table-tbody td:nth-child(2){font-weight:650}
+ .content-category-preview .ant-table-tbody td:is(:nth-child(6),:last-child:nth-child(5)){font-weight:600;grid-row:2}
+ .content-category-preview .ant-table-tbody td:empty {display:none}
+ .content-category-preview .ant-table-tbody td:before {content:attr(data-label);font-size:13px;color:#605d58;margin-right:6px}
+}
+[data-workspace] :is(.category-import,.category-tree-management) .ant-upload-wrapper .ant-upload-list .ant-upload-list-item {height:auto;min-height:44px}
+[data-workspace] :is(.category-import,.category-tree-management) .ant-upload-list .ant-upload-list-item .ant-upload-list-item-name {white-space:normal;overflow-wrap:anywhere;min-width:0;line-height:1.5}
+[data-workspace] :is(.category-import,.category-tree-management) .ant-upload-list .ant-upload-list-item .ant-upload-list-item-actions .ant-btn {min-width:44px;min-height:44px;opacity:1}
+.category-tree-management .category-structure-transfer>p {line-height:1.6}
+.category-tree-management .category-structure-transfer .ant-upload-wrapper {min-width:0;max-width:100%}
+.category-tree-management .content-category-preview .ant-pagination-item a {min-width:44px;min-height:44px}
+.category-tree-dialog .ant-select-single .ant-select-selector .ant-select-selection-item {white-space:normal;overflow-wrap:anywhere;line-height:1.5;padding-block:8px}
+.category-tree-dialog .ant-select-single {height:auto}

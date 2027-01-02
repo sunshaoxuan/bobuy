@@ -61,12 +61,12 @@ export default function CategoryTreeManagement() {
       const name = categoryName(node, locale);
       const blocked = node.deleteBlocked || node.productCount > 0 || nodes.some(n => n.parentId === node.id);
       return <li key={node.id}><article className="category-tree-row" aria-label={fullName(node)}>
+        <div className="category-tree-label"><strong>{name}</strong>{node.parentId && <p>{fullName(node)}</p>}</div>
         {node.parentId===null&&<div className="category-tree-image-editor">
           <CategoryImage src={node.imageUrl} className="category-tree-image-placeholder"/>
           <Upload accept="image/png,image/jpeg" showUploadList={false} disabled={busy} beforeUpload={file=>{void uploadImage(node,file);return false;}}><Button disabled={busy}>{t('categoryTree.imageUpload')}</Button></Upload>
           <p>{t('categoryTree.imageHelp')}</p>
         </div>}
-        <div className="category-tree-label"><strong>{name}</strong><p>{fullName(node)}</p></div>
         <div className="category-tree-actions" role="group" aria-label={name}>
           <Button disabled={busy} onClick={() => open({mode: 'add', parent: node.id, names: {'ja-JP': ''}})}>{t('categoryTree.addChild')}</Button>
           <Button disabled={busy} onClick={() => open({mode: 'rename', node, parent: node.parentId, names: {...node.name}})}>{t('categoryTree.rename')}</Button>
@@ -89,15 +89,16 @@ export default function CategoryTreeManagement() {
     <Modal className="category-tree-dialog" open={!!editor} title={t(editor?.mode === 'move' ? 'categoryTree.move' : editor?.mode === 'rename' ? 'categoryTree.rename' : 'categoryTree.add')}
       okText={t('categoryTree.save')} cancelText={t('categoryTree.cancel')} confirmLoading={busy} closable={!busy} maskClosable={!busy}
       onOk={() => void save()} onCancel={() => {if (!busy) setEditor(undefined);}} okButtonProps={{disabled: !!invalidName}} cancelButtonProps={{disabled: busy}}>
+      {editor?.node && <p className="category-tree-context">{fullName(editor.node)}</p>}
       {editorError && <Alert type="error" message={t(editorError)}/>}
       {editor && editor.mode !== 'rename' && <label>{t('categoryTree.parent')}
-        <TreeSelect aria-label={t('categoryTree.parent')} disabled={busy} allowClear treeDefaultExpandAll treeNodeLabelProp="label"
+        <TreeSelect aria-label={t('categoryTree.parent')} disabled={busy} allowClear popupClassName="content-tree-targets" treeDefaultExpandAll treeNodeLabelProp="label"
           treeData={categoryTreeData(nodes.filter(n => !editor.node || !n.fullPath.includes(editor.node.id)), locale)}
           value={editor.parent ?? undefined} placeholder={t('categoryTree.root')}
           onChange={value => setEditor({...editor, parent: value ?? null})}/></label>}
       {editor && editor.mode !== 'move' && <><p>{t('categoryTree.translationHelp')}</p>{locales.map(code => <label key={code}>{t('categoryTree.name.' + code)}
-        <Input aria-label={t('categoryTree.name.' + code)} disabled={busy} maxLength={200} value={editor.names[code] ?? ''}
-          onChange={event => setEditor({...editor, names: {...editor.names, [code]: event.target.value}})}/></label>)}</>}
+        <Input.TextArea autoSize={{minRows:1}} aria-label={t('categoryTree.name.' + code)} disabled={busy} maxLength={200} value={editor.names[code] ?? ''}
+          onChange={event => setEditor({...editor, names: {...editor.names, [code]: event.target.value.replace(/[\r\n]+/g,'')}})}/></label>)}</>}
       {invalidName && <p>{t('categoryTree.nameRequired')}</p>}
     </Modal>
     <Modal className="category-tree-dialog" open={!!deleting} title={t('categoryTree.deleteConfirm')} okText={t('categoryTree.delete')}

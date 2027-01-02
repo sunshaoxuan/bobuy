@@ -271,7 +271,7 @@ const messages: Dictionary = {
   "catalogTransfer.invalid": "請使用匯出的檔案格式。檔案不超過 2 MB，包含 1 至 500 件商品，同一商品只填寫一次。",
   "categoryTransfer.done": "分類結構已儲存。",
   "categoryTransfer.title": "分類結構匯入 / 匯出",
-  "categoryTransfer.help": "CSV 支援穩定 ID、父 ID、四語名稱、顯示順序及站內圖片。僅新增或更新，不刪除。預覽並修正錯誤後確認整批提交；不修改商品。",
+  "categoryTransfer.help": "使用匯出的 CSV 保留分類與上層的對應關係。可更新四語名稱、順序和站內圖片。先預覽並修正錯誤，再確認整批新增或更新。不會刪除分類或修改商品。",
   "categoryTransfer.export": "匯出目前分類",
   "categoryTransfer.order": "顯示順序",
   "categoryTransfer.create": "新增",
@@ -353,7 +353,7 @@ const messages: Dictionary = {
   "rec.item.retry": "重試這次公開",
   "rec.item.published_notice": "這項商品已公開，其他待審商品仍未公開。",
   "rec.item.not_ready": "目前商品版本或來源審核資訊不完整。請完善這項商品並重新讀取後再公開。",
-  "rec.item.catalog_version": "商品檔案版本：{version}",
+  "rec.item.catalog_version": "商品檔案已載入，請核對後發布。",
   "rec.item.save_article": "請先儲存內文，再公開單項商品。",
   "rec.item.unconfirmed": "尚未確認公開結果，請重試同一次操作。",
   "article.revision_title": "四語同步修訂已發布文章",
@@ -835,8 +835,8 @@ const messages: Dictionary = {
     "rec.batch_preview": "校验并加入预览",
     "rec.batch_ready": "已加入待审预览；尚未保存或公开，请逐项核对后登记。",
     "rec.batch_invalid": "批量资料无效，请检查报错行、字段名、日期与字符串编号。",
-    "rec.batch_image": "需提供官方邮件 imageUrl，或先选图片并以 fileName 精确匹配。",
-    "rec.batch_help": "粘贴 JSON 数组；每项需 name 和 imageUrl（仅 https://cds2.costcojapan.jp/cds/mail-images/ 下图片），或 fileName 匹配已选图片。编号用字符串（保留前导零），缺失信息省略/null；所有价格为 JPY。日期 YYYY-MM-DD，按单品填，切勿统一推断；优惠/兑换期和券发放期分开。先预览修正，再登记为草稿；发布需另点“发布文章”。",
+    "rec.batch_image": "請填寫官方郵報圖片連結或與所選圖片相符的檔名。",
+    "rec.batch_help": "每項填寫商品名稱及官方郵報圖片連結，或與所選圖片完全相符的檔名。貨號用文字保留開頭的零，未知項留空。價格為日圓，按商品分別填寫優惠、兌換及發券日期。先預覽再登記草稿。",
     "rec.draft_preview": "客户效果预览",
     "rec.edit_item": "编辑商品资料",
     "rec.save_item": "保存商品资料",
@@ -1796,6 +1796,11 @@ const messages: Dictionary = {
   "gallery.files": "批次選取已核官方圖片",
   "gallery.json": "圖集 JSON",
   "gallery.invalid": "請核對商品貨號、圖片格式、檔名和官方來源網址，避免重複。",
+  "categoryTransfer.invalidKey": "分類重複或無法辨識，請檢查匯出的分類表。",
+  "categoryTransfer.invalidOrder": "排序請填寫零或正整數。",
+  "categoryTransfer.invalidName": "檢查名稱長度、換行及分隔符",
+  "categoryImport.invalidChoice": "請選擇保留原分類或指定現有分類。",
+  "categoryImport.changedProduct": "商品資料已變更，請重新匯出或預覽。",
   "gallery.mode": "更新方式",
   "gallery.count": "圖片數",
   "gallery.ack": "已核實同一商品及規格，均為官方產品圖，無促銷價、郵件追蹤或隱私資訊。",
@@ -2013,7 +2018,7 @@ const messages: Dictionary = {
   "issueDate.sourceConflict": "此引用或檔案已關聯已存證據。請使用原始來源引用及檔案；已存證據無法替換。",
   "issueDate.invalidFile": "請選擇非空且不超過 10 MiB 的 .eml 或 HTML 檔案。",
   "issueDate.confirmRequired": "核對日期和來源後勾選「我已審核」，即可儲存。",
-  "issueDate.reviewer": "審核人 ID",
+  "issueDate.reviewer": "審核人",
   "issueDate.reviewedAt": "審核時間（UTC）",
   "issueDate.unknown": "日期未註明",
   "issueDate.unknownHint": "尚無經來源審核的期次日期，不依標題或其他時間推定。",
@@ -2158,7 +2163,7 @@ Object.assign(messages, {
   "categoryImport.template": "下載 CSV 範本",
   "categoryImport.flag": "備註 / 標記",
   "categoryImport.exportMappings": "匯出目前商品歸類",
-  "categoryImport.templateHelp": "請先匯出目前歸類，保留商品穩定身分和版本。修改分類身分可歸入已有分類；KEEP 保留原歸屬。路徑和順序欄僅供參考，排序請在分類管理中編輯。匯入不會建立商品，仍相容舊版 SKU/路徑檔案。"
+  "categoryImport.templateHelp": "先匯出目前歸類。保留原表欄位和商品資料，只調整需要變更的分類。路徑與順序僅供參考，請在分類樹中排序。相容舊版貨號路徑表，不會新增商品。"
 });
 
 Object.assign(messages,{

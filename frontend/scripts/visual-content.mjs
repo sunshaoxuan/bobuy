@@ -1,0 +1,175 @@
+// Run against local Vite on 5716 only. All API traffic is synthetic.
+import {chromium} from '@playwright/test';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const before=process.argv.includes('--before');
+const dir='../docs/reports/evidence/visual-content/';
+const url='http://127.0.0.1:5716';
+fs.mkdirSync(dir,{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM});
+const date='2026-12-20T05:00:00Z';
+const post={id:71,merchantId:1000,version:9642,published:false,title:'冬日茶会 · Organic Earl Grey & Japanese Roasted Green Tea Selection',updatedAt:date};
+const item={id:61,name:'有机红茶 OrganicEarlGreyTeaSelectionForFamilyGatherings500g',itemNumber:'98109',productId:'internal-product',referencePrice:1380,imageUrl:'/tea.svg',gallery:[],publicationProductVersion:9456,publicationReviewHash:'a'.repeat(64),publicationState:'DRAFT'};
+const nodes=['食品与饮料','茶与咖啡','有机红茶和季节限定茶礼盒','生活用品'].map((name,i)=>({
+ id:'rec-cat-'+i,parentId:i===0||i===3?null:'rec-cat-'+(i-1),sortOrder:i,fullPath:i===3?['rec-cat-3']:Array.from({length:i+1},(_,j)=>'rec-cat-'+j),
+ name:{'zh-CN':name,'zh-TW':['食品與飲料','茶與咖啡','紅茶禮盒','生活用品'][i],'ja-JP':['食品・飲料','お茶・コーヒー','季節限定オーガニック紅茶ギフトセット','日用品'][i],'en-US':['Food and beverages','Coffee & Tea','Seasonal organic breakfast tea sampler gift boxes','Household'][i]},productCount:i===2?3:0}));
+const preview={importId:'private-import',status:'PREVIEWED',productCountBefore:42,matched:1,newNodes:1,unmatched:0,deferred:1,rows:[
+ {rowNumber:2,sku:'98109',breadcrumb:'食品・飲料 ＞ お茶・コーヒー ＞ オーガニック紅茶',sourceTier:'官网面包屑（原文）',outcome:'MATCHED'},
+ {rowNumber:3,sku:'1495250',breadcrumb:'食品 ＞ 焙じ茶',flag:'推定',outcome:'DEFERRED'}]};
+const extra=process.argv.includes('--invalid');
+const menuOnly=process.argv.includes('--menu');
+const output=dir+(before?'before':'after')+'.json';
+const results=fs.existsSync(output)?JSON.parse(fs.readFileSync(output)):{};
+const cases=process.argv.slice(2).filter(x=>!x.startsWith('--'));
+async function check(locale,width,platform=false){
+ if(cases.length&&!cases.includes(locale+width+(platform?'platform':'')))return;
+ const invalid=extra;
+ const page=await browser.newPage({viewport:{width,height:width===1280?800:844},serviceWorkers:'block'});
+ page.setDefaultTimeout(120000);
+ const user={id:1000,name:'田中',username:'demo',roles:platform?['CUSTOMER']:['AGENT'],platformAdmin:platform};
+ await page.addInitScript(({locale,user})=>{localStorage.setItem('bobbuy_locale',locale);localStorage.setItem('bobbuy_auth_user',JSON.stringify(user));localStorage.setItem('bobbuy_access_token','fixture')},{locale,user});
+ const errors=[];
+ page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
+ await page.route('**/*',route=>{
+  const req=route.request(),u=new URL(req.url()),p=u.pathname;
+  if(u.origin!==url)return route.abort();
+  if(p==='/tea.svg')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140"><rect width="140" height="140" fill="#ede7d8"/><rect x="35" y="18" width="70" height="104" rx="6" fill="#394b39"/><text x="52" y="74" fill="white">TEA</text></svg>'});
+  if(!p.startsWith('/api/'))return req.method()==='GET'?route.continue():route.abort();
+  if(req.method()!=='GET' && !p.endsWith('/preview')){errors.push(p);return route.abort();}
+  const data=p.includes('/product-reviews/')?{average:null,count:0,distribution:[]}:p.endsWith('/issue-date')?{issueDate:'2026-12-19',source:'REVIEWED_SOURCE',reviewedBy:85927,reviewedAt:date,sourceRef:'https://example.org/tea',sourceHash:'a'.repeat(64),version:9642}:({'/api/category-tree/import/preview':{revision:'9642',fileHash:'fixture',valid:true,rows:[{...nodes[2],row:2,action:'UPDATE',errors:[]}]},'/api/auth/me':user,'/api/category-tree':nodes,'/api/category-path-import/preview':invalid?{...preview,unmatched:2,matched:0,deferred:0,newNodes:0,rows:preview.rows.map((r,i)=>({...r,outcome:'UNMATCHED',reason:i?'Operation must be KEEP or ASSIGN':'Product identity/version changed; export or preview again'}))}:preview,
+   '/api/merchant/recommendations':[post,{...post,id:72,title:'春のお茶便り',published:true,publishedAt:date,publisherName:'田中'}],
+   '/api/merchant/recommendations/71':{post,body:'冬天的午后，泡一杯热茶。',items:[item]},
+   '/api/merchant/recommendation-taxonomy':{categories:[],suppliers:[]}})[p]??[];
+  return route.fulfill({json:{status:'success',data}});
+ });
+ async function shot(state,selector){
+
+  const key=(before?'before':'after')+'-'+locale+'-'+width+'-'+(platform?'platform-':'')+state;
+  await page.locator(selector).first().waitFor();await page.waitForTimeout(350);
+  if(['move','rename','unlink'].includes(state))await page.locator(selector).first().evaluate(e=>Promise.all(e.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
+  const stats=await page.locator(selector).first().evaluate(root=>{
+   const controls=[...root.querySelectorAll('button,a,input:not([type=checkbox]),textarea,.ant-checkbox-wrapper,.ant-select-selector,summary')].filter(e=>e.offsetWidth&&!e.closest('.ant-select-selection-search'));
+   const small=controls.filter(e=>e.offsetHeight<44||e.offsetWidth<44).map(e=>[e.innerText?.slice(0,16)||e.getAttribute('aria-label')||e.className,e.offsetWidth,e.offsetHeight]);
+   const sample=Object.fromEntries(['.ant-btn-primary','button','input.ant-input','textarea','.ant-checkbox-wrapper','.ant-select-selector','a'].map(k=>{
+    const el=controls.find(e=>e.matches(k));return [k,el&&Object.fromEntries(['width','height','min-width','min-height','border-radius','border-color','border-width','background-color','box-shadow'].map(prop=>[prop,getComputedStyle(el).getPropertyValue(prop)]))];
+   }));
+   const file=root.querySelector('.ant-upload-list-item-name');
+   const filename=file&&{clipped:file.scrollWidth>file.clientWidth,removeOpacity:getComputedStyle(root.querySelector('.ant-upload-list-item-actions button')).opacity};
+   const table=root.querySelector('.ant-table-content');
+   return {tableOverflow:table&&table.scrollWidth-table.clientWidth,filename,overflow:document.documentElement.scrollWidth-innerWidth,small,sample,exposed:root.innerText.match(/85927|9456|9642|internal-product|private-import|rec-cat-\d+|\b[A-Z]+_[A-Z_]+\b/g)};
+  });
+  results[key]=stats; console.log(key,stats.overflow,JSON.stringify(stats.small.slice(0,8)),stats.exposed,errors);
+  await page.screenshot({path:dir+key+'.png',animations:'disabled'});
+  if(!before){
+   assert.equal(stats.overflow,0,key);
+   assert.equal(stats.exposed,null,key);
+   if(state!=='menu')assert.deepEqual(stats.small,[],key);
+   if(stats.filename)assert.deepEqual(stats.filename,{clipped:false,removeOpacity:'1'},key);
+   if(state==='import'||state==='structure')assert.equal(stats.tableOverflow,0,key);
+  }
+ }
+ try{
+ if(menuOnly&&platform){
+   await page.goto(url+'/admin/category-tree');await page.locator('.category-tree-row').first().waitFor();
+   await page.locator('.merchant-menu-toggle').click();
+   const menu=page.locator('.merchant-drawer');
+   await menu.locator('a[href="/admin/category-path-import"]').waitFor();
+   assert.equal(await menu.locator('a[href="/admin/category-tree"]').count(),1);
+   assert.equal(await menu.locator('a[href="/admin/recommendations"]').count(),0);
+   const key='after-zh-CN-390-platform-menu';
+   await shot('menu','.merchant-drawer');
+   await page.waitForTimeout(500);
+   const row=menu.locator('a[href="/admin/category-path-import"]');
+   const hit=await row.evaluate(link=>{
+    const box=link.closest('li').getBoundingClientRect();
+    return {width:box.width,height:box.height,pseudo:getComputedStyle(link,'::before').position,
+      atEdge:document.elementFromPoint(box.right-12,box.top+6)?.closest('a')===link};
+   });
+   results[key].menuHit=hit;console.log(hit);
+   return;
+ }
+ if(invalid){
+   await page.goto(url+'/admin/category-path-import');
+   await page.locator('.mapping-upload input').setInputFiles({name:'changed.csv',buffer:Buffer.from('fixture'),mimeType:'text/csv'});
+   await page.locator('.mapping-upload .ant-btn-primary').click();
+   const table=page.locator('.content-category-preview');
+   await table.waitFor();assert.match(await table.innerText(),/商品资料已变更/);assert.match(await table.innerText(),/保留原分类/);
+   await table.evaluate(e=>e.scrollIntoView({block:'center'}));await shot('invalid','.category-import');
+   assert.ok(await page.locator('.category-import-actions .ant-btn-primary').isDisabled());
+   await page.evaluate(()=>{history.pushState({},'', '/admin/recommendations?post=71');window.dispatchEvent(new PopStateEvent('popstate'))});
+   const area=page.locator('.rec-gallery-admin').first();
+   await area.locator('input[type=file]').setInputFiles({name:'tea.png',buffer:Buffer.from('fixture'),mimeType:'image/png'});
+   const field=area.locator('textarea');
+   const previewButton=area.locator('button').nth(1);
+   await field.fill('{');await previewButton.click();
+   await area.locator('.ant-alert-error').waitFor();assert.doesNotMatch(await area.innerText(),/JSON.parse|SyntaxError|Unexpected/);
+   await field.fill(JSON.stringify([{itemId:item.id,itemNumber:item.itemNumber,mode:'replace',images:[{fileName:'tea.png',sourceUrl:'https://example.org/tea',assetKey:'sample'}]}]));
+   await previewButton.click();await area.locator('table').waitFor();assert.match(await area.locator('table').innerText(),/替换/);
+   await field.fill('');await page.locator('#rec-batch').fill('{');
+   await page.locator('.rec-uploads button').last().click();
+   await page.locator('.rec-editing .ant-alert-error').first().waitFor();assert.doesNotMatch(await page.locator('.rec-editing').innerText(),/JSON.parse|SyntaxError|Unexpected/);
+   return;
+ }
+ await page.goto(url+'/admin/category-path-import');
+ await page.locator('.mapping-upload input').setInputFiles({name:'WinterCategoryMappingDecember2026JapanSeasonalTea.xlsx',buffer:Buffer.from('fixture'),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ if(!before)await shot('file','.mapping-upload');
+ await page.locator('.mapping-upload .ant-btn-primary').click();
+ await page.locator('.category-import-summary').waitFor();
+ await page.locator('.category-import-summary').evaluate(e=>e.scrollIntoView({block:'center'}));
+ await shot('import','.category-import');
+ assert.ok(await page.locator('.category-import-actions .ant-btn-primary').isDisabled());
+ await page.locator('.category-import-actions label').click();
+ assert.ok(await page.locator('.category-import-actions .ant-btn-primary').isEnabled());
+ await page.locator('#category-import-deferred').fill('98109');assert.equal(await page.locator('.category-import-actions').count(),0);
+ await page.evaluate(()=>{history.pushState({},'', '/admin/category-tree');window.dispatchEvent(new PopStateEvent('popstate'))});
+ const groups=page.locator('.category-tree-row .category-tree-actions');
+ await groups.first().waitFor();
+ assert.ok(await groups.first().locator('button').last().isDisabled());
+ await page.locator('.category-tree-row').first().evaluate(e=>e.scrollIntoView({block:'center'}));await shot('tree','.category-tree-management');
+ await groups.nth(2).locator('button').nth(2).click();await shot('move','.category-tree-dialog');
+ await page.locator('.category-tree-dialog .ant-modal-close').click();
+ await page.locator('.category-tree-dialog').first().waitFor({state:'hidden'});
+ if(!before){
+  await groups.nth(2).locator('button').nth(1).click();await shot('rename','.category-tree-dialog');await page.locator('.category-tree-dialog .ant-modal-close').click();
+  await page.locator('.category-tree-dialog').first().waitFor({state:'hidden'});
+  const area=page.locator('.category-structure-transfer');
+  await area.locator('input[type=file]').setInputFiles({name:'tree.csv',buffer:Buffer.from('fixture'),mimeType:'text/csv'});
+  await area.locator('.category-tree-actions > button').last().click();
+  await area.locator('table').waitFor();await area.evaluate(e=>e.scrollIntoView({block:'center'}));await shot('structure','.category-structure-transfer');
+  assert.ok(await area.locator('.ant-btn-primary').isDisabled());
+ }
+ if(platform){assert.equal(await page.locator('a[href="/admin/recommendations"]').count(),0);return;}
+ await page.evaluate(()=>{history.pushState({},'', '/admin/recommendations');window.dispatchEvent(new PopStateEvent('popstate'))});await shot('list','.rec-managing');
+ await page.locator('.rec-collection').first().click();
+ await shot('edit','.rec-editing');
+ await page.locator('.rec-issue-date-host > button').click();
+ await page.locator('.rec-issue-date-host dl').waitFor();
+ await shot('date','.rec-issue-date-host');
+
+ await page.locator('.rec-issue-date-host > button').click();
+ await page.locator('.rec-product').first().evaluate(e=>e.scrollIntoView({block:'center'}));await shot('item','.rec-linked');
+ if(!before){
+  await page.locator('.rec-product-actions .ant-btn-dangerous').first().click();await shot('unlink','.rec-unlink-dialog');
+  await page.locator('.rec-unlink-dialog .ant-btn-default').click();
+  if(width===390&&locale==='zh-CN'){
+   for(const [section,name] of [['.rec-gallery-admin','gallery'],['.rec-localization','localization']]){
+    const area=page.locator(section).first();await area.locator('textarea').first().fill('draft');
+    const pending=page.waitForEvent('download');await area.locator('button').first().click();
+    const file=await pending;assert.equal(file.suggestedFilename(),name+'.json');
+    const [row]=JSON.parse(fs.readFileSync(await file.path()));assert.equal(row.itemId,item.id);
+    assert.equal(name==='gallery'?row.itemNumber:row.source.postId,name==='gallery'?item.itemNumber:post.id);
+    assert.equal(await area.locator('textarea').first().inputValue(),'draft');
+   }
+  }
+ }
+ }catch(e){console.log(errors,(await page.locator('body').innerText()).slice(-550));throw e;}
+ finally{await page.close();fs.writeFileSync(output,JSON.stringify(results,null,2)+'\n');assert.deepEqual(errors,[]);}
+}
+try{
+ if(menuOnly)await check('zh-CN',390,true);
+ else if(extra)await check('zh-CN',390);
+ else {
+ await check('zh-CN',390);
+ if(!before){for(const locale of ['en-US','ja-JP','zh-TW'])await check(locale,390);await check('zh-CN',767);await check('zh-CN',1280);await check('zh-CN',390,true);}
+ }
+}finally{await browser.close();}

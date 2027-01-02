@@ -267,7 +267,7 @@ const messages: Dictionary = {
   "catalogTransfer.invalid": "Use the exported format. Include 1 to 500 products without duplicates, up to 2 MB.",
   "categoryTransfer.done": "Category structure saved.",
   "categoryTransfer.title": "Import / export category structure",
-  "categoryTransfer.help": "CSV supports stable IDs, parent IDs, localized names, display order and on-site images. Adds or updates only. Preview and resolve errors before confirming the entire batch. Products are not changed.",
+  "categoryTransfer.help": "Use the exported CSV to keep parent relationships intact. Edit names in four languages, order and site images. Preview and fix errors before confirming additions or updates. Categories are never deleted and products stay unchanged.",
   "categoryTransfer.export": "Export current categories",
   "categoryTransfer.order": "Display order",
   "categoryTransfer.create": "Create",
@@ -347,7 +347,7 @@ const messages: Dictionary = {
   "rec.item.retry": "Retry this publication",
   "rec.item.published_notice": "This item is published. Other pending items remain private.",
   "rec.item.not_ready": "The current product version or source review is unavailable. Complete this item and reload before publishing.",
-  "rec.item.catalog_version": "Product archive version: {version}",
+  "rec.item.catalog_version": "Product details loaded. Review before publishing.",
   "rec.item.save_article": "Save the article text before publishing an item.",
   "rec.item.unconfirmed": "The publication result was not confirmed. Retry this same attempt.",
   "article.revision_title": "Revise published article in four languages",
@@ -829,8 +829,8 @@ const messages: Dictionary = {
     "rec.batch_preview": "Validate and preview",
     "rec.batch_ready": "Added for review; not saved or published. Review each row before registering.",
     "rec.batch_invalid": "Invalid batch: check the row, field names, dates and string item numbers.",
-    "rec.batch_image": "Supply an official mail imageUrl, or select files first and match fileName exactly.",
-    "rec.batch_help": "Paste a JSON array: each row needs name and imageUrl (only https://cds2.costcojapan.jp/cds/mail-images/ images), or fileName matching a selected image. Item numbers must be strings; omit missing facts or use null. All prices are JPY. Dates use YYYY-MM-DD per item, never inferred across a whole issue. Separate offer/redemption dates from coupon issue dates. Preview, correct, then register as draft. Publish is a separate action.",
+    "rec.batch_image": "Use an official newsletter image link or the exact name of a selected file.",
+    "rec.batch_help": "Enter each product name with an official newsletter image link or the exact selected filename. Keep item numbers as text and omit unknown facts. Prices are in yen. Check offer, redemption and coupon issue dates separately for each item. Preview before adding to the draft.",
     "rec.draft_preview": "Customer preview",
     "rec.edit_item": "Edit item facts",
     "rec.save_item": "Save item facts",
@@ -1616,6 +1616,11 @@ const messages: Dictionary = {
   "gallery.files": "Select verified official image files",
   "gallery.json": "Gallery JSON",
   "gallery.invalid": "Check item numbers, image formats, unique file names and official source links.",
+  "categoryTransfer.invalidKey": "Duplicate or unrecognized category. Check the exported file.",
+  "categoryTransfer.invalidOrder": "Use zero or a positive whole number for the display order.",
+  "categoryTransfer.invalidName": "Check name length, line breaks and separators",
+  "categoryImport.invalidChoice": "Choose whether to keep the current category or assign an existing one.",
+  "categoryImport.changedProduct": "Product details changed. Export or preview again.",
   "gallery.mode": "Update mode",
   "gallery.count": "Images",
   "gallery.ack": "I verified the exact item/specification and official product images, without promotional prices, mail tracking or private information.",
@@ -1838,7 +1843,7 @@ const messages: Dictionary = {
   "issueDate.sourceConflict": "This reference or file already belongs to stored evidence. Reuse the original source reference and file; stored evidence cannot be replaced.",
   "issueDate.invalidFile": "Choose a non-empty .eml or HTML file no larger than 10 MiB.",
   "issueDate.confirmRequired": "Check “I reviewed” after verifying the date and source to enable saving.",
-  "issueDate.reviewer": "Reviewer ID",
+  "issueDate.reviewer": "Reviewed by",
   "issueDate.reviewedAt": "Review time (UTC)",
   "issueDate.unknown": "Date not stated",
   "issueDate.unknownHint": "No source-reviewed issue date is stored. Titles and other timestamps are not used to infer one.",
@@ -1983,7 +1988,7 @@ Object.assign(messages, {
   "categoryImport.template": "Download CSV template",
   "categoryImport.flag": "Note / flag",
   "categoryImport.exportMappings": "Export current mappings",
-  "categoryImport.templateHelp": "Export current mappings to retain stable product identities and versions. Change the category identity to assign an existing category; KEEP retains the assignment. Path and order are reference columns; edit order in category management. Imports never create products. Legacy SKU/path files remain supported."
+  "categoryImport.templateHelp": "Export current mappings to retain product details. Keep the columns intact and change only the category assignments. Paths and order are for reference. Reorder in the tree. Legacy SKU files work. No products are created."
 });
 
 Object.assign(messages,{

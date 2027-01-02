@@ -35,3 +35,25 @@
 
 .category-structure-transfer .category-tree-actions{align-items:flex-start}
 .category-structure-transfer .category-tree-actions .ant-btn>span:not(.anticon){transform:translateY(-1.5px)}
+
+.category-tree-management .category-structure-transfer .ant-upload-wrapper {min-width:0;max-width:100%}
+[data-workspace] .category-tree-management .ant-btn,.category-tree-dialog .ant-btn {border-radius:8px;white-space:normal;overflow-wrap:anywhere;max-width:100%;box-shadow:none}
+[data-workspace] .category-tree-management .category-tree-row {background:white;border:1px solid #e4e1da;border-radius:12px;margin:10px 0;padding:14px}
+[data-workspace] .category-tree-management .category-tree-branch .category-tree-branch {border-left:2px solid #cfcbc3;padding-left:12px;margin-left:8px}
+.category-tree-management .category-tree-label {margin-bottom:10px}
+.category-tree-management .category-tree-label p,.category-tree-management .category-tree-blocked,.category-tree-management .category-tree-image-editor p {color:#605d58;line-height:1.5}
+.category-tree-management .category-tree-image-editor p {font-size:13px}
+.category-tree-management .category-tree-actions .ant-btn-dangerous:not(:disabled) {color:#922323;border-color:#ac4b48}
+.category-tree-dialog .category-tree-context {font-weight:600;line-height:1.55}
+.category-tree-dialog .ant-modal-footer,.category-tree-dialog .ant-modal-title {overflow-wrap:anywhere}
+.category-tree-dialog .ant-modal-title {padding-right:38px}
+.category-tree-dialog .ant-select .ant-select-selector {min-height:44px;border-radius:8px}
+.content-tree-targets .ant-select-tree-treenode {min-height:44px;align-items:center}
+.content-tree-targets .ant-select-tree-node-content-wrapper {min-height:44px;padding-block:10px;white-space:normal;overflow-wrap:anywhere}
+.category-tree-management .category-structure-transfer .ant-checkbox-wrapper {min-height:44px;align-items:center}
+@media(max-width:767px){
+ [data-workspace] .category-tree-management .category-tree-branch .category-tree-branch {padding-left:6px;margin-left:2px}
+ .category-tree-management .category-tree-row .category-tree-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ [data-workspace] .category-tree-management .category-tree-row .ant-btn {padding:8px 6px;min-width:0}
+}
+.category-tree-dialog textarea.ant-input {min-height:44px!important;padding-block:10px;line-height:22px}
