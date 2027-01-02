@@ -34,9 +34,9 @@ function Area({parent, value, onChange, disabled}: {
     showSearch optionFilterProp="label" options={rows?.map(r => ({label:r.name, value:r.code}))} />;
 }
 
-function Rule({profileId, area, admin, lock, locked}: {
-  profileId: string; area?: string; admin: boolean; lock: (state: boolean) => void; locked: boolean;
-}) {
+export function Rule({profileId, area, admin, lock, locked}: {
+  lock: (state: boolean) => void; locked: boolean; admin: boolean;
+} & ({profileId: string; area?: string} | {profileId?: undefined; area: string})) {
   const { locale } = useI18n();
   const feeText = copy(locale);
   const [rules, setRules] = useState<Rules>();
@@ -48,19 +48,22 @@ function Rule({profileId, area, admin, lock, locked}: {
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const query = new URLSearchParams(area ? {areaCode:area} : {});
-  const readUrl = '/api/fees/rules?' + new URLSearchParams([...query, ['profileId', profileId]]);
+  const read = new URLSearchParams(query);
+  if (profileId !== undefined) read.set('profileId',profileId);
+  const readUrl = '/api/fees/rules?' + read;
+  const baseOnly = profileId === undefined;
   useEffect(() => {
     const controller = new AbortController();
     setBusy(true);
     authorizedFetch(readUrl, {signal:controller.signal}).then(async response => {
       const data = response.ok && (await response.json()).data;
       if (controller.signal.aborted) return;
-      if (!data) setError(response.status === 403 ? 'denied' : 'fail');
+      if (!data || (baseOnly && data.areaCode !== area)) setError(response.status === 403 ? 'denied' : 'fail');
       else { setRules(data); setError(undefined); }
     }).catch(() => { if (!controller.signal.aborted) setError('fail'); })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, [readUrl, refresh]);
+  }, [readUrl, refresh, area, baseOnly]);
 
   function describe(rev: Revision | null) {
     if (!rev) return feeText('missing');
@@ -81,7 +84,8 @@ function Rule({profileId, area, admin, lock, locked}: {
     ? /^\d{1,6}(\.\d{1,6})?$/.test(input) : validYen(input));
   async function save() {
     if (!target || !rules || busy || !valid || error || (target === 'base' && !admin)) return;
-    const path = target === 'base' ? 'base' : 'customers/' + encodeURIComponent(profileId);
+    if (target === 'agreement' && !profileId) return;
+    const path = target === 'base' ? 'base' : 'customers/' + encodeURIComponent(profileId!);
     const rate = mode === 'FREE' || mode === 'INHERIT' ? {mode}
       : mode === 'PERCENT' ? {mode, percent:Number(input)} : {mode, yen:Number(input)};
     setBusy(true);
@@ -90,11 +94,11 @@ function Rule({profileId, area, admin, lock, locked}: {
         method:'PUT', body:JSON.stringify({expectedVersion:rules[target]?.version ?? 0, rate})
       }, {withJsonContentType:true, includeCsrfToken:true});
       const result = await response.json();
-      if (!response.ok || !result.data) {
+      if (!response.ok || !result.data || (baseOnly && result.data.areaCode !== area)) {
         setError(response.status === 403 ? 'denied' : result.errorCode === 'INVALID_STATUS' ? 'stale' : 'fail');
         return;
       }
-      if (target === 'base') {
+      if (target === 'base' && !baseOnly) {
         // A base receipt contains no customer agreement. Refresh the combined view.
         setRules(undefined);
         setRefresh(n => n + 1);
@@ -111,9 +115,9 @@ function Rule({profileId, area, admin, lock, locked}: {
   if (target === 'agreement' && custom) choices.push('INHERIT');
   return <div className="fee-stack">
     {rules && <div className="fee-summary">
-      <div>{feeText('current')}<strong>{describe(rules.effective)}</strong></div>
+      {!baseOnly && <div>{feeText('current')}<strong>{describe(rules.effective)}</strong></div>}
       <div>{feeText('base')}<span>{describe(rules.base)}</span></div>
-      <div>{feeText('customer')}<span>{custom ? describe(rules.agreement) : feeText('inherited')}</span></div>
+      {!baseOnly && <div>{feeText('customer')}<span>{custom ? describe(rules.agreement) : feeText('inherited')}</span></div>}
       {rules.effective && <small>{localTime(rules.effective.effectiveAt,locale)}</small>}
     </div>}
     {busy && <Spin />}
@@ -122,7 +126,7 @@ function Rule({profileId, area, admin, lock, locked}: {
       <Button disabled={busy} onClick={() => setRefresh(n => n + 1)}>{feeText('reload')}</Button>
     </div>}
     {rules && !target && !error && <div className="fee-row">
-      <Button disabled={busy || locked} onClick={() => edit('agreement')}>{feeText('edit')}</Button>
+      {!baseOnly && <Button disabled={busy || locked} onClick={() => edit('agreement')}>{feeText('edit')}</Button>}
       {admin && <Button disabled={busy || locked} onClick={() => edit('base')}>{feeText('editBase')}</Button>}
     </div>}
     {target && <div className="fee-stack">

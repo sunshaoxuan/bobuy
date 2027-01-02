@@ -1,6 +1,8 @@
 import type { Locale } from '../i18n';
 
 const rows = {
+  defaultFreight: ['全店默认运费','全店預設運費','Default delivery fees','店舗の標準配送料'],
+  geoHelp: ['展开都道府县，选择市区町村查看全店默认运费。市和辖区分别设置。','展開都道府縣，選擇市區町村查看全店預設運費。市與轄區分別設定。','Open a prefecture to view default delivery fees. Cities and their wards have separate rates.','都道府県を開いて市区町村の標準配送料を確認できます。市と行政区は個別に設定します。'],
   title: ['费用约定','費用約定','Fee agreements','料金設定'],
   service: ['代购服务费','代購服務費','Service fee','代行手数料'],
   freight: ['区域运费','區域運費','Delivery fee','地域別配送料'],

@@ -3,3 +3,39 @@
 .geographic-master[lang="en-US"] .ant-select-selection-placeholder{transform:translateY(-1px)}
 .geographic-master .ant-pagination-jump-prev,.geographic-master .ant-pagination-jump-next{min-width:44px;height:44px;line-height:42px;margin-inline-end:8px}
 .geo-selectors .ant-select-disabled .ant-select-selection-placeholder{color:#66665c}
+
+.geo-tree, .geo-tree .geo-node { scroll-margin-top:86px; }
+.geo-tree ul { margin:0; padding:0; list-style:none; }
+.geo-tree li > ul { border-inline-start:2px solid #e6e2dc; margin-inline-start:16px; padding-inline-start:10px; }
+.geo-tree .geo-node {
+ display:flex; align-items:center; gap:12px; width:100%; min-height:50px;
+ padding:10px 14px; border:0; border-bottom:1px solid #ebe9e4;
+ background:#fff; color:var(--zen-ink,#282828); font:inherit; text-align:start;
+ overflow-wrap:anywhere; cursor:pointer; line-height:1.5;
+}
+.geo-node span:first-child { flex:1; font-weight:600; }
+.geo-node small { color:#635f58; max-width:45%; }
+.geo-node span:last-child { font-size:20px; line-height:1; }
+.geo-tree .geo-node[aria-expanded=true] { background:#eeeae1; }
+.geo-tree .geo-node[aria-pressed=true] { background:#282828; color:white; border-radius:8px; }
+.geo-node[aria-pressed=true] small { color:#eee; }
+.geo-tree .geo-node:disabled { cursor:default; }
+.geo-tree .geo-node:disabled:not([aria-pressed=true]) { color:#69655f; background:#f5f4f1; }
+.geo-tree .geo-node:focus-visible { outline:2px solid #795908; outline-offset:-2px; }
+.geo-rate { padding:16px; background:white; border-bottom:1px solid #ddd; }
+.geo-rate > strong { display:block; margin-bottom:10px; }
+.geo-rate .fee-summary > div:first-child { border:0; padding:0; margin:0; font-weight:600; }
+.geo-rate .fee-summary small { display:block; margin-top:6px; }
+@media(hover:hover) {
+ .geo-tree .geo-node:enabled:not([aria-pressed=true]):hover { background:#f3f1ec; }
+}
+@media(max-width:767px) {
+ .geographic-master .geo-heading { margin-bottom:12px; }
+ .geographic-master .geo-selectors { gap:8px; margin:12px 0; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .geo-selectors label:last-child { grid-column:1/-1; }
+ .geographic-master .geo-selection { flex-direction:row; padding:10px 12px; gap:8px; }
+ .geo-tree h2 { margin:16px 0 10px; }
+ .geo-tree li > ul { margin-inline-start:8px; padding-inline-start:6px; }
+ .geo-rate { padding:12px; }
+ .geo-tree .geo-node { padding:10px; gap:8px; }
+}
