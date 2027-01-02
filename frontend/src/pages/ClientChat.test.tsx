@@ -38,8 +38,8 @@ it('selects a historical order conversation alongside a visible trip using custo
   expect(screen.getByRole('option', { name: /History · 2025-01-01/ })).toHaveValue('20');
   fireEvent.change(trips, { target: { value: '20' } });
   await screen.findByText('Chat #21');
-  expect(screen.getByRole('option', { name: /ARCHIVE-B/ })).toHaveValue('22');
-  expect(screen.queryByRole('option', { name: /CURRENT/ })).toBeNull();
+  expect(screen.getByRole('option', { name: / · 2$/ })).toHaveValue('22');
+  expect(document.body).not.toHaveTextContent(/CURRENT|ARCHIVE/);
   fireEvent.change(orders, { target: { value: '22' } });
   await screen.findByText('Chat #22');
 });

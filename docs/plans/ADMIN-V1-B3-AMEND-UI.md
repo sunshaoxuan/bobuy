@@ -53,3 +53,13 @@ Vitest MerchantAmendmentRecovery.test.tsx 3/3，测试入口定向 tsc 通过。
 fb919292 提取手机准入校验，#316 在相同位置新增 WITHDRAW 末件取消、赠送行限制和待价分支。合入 bb4d784e，合并时仅共用订单锁定与计价模式校验，手机准入不使用撤回例外。保留主线 V87 测试夹具、V88 写入和 #309 公共 QUANTITY。因共用判断与夹具改变，离线 H2 仅验 MerchantAmendmentsTest 的 mobileCapability、manualSwapAndReplay、withdrawAndFreeze。比对主线写入分支与原 PR 前端，复用 #316 的末件与处置验证、#309 查询验证和本 PR 无回执恢复证据，不重跑其他检查。停用沿用上文。
 
 唯一冲突 MerchantAmendments.java 已解决。与主线比对，WITHDRAW 末件取消、赠送零价及禁止增量、称重待价、公共 QUANTITY 均保留。手机入口沿用正价按件限制。上述三项离线 H2 测试 3/3 通过，失败、错误、跳过均为 0。复用 [#316](https://github.com/sunshaoxuan/bobuy/pull/316) 含 protectLastAndSpecial 的 12/12 及 [#309](https://github.com/sunshaoxuan/bobuy/pull/309) 查询证据。改单前端与 fb919292 一致。未测真实 PostgreSQL 或生产。
+
+## #313 合入 #328
+
+5bcd33bb 抽屉标题暴露 businessId 和缺别名时的 customerId，商品缺名、缺货号时暴露商品键，行说明和数量控件还含内部行号。合入 cb5c6848 后在 Orders 沿用主线订单摘要和列表序号，商品复用 productSummary，保留业务货号，按展示顺序区分同名行。仅改本批商家入口、抽屉和直接验证，不改商城及共享样式。沿用上文 §8 和停用方式。
+
+最小检查为 Orders 及改动组件定向类型检查、合成订单挂点与手机编辑到核对，覆盖缺名、同名、无货号、可访问名称与无回执标题。按 §8 仅补相关视口截图和样式。写入、断线防重逻辑不变，复用先前验证。
+
+首次 Playwright 本地 Vite 导航等待 load 超过 8 秒，未进入挂点。将导航与控件等待分离，延长本地加载窗口，继续未取得证据的视口。类型检查和无回执标题定向测试已通过，沿用结果。
+
+Orders 和恢复测试入口定向 tsc 通过，Vitest 仅运行 pending revision 3，1/1 通过。Chromium 载入真实 Orders、主线工作区样式及模拟 API，390px 四语、767px 和 1280px 英文通过。抽屉摘要与列表一致，文本及 aria-label 未出现样本内部键，保留 SKU-281。中文手机同名第二行从 3 调至 4，其他行不变，缺名无货号加购显示未命名商品和规格。核对后未提交。控件至少 44px，无横溢。以[手机编辑](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-summary-edit.png)、[手机核对](../reports/evidence/admin-v1-b3-amend-ui/zh-CN-390-summary-review.png)、[桌面](../reports/evidence/admin-v1-b3-amend-ui/en-US-1280-summary-edit.png)与[计算样式](../reports/evidence/admin-v1-b3-amend-ui/summary-styles.json)为当前摘要验收，旧截图仅记录历史交互。未使用真实账号或生产。

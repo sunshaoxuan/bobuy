@@ -11,15 +11,15 @@ it('keeps trip membership and order history while summing only active quantities
   cancelled.order.status = 'CANCELLED';
   const view:TripView = {
     trip:{id:1,agentId:1,status:'PUBLISHED',deliveryArea:'A',deliveryDate:'',executionDate:''},
-    accounts:{2:'B'},members:['profile'],bookable:true,categories:{a:{id:'tea',name:{}},b:{id:'tea',name:{}}},
-    entries:[entry(1,1,[line]),entry(2,2,[{...line,quantity:3,specifications:{type:'green',size:'S'}}]),
+    accounts:{20888:'B'},members:['profile'],bookable:true,categories:{a:{id:'tea',name:{}},b:{id:'tea',name:{}}},
+    entries:[entry(1,1,[line]),entry(2,20888,[{...line,quantity:3,specifications:{type:'green',size:'S'}}]),
       entry(3,1,[{...line,skuId:'b'},{...line,specifications:{size:'L'}},{...line,saleUnit:'kg'}]),cancelled,
       {editable:false,order:{...cancelled.order,id:5,status:'NEW',tripId:2}}]
   };
   const groups = () => tripGroups(view,[{id:'profile',profileNumber:'C1',alias:'A',phone:null,addresses:[],socials:[],accountId:1}]);
   const {people,categories} = groups();
   expect(people.size).toBe(2);
-  expect(people.get('user-2')?.name).toBe('B · #2');
+  expect(people.get('user-20888')?.name).toBe('B · 2');
   expect(people.get('profile')!.orders).toHaveLength(3);
   const tea = categories.get('tea')!;
   expect([...tea.totals]).toEqual([['box',9],['kg',2]]);

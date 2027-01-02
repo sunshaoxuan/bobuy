@@ -121,6 +121,11 @@ public class MerchantPriceRevisions {
     }
 
     @Transactional(readOnly = true)
+    public Receipt result(UUID id) {
+        return operations.result(OP,id,r -> scope.order(r.orderId()));
+    }
+
+    @Transactional(readOnly = true)
     public List<Audit> history(long orderId, long lineId, UUID allocationId) {
         long merchant = scope.order(orderId).merchantId();
         return db.sql("""
@@ -171,7 +176,7 @@ public class MerchantPriceRevisions {
             }
             for (int i = 0; i < remaining; i++)
                 items.add(gift ? gift(line, null, "pending-" + i)
-                        : resolve(p, supply.merchantRate, null, "pending-" + i, null, null, null));
+                        : resolve(p, null, null, "pending-" + i, null, null, null));
         }
         // V84 keeps released shares for audit only. A missing live or billed share is still fatal.
         for (var lost : latest.values()) {
@@ -240,8 +245,12 @@ public class MerchantPriceRevisions {
         Share share = new Share(key, basis, 1, unit == null ? null : unit.grams, paid,
                 p.snapshot, merchant, override == null ? p.initial : override, previous);
         Detail detail = MerchantSharePricing.calculate(basis.currency(), List.of(share)).details().get(0);
+        // Only an automatic C estimate depends on the current catalog token. For
+        // protected prices expose the live difference without invalidating the sale.
+        boolean catalogChanged = old != null && !Objects.equals(old.evidence.merchantRate, merchant)
+                && (detail.defaultPrice() == null || detail.defaultPrice().source() == Source.MERCHANT);
         boolean stale = review || old == null || !old.evidence.unit.equals(unit)
-                || !Objects.equals(old.evidence.merchantRate, merchant);
+                || (catalogChanged && !frozen && share.manual() == null);
         if (writing && command.action == Action.MANUAL && detail.finalPrice() == null)
             throw new Conflict("Unusable manual price");
         if (writing && (command.action == Action.CONFIRM || command.action == Action.BILL)) {
@@ -251,7 +260,7 @@ public class MerchantPriceRevisions {
             detail = new Detail(key, detail.defaultPrice(), detail.finalPrice(),
                     command.action == Action.CONFIRM ? State.CONFIRMED : State.BILLED,
                     null, detail.difference(), command.statementRef);
-        } else if (!writing && !stale) {
+        } else if (!writing && !stale && !catalogChanged) {
             detail = prior;
         }
         return new Item(target, new Evidence(unit, merchant, override, detail), stale);

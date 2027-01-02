@@ -38,8 +38,8 @@ function Form({order,save,reload,labels,name,money}:Props) {
       catch(error){failure(error);}finally{pending.current=false;if(mounted.current)setBusy(false);}
     }}>
       {draft.map((line,index)=>{const product=byId.get(line.productId),description=product??(propIsKnownOld?accepted.order:order).originalProducts?.find(p=>p.id===line.productId);return <div key={`${line.productId}:${index}`} style={{display:'grid',gap:4,minWidth:0}}>
-        <label style={{overflowWrap:'anywhere'}}>{description?productLabel(description):line.productId}<span> · {labels.quantity}</span>
-          <input aria-label={`${labels.quantity} ${line.productId}`} type="number" min={1} max={99} style={{maxWidth:'100%',boxSizing:'border-box'}}
+        <label style={{overflowWrap:'anywhere'}}>{description?productLabel(description):index+1}<span> · {labels.quantity}</span>
+          <input aria-label={`${labels.quantity} ${description ? productLabel(description) : index+1}`} type="number" min={1} max={99} style={{maxWidth:'100%',boxSizing:'border-box'}}
             value={Number.isNaN(line.quantity)?'':line.quantity} disabled={busy||!editable} onChange={event=>{const quantity=event.currentTarget.valueAsNumber;setDraft(rows=>rows.map((row,i)=>i===index?{...row,quantity}:row));setMessage('');}}/>
         </label>{product&&money&&<span>{money(product.amount,product.currency)}{product.unit?' / '+product.unit:''}</span>}{labels.remove&&<button type="button" disabled={busy||!editable} onClick={()=>setDraft(rows=>rows.filter((_,i)=>i!==index))}>{labels.remove}</button>}
       </div>;})}

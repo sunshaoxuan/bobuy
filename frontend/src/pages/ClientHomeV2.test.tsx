@@ -85,7 +85,7 @@ describe('ClientHomeV2', () => {
 
     expect(await screen.findByText('文雅、高级、干干净净')).toBeInTheDocument();
     expect((await screen.findAllByText('抹茶礼盒')).length).toBeGreaterThan(0);
-    expect(await screen.findByText('BIZ-001 刚刚购入了 抹茶礼盒')).toBeInTheDocument();
+    expect(await screen.findByText('订单 刚刚购入了 抹茶礼盒')).toBeInTheDocument();
     expect(await screen.findByText('待付尾款')).toBeInTheDocument();
   });
 });

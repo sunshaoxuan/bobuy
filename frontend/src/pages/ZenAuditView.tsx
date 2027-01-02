@@ -1,6 +1,7 @@
+import AuditEntry from '../components/AuditEntry';
 import React, { useEffect, useState } from 'react';
 import { Card, Result, Space, Spin, Tag, Typography, Button, Input, Select } from 'antd';
-import { AuditOutlined, CheckCircleOutlined, WarningOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, WarningOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api, ChatMessage, FinancialAuditLog } from '../api';
 import { useI18n } from '../i18n';
@@ -10,7 +11,7 @@ const { Title, Text } = Typography;
 export default function ZenAuditView() {
     const { tripId } = useParams<{ tripId: string }>();
     const navigate = useNavigate();
-    const { t, locale } = useI18n();
+    const { t } = useI18n();
     const [loading, setLoading] = useState(true);
     const [logs, setLogs] = useState<FinancialAuditLog[]>([]);
     const [chatRecords, setChatRecords] = useState<ChatMessage[]>([]);
@@ -66,7 +67,7 @@ export default function ZenAuditView() {
                         type="text" 
                         icon={<ArrowLeftOutlined />} 
                         onClick={() => navigate(-1)} 
-                        className="zen-back-button"
+                        aria-label={t('mobile.back')} className="zen-back-button"
                     />
                     <Title level={2} className="zen-audit-title serif-font" data-testid="zen-audit-title">
                         {t('zen_audit.scroll_title')}
@@ -86,54 +87,48 @@ export default function ZenAuditView() {
             <main className="zen-audit-scroll">
                 <Card className="zen-audit-pill-card">
                     <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                        <Text strong>{t('audit.search_title',{id:tripId ?? ''})}</Text>
-                        <Space wrap>
+                        <Text strong>{t('audit.search_title')}</Text>
+                        <div className="audit-filters">
                             <Input
-                                placeholder={t('audit.operator')}
+                                aria-label={t('audit.operator')} placeholder={t('audit.operator')}
                                 value={operatorFilter}
                                 onChange={(event) => setOperatorFilter(event.target.value)}
-                                style={{ width: 160 }}
                                 data-testid="zen-audit-operator-filter"
                             />
                             <Select
-                                value={publishStatusFilter}
+                                aria-label={t('audit.all_statuses')} value={publishStatusFilter}
                                 onChange={setPublishStatusFilter}
-                                style={{ width: 220 }}
                                 options={[
                                     { label: t('audit.all_statuses'), value: 'ALL' },
                                     ...['PENDING_CONFIRMATION', 'MATCHED_EXISTING_PRODUCT', 'CANDIDATE_SELECTED', 'TEMP_PRODUCT_CREATED', 'PUBLISHED_TO_MARKET', 'PUBLISH_FAILED'].map(value => ({ label:t(`chat.image_status.${value}`), value }))
                                 ]}
                             />
                             <Select
-                                value={candidateDecisionFilter}
+                                aria-label={t('audit.all_decisions')} value={candidateDecisionFilter}
                                 onChange={setCandidateDecisionFilter}
-                                style={{ width: 220 }}
                                 options={[
                                     { label: t('audit.all_decisions'), value: 'ALL' },
                                     ...['EXACT_MATCH', 'SELECTED_CANDIDATE', 'CREATED_TEMP_PRODUCT'].map(value => ({ label:t(`audit.decision.${value}`), value }))
                                 ]}
                             />
                             <Select
-                                value={recordLimit}
+                                aria-label={t('audit.limit',{count:recordLimit})} value={recordLimit}
                                 onChange={setRecordLimit}
-                                style={{ width: 140 }}
                                 options={[
                                     { label: t('audit.limit',{count:20}), value: 20 },
                                     { label: t('audit.limit',{count:50}), value: 50 },
                                     { label: t('audit.limit',{count:100}), value: 100 }
                                 ]}
                             />
-                        </Space>
+                        </div>
                         <Text type="secondary">
                             {t('audit.hits',{count:filteredChatClosureRecords.length,total:chatClosureRecords.length})}
                         </Text>
                         {filteredChatClosureRecords.slice(0, recordLimit).map((record, index) => (
                             <div key={record.id ?? `chat-closure-${index}`} className="zen-val-block">
                                 <Space wrap>
-                                    <Tag>{record.metadata?.imageFlowStatus ? t(`chat.image_status.${record.metadata.imageFlowStatus}`) : t('common.unknown')}</Tag>
-                                    <Tag>{record.metadata?.candidateSelectionResult ? t(`audit.decision.${record.metadata.candidateSelectionResult}`) : t('common.not_applicable')}</Tag>
-                                    <Tag>{record.metadata?.operatorId ?? record.senderId}</Tag>
-                                    <Tag>{record.metadata?.productId ?? t('audit.no_product')}</Tag>
+                                    <Tag>{record.metadata?.imageFlowStatus && ['PENDING_CONFIRMATION','MATCHED_EXISTING_PRODUCT','CANDIDATE_SELECTED','TEMP_PRODUCT_CREATED','PUBLISHED_TO_MARKET','PUBLISH_FAILED'].includes(record.metadata.imageFlowStatus) ? t(`chat.image_status.${record.metadata.imageFlowStatus}`) : t('common.unknown')}</Tag>
+                                    <Tag>{record.metadata?.candidateSelectionResult && ['EXACT_MATCH','SELECTED_CANDIDATE','CREATED_TEMP_PRODUCT'].includes(record.metadata.candidateSelectionResult) ? t(`audit.decision.${record.metadata.candidateSelectionResult}`) : t('common.not_applicable')}</Tag>
                                 </Space>
                             </div>
                         ))}
@@ -144,37 +139,7 @@ export default function ZenAuditView() {
                 ) : (
                     logs.map((log) => (
                         <Card key={log.id} className="zen-audit-pill-card">
-                            <div className="zen-audit-card-inner">
-                                <header>
-                                    <Space direction="vertical" size={2}>
-                                        <Text type="secondary" style={{ fontSize: '10px' }}>
-                                            {new Date(log.createdAt).toLocaleString(locale)}
-                                        </Text>
-                                        <Text strong className="serif-font" style={{ fontSize: '16px' }}>
-                                            {log.actionType.replace(/_/g, ' ')}
-                                        </Text>
-                                    </Space>
-                                    <Tag className="zen-hash-tag">
-                                        <AuditOutlined style={{ marginRight: 4 }} />
-                                        {log.currentHash.substring(0, 8)}...
-                                    </Tag>
-                                </header>
-                                <div className="zen-audit-values">
-                                    {log.originalValue && (
-                                        <div className="zen-val-block">
-                                            <Text type="secondary" delete>{log.originalValue}</Text>
-                                        </div>
-                                    )}
-                                    <div className="zen-val-block">
-                                        <Text>{log.modifiedValue}</Text>
-                                    </div>
-                                </div>
-                                <footer>
-                                    <Text type="secondary" italic style={{ fontSize: '11px' }}>
-                                        {t('audit.by',{name:log.operatorName})}
-                                    </Text>
-                                </footer>
-                            </div>
+                            <AuditEntry log={log}/>
                         </Card>
                     ))
                 )}
@@ -182,22 +147,21 @@ export default function ZenAuditView() {
 
             <style>{`
                 .zen-audit-container {
-                    max-width: 600px;
+                    max-width: 980px;
                     width: 100%;
                     margin: 0 auto;
                     background: var(--zen-bg);
                     min-height: 100vh;
-                    padding: 2rem 1rem;
-                    overflow-x: hidden;
+                    padding: 0;
+                    overflow-wrap: anywhere;
                     box-sizing: border-box;
                 }
                 .zen-audit-header {
-                    margin-bottom: 2.5rem;
-                    text-align: center;
+                    margin-bottom: 24px;
                 }
                 .zen-audit-title {
-                    font-weight: 300 !important;
-                    letter-spacing: 0.15em;
+                    font-weight: 650;
+                    letter-spacing: 0;
                     margin-bottom: 0.5rem !important;
                 }
                 .serif-font {
@@ -214,43 +178,16 @@ export default function ZenAuditView() {
                     gap: 1.5rem;
                 }
                 .zen-audit-pill-card {
-                    background: #fffafa !important; /* Washi white */
-                    border: none !important;
-                    box-shadow: 0 4px 20px rgba(0,0,0,0.03);
-                    border-left: 2px solid #2d2926 !important;
-                    border-radius: 2px !important;
+                    background: white;
+                    font-variant-numeric: tabular-nums;
+                    border: 1px solid var(--admin-border);
                 }
-                .zen-audit-card-inner {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 0.8rem;
+                .audit-filters {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr));
+                    gap: 12px;
                 }
-                .zen-audit-card-inner header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-start;
-                    flex-wrap: wrap;
-                    gap: 0.5rem;
-                }
-                .zen-hash-tag {
-                    font-family: monospace;
-                    font-size: 10px;
-                    background: #f1efe8;
-                    border: none;
-                    max-width: 100%;
-                    word-break: break-all;
-                }
-                .zen-audit-values {
-                    padding: 0.5rem 0;
-                    border-top: 1px dotted #e0e0e0;
-                    border-bottom: 1px dotted #e0e0e0;
-                    overflow-wrap: anywhere;
-                }
-                .zen-back-button {
-                    position: absolute;
-                    left: 0;
-                    top: 0;
-                }
+                .audit-filters > * { min-width: 0; }
             `}</style>
         </div>
     );

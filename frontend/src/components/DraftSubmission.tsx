@@ -16,13 +16,11 @@ export function OrderReceipt({result,content}:{result:SubmissionResult;content:C
   const {locale}=useI18n();
   const l=submissionLabels[locale];
   return <div className="md-stack md-receipt" role="status">
-    <strong>{l.order} #{result.orderId}</strong>
-    <div>{result.businessId}</div>
-    <div>{l.draft} · {result.draftId} · v{result.revision}</div>
+    <strong>{l.order}</strong>
+    <div>{l.draft} · v{result.revision}</div>
     <strong>{l.mapping}</strong>
     {content.lines.map((line,i)=><div key={line.draftLineId}>
       <b>{i+1}. {line.spec} × {line.quantity} {line.unit}</b>
-      <div>{line.draftLineId} → {result.lineIds[line.draftLineId]}</div>
     </div>)}
     <div>{l.next} · {result.nextActions.map(action=>action==='CONFIRM_ORDER'?l.confirm:action).join(' · ')}</div>
   </div>;
@@ -93,7 +91,7 @@ export default function DraftSubmission({catalog,loading,owner,base,content,revi
       maskClosable={false} keyboard={false} footer={null}>
       <div className="md-stack">
         {content.lines.map((line,i)=><div key={line.draftLineId}>
-          {i+1}. {localizedContent(catalog[line.productId!]?.name??{},locale)||line.productId} · {line.spec} × {line.quantity} {line.unit} · {line.unitPrice==null?m.auto:content.currency+' '+line.unitPrice}
+          {i+1}. {localizedContent(catalog[line.productId!]?.name??{},locale)||t('purchase.unnamed')} · {line.spec} × {line.quantity} {line.unit} · {line.unitPrice==null?m.auto:content.currency+' '+line.unitPrice}
         </div>)}
         {unused.length>0 && <strong>{l.unused}</strong>}
         {unused.map(({fragmentId,text})=><label key={fragmentId}>{text}

@@ -1,0 +1,48 @@
+import type {Locale} from '../i18n';
+
+const words = {
+  open:['核对售价','核對售價','Review prices','販売価格を確認'],
+  pending:['待价','待價','Price needed','価格未定'],
+  gift:['赠送 · 不可改价','贈送 · 不可改價','Gift · Price locked','贈答品 · 変更不可'],
+  unallocated:['尚未分配实物','尚未分配實物','Awaiting allocation','商品未割当'],
+  review:['请先核对这份小票金额','請先核對這份收據金額','Review this receipt amount first','この明細のレシート金額を確認してください'],
+  ESTIMATED:['暂估','暫估','Estimate','概算'],
+  CONFIRMED:['已确认','已確認','Confirmed','確定済み'],
+  BILLED:['已出账','已出帳','Billed','請求済み'],
+  ALLOCATED:['采购实付','採購實付','Purchase paid','実際の仕入額'],
+  ORDER_SNAPSHOT:['下单价','下單價','Order price','注文時価格'],
+  MERCHANT:['商家价','商家價','Merchant price','店舗設定価格'],
+  MANUAL:['人工价','人工價','Manual price','手動価格'],
+  base:['默认价','預設價','Default','既定価格'],
+  delta:['默认价差额','預設價差額','Default difference','既定価格の差額'],
+  operator:['本组操作员','本組操作員','Operator in this list','履歴内の担当者'],
+  history:['价格记录','價格紀錄','Price history','価格履歴'],
+  empty:['暂无修订','暫無修訂','No revisions yet','変更履歴なし'],
+  rate:['每件售价','每件售價','Price per item','1点あたりの価格'],
+  weight:['每 100 克售价','每 100 克售價','Price per 100 g','100 g あたりの価格'],
+  pack:['整包售价','整包售價','Package total','パック総額'],
+  reason:['操作原因','操作原因','Reason','操作理由'],
+  save:['保存售价','儲存售價','Save price','価格を保存'],
+  keepPrice:['保留已确认售价','保留已確認售價','Keep confirmed price','確定済みの販売価格を維持'],
+  evidenceOnly:['仅更新计价依据','僅更新計價依據','Update evidence only','価格の根拠のみ更新'],
+  refresh:['采用当前依据','採用目前依據','Update evidence','根拠を更新'],
+  confirm:['确认售价','確認售價','Confirm price','価格を確定'],
+  missing:['手动定价须输入正数，最多 8 位小数','手動定價須輸入正數，最多 8 位小數','Enter a positive price with up to 8 decimal places','正の価格を小数点以下8桁以内で入力してください'],
+  why:['保存或确认前请填写操作原因','儲存或確認前請填寫操作原因','Enter a reason before saving or confirming','保存・確定する前に理由を入力してください'],
+  collapse:['收起详情','收起詳情','Hide details','詳細を閉じる'],
+  record:['查看详情','查看詳情','View details','詳細を表示'],
+  retry:['重新读取','重新讀取','Reload','再読み込み'],
+  failed:['读取失败，请重试','讀取失敗，請重試','Could not load. Try again.','読み込めませんでした。再試行してください'],
+  conflict:['数据已变更，请重新读取后核对','資料已變更，請重新讀取後核對','Details changed. Reload and review.','情報が変更されました。再読み込みしてください'],
+  none:['无可计价份额','無可計價份額','No items to price','価格設定の対象なし'],
+  closed:['关闭','關閉','Close','閉じる'],
+  locked:['已锁定，仅可查看','已鎖定，僅可查看','Locked · View only','ロック済み・閲覧のみ'],
+  saved:['已保存，请核对最新售价','已儲存，請核對最新售價','Saved. Review the latest price.','保存しました。最新の価格をご確認ください'],
+  loading:['正在读取售价','正在讀取售價','Loading prices','価格を読み込み中'],
+  current:['当前售价','目前售價','Current price','現在の販売価格'],
+  update:['更新依据后再确认','更新依據後再確認','Update evidence before confirming','根拠を更新してから確定してください'],
+};
+export function priceLabels(locale:Locale) {
+  const index = {'zh-CN':0,'zh-TW':1,'en-US':2,'ja-JP':3}[locale];
+  return (key:keyof typeof words) => words[key][index];
+}

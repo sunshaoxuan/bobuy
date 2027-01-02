@@ -1,0 +1,36 @@
+.e-settle, .e-settle .es-block, .e-settle .es-actions {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px;
+}
+.e-settle {
+  margin:auto; max-width:680px; padding:16px 16px calc(20px + env(safe-area-inset-bottom));
+  color:var(--zen-ink,#2d2926); font-size:15px; line-height:1.5; overflow-wrap:anywhere;
+}
+.e-settle h2 { font-size:19px; margin:0; }
+.e-settle .es-metrics {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+  background:var(--zen-bg,#faf9f6); padding:16px; border-radius:16px;
+}
+.e-settle .es-metrics b { display:block; font-size:19px; font-variant-numeric:tabular-nums; }
+.e-settle .es-metrics label { min-width:0; }
+.e-settle .es-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.e-settle .es-block { border-top:var(--zen-line,1px solid #eee); padding-top:12px; gap:8px; }
+.e-settle .ant-btn, .e-settle .ant-input {
+  min-height:44px; min-width:44px; height:auto; max-width:100%; white-space:normal;
+  border-radius:8px; box-shadow:none; padding:8px 12px;
+}
+.e-settle .ant-input { font-size:16px; }
+.e-settle .ant-btn.es-item { display:flex; justify-content:space-between; align-items:center; text-align:left; gap:8px; }
+.e-settle .es-item span { min-width:0; }
+.e-settle .es-item b { flex-shrink:0; max-width:46%; }
+.e-settle .es-item small { display:block; font-size:13px; }
+.e-settle .es-item:disabled { color:#606069; }
+.e-settle .ant-btn:is([aria-pressed=true],.ant-btn-primary):not(:disabled) { background:#252529; border-color:#252529; color:white; }
+.e-settle :is(button,input):focus-visible { outline:2px solid #795908; outline-offset:2px; }
+.e-settle .ant-input:focus { border-color:#795908; box-shadow:none; }
+.e-settle .ant-btn:not(:disabled):active { opacity:.8; }
+@media (hover:hover) and (pointer:fine) {
+  .e-settle .ant-btn:is([aria-pressed=true],.ant-btn-primary):not(:disabled):hover { background:#45454c; }
+}
+@media (max-width:767px) {
+  .e-settle .es-actions { position:sticky; bottom:0; background:white; padding:8px 0 calc(8px + env(safe-area-inset-bottom)); }
+}

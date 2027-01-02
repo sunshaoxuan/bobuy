@@ -45,9 +45,9 @@ export default function Trips() {
   };
 
   const columns: ColumnsType<Trip> = [
-    { title: t('trips.table.delivery_area'), dataIndex: 'deliveryArea', render: (area: string, trip) => deleted ? <span className="trip-deleted-area">#{trip.id} · {area}</span> :
+    { title: t('trips.table.delivery_area'), dataIndex: 'deliveryArea', render: (area: string, trip) => deleted ? <span className="trip-deleted-area">{area}</span> :
       <div className="trip-links">
-        <Link to={{ pathname: `/admin/trips/${trip.id}`, search: params.toString() }}>#{trip.id} · {area}</Link>
+        <Link to={{ pathname: `/admin/trips/${trip.id}`, search: params.toString() }}>{area}</Link>
         {!trip.settlementFrozen && ['PUBLISHED', 'IN_PROGRESS'].includes(trip.status) &&
           <a className="trip-mobile-open" href={`/admin/procurement?trip=${trip.id}`}>{t('nav.procurement')}</a>}
       </div> },
@@ -69,7 +69,7 @@ export default function Trips() {
 
   return <div className="page-card">
     {dialogs}
-    <div className="section-title" data-testid="trips-title">{t('trips.title')}</div>
+    <h1 className="section-title" data-testid="trips-title">{t('trips.title')}</h1>
     <section className="trip-editor">
       <h2 className="trip-editor-heading">{t(editingId !== null ? 'trips.form.edit' : 'trips.form.create')}</h2>
       <Form className="trip-form-grid" form={form} layout="vertical" onFinish={handleSubmit} disabled={submitting}

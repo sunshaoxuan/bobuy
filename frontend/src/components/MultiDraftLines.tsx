@@ -78,7 +78,7 @@ export default function MultiDraftLines({content,tripId,disabled,readonly,onChan
       const mismatch=item && (!row.spec?.trim() || !Object.values(item.specification??{}).includes(row.spec) ||
         (catalogUnit && row.unit!==catalogUnit));
       const original=fragments.filter(f=>row.fragmentIds.includes(f.fragmentId)).map(f=>f.text).join(' · ');
-      const name=item?localizedContent(item.name,locale):row.productId||original||row.spec||l.review;
+      const name=item?localizedContent(item.name,locale):original||row.spec||l.review;
       const patch=(fields:Partial<Line>)=>onChange({...content,lines:lines.map(r=>r===row?{...row,...fields}:r)});
       return <section className="md-line" key={row.draftLineId} aria-label={l.lines+' '+(index+1)}>
         {original && row.productId && <small>{original}</small>}

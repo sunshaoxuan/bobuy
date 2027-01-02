@@ -1,0 +1,24 @@
+.audit-entry {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  color: var(--zen-ink);
+  overflow-wrap: anywhere;
+}
+.audit-entry header, .audit-phase dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.audit-entry header strong { font-size: 17px; }
+.audit-entry :is(time, footer, h4), .audit-phase > span { font-size: 13px; color: #615e58; }
+.audit-comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 12px 0; }
+.audit-phase { padding: 14px; border-radius: 10px; background: var(--zen-bg); }
+.audit-phase:last-child { background: #edf4ef; }
+.audit-phase h4 { margin: 0 0 6px; font-weight: 500; }
+.audit-phase dl { margin: 0; display: grid; gap: 4px; }
+.audit-phase dd { margin: 0 0 0 auto; font-weight: 600; font-size: 16px; }
+@media (max-width: 767px) {
+  .audit-comparison { grid-template-columns: minmax(0,1fr); gap: 8px; }
+}

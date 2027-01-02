@@ -79,18 +79,18 @@ export default function MediaGallery({
       {value.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescriptionText} />
       ) : (
-        value.map((item) => (
+        value.map((item,i) => (
           <Card
             key={item.id}
             size="small"
-            title={`${mediaTitlePrefixText} #${item.id.slice(-4)}`}
+            title={`${mediaTitlePrefixText} #${i+1}`}
             extra={
               <Button
                 type="text"
                 danger
                 icon={<DeleteOutlined />}
                 onClick={() => removeItem(item.id)}
-                aria-label={`delete-media-${item.id}`}
+                aria-label={`${i18n('tripNav.delete')} ${mediaTitlePrefixText} ${i+1}`}
               />
             }
           >

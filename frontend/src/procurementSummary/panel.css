@@ -1,0 +1,42 @@
+.e2-panel {
+  color:var(--admin-ink,#292925);background:white;border:1px solid var(--admin-border,#e8e8e1);
+  border-radius:16px;padding:20px;line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+}
+.e2-panel :is(header,.e2-tools,.e2-asof,.e2-pair,summary) {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+.e2-panel h2 {font-size:19px;margin:0}
+.e2-panel h3 {font-size:16px;margin:18px 0 8px}
+.e2-panel small {display:block;color:#616158;font-size:13px}
+.e2-panel .e2-tools {margin:14px 0 6px}
+.e2-panel .e2-tools .ant-select {flex:1 1 210px;min-width:0;max-width:100%;height:auto}
+.e2-panel .ant-select .ant-select-selector,.e2-panel .ant-btn {
+  min-height:44px;height:auto;border-radius:8px;white-space:normal;
+}
+.e2-panel .ant-select .ant-select-selector {align-items:center}
+.e2-panel .e2-metrics,.e2-panel .e2-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.e2-panel .e2-metrics {grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.e2-panel .e2-metrics .ant-btn {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  padding:12px;text-align:start;min-width:0;min-height:84px;line-height:1.45;background:#f7f7f4;border-color:transparent;box-shadow:none}
+.e2-panel .e2-metrics strong {font-size:clamp(17px,1.6vw,23px);max-width:100%}
+.e2-panel .ant-btn:is([aria-expanded=true],[aria-pressed=true]) {color:white;background:#292925;border-color:#292925}
+.e2-panel .e2-source {padding:14px 4px 0}
+.e2-panel .e2-pair {padding:6px 0}
+.e2-panel details {border-top:1px solid #e8e8e1}
+.e2-panel details details {margin-left:8px}
+.e2-panel summary {cursor:pointer;min-height:48px;padding:8px 0;font-weight:500}
+.e2-panel summary::-webkit-details-marker {display:none}
+.e2-panel summary::after {content:'＋';margin-left:2px;color:#626256}
+.e2-panel details[open]>summary::after {content:'−'}
+.e2-panel summary strong {margin-left:auto}
+.e2-panel .e2-bill>summary {min-height:62px}
+.e2-panel :is(summary,button):focus-visible {outline:2px solid #795908;outline-offset:2px}
+@media(hover:hover) {
+  .e2-panel summary:hover {background:#f6f6f2}
+  .e2-panel .e2-metrics .ant-btn[aria-expanded=false]:hover {border-color:#87877f;color:#292925}
+}
+@media(max-width:767px) {
+  .e2-panel {padding:14px}
+  .e2-panel .e2-columns {display:block}
+  .e2-panel .e2-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

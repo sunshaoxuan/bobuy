@@ -1,3 +1,5 @@
+import { orderLabel, productSummary } from '../displayLabels';
+import PriceDesk from "../components/PriceDesk";
 import {OrderProductIdentity,OrderSpecification} from '../components/OrderProductIdentity';
 import { Button, Card, Collapse, Select, Space, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -74,25 +76,24 @@ export default function Orders() {
       render: (_value,record)=><OrderProductIdentity line={record}/>
     },
     {
-      title: t('orders.lines.sku_id'),
-      dataIndex: 'skuId'
-    },
-    {
       title: t('orders.lines.spec'),
       dataIndex: 'spec',
       render: (_value,record) => <OrderSpecification line={record}/>
     },
     {
-      title: t('orders.lines.quantity'),
+      title: t('orders.lines.quantity'), align: 'right',
+      onCell: () => ({ className: 'line-figure', 'data-label': t('orders.lines.quantity') }),
       dataIndex: 'quantity'
     },
     {
-      title: t('orders.lines.unit_price'),
+      title: t('orders.lines.unit_price'), align: 'right',
+      onCell: () => ({ className: 'line-figure', 'data-label': t('orders.lines.unit_price') }),
       dataIndex: 'unitPrice',
       render: (value) => (typeof value === 'number' ? value.toFixed(2) : '0.00')
     },
     {
-      title: t('orders.lines.total'),
+      title: t('orders.lines.total'), align: 'right',
+      onCell: () => ({ className: 'line-figure', 'data-label': t('orders.lines.total') }),
       render: (_value, record) => {
         const total = (record.unitPrice ?? 0) * (record.quantity ?? 0);
         return total.toFixed(2);
@@ -118,15 +119,12 @@ export default function Orders() {
   const destinations = trips.filter((trip) => trip.id !== selectedTripId && trip.status === 'PUBLISHED' && trip.deliveryDate >= today)
     .map((trip) => ({id: trip.id, label: `${trip.deliveryArea} · ${trip.deliveryDate}`}));
 
-  const orderPanels = orders.map((order) => ({
+  const orderPanels = orders.map((order,i) => ({
     key: order.businessId,
     label: (
       <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', flexWrap: 'wrap', rowGap: 8, columnGap: 12 }}>
         <div>
-          <Text strong>{order.businessId}</Text>
-          <Text type="secondary" style={{ marginLeft: 12 }}>
-            {t('orders.header.customer_id')}: {order.merchantCustomerAlias || order.customerId}
-          </Text>
+          <Text strong style={{overflowWrap:'anywhere'}}>{orderLabel(order,i,t('support.order'))}</Text>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <Text>
@@ -153,8 +151,9 @@ export default function Orders() {
             <Text type="secondary">{t('orders.header.payment_status')}</Text>
             <Tag color="blue">{t(`enum.payment_status.${order.paymentStatus ?? 'UNPAID'}`)}</Tag>
           </div>
+        {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order} label={orderLabel(order,i,t('support.order'))}/>}
         {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && <OrderReassignmentForm
-          order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: line.itemName, quantity: line.quantity, unitPrice: line.unitPrice}))}}
+          order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: productSummary(line), quantity: line.quantity, unitPrice: line.unitPrice}))}}
           trips={destinations} busy={bulkUpdating !== null}
           onSubmit={async (input) => {
             await merchantWorkflows.reassignOrder(order.id, input);
@@ -162,14 +161,14 @@ export default function Orders() {
             await refreshOrders(selectedTripId);
             await refreshTrips();
           }}/>}
-        {selectedTripId===order.tripId && <MerchantAmendment order={order} refresh={()=>refreshOrders(selectedTripId)}/>}
+        {selectedTripId===order.tripId && <MerchantAmendment label={orderLabel(order,i,t('support.order'))} order={order} refresh={()=>refreshOrders(selectedTripId)}/>}
         <Table<OrderLine>
           dataSource={order.lines}
           rowKey={(record) => record.id ?? `${record.skuId}-${record.spec ?? 'default'}`}
           columns={lineColumns}
           pagination={false}
           locale={{ emptyText: t('table.empty') }}
-          scroll={{ x: 'max-content' }}
+          className="order-lines" tableLayout="fixed"
         />
       </div>
     )
@@ -177,16 +176,16 @@ export default function Orders() {
 
   return (
     <div className="page-card">
-      <div className="section-title" data-testid="orders-title">{t('orders.title')}</div>
+      <h1 className="section-title" data-testid="orders-title">{t('orders.title')}</h1>
       <Text className="helper-text">{t('orders.helper')}</Text>
 
       <Card style={{ marginTop: 16, marginBottom: 24 }} bordered={false} title={t('orders.trip.title')}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'center' }}>
-          <div style={{ minWidth: 200 }}>
+        <div className="order-context">
+          <div className="order-trip-choice">
             <Text type="secondary">{t('orders.trip.select.label')}</Text>
             <div>
               <Select
-                value={selectedTripId ?? undefined}
+                aria-label={t('orders.trip.select.label')} value={selectedTripId ?? undefined}
                 onChange={(value) => setSelectedTripId(value)}
                 placeholder={t('orders.trip.select.placeholder')}
                 options={[{value: -1, label: t('orders.no_trip')}, ...trips.map((trip) => ({
@@ -198,7 +197,7 @@ export default function Orders() {
             </div>
           </div>
           {selectedTrip ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'center', minWidth: 0 }}>
+            <div className="order-trip-facts">
               <div>
                 <Text type="secondary">{t('orders.trip.delivery_area')}</Text>
                 <div>{selectedTrip.deliveryArea}</div>
@@ -247,7 +246,7 @@ export default function Orders() {
               </div>
             </div>
           ) : (
-            <Text type="secondary">{t('table.empty')}</Text>
+            <p className="work-empty">{t('table.empty')}</p>
           )}
         </div>
       </Card>
@@ -256,7 +255,7 @@ export default function Orders() {
 
       <Card bordered={false} title={t('orders.list.title')}>
         {orders.length === 0 ? (
-          <Text type="secondary">{t('table.empty')}</Text>
+          <p className="work-empty">{t('table.empty')}</p>
         ) : (
           <Collapse items={orderPanels} defaultActiveKey={orders[0]?.businessId} />
         )}

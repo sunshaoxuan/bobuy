@@ -1,3 +1,4 @@
+import { productSummary } from '../displayLabels';
 import type { MerchantProfile, OrderLine, TripEntry, TripView } from '../api';
 
 type OrderCustomer = {profileId:string} | {accountId:number};
@@ -26,7 +27,7 @@ export function tripGroups(view:TripView, profiles:MerchantProfile[]) {
     if (!people.has(key)) people.set(key,{
       key, orders:[],
       name:profile ? profile.alias+' · '+profile.profileNumber :
-        accountId != null ? [account, '#'+accountId].filter(Boolean).join(' · ') : '#'+order.id
+        [account || order.merchantCustomerAlias || productSummary(order.lines[0]), String(people.size+1)].filter(Boolean).join(' · ')
     });
     const person = people.get(key)!;
     // A link groups orders for display. Only membership or a real profile order

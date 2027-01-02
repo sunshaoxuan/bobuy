@@ -27,6 +27,7 @@ public class DeliveryWork {
                        UUID supplementId, boolean missing, PaymentStatus payment, int remaining, DeliveryStatus status, List<Package> packages) {}
     public record Route(long tripId, long revision, int remainingStops, List<Stop> stops) {}
     public record Sort(long tripId, long revision, List<Long> orderIds) {}
+    public record Companion(long tripId, long orderId, String window, List<Unit> units) {}
     public record Attempt(long tripId, List<Unit> units, Outcome outcome, String reason) {}
     public record Receipt(long tripId, UUID operationId, UUID visitId) {}
     public static class Conflict extends RuntimeException {
@@ -118,6 +119,53 @@ public class DeliveryWork {
         return new Route(trip,sort.revision(),(int) stops.stream().filter(s -> s.remaining()>0).count(),List.copyOf(stops));
     }
 
+    private record Destination(String country, String city, String line, String postal, String area) {
+        static Destination of(OrderDeliverySnapshot a) {
+            return new Destination(a.countryRegion(),a.city(),a.addressLine(),a.postalCode(),a.areaCode());
+        }
+    }
+
+    private static List<Unit> available(Stop stop) {
+        if (stop.missing() || stop.packages().stream().anyMatch(p -> p.outcome()==Outcome.PICKUP))
+            return List.of();
+        return stop.packages().stream().filter(p -> !p.finished() && p.portion().deliverable())
+                .map(p -> new Unit(p.portion().token(),p.attempt(),stop.supplementId())).toList();
+    }
+
+    /** Suggestions only. Selection is explicit and every token is checked again under locks. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<Companion> companions(long trip, long order) {
+        long owner = scope.legacyTrip(trip).merchantId();
+        if (admission.effectiveMode(trip)!=TripAdmission.Mode.ACTIVE) return List.of();
+        var anchor = route(trip).stops().stream().filter(s -> s.orderId()==order)
+                .findFirst().orElseThrow(() -> new Conflict("DELIVERY_TARGET"));
+        if (available(anchor).isEmpty()) return List.of();
+        scope.profile(anchor.profileId());
+        var destination = Destination.of(anchor.address());
+        var sources = db.sql("""
+                select distinct r.trip_id from bb_pick_review r
+                join bb_merchant_trip_admission a on a.trip_id=r.trip_id and a.merchant_id=r.merchant_id
+                join bb_trip t on t.id=r.trip_id and t.agent_id=r.merchant_id
+                where r.merchant_id=? and r.profile_id=? and r.trip_id<>? and r.picked=true and a.mode='ACTIVE'
+                  and not exists (select 1 from bb_delivery_final f where f.merchant_id=r.merchant_id
+                      and f.allocation_id=r.allocation_id)
+                  and not exists (select 1 from bb_pick_review newer where newer.merchant_id=r.merchant_id
+                      and newer.allocation_id=r.allocation_id and newer.revision>r.revision)
+                order by r.trip_id
+                """).params(owner,anchor.profileId(),trip).query(Long.class).list();
+        var candidates = new ArrayList<Companion>();
+        for (long source : sources) {
+            if (admission.effectiveMode(source)!=TripAdmission.Mode.ACTIVE) continue;
+            for (var stop : route(source).stops()) {
+                if (!anchor.profileId().equals(stop.profileId()) || stop.missing()
+                        || !destination.equals(Destination.of(stop.address()))) continue;
+                var units = available(stop);
+                if (!units.isEmpty()) candidates.add(new Companion(source,stop.orderId(),stop.window(),units));
+            }
+        }
+        return List.copyOf(candidates);
+    }
+
     private static Map<UUID,Event> latest(List<Event> events) {
         return events.stream().collect(Collectors.toMap(Event::allocationId,e -> e,
                 (a,b) -> a.attempt() > b.attempt() ? a : b));
@@ -183,49 +231,65 @@ public class DeliveryWork {
 
     private void authorize(Receipt r) { scope.legacyTrip(r.tripId()); }
 
+    private void authorizeAttempt(Receipt r) {
+        authorize(r);
+        db.sql("select distinct trip_id from bb_delivery_attempt where merchant_id=? and operation_id=? and trip_id<>?")
+                .params(scope.merchant().merchantId(),r.operationId(),r.tripId()).query(Long.class).list()
+                .forEach(scope::legacyTrip);
+    }
+
     @Transactional(readOnly = true)
     public Receipt result(UUID operation, boolean sort) {
-        return operations.result(sort ? SORT : ATTEMPT,operation,this::authorize);
+        return sort ? operations.result(SORT,operation,this::authorize)
+                : operations.result(ATTEMPT,operation,this::authorizeAttempt);
     }
 
     @Transactional
     public Receipt record(UUID operation, Attempt input) {
-        return operations.execute(ATTEMPT,operation,input,() -> append(operation,input),this::authorize);
+        return operations.execute(ATTEMPT,operation,input,() -> append(operation,input),this::authorizeAttempt);
     }
 
     private Receipt append(UUID operation, Attempt input) {
         require(input.outcome()!=null && input.units()!=null && !input.units().isEmpty(),"DELIVERY_INPUT");
         require(input.outcome()==Outcome.FAILED ? !blank(input.reason()) && input.reason().length()<=500
                 : input.reason()==null,"DELIVERY_REASON");
-        var targets = new TreeSet<Long>();
+        var orderTrips = new TreeMap<Long,Long>();
         var allocations = new HashSet<UUID>();
-        var trips = new TreeSet<Long>();
-        trips.add(input.tripId());
+        var stock = new HashSet<UUID>();
         UUID profile = null;
         for (var u : input.units()) {
             require(u!=null && u.token()!=null && u.token().target()!=null && u.token().unit()!=null
                     && u.token().unit().stockUnitId()!=null && u.token().allocationId()!=null,"DELIVERY_INPUT");
             var t = u.token();
             if (profile==null) profile = t.profileId();
-            require(profile!=null && profile.equals(t.profileId()) && t.tripId()==input.tripId()
-                    && allocations.add(t.allocationId()),"DELIVERY_GROUP");
-            targets.add(t.target().orderId());
+            require(profile!=null && profile.equals(t.profileId()) && allocations.add(t.allocationId())
+                    && stock.add(t.unit().stockUnitId()),"DELIVERY_GROUP");
+            Long previous = orderTrips.put(t.target().orderId(),t.tripId());
+            require(previous==null || previous==t.tripId(),"DELIVERY_TARGET");
         }
-        scope.profile(profile);
-        for (long id : targets) {
+        var participating = new TreeSet<>(orderTrips.values());
+        require(participating.contains(input.tripId())
+                && (input.outcome()!=Outcome.PICKUP || participating.size()==1),"DELIVERY_GROUP");
+        long owner = scope.profile(profile).merchantId();
+        var parents = new TreeSet<>(participating);
+        var origins = new HashMap<Long,Long>();
+        for (long id : orderTrips.keySet()) {
             var s = scope.order(id);
-            require(Objects.equals(input.tripId(),s.tripId()) && profile.equals(s.profileId()),"DELIVERY_TARGET");
-            if (s.heldFromTripId()!=null) trips.add(s.heldFromTripId());
+            require(orderTrips.get(id).equals(s.tripId()) && profile.equals(s.profileId()),"DELIVERY_TARGET");
+            origins.put(id,s.heldFromTripId());
+            if (s.heldFromTripId()!=null) parents.add(s.heldFromTripId());
         }
-        writers.trips(trips);
-        long owner = lockTrip(input.tripId());
+        writers.trips(parents);
+        participating.forEach(admission::requireActive);
         Map<Long,OrderDeliverySnapshot> addresses = new HashMap<>();
-        for (long id : targets) {
+        for (long id : orderTrips.keySet()) {
+            long originalTrip = orderTrips.get(id);
             var order = writers.order(id);
-            require(Objects.equals(order.getTripId(),input.tripId()) && profile.equals(order.getMerchantProfileId())
+            require(Objects.equals(order.getTripId(),originalTrip) && profile.equals(order.getMerchantProfileId())
+                    && Objects.equals(order.getHeldFromTripId(),origins.get(id))
                     && !order.isHeld(),"DELIVERY_TARGET");
             var address = order.getDeliverySnapshot();
-            var extra = address == null ? ledger.address(input.tripId(),id,profile) : null;
+            var extra = address == null ? ledger.address(originalTrip,id,profile) : null;
             if (extra!=null) address = extra.address();
             for (var u : input.units()) if (u.token().target().orderId()==id)
                 require(Objects.equals(u.supplementId(),extra==null ? null : extra.operation()),"DELIVERY_ADDRESS_STALE");
@@ -233,11 +297,12 @@ public class DeliveryWork {
             addresses.put(id,address);
         }
         if (input.outcome()!=Outcome.PICKUP)
-            require(addresses.values().stream().map(DeliveryWork::location).distinct().count()==1,"DELIVERY_ADDRESS");
-        var events = ledger.trip(input.tripId());
+            require(addresses.values().stream().map(Destination::of).distinct().count()==1,"DELIVERY_ADDRESS");
+        var events = participating.stream().flatMap(id -> ledger.trip(id).stream())
+                .filter(e -> orderTrips.containsKey(e.orderId())).toList();
         var last = latest(events);
         for (var e : events) {
-            if (targets.contains(e.orderId()) && e.outcome()!=Outcome.FAILED)
+            if (e.outcome()!=Outcome.FAILED)
                 require((input.outcome()==Outcome.PICKUP)==(e.outcome()==Outcome.PICKUP),"DELIVERY_MODE");
         }
         var units = input.units().stream().sorted(Comparator.comparing(u -> u.token().unit().stockUnitId())).toList();
@@ -260,7 +325,7 @@ public class DeliveryWork {
                 insert into bb_delivery_attempt(merchant_id,operation_id,actor_id,trip_id,profile_id,order_id,
                 line_id,allocation_id,stock_id,stock_revision,review_revision,attempt,outcome,visit_id,reason,address_json)
                 values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                """).params(owner,operation,owner,input.tripId(),profile,target.orderId(),target.lineId(),
+                """).params(owner,operation,owner,t.tripId(),profile,target.orderId(),target.lineId(),
                     t.allocationId(),t.unit().stockUnitId(),t.unit().revision(),t.reviewRevision(),u.attempt()+1,
                     input.outcome().name(),visit,input.reason(),snapshot).update();
             if (input.outcome()!=Outcome.FAILED)

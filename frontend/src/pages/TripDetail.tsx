@@ -1,3 +1,4 @@
+import { orderLabel, productSummary } from '../displayLabels';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { LeftOutlined } from '@ant-design/icons';
@@ -10,6 +11,7 @@ import OrderAmounts from '../components/OrderAmounts';
 import { SelfDeliveryOverview } from '../selfDelivery/SelfDeliveryOverview';
 import './adminEntry.css';
 import '../components/trip-list.css';
+import './trip-detail.css';
 
 const sections = ['orders', 'deficit', 'picking', 'delivery', 'ledger'] as const;
 type Section = typeof sections[number];
@@ -50,14 +52,13 @@ function TripProduct({ item, snapshots }: {
   item: { skuId: string; itemName: string; names?: Record<string, string> };
   snapshots?: OrderIdentity[];
 }) {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   return <div className="trip-product">
     {snapshots?.length ? snapshots.map((line, index) => <div key={index}>
-      <OrderProductIdentity line={line} includeSpecification={Boolean(
+      <OrderProductIdentity line={{skuId:item.skuId,...line}} includeSpecification={Boolean(
         line.spec || line.specifications?.[locale] || line.specifications?.['ja-JP']
       )} />
-    </div>) : <strong>{localizedContent(item.names ?? {}, locale) || item.itemName}</strong>}
-    {item.skuId && <div>{t('orders.lines.sku_id')} · {item.skuId}</div>}
+    </div>) : <strong>{productSummary(item, localizedContent(item.names ?? {},locale)) || '—'}</strong>}
   </div>;
 }
 
@@ -74,28 +75,28 @@ function TripSection({ id, section }: { id: number; section: Section }) {
     case 'deficit': return <ReadRows<ProcurementDeficitItemResponse> path={path} tripId={id}>
       {rows => rows.length ? rows.map((row, i) => <article key={i}>
         <TripProduct item={row} snapshots={row.snapshots} />
-        <span>{t('procurement.deficit_quantity')} {number(row.deficitQuantity)}</span>
-      </article>) : t('tripDetail.empty')}
+        <span className="trip-figure">{t('procurement.deficit_quantity')} <b>{number(row.deficitQuantity)}</b></span>
+      </article>) : <p className="work-empty">{t('tripDetail.empty')}</p>}
     </ReadRows>;
     case 'picking': return <ReadRows<PickingChecklist> path={path} tripId={id}>
       {rows => {
-        if (!rows.length) return t('procurement.no_picking_data');
+        if (!rows.length) return <p className="work-empty">{t('procurement.no_picking_data')}</p>;
         const pending = rows.flatMap(row => row.items.filter(item => !item.checked).map(item => ({ row, item })));
         return pending.length ? pending.map(({ row, item }, i) => <article key={i}>
-          <div><strong>#{row.businessId}</strong>
+          <div><strong>{orderLabel(row,rows.indexOf(row),t('support.order'))}</strong>
             <TripProduct item={item} snapshots={item.snapshot ? [item.snapshot] : undefined} />
           </div>
-          <span>{t('procurement.picking_quantity')} {number(item.pickedQuantity)} / {number(item.orderedQuantity)}</span>
-        </article>) : t('picking.empty');
+          <span className="trip-figure">{t('procurement.picking_quantity')} <b>{number(item.pickedQuantity)} / {number(item.orderedQuantity)}</b></span>
+        </article>) : <p className="work-empty">{t('picking.empty')}</p>;
       }}
     </ReadRows>;
     case 'ledger': return <ReadRows<CustomerBalanceLedgerEntry> requireId path={path} tripId={id}>
-      {rows => rows.length ? rows.map(row => <article key={row.businessId}>
-        <strong>#{row.businessId} {row.customerName}</strong>
-        <span>{t('procurement.amount_due_this_trip')} {number(row.amountDueThisTrip)}</span>
-        <span>{t('procurement.amount_received_this_trip')} {number(row.amountReceivedThisTrip)}</span>
-        <span>{t('procurement.amount_pending_this_trip')} {number(row.amountPendingThisTrip)}</span>
-      </article>) : t('procurement.no_ledger_data')}
+      {rows => rows.length ? rows.map((row,i) => <article key={row.businessId}>
+        <strong>{orderLabel(row,i,t('support.order'))}</strong>
+        <span>{t('procurement.amount_due_this_trip')} <b>{number(row.amountDueThisTrip)}</b></span>
+        <span>{t('procurement.amount_received_this_trip')} <b>{number(row.amountReceivedThisTrip)}</b></span>
+        <span>{t('procurement.amount_pending_this_trip')} <b>{number(row.amountPendingThisTrip)}</b></span>
+      </article>) : <p className="work-empty">{t('procurement.no_ledger_data')}</p>}
     </ReadRows>;
   }
 }
@@ -139,13 +140,14 @@ export default function TripDetail() {
         return <>
           <header>
             <div>
-              <h1>#{trip.id} · {trip.deliveryArea}</h1>
-              {t('trips.table.delivery_date')} {trip.deliveryDate} · {t('enum.trip_status.' + trip.status)} · {t('tripDetail.readonly')}
+              <h1>{trip.deliveryArea} {trip.deliveryDate && <time dateTime={trip.deliveryDate}>{trip.deliveryDate}</time>}</h1>
+              <div className="trip-state"><strong>{t('enum.trip_status.' + trip.status)}</strong>
+                {section !== 'delivery' && <span>{t('tripDetail.readonly')}</span>}</div>
             </div>
             {trips.length > 1 && <details key={section}>
               <summary>{t('tripDetail.switch')}</summary>
               {trips.filter(row => row !== trip).map(row =>
-                <Link key={row.id} to={target(row.id, section)}>#{row.id} · {row.deliveryArea} · {row.deliveryDate}</Link>)}
+                <Link key={row.id} to={target(row.id, section)}>{row.deliveryArea} · {row.deliveryDate}</Link>)}
             </details>}
           </header>
           <nav aria-label={t('nav.trips')}>
@@ -154,7 +156,8 @@ export default function TripDetail() {
               {t(key === 'orders' ? 'nav.orders' : 'tripDetail.' + key)}
             </Link>)}
           </nav>
-          <section key={section} className="trip-results">
+          <section key={section} className="trip-results" data-section={section}>
+            {section !== 'orders' && section !== 'delivery' && <h2>{t('tripDetail.' + section)}</h2>}
             <PanelBoundary fallback={<p role="alert">{t('adminA.failed')}</p>}>
               <TripSection section={section} id={trip.id} />
             </PanelBoundary>

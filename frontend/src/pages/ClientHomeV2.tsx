@@ -1,3 +1,4 @@
+import { orderLabel, productSummary } from '../displayLabels';
 import {OrderProductIdentity,type OrderIdentity} from '../components/OrderProductIdentity';
 import { Button, Empty, Grid, Select, Space, Typography, message } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -72,8 +73,8 @@ export default function ClientHomeV2() {
   }, []);
 
   const buildLiveStory = useCallback(
-    (businessId: string, itemName: string) =>
-      `${businessId} ${t('zen.live_story_connector')} ${itemName}`,
+    (itemName: string) =>
+      `${t('support.order')} ${t('zen.live_story_connector')} ${itemName}`,
     [t]
   );
 
@@ -84,7 +85,7 @@ export default function ClientHomeV2() {
           .filter((line) => (line.purchasedQuantity ?? line.quantity ?? 0) > 0)
           .map((line) => ({
             id: `${order.id}-${line.skuId}`,
-            story: buildLiveStory(order.businessId, line.itemName)
+            story: buildLiveStory(productSummary(line) || t('purchase.unnamed'))
           }))
       )
       .slice(0, 6);
@@ -104,7 +105,7 @@ export default function ClientHomeV2() {
               const previous = previousPurchasedRef.current[key] ?? 0;
               const current = line.purchasedQuantity ?? line.quantity ?? 0;
               if (current > previous) {
-                pushLiveStory(buildLiveStory(order.businessId, line.itemName));
+                pushLiveStory(buildLiveStory(productSummary(line) || t('purchase.unnamed')));
               }
             }
           }
@@ -203,7 +204,7 @@ export default function ClientHomeV2() {
       .flatMap((order) =>
         (order.lines ?? []).map((line) => ({
           key: `${order.id}-${line.skuId}`,
-          itemName: line.itemName,
+          itemName: productSummary(line) || '—',
           snapshot:line,
           quantity: line.quantity ?? 0,
           amount: Number(((line.quantity ?? 0) * (line.unitPrice ?? 0)).toFixed(2))
@@ -230,7 +231,7 @@ export default function ClientHomeV2() {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `trip-${selectedTripId}-customer-${activeBusinessId}-statement.pdf`;
+      anchor.download = `statement.pdf`;
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
@@ -375,10 +376,10 @@ export default function ClientHomeV2() {
             <Space size={8}>
               <Select
                 size="small"
-                value={activeBusinessId}
+                value={statementBusinessIds.includes(activeBusinessId ?? '') ? activeBusinessId : undefined}
                 placeholder={t('zen.statement_select_business')}
                 className="zen-select"
-                options={statementBusinessIds.map((businessId) => ({ value: businessId, label: businessId }))}
+                options={statementBusinessIds.map((businessId,i) => ({ value: businessId, label: orderLabel(orders.find(o=>o.businessId===businessId) ?? ledgerEntries.find(e=>e.businessId===businessId),i,t('support.order')) }))}
                 onChange={setActiveBusinessId}
               />
               <Button size="small" className="zen-statement-download" onClick={downloadStatementPdf}>

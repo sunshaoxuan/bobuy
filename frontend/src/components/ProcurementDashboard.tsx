@@ -1,10 +1,12 @@
+import AuditEntry from './AuditEntry';
+import { orderLabel, productSummary } from '../displayLabels';
 import '../pages/adminEntry.css';
+import type { OpenSettlement } from '../procurementSummary/api';
 import OrderAmounts from './OrderAmounts';
 import {OrderProductIdentity,type OrderIdentity} from './OrderProductIdentity';
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Component, lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   Alert,
-  Breadcrumb,
   Button,
   Card,
   Checkbox,
@@ -58,7 +60,18 @@ type ReconcileDetailRow = {
   purchasedQuantity: number;
 };
 
-export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }) {
+const SummaryPanel = lazy(() => import('../procurementSummary/Panel'));
+class SummaryBoundary extends Component<{children:ReactNode; message:string}> {
+  state = {failed:false};
+  static getDerivedStateFromError() { return {failed:true}; }
+  render() {
+    return this.state.failed ? <Alert type="warning" message={this.props.message}/> : this.props.children;
+  }
+}
+
+type SummaryProps = { summaryTrips?: Trip[]; onSettlement?: OpenSettlement };
+
+export default function ProcurementDashboard({ fixedTrip, summaryTrips, onSettlement }: { fixedTrip?: Trip } & SummaryProps) {
   const { t } = useI18n();
   const [trips, setTrips] = useState<Trip[]>();
   const [failed, setFailed] = useState(false);
@@ -73,7 +86,7 @@ export default function ProcurementDashboard({ fixedTrip }: { fixedTrip?: Trip }
     return () => { current = false; };
   }, [fixedTrip, retry]);
   const trip = fixedTrip ?? trips?.find(item => item.id === selected) ?? trips?.[0];
-  if (trip) return <TripDashboard key={trip.id} selectedTrip={trip} trips={fixedTrip ? undefined : trips} select={setSelected} />;
+  if (trip) return <TripDashboard key={trip.id} selectedTrip={trip} summaryTrips={summaryTrips} onSettlement={onSettlement} trips={fixedTrip ? undefined : trips} select={setSelected} />;
   if (failed) return <Alert className="admin-read" type="error" message={t('adminA.failed')}
     action={<Button onClick={() => setRetry(n => n + 1)}>{t('tripNav.retry')}</Button>} />;
   return <p>{t(trips ? 'adminA.noTrip' : 'browse.loading')}</p>;
@@ -88,7 +101,7 @@ const sources = () => ({
 type Source = keyof ReturnType<typeof sources>;
 type ReadState = Partial<Record<Source, 'ready' | 'failed'>>;
 
-function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; trips?: Trip[]; select: (id: number) => void }) {
+function TripDashboard({ selectedTrip, trips, select, summaryTrips, onSettlement }: SummaryProps & { selectedTrip: Trip; trips?: Trip[]; select: (id: number) => void }) {
   const { t } = useI18n();
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md !== true;
@@ -232,6 +245,14 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
   const trendColor = grossMarginRate >= 0 ? 'green' : 'red';
   const currentWeight = hudStats?.currentWeight ?? 0;
 
+  const orderColumn = {
+    title: t('support.order'), key: 'orderLabel',
+    render: (_: unknown, row: { businessId?: string }, i: number) => {
+      const order = orders.find(o => o.businessId === row.businessId);
+      const ledger = ledgerEntries.find(e => e.businessId === row.businessId);
+      return orderLabel({ ...order, customerName: ledger?.customerName }, i, t('support.order'));
+    }
+  };
   const targetBusinessOptions = useMemo(() => {
     if (!editingRow) {
       return [];
@@ -239,8 +260,8 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
     return orders
       .filter((order) => order.businessId !== editingRow.businessId)
       .filter((order) => (order.lines ?? []).some((line) => line.skuId === editingRow.skuId))
-      .map((order) => ({ label: order.businessId, value: order.businessId }));
-  }, [editingRow, orders]);
+      .map((order) => ({ label: orderLabel(order,orders.indexOf(order),t('support.order')), value: order.businessId }));
+  }, [editingRow, orders, t]);
 
   const openReconcileModal = (row: ReconcileDetailRow) => {
     setEditingRow(row);
@@ -450,7 +471,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `trip-${selectedTripId}-settlement.${format}`;
+    anchor.download = `settlement.${format}`;
     document.body.appendChild(anchor);
     anchor.click();
     document.body.removeChild(anchor);
@@ -477,7 +498,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `trip-${selectedTripId}-customer-${businessId}-statement.pdf`;
+    anchor.download = `statement.pdf`;
     document.body.appendChild(anchor);
     anchor.click();
     document.body.removeChild(anchor);
@@ -492,7 +513,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `trip-${selectedTripId}-delivery-preparations.csv`;
+    anchor.download = `delivery-preparations.csv`;
     document.body.appendChild(anchor);
     anchor.click();
     document.body.removeChild(anchor);
@@ -537,17 +558,18 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
   return (
     <>
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Breadcrumb items={[{ title: t('nav.dashboard') }, { title: t('nav.procurement') }]} />
-      <Card className="procurement-glass-card">
-        <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <h1 className="procurement-title">{t('nav.procurement')}</h1>
+      <Card className="procurement-glass-card procurement-tools">
+        <div className="procurement-scope">
+          {!trips && <strong>{selectedTrip.deliveryArea} · {selectedTrip.deliveryDate}</strong>}
           {trips && <><Text strong>{t('procurement.trip_selector')}</Text>
           <Select
-            data-testid="procurement-trip-select"
+            aria-label={t('procurement.trip_selector')} data-testid="procurement-trip-select"
             value={selectedTripId}
             placeholder={t('orders.trip.select.placeholder')}
             options={trips.map((trip) => ({
               value: trip.id,
-              label: `${trip.id} · ${trip.deliveryArea} · ${trip.deliveryDate}`
+              label: `${trip.deliveryArea} · ${trip.deliveryDate}`
             }))}
             style={{ width: isMobile ? '100%' : undefined }}
             onChange={select}
@@ -566,13 +588,18 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
             <Alert
               type={settlementFrozen ? 'warning' : 'info'}
               showIcon
-              message={`${t('procurement.freeze_banner_title')}: ${selectedTrip.settlementFreezeStage ?? 'ACTIVE'}`}
+              message={`${t('procurement.freeze_banner_title')}: ${selectedTrip.settlementFreezeStage && selectedTrip.settlementFreezeStage !== 'ACTIVE' ? selectedTrip.settlementFreezeStage : t('orders.trip.freeze_active')}`}
               description={selectedTrip.settlementFreezeReason || t('procurement.freeze_banner_active')}
             />
           ) : null}
-        </Space>
+        </div>
       </Card>
 
+      {import.meta.env.VITE_PROCUREMENT_SUMMARY === 'true' && <SummaryBoundary message={t('adminA.failed')}>
+        <Suspense fallback={null}>
+          <SummaryPanel trip={selectedTrip} trips={summaryTrips ?? trips} onSettlement={onSettlement}/>
+        </Suspense>
+      </SummaryBoundary>}
       <Card title={t('adminA.summary')} className="procurement-glass-card">
         {reads.orders === 'ready' ? <OrderAmounts orders={orders} /> : unavailable('orders')}
       </Card>
@@ -734,7 +761,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
                 {procurementReceipts.length === 0 ? (
                   <Empty description={t('procurement.receipt_workbench_empty')} />
                 ) : (
-                  procurementReceipts.map((receipt) => (
+                  procurementReceipts.map((receipt,i) => (
                     <Card
                       key={receipt.id}
                       size="small"
@@ -744,7 +771,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
                     >
                       <Space direction="vertical" size={8} style={{ width: '100%' }}>
                         <Space wrap>
-                          <Text strong>{receipt.fileName || `${t('procurement.receipt')} #${receipt.id}`}</Text>
+                          <Text strong>{receipt.fileName || `${t('procurement.receipt')} ${i+1}`}</Text>
                           <Tag color={receipt.processingStatus === 'RECONCILED' ? 'green' : 'gold'}>{receipt.processingStatus}</Tag>
                           <Tag color={receipt.reconciliationResult?.recognitionMode === 'AI' ? 'blue' : 'default'}>
                             {receipt.reconciliationResult?.recognitionMode ?? 'UNKNOWN'}
@@ -759,7 +786,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
                         {receipt.thumbnailUrl ? (
                           <StoredImage
                             src={receipt.thumbnailUrl}
-                            alt={receipt.fileName || String(receipt.id)}
+                            alt={receipt.fileName || t('procurement.receipt')+' '+(i+1)}
                             style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 8 }}
                           />
                         ) : null}
@@ -812,8 +839,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
                     rowKey="id"
                     dataSource={orders}
                     columns={[
-                      { title: t('procurement.business_id'), dataIndex: 'businessId', key: 'businessId' },
-                      { title: t('orders.header.customer_id'), dataIndex: 'customerId', key: 'customerId' },
+                      orderColumn,
                       { title: t('orders.header.status'), dataIndex: 'status', key: 'status' },
                       {
                         title: t('procurement.freeze_banner_title'),
@@ -858,7 +884,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
                     rowKey={(_, index) => `missing-${index}`}
                     dataSource={selectedReceipt.reconciliationResult?.missingOrderedItems ?? []}
                     columns={[
-                      { title: t('procurement.receipt_missing_items'), dataIndex: 'itemName', key: 'itemName' },
+                      { title: t('procurement.receipt_missing_items'), dataIndex: 'itemName', key: 'itemName', render: (_,row)=>productSummary(row)||t('purchase.unnamed') },
                       { title: t('procurement.deficit_quantity') || 'Deficit Qty', dataIndex: 'missingQuantity', key: 'missingQuantity' },
                       {
                         title: t('procurement.receipt_manual_disposition'),
@@ -961,10 +987,10 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
         <Space direction="vertical" style={{ width: '100%' }}>
           <Space wrap>
             <Select
-              value={paymentBusinessId}
+              value={ledgerEntries.some(e=>e.businessId===paymentBusinessId) ? paymentBusinessId : undefined}
               style={{ minWidth: 180 }}
-              placeholder={t('procurement.business_id')}
-              options={ledgerEntries.map((entry) => ({ value: entry.businessId, label: entry.businessId }))}
+              placeholder={t('support.order')}
+              options={ledgerEntries.map((entry,i) => ({ value: entry.businessId, label: orderLabel(entry,i,t('support.order')) }))}
               onChange={setPaymentBusinessId}
               disabled={billingFrozen}
             />
@@ -1009,8 +1035,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
             dataSource={ledgerEntries}
             scroll={tableScroll}
             columns={[
-              { title: t('procurement.business_id'), dataIndex: 'businessId', key: 'businessId' },
-              { title: t('orders.header.customer_id'), dataIndex: 'customerId', key: 'customerId' },
+              orderColumn,
               { title: t('procurement.amount_due_this_trip'), dataIndex: 'amountDueThisTrip', key: 'amountDueThisTrip' },
               { title: t('procurement.amount_received_this_trip'), dataIndex: 'amountReceivedThisTrip', key: 'amountReceivedThisTrip' },
               { title: t('procurement.amount_pending_this_trip'), dataIndex: 'amountPendingThisTrip', key: 'amountPendingThisTrip' },
@@ -1076,7 +1101,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
               dataSource={deliveryPreparations}
               scroll={tableScroll}
               columns={[
-                { title: t('procurement.business_id'), dataIndex: 'businessId', key: 'businessId' },
+                orderColumn,
                 { title: t('procurement.customer_name'), dataIndex: 'customerName', key: 'customerName' },
                 {
                   title: t('procurement.delivery_status'),
@@ -1104,11 +1129,11 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
           <Empty description={t('procurement.no_picking_data')} />
         ) : (
           <Space direction="vertical" style={{ width: '100%' }} size={12}>
-            {pickingChecklist.map((entry) => (
+            {pickingChecklist.map((entry,i) => (
               <Card
                 key={entry.businessId}
                 type="inner"
-                title={`${entry.businessId}${entry.customerName ? ` · ${entry.customerName}` : ''}`}
+                title={orderLabel(entry,i,t('support.order'))}
                 extra={<Tag color={entry.readyForDelivery ? 'green' : 'gold'}>{t(`delivery.status.${entry.deliveryStatus}`)}</Tag>}
               >
                 <Space direction="vertical" style={{ width: '100%' }}>
@@ -1125,14 +1150,14 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
                         key: 'checked',
                         render: (_, row) => (
                           <Checkbox
+                            aria-label={orderLabel(entry,i,t('support.order'))+' · '+(productSummary(row)||t('purchase.unnamed'))}
                             checked={row.checked}
                             disabled={settlementFrozen}
                             onChange={(event) => void updatePickingItem(entry.businessId, row.skuId, event.target.checked)}
                           />
                         )
                       },
-                      { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName',render:(value:string,row:PickingChecklistItem)=>row.snapshot?<OrderProductIdentity line={row.snapshot} includeSpecification/>:value },
-                      { title: t('orders.lines.sku_id'), dataIndex: 'skuId', key: 'skuId' },
+                      { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName',render:(value:string,row:PickingChecklistItem)=>row.snapshot?<OrderProductIdentity line={{skuId:row.skuId,...row.snapshot}} includeSpecification/>:productSummary(row)||t('purchase.unnamed') },
                       {
                         title: t('procurement.picking_quantity'),
                         key: 'quantity',
@@ -1168,8 +1193,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
           dataSource={deficitItems}
           scroll={tableScroll}
           columns={[
-            { title: t('orders.lines.sku_id'), dataIndex: 'skuId', key: 'skuId' },
-            { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName',render:(value:string,row:ProcurementDeficitItemResponse)=>row.snapshots?.length?<>{row.snapshots.map((line,i)=><section key={i}><OrderProductIdentity line={line} includeSpecification/></section>)}</>:value },
+            { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName',render:(value:string,row:ProcurementDeficitItemResponse)=>row.snapshots?.length?<>{row.snapshots.map((line,i)=><section key={i}><OrderProductIdentity line={{skuId:row.skuId,...line}} includeSpecification/></section>)}</>:productSummary(row)||t('purchase.unnamed') },
             { title: t('procurement.deficit_quantity') || 'Deficit Qty', dataIndex: 'deficitQuantity', key: 'deficitQuantity' },
              {
                title: t('procurement.priority') || 'Priority',
@@ -1202,7 +1226,7 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
         ) : (
           <Timeline
             items={auditLogs.map((log) => ({
-              children: `${log.createdAt} · ${log.actionType} · ${log.operatorName} · ${formatAuditPayload(log.originalValue)} -> ${formatAuditPayload(log.modifiedValue)}`
+              children: <AuditEntry log={log}/>
             }))}
           />
         )}
@@ -1221,10 +1245,9 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
             dataSource={reconcileRows}
             scroll={tableScroll}
             columns={[
-              { title: t('orders.lines.sku_id'), dataIndex: 'skuId', key: 'skuId' },
-              { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName', render:(value:string,row:ReconcileDetailRow)=>row.snapshot?<OrderProductIdentity line={row.snapshot} includeSpecification/>:value },
+              { title: t('orders.lines.item_name'), dataIndex: 'itemName', key: 'itemName', render:(value:string,row:ReconcileDetailRow)=>row.snapshot?<OrderProductIdentity line={{skuId:row.skuId,...row.snapshot}} includeSpecification/>:productSummary(row)||t('purchase.unnamed') },
               { title: t('procurement.reconcile_quantity'), dataIndex: 'purchasedQuantity', key: 'purchasedQuantity' },
-              { title: t('procurement.business_id'), dataIndex: 'businessId', key: 'businessId' },
+              orderColumn,
               {
                 title: t('procurement.reconcile_action'),
                 key: 'action',
@@ -1250,11 +1273,11 @@ function TripDashboard({ selectedTrip, trips, select }: { selectedTrip: Trip; tr
         okButtonProps={{ disabled: settlementFrozen }}
       >
         <Space direction="vertical" style={{ width: '100%' }}>
-          <Text>{editingRow ? `${editingRow.itemName} (${editingRow.skuId})` : ''}</Text>
+          <Text>{editingRow ? productSummary(editingRow) : ''}</Text>
           <Select
             placeholder={t('procurement.target_order_placeholder')}
             options={targetBusinessOptions}
-            value={targetBusinessId}
+            value={targetBusinessOptions.some(o=>o.value===targetBusinessId) ? targetBusinessId : undefined}
             onChange={setTargetBusinessId}
           />
           <InputNumber
@@ -1284,17 +1307,6 @@ function buildReconcileRows(orders: Order[]): ReconcileDetailRow[] {
         purchasedQuantity: line.purchasedQuantity ?? 0
       }))
   );
-}
-
-function formatAuditPayload(raw: string): string {
-  try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return Object.entries(parsed)
-      .map(([key, value]) => `${key}:${String(value)}`)
-      .join(', ');
-  } catch {
-    return raw;
-  }
 }
 
 function toBase64(file: File): Promise<string> {

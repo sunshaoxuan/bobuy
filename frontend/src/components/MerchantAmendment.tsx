@@ -1,5 +1,6 @@
 import {Alert,Button,Drawer,Input,message,Spin} from 'antd';
 import {useEffect,useRef,useState} from 'react';
+import {productSummary} from '../displayLabels';
 import type {Order} from '../api';
 import {localizedContent,useI18n} from '../i18n';
 import {currentOwner} from '../merchantOperation';
@@ -8,7 +9,7 @@ import {type Addition,type Operation,type Snapshot,available,deliver,Failure,flo
 import {labels} from './amendmentLabels';
 import './merchantAmendment.css';
 
-type Props={order:Order;refresh:()=>Promise<void>};
+type Props={order:Order;label:string;refresh:()=>Promise<void>};
 type Notice='lost'|'conflict'|'failed'|'blocked'|'unknown'|'missing'|'forbidden'|'invalid'|'protected'|'basis';
 function Quantity({name,value,minimum,onChange}:{name:string;value:number;minimum:number;onChange:(n:number)=>void}) {
   return <div className="am-quantity">
@@ -19,13 +20,13 @@ function Quantity({name,value,minimum,onChange}:{name:string;value:number;minimu
   </div>;
 }
 
-export default function MerchantAmendment({order,refresh}:Props) {
+export default function MerchantAmendment({order,label,refresh}:Props) {
   const owner=currentOwner();
-  return owner?<Session key={owner+'/'+order.id+'/'+order.orderRevision} owner={owner} order={order} refresh={refresh}/>:null;
+  return owner?<Session key={owner+'/'+order.id+'/'+order.orderRevision} owner={owner} label={label} order={order} refresh={refresh}/>:null;
 }
 
-function Session({owner,order,refresh}:Props & {owner:string}) {
-  const {locale}=useI18n();
+function Session({owner,order,label,refresh}:Props & {owner:string}) {
+  const {locale,t}=useI18n();
   const l=labels[locale];
   const [enabled,setEnabled]=useState(false);
   const [open,setOpen]=useState(false);
@@ -110,23 +111,21 @@ function Session({owner,order,refresh}:Props & {owner:string}) {
       else setNotice('conflict');
     } finally {lock.current=false;setBusy(false);}
   }
-  const name=(lineId:number)=>{
-    const line=order.lines.find(row=>row.id===lineId);
-    return localizedContent(line?.names??{},locale)||line?.itemName||String(lineId);
-  };
   const allow=(item:Addition['item'])=>!!item.unit?.trim()&&!!localizedContent(item.specification??{},locale).trim()
     &&item.currency==='JPY'&&!item.reason&&!!item.price&&item.price>0&&Number.isSafeInteger(item.price);
   const body=state&&<>
-    {state.rows.map(row=>{
+    {state.rows.map((row,index)=>{
       const id=row.lineId;
       const min=floor(row);
       const qty=counts[id]??row.quantity;
       const diff=qty-row.quantity;
       if(review&&!diff)return null;
-      const title=name(id);
+      const line=order.lines.find(entry=>entry.id===id);
+      const title=productSummary(line,localizedContent(line?.names??{},locale).trim())||t('purchase.unnamed');
+      const description=[index+1,line?.itemNumber!==title&&line?.itemNumber,row.spec].filter(Boolean).join(' · ');
       return <section className="am-line" key={id}>
         {!review&&row.quantity>min?<MerchantProductRow rowKey={order.id+'/'+id} currency="JPY"
-          current={{id:row.productId,name:title,description:'#'+id+' · '+row.spec,unit:row.unit}} quantity={row.quantity-min}
+          current={{id:row.productId,name:title,description,unit:row.unit}} quantity={row.quantity-min}
           onChoose={item=>{
             if(!allow(item)){setNotice('basis');return;}
             setNotice(undefined);
@@ -138,20 +137,21 @@ function Session({owner,order,refresh}:Props & {owner:string}) {
             setAdded(added.filter(a=>a.key!==String(id)));
           }}>{diff?l.undo:l.remove}</Button>
         </MerchantProductRow>:
-        <div className="am-bar"><b>{title}</b><small>#{id} · {row.spec}</small></div>}
+        <div className="am-bar"><b>{title}</b><small>{description}</small></div>}
         <div className="am-stats">{l.allocated} {row.allocated} · {l.short} {row.shortage} · {l.pending} {Math.max(0,(qty||0)-min)} {row.unit}</div>
         <div className="am-bar">
           <strong>{row.quantity} → {Number.isNaN(qty)?'?':qty} {row.unit} {diff?('('+(diff>0?'+':'')+diff+')'):''}</strong>
-          {!review&&<Quantity name={title+' #'+id+' '+l.total} value={qty} minimum={min} onChange={n=>setCounts({...counts,[id]:n})}/>}
+          {!review&&<Quantity name={title+' '+description+' '+l.total} value={qty} minimum={min} onChange={n=>setCounts({...counts,[id]:n})}/>}
         </div>
       </section>;
     })}
-    {added.map(({key,item,quantity})=>{
-      const title=localizedContent(item.name,locale)||item.id;
+    {added.map(({key,item,quantity},index)=>{
+      const title=productSummary({skuId:item.id,itemNumber:item.number},localizedContent(item.name,locale).trim())||t('purchase.unnamed');
+      const description=[state.rows.length+index+1,item.number!==title&&item.number,localizedContent(item.specification??{},locale)].filter(Boolean).join(' · ');
       return <section className="am-line am-new" key={key}>
-        <div className="am-bar"><b>{title}</b><small>{item.number||item.id} · {localizedContent(item.specification??{},locale)}</small></div>
+        <div className="am-bar"><b>{title}</b><small>{description}</small></div>
         <div className="am-bar"><strong>+{quantity||0} {item.unit} × JPY {item.price}</strong>
-          {!review&&<Quantity name={title+' '+l.total} value={quantity} minimum={1}
+          {!review&&<Quantity name={title+' '+description+' '+l.total} value={quantity} minimum={1}
             onChange={n=>setAdded(added.map(a=>a.key===key?{...a,quantity:n}:a))}/>}</div>
         {!review&&<Button onClick={()=>{
           setAdded(added.filter(a=>a.key!==key));
@@ -191,7 +191,7 @@ function Session({owner,order,refresh}:Props & {owner:string}) {
       </div>}>
       <div className="am-scroll" ref={scroll}>
         <div className="am-stack">
-          <header><strong>{order.merchantCustomerAlias||order.customerId}</strong><small>{order.businessId} · v{state?.revision??op?.revision??order.orderRevision}</small></header>
+          <header><strong>{label}</strong><small>v{state?.revision??op?.revision??order.orderRevision}</small></header>
           {busy&&!state?<Spin/>:body}
         </div>
       </div>

@@ -32,11 +32,13 @@ afterEach(()=>{
 });
 
 async function recover(){
-  const ui=render(<I18nProvider><MerchantAmendment order={order} refresh={refresh}/></I18nProvider>);
+  const ui=render(<I18nProvider><MerchantAmendment label="草莓 · 2" order={order} refresh={refresh}/></I18nProvider>);
   fireEvent.click(screen.getByRole('button',{name:'查询回执'}));
   const drawer=within(await screen.findByRole('dialog'));
   fireEvent.click(drawer.getByRole('button',{name:'查询回执'}));
   const reload=await drawer.findByRole('button',{name:'重新读取'});
+  expect(drawer.getByText('草莓 · 2')).toBeInTheDocument();
+  expect(drawer.queryByText(/BB-8/)).toBeNull();
   expect(drawer.queryByRole('button',{name:'原号重试'})).toBeNull();
   return {drawer,reload,ui};
 }
@@ -51,7 +53,7 @@ it.each([3,4])('resumes only from validated current lines for pending revision %
   expect(drawer.getByRole('button',{name:'核对变更'})).toBeDisabled();
   expect(sessionStorage.getItem(key)).toBeNull();
   ui.unmount();
-  render(<I18nProvider><MerchantAmendment order={order} refresh={refresh}/></I18nProvider>);
+  render(<I18nProvider><MerchantAmendment label="草莓 · 2" order={order} refresh={refresh}/></I18nProvider>);
   expect(await screen.findByRole('button',{name:'调整未购商品'})).toBeInTheDocument();
 });
 

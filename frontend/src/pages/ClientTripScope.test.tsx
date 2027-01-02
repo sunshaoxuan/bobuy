@@ -20,7 +20,7 @@ it('ignores an old trip response after a newer selection and never requests a di
  mocks.orders.mockImplementation(id=>id===11?first:Promise.resolve([{id:1200,tripId:12,businessId:'New order',status:'CONFIRMED',totalAmount:20,lines:[]}]));
  render(<I18nProvider><MemoryRouter><ClientOrders node={1}/></MemoryRouter></I18nProvider>);
  await screen.findByRole('option',{name:/Node A done/});fireEvent.change(screen.getByRole('combobox'),{target:{value:'12'}});
- await screen.findByText('#1200');await act(async()=>resolveFirst([{id:1100,tripId:11,businessId:'Stale order',status:'CONFIRMED',totalAmount:10,lines:[]}]));
- expect(screen.queryByText('#1100')).not.toBeInTheDocument();expect(screen.queryByRole('option',{name:/Node B/})).not.toBeInTheDocument();
+ await screen.findByText('Order · 1');await act(async()=>resolveFirst([{id:1100,tripId:11,businessId:'Stale order',status:'CONFIRMED',totalAmount:10,lines:[]}]));
+ expect(screen.getByRole('link')).toHaveAttribute('href','/support?orderId=1200');expect(screen.queryByRole('option',{name:/Node B/})).not.toBeInTheDocument();
  await waitFor(()=>expect(mocks.orders).toHaveBeenLastCalledWith(12));expect(mocks.orders).not.toHaveBeenCalledWith(21);
 });

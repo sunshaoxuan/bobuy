@@ -132,7 +132,7 @@
 }
 .customer-table thead th:first-child { width: 25%; }
 .customer-table thead th:nth-child(3) { width: 24%; }
-.customer-table thead th:last-child { width: 148px; text-align: right; padding-right: 20px; }
+.customer-table thead th:last-child { width: 182px; text-align: right; padding-right: 20px; }
 .customer-profile > tr:first-child { height: 64px; }
 .customer-profile :is(th,td), .customer-accounts li + li { border-top: var(--zen-line); }
 .customer-profile:focus-within, .customer-accounts li:focus-within { background: #f6f6f2; }
@@ -167,13 +167,13 @@
 }
 .customer-profile .is-expanded .customer-detail + .customer-detail { margin-top: 6px; }
 .customer-profile :where(.is-expanded) :is(th,td) { vertical-align: top; padding-block: 12px; }
-.customer-tools .customer-actions { justify-content: flex-end; flex-wrap: nowrap; }
+.customer-tools .customer-actions { justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
 .merchant-shell .merchant-customers .customer-icon.ant-btn {
   flex: none;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 50%;
   padding: 0;
   color: #50504c;
@@ -181,7 +181,7 @@
   border: 0;
   box-shadow: none;
 }
-.customer-icon.ant-btn::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+
 .merchant-customers .customer-icon.ant-btn:disabled { color: var(--zen-muted); }
 .merchant-customers .customer-icon.ant-btn[aria-expanded="true"] { background: #edede7; color: var(--zen-ink); }
 .merchant-customers .customer-preview:focus-visible { outline: 2px solid #795908; outline-offset: 2px; }
@@ -207,16 +207,9 @@
   .customer-detail .anticon { display: none; }
   .customer-tools .customer-actions { gap: 4px; }
   .customer-table thead th:last-child { width: 120px; }
-  .customer-icon.ant-btn::after { inset: -2px; }
+
 }
 @media (max-width: 767px), (any-pointer: coarse) {
-  .merchant-shell .merchant-customers .customer-icon.ant-btn {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .customer-icon.ant-btn::after { content: none; }
   .customer-table thead th:last-child { width: 174px; }
   .customer-tools .customer-actions { gap: 4px; }
 }

@@ -93,6 +93,18 @@ services:
     environment:
       <<: [*java, *media]
       SPRING_CLOUD_NACOS_DISCOVERY_NETWORKINTERFACE: eth0
+      # Optional Spring overrides. Leave unset to preserve existing application configuration.
+      # Spring Boot removes hyphens and replaces dots with underscores.
+      BOBBUY_ROLLOUT_STOCKMERCHANTS:
+      BOBBUY_ROLLOUT_ACTIVETRIPS:
+      BOBBUY_ROLLOUT_STOPTRIPS:
+      BOBBUY_PRODUCTBASIS_ENABLED:
+      BOBBUY_PRODUCTBASIS_GIFTMERCHANTS:
+      BOBBUY_MOBILEPURCHASE_ENABLED:
+      BOBBUY_FIELDLABEL_ENABLED:
+      BOBBUY_DELIVERY_ENABLED:
+      BOBBUY_STATEMENTS_ENABLED:
+      BOBBUY_PROCUREMENT_SUMMARY_ENABLED:
       BOBBUY_CHAT_REDIS_PUBSUB_ENABLED: ${BOBBUY_CHAT_REDIS_PUBSUB_ENABLED:-true}
       MEM0_ENABLED: ${MEM0_ENABLED:-false}
       MEM0_BASE_URL: ${MEM0_BASE_URL:-}

@@ -1,3 +1,4 @@
+import { orderLabel } from '../displayLabels';
 import { Alert, Grid, Select, Space, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Order, type Trip } from '../api';
@@ -58,13 +59,13 @@ export default function ClientChat() {
           </Title>
           <Space direction={isMobile ? 'vertical' : 'horizontal'} style={{ width: isMobile ? '100%' : undefined }}>
             <Select
-              value={selectedOrderId}
+              value={filteredOrders.some(order=>order.id===selectedOrderId) ? selectedOrderId : undefined}
               placeholder={t('chat.order_context_placeholder')}
               onChange={(value) => setSelectedOrderId(value)}
               style={{ minWidth: isMobile ? '100%' : 320 }}
-              options={filteredOrders.map((order) => ({
+              options={filteredOrders.map((order,i) => ({
                 value: order.id,
-                label: `${order.businessId} · ${order.lines?.[0]?.itemName ?? t('chat.order_context_fallback')}`
+                label: orderLabel(order,i,t('support.order'))
               }))}
             />
             <Select
