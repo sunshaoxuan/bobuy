@@ -1,0 +1,63 @@
+{
+  "assets": {
+    "/src/pages/TripDetail.tsx": "c4cd6c2054552686eb51780dcc3bf3ff8adb6bb53bd274d570935ff02724aca1",
+    "/src/components/OrderAmounts.tsx": "f68e02d13c348c3308f4c2cacba46534811b9cddf342956b75181a6f79fc05e9",
+    "/src/pages/trip-detail.css": "b6676047f3d2f85b81a9817f3af1397ad50c1834571d893938f262d613191bd3",
+    "/src/pages/MobileTrip.tsx": "61410054e2e954d8946422b02cb330e7f837d2f91f450cb59d07f38b2a676f99",
+    "/src/pages/mobile-trip.css": "b48d44aea0fdda967a9af7b01dcce0711b09913d58208b75b00c8faef5940814"
+  },
+  "pending": {
+    "text": "按客户核对",
+    "width": 103,
+    "height": 44,
+    "overflow": 0,
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(255, 255, 255)",
+    "borderWidth": "0px",
+    "backgroundColor": "rgb(45, 41, 38)",
+    "boxShadow": "none"
+  },
+  "reads": 2,
+  "visible": 7,
+  "empty": {
+    "text": "选择客户",
+    "width": 88,
+    "height": 44,
+    "overflow": 0,
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(217, 217, 217)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "boxShadow": "none"
+  },
+  "error": {
+    "text": "重新加载",
+    "width": 88,
+    "height": 44,
+    "overflow": 0,
+    "minWidth": "44px",
+    "minHeight": "44px",
+    "borderRadius": "8px",
+    "borderColor": "rgb(217, 217, 217)",
+    "borderWidth": "1px",
+    "backgroundColor": "rgb(255, 255, 255)",
+    "boxShadow": "none"
+  },
+  "cancel": {
+    "text": "作业",
+    "width": 71.59375,
+    "height": 44,
+    "overflow": 0,
+    "minWidth": "44px",
+    "minHeight": "auto",
+    "borderRadius": "8px",
+    "borderColor": "rgb(45, 41, 38)",
+    "borderWidth": "0px",
+    "backgroundColor": "rgb(243, 243, 243)",
+    "boxShadow": "none"
+  }
+}

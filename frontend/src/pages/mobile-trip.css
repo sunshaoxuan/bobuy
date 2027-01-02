@@ -129,3 +129,5 @@
 .trip-person-content {padding:0 12px 12px}
 .trip-person-content .stock-counts {margin:0}
 .trip-person-content .trip-actions:empty {display:none}
+.mobile-trip .trip-purchase-empty h3 { margin: 0 0 12px; }
+.mobile-trip .trip-purchase-empty p { margin: 0; line-height: 1.6; color: #656259; }

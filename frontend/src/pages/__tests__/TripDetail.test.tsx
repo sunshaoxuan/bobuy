@@ -130,3 +130,19 @@ it('keeps the 21 order total in a single disclosure and flags pending prices', a
   await userEvent.click(summary);
   expect(summary.parentElement).not.toHaveAttribute('open');
 });
+
+it('scopes the read-only label and does not count held or cancelled orders as awaiting confirmation', async () => {
+  const rows = ['NEW','NEW','CANCELLED'].map((status,id) => ({id, status, tripId:1, held:id===1, lines:[]}));
+  get.mockResolvedValueOnce(response(trips)).mockResolvedValueOnce(response(rows));
+  show('1?page=2');
+  expect(await screen.findByText('Orders awaiting confirmation · 1')).toBeVisible();
+  expect(screen.getByText(/Read only/).closest('section')).toHaveAttribute('data-section','orders');
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
+it('does not infer zero from an unrecognized order status', async () => {
+  get.mockResolvedValueOnce(response(trips)).mockResolvedValueOnce(response([{id:1,tripId:1,lines:[]}]));
+  show('1');
+  expect(await screen.findByText(/^Orders awaiting confirmation/)).not.toHaveTextContent('· 0');
+  expect(screen.queryByText('Review by customer')).toBeNull();
+});
