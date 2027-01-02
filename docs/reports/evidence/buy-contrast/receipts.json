@@ -1,0 +1,13 @@
+[
+  {
+    "name": "上传采购小票",
+    "disabled": true,
+    "color": "rgb(96, 96, 104)",
+    "background": "rgb(242, 242, 243)",
+    "border": "rgb(217, 217, 222)",
+    "opacity": "1",
+    "width": "116px",
+    "height": "44px",
+    "contrast": 5.57
+  }
+]

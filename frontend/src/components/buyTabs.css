@@ -31,6 +31,11 @@
 }
 .mobile-trip .buy-workspace .ant-btn-primary:disabled {background:#f2f2f3;color:#606068;border-color:#d9d9de}
 .mobile-trip .buy-workspace .ant-btn-background-ghost:not(:disabled) {background:white;color:#353535;border-color:#a7a7a2}
+@media(min-width:768px){
+  .merchant-content .buy-workspace .ant-btn-primary:disabled {background:#f2f2f3;color:#606068;border-color:#d9d9de}
+  .merchant-content .buy-workspace .ant-btn-primary.ant-btn-background-ghost:not(:disabled) {background:white;color:#353535;border-color:#a7a7a2}
+  .merchant-content .buy-workspace .ant-btn-primary.ant-btn-background-ghost:not(:disabled):hover {background:#eeeee9;border-color:#353535}
+}
 .buy-workspace .buy-receipt-actions {display:flex;gap:8px;flex-wrap:wrap}
 .buy-receipt-actions [role=status] {width:100%;overflow-wrap:anywhere}
 .buy-workspace .buy-receipt {width:100%;background:white;color:#252529;border:1px solid #deded8;border-radius:12px;

@@ -1,0 +1,24 @@
+[
+  {
+    "name": "发布到商城",
+    "disabled": false,
+    "color": "rgb(53, 53, 53)",
+    "background": "rgb(255, 255, 255)",
+    "border": "rgb(167, 167, 162)",
+    "opacity": "1",
+    "width": "86px",
+    "height": "44px",
+    "contrast": 12.27
+  },
+  {
+    "name": "发布到商城",
+    "disabled": false,
+    "color": "rgb(53, 53, 53)",
+    "background": "rgb(238, 238, 233)",
+    "border": "rgb(53, 53, 53)",
+    "opacity": "1",
+    "width": "86px",
+    "height": "44px",
+    "contrast": 10.54
+  }
+]

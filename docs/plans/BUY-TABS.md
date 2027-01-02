@@ -35,3 +35,9 @@
 - ProcurementHUD.test.tsx 定向共 5 个不同用例通过。首次冻结、各分区、深链与刷新、异程与部分失败 4 项通过；退回后仅复核前两项及新增凭证单选和小票多选 3 项。变更文件 TypeScript 诊断通过。浏览器切换保留额外查询参数、返回恢复草稿，无真实写入。
 - 保留密集表格区内滚动。未开启可选汇总验证，也未接入真实识别、支付或结算。汇总组件仅在概览挂载，其临时筛选在切走时会重置。未跑全量或 CI，未推送，交 PM 组合验收。
 - 73 个改后画面均无页面或工作区横向溢出。实测页签、按钮、下拉外框均至少 44×44，6 个拣货画面勾选标签均为 44×44。
+
+## #349 生产桌面对比度退回
+
+基线 8d7ee862，PM 的 1280-procurement-receipts.png 显示桌面未选文件时上传采购小票深字叠深底。现有禁用主按钮和缺口 ghost 按钮规则仅匹配手机。授权仅为采买面板补桌面 CSS，保留手机规则及所有业务逻辑。最小验证为 1280 桌面 /admin/procurement 合成数据下的禁用上传与可用缺口操作截图，记录计算颜色、对比度和尺寸。复用上文手机和功能结果，不跑功能、生产或其他页面。提交推送建 main PR 后交 PM。
+
+1280×800 模拟桌面入口通过。[禁用上传](../reports/evidence/buy-contrast/receipts.png) 116×44，#606068 配 #f2f2f3，[实测](../reports/evidence/buy-contrast/receipts.json) 5.57:1。缺口操作 86×44，[默认](../reports/evidence/buy-contrast/deficit.png) 12.27:1，[悬停](../reports/evidence/buy-contrast/deficit-hover.png) 10.54:1，[计算样式](../reports/evidence/buy-contrast/deficit.json)。无真实写入。手机规则保留，未重跑功能。
