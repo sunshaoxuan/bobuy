@@ -1,0 +1,31 @@
+# 统一创建订单的普通行程兼容
+
+用户授权本地独立分会话，sunshaoxuan/bobuy，codex-admin-v1-order-entry 基于 5b036416。定稿 §6、7。本批仅后端，禁止改 #323、商城、生产数据、准入配置或二期。PM 管理门禁和发布。
+
+## 前端契约
+
+* 已有档案及明确绑定账号继续使用 /api/merchant/multi-drafts 的原 create、edit、submission-capability、submit、operations/submit，正文和回执不变。新线下客户可先 merchantWorkflows.createProfile(稳定 UUID, {alias,...})，使用返回 id，不猜同名。
+* V73 强制 profile_id。仅账号客户及旧草稿沿用 merchantWorkflows.createDraft({id,tripId,accountId}) 或已有旧草稿，按下文 V94 契约保存及提交。不可自动建档或绑号。
+* 只在商家归属、冻结、可下单、价格、片段等校验通过且服务端明确 LEGACY 时生成普通旧单。ACTIVE 走原准入，READ_ONLY、停用、无授权均禁止回落。保留运营停用保护，旧单不写 V72/V74 及新版记账。用 A3 按草稿记录旧单行映射，避免改单后重试重建。停用时撤回新增分支，保留已提交状态及回执读取。
+
+## 最小验证
+
+TripAdmissionTest 新增普通行程多商品、线下档案、原账号、旧改单、回执重放、错误回滚、冻结与授权。原 offUntilExplicitlyAdmitted 的旧前提为 LEGACY 一律禁提交，改验仅新版记账禁用和停止后禁止回落，保留 D1 等限制。验证实际 ACTIVE 路径及原单行接口相关用例。仅运行受影响方法，不跑全量。
+
+仅账号且进行中的行程不符合普通旧草稿 PUBLISHED 条件。沿用原 /trips/{tripId}/customers/orders 的身份授权及 requestId，使用下文 V94 接口。仅多商品形式增加原子失败和重试用例，原 tripEntry 行为复用 activeTripOrder。旧单行校验保持。
+
+首轮 testCompile 在 TripAdmissionTest:164 的 Conflict 因采购与草稿通配导入冲突，未执行用例。显式限定 MerchantMultiDrafts.Conflict，继续原 7 个方法。
+
+## V94 前端最新契约
+
+PM 补充账号及历史草稿可续录。V94 仅增量。原 GET /api/merchant/order-drafts 列表和 POST 创建返回 Draft 增加 revision:number（旧空为 0）、content:Content|null（与 multi-drafts 的 Content 相同）。先用原稳定 UUID 创建或选中历史草稿，再 PUT /api/merchant/order-drafts/{id}/content，正文 {revision,content}，返回完整 Draft（ApiResponse.data），保存时不要求商品全已定价，按当前版本递增，原版本相同正文重试返回同一结果，冲突 409，不需要新操作头。重新打开直接用 GET 列表对应 id 的 revision 和 content。客户和行程不可改。核对、稍后、关闭均先保存。正式 POST /api/merchant/order-drafts/{id}/submit 用 {revision}（不再传 lines），只按对应已存版本生成单笔订单，仍返回 OrderHeader。只允许 MATCHED 且 MANUAL 正整数日元普通计件，保留旧单行提交仅限无已存内容。不要自动建档或绑号。
+手机正在采购的账号创建用 POST /api/merchant/trips/{tripId}/customers/order-drafts，正文 {requestId,accountId}，返回同一 Draft，保存及提交与上文完全一致。依据原行程客户核验身份，普通旧入口不能自行声明正在采购。
+最小验证追加 V94 重复加载和旧空记录兼容、仅账号和历史草稿保存重开、版本冲突和同版重试、快照防覆盖、手机在途账号准入与提交。复用其余通过项。
+
+首次 7/7 通过。V94 使旧草稿读取、保存与提交输入变化，保留已验证的 V73 与 V85 结果。旧单接口仅允许空草稿接收直接商品，已保存须传版本。仅补测 MerchantWorkflowIntegrationTest 旧单入口、在途客户、A3 保存回执与 V94，以及 MerchantMultiDraftIntegrationTest 直接读取旧列表的用例。
+
+对照 1d0a/create-order 的 earlierDraftApi.ts 确认使用 PUT content 和 POST revision，故撤去未发布的直接 lines 写法，避免绕过保存版本。原单行仍仅适用无内容旧记录。pieceOnly 选品可处于 PENDING 或 MANUAL，录入中单价及单位可空，必须先允许按原样保存，提交再独立校验。补测保存缺价、恢复、改齐、提交。V94 只对原表新增列，无现有行回填，回退保留列及数据，含内容的旧草稿必须停用老客户端直提。
+
+## 证据
+
+Maven 3.9.9 离线 H2 PostgreSQL 模式。V94 前 7/7 中 TripAdmissionTest 的 legacyMultiProductOrderKeepsOriginalReceiptAfterEdit、legacyRejectsNewPricingAndFrozenTrip、offUntilExplicitlyAdmitted、realSubmissionAllocationStopAndReplay 四项继续适用。核对两种商品合计 3460，旧接口移除一行后 1960，新旧操作号重试均返回原映射，同一订单，无 V72/V74 记录。V94 后 MerchantWorkflowIntegrationTest 的 accountOnlyMultiLineAndTripEntry、oldEmptyProfileDraftResumesAfterMigration、offlineDraftCanBecomeAFormalOrderWithoutAUserOrPublicAlias、activeTripOrder、operationReceipts 及 MerchantMultiDraftIntegrationTest.restoreEditVoidAndReplay 共 6/6 通过。账号两行提交合计 2050，缺价可存不可提交，版本冲突 409，重复保存和提交各保留原结果，历史档案空草稿重复执行 V94 后可续录。未运行全量、真实 PostgreSQL 锁及浏览器联调。上线前先应用 V94，避免旧版服务同时处理新内容。

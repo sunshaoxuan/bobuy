@@ -3,6 +3,9 @@ package com.bobbuy.service;
 import com.bobbuy.api.response.ApiException;
 import com.bobbuy.api.response.ErrorCode;
 import com.bobbuy.model.Role;
+import com.bobbuy.model.Product;
+import com.bobbuy.repository.ProductRepository;
+import com.bobbuy.service.MerchantMultiDrafts.Content;
 import com.bobbuy.model.OrderHeader;
 import com.bobbuy.model.OrderLine;
 import com.bobbuy.model.OrderStatus;
@@ -16,6 +19,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.TreeSet;
 import java.util.Locale;
 import org.springframework.dao.DuplicateKeyException;
 import java.util.List;
@@ -37,7 +42,9 @@ public class MerchantOrderDrafts {
         select id,alias,account_id,profile_number,contact_json
         from bb_merchant_customer_profile where merchant_id=?
         """;
-    public record Draft(UUID id, long tripId, UUID profileId, Long accountId, boolean bookable, Long orderId) {}
+    public record Draft(UUID id, long tripId, UUID profileId, Long accountId, boolean bookable, Long orderId,
+                        long revision, Content content, boolean tripEntry) {}
+    public record Save(Long revision, Content content) {}
     public record Create(UUID id, Long tripId, UUID profileId, Long accountId, String newAlias) {}
 
     private final JdbcClient db;
@@ -46,8 +53,12 @@ public class MerchantOrderDrafts {
     private final OrderWriteCoordinator writers;
     private final BobbuyStore store;
     private final OrderHeaderRepository orders;
+    private final ProductRepository products;
+    private final MerchantMultiDrafts multiDrafts;
 
-    public MerchantOrderDrafts(JdbcClient db, UserRepository users, OrderWriteCoordinator writers, BobbuyStore store, OrderHeaderRepository orders, ObjectMapper json) {
+    public MerchantOrderDrafts(JdbcClient db, UserRepository users, OrderWriteCoordinator writers, BobbuyStore store, OrderHeaderRepository orders, ObjectMapper json, ProductRepository products, MerchantMultiDrafts multiDrafts) {
+        this.multiDrafts = multiDrafts;
+        this.products = products;
         this.json = json;
         this.db = db;
         this.users = users;
@@ -75,11 +86,20 @@ public class MerchantOrderDrafts {
 
     public List<Draft> drafts() {
         return db.sql("""
-            select d.id,d.trip_id,d.profile_id,d.account_id,t.status,t.delivery_date,d.order_id
+            select d.id,d.trip_id,d.profile_id,d.account_id,t.status,t.delivery_date,d.order_id,d.revision,d.content_json,d.trip_entry
             from bb_merchant_order_draft d join bb_trip t on t.id=d.trip_id
-            where d.merchant_id=? order by d.created_at,d.id
+            where d.merchant_id=? and t.agent_id=d.merchant_id order by d.created_at,d.id
             """).param(owner()).query((row,i) -> new Draft(row.getObject(1, UUID.class),row.getLong(2),row.getObject(3, UUID.class),
-                row.getObject(4, Long.class), "PUBLISHED".equals(row.getString(5)) && !row.getObject(6, LocalDate.class).isBefore(LocalDate.now()),row.getObject(7,Long.class))).list();
+                row.getObject(4, Long.class), ("PUBLISHED".equals(row.getString(5)) &&
+                    !row.getObject(6, LocalDate.class).isBefore(LocalDate.now())) ||
+                    (row.getBoolean(10) && "IN_PROGRESS".equals(row.getString(5))),
+                row.getObject(7,Long.class), row.getLong(8), readContent(row.getString(9)), row.getBoolean(10))).list();
+    }
+
+    private Content readContent(String text) throws SQLException {
+        if (text==null) return null;
+        try { return json.readValue(text,Content.class); }
+        catch (JsonProcessingException e) { throw new SQLException("Invalid order draft",e); }
     }
 
     @Transactional
@@ -157,19 +177,51 @@ public class MerchantOrderDrafts {
         var match = drafts().stream().filter(d -> d.id().equals(input.id())).findFirst();
         if (match.isPresent()) {
             Draft saved = match.get();
-            if (tripEntry && saved.orderId()==null) throw invalid();
+            if (tripEntry && !saved.tripEntry() && saved.orderId()==null) throw invalid();
             if (!Objects.equals(saved.tripId(), input.tripId()) || !Objects.equals(saved.profileId(),profileId)
                     || !Objects.equals(saved.accountId(),input.accountId())) throw invalid();
             return saved;
         }
         if (!canSubmit(trip,tripEntry)) throw invalid();
-        db.sql("insert into bb_merchant_order_draft(id,merchant_id,trip_id,profile_id,account_id) values (?,?,?,?,?)")
-            .params(input.id(),merchant,input.tripId(),profileId,input.accountId()).update();
-        return new Draft(input.id(),input.tripId(),profileId,input.accountId(),true,null);
+        db.sql("insert into bb_merchant_order_draft(id,merchant_id,trip_id,profile_id,account_id,trip_entry) values (?,?,?,?,?,?)")
+            .params(input.id(),merchant,input.tripId(),profileId,input.accountId(),tripEntry).update();
+        return new Draft(input.id(),input.tripId(),profileId,input.accountId(),true,null,0,null,tripEntry);
     }
 
     private boolean canSubmit(com.bobbuy.model.Trip trip, boolean tripEntry) {
         return tripEntry ? TripCustomers.canPlaceOrder(trip) : trip.bookableOn(LocalDate.now());
+    }
+
+    @Transactional
+    public Draft saveContent(UUID id, Save input) {
+        if (input.revision()==null || input.revision()<0 || input.content()==null) throw invalid();
+        long merchant = owner();
+        var trip = writers.trip(draft(id).tripId());
+        if (!Objects.equals(merchant,trip.getAgentId())) throw forbidden();
+        writers.requireLegacyFlow(trip.getId());
+        lockMerchant(merchant);
+        var current = draft(id);
+        if (current.orderId()!=null || !canSubmit(trip,current.tripEntry()) || trip.isDeleted()) throw invalid();
+        if (current.profileId()!=null) draftCustomer(current.profileId());
+        else requireAccount(merchant,current.accountId(),false);
+        if (current.revision()!=input.revision()) {
+            if (current.revision()==input.revision()+1 && input.content().equals(current.content())) return current;
+            throw new MerchantOperations.Conflict();
+        }
+        multiDrafts.validate(merchant,input.content(),true);
+        try {
+            if (db.sql("""
+                update bb_merchant_order_draft set content_json=?,revision=revision+1
+                where id=? and merchant_id=? and revision=? and order_id is null
+                """).params(json.writeValueAsString(input.content()),id,merchant,current.revision()).update()!=1)
+                throw new MerchantOperations.Conflict();
+        } catch (JsonProcessingException ex) { throw invalid(); }
+        return draft(id);
+    }
+
+    @Transactional
+    public OrderHeader submitSaved(UUID id,long revision) {
+        return submitItems(id,null,false,revision);
     }
 
     @Transactional
@@ -178,6 +230,11 @@ public class MerchantOrderDrafts {
     }
 
     OrderHeader submit(UUID id, String productId, int quantity, double unitPrice, boolean tripEntry) {
+        return submitItems(id,List.of(new TripCustomers.Item(productId,quantity,unitPrice)),tripEntry,null);
+    }
+
+    private OrderHeader submitItems(UUID id,List<TripCustomers.Item> items,boolean tripEntry,Long revision) {
+        boolean multi = revision!=null;
         long merchant = owner();
         Draft initial = draft(id);
         var trip = writers.trip(initial.tripId());
@@ -185,28 +242,65 @@ public class MerchantOrderDrafts {
         writers.requireLegacyFlow(trip.getId());
         lockMerchant(merchant);
         Draft current = draft(id);
+        if (revision!=null ? current.content()==null || revision!=current.revision() : current.content()!=null)
+            throw new MerchantOperations.Conflict();
         if (current.orderId()!=null) return orders.findById(current.orderId()).orElseThrow(this::invalid);
-        if (!canSubmit(trip,tripEntry) || quantity<1 || quantity>99 || !Double.isFinite(unitPrice) || unitPrice<0)
-            throw invalid();
+        if (revision!=null) {
+            tripEntry = current.tripEntry();
+            var content = current.content();
+            multiDrafts.validate(merchant,content,false);
+            if (!"JPY".equals(content.currency()) || !content.fragments().isEmpty()) throw invalid();
+            items = content.lines().stream().map(line -> {
+                if (line.match()!=MerchantMultiDrafts.Match.MATCHED || line.mode()!=MerchantMultiDrafts.PriceMode.PIECE
+                        || line.pricing()!=MerchantMultiDrafts.Pricing.MANUAL || line.unitPrice().stripTrailingZeros().scale()>0)
+                    throw invalid();
+                return new TripCustomers.Item(line.productId(),line.quantity(),line.unitPrice().doubleValue());
+            }).toList();
+        }
+        if (trip.isDeleted() || !canSubmit(trip,tripEntry) || items==null || items.isEmpty()) throw invalid();
         Long account = current.profileId()==null ? current.accountId() : profile(merchant,current.profileId()).accountId();
         if (account!=null) requireAccount(merchant,account,current.profileId()!=null);
-        if (productId==null || productId.isBlank()) throw invalid();
-        var product = store.getProduct(productId).filter(p -> Objects.equals(p.getMerchantId(),merchant) && MerchantProductLookup.enabled(p)).orElseThrow(this::forbidden);
-        String name = product.getName().getOrDefault("ja-JP",product.getName().values().stream().findFirst().orElse(productId));
-        OrderLine line = new OrderLine(productId,name,null,quantity,unitPrice);
-        if (tripEntry && product.getSale()!=null) line.setSpec(product.getSale().unit());
-        OrderProductSnapshot.capture(line,product);
+        var ids = new TreeSet<String>();
+        for (var item : items) {
+            if (item==null || item.productId()==null || item.productId().isBlank() || item.quantity()<1 || item.quantity()>99
+                    || item.unitPrice()==null || !Double.isFinite(item.unitPrice()) || item.unitPrice()<0) throw invalid();
+            if (multi && (item.unitPrice()<=0 || item.unitPrice()>1_000_000_000 || item.unitPrice()!=Math.rint(item.unitPrice())))
+                throw invalid();
+            ids.add(item.productId());
+        }
+        var catalog = new HashMap<String,Product>();
+        for (String sku : ids) {
+            var product = (multi ? products.lockById(sku) : store.getProduct(sku))
+                    .filter(p -> !p.isDeleted() && Objects.equals(p.getMerchantId(),merchant) && MerchantProductLookup.enabled(p))
+                    .orElseThrow(this::forbidden);
+            if (multi && product.getSale()!=null && !"JPY".equals(product.getSale().currency())) throw invalid();
+            catalog.put(sku,product);
+        }
         OrderHeader header = new OrderHeader("draft-"+id,account,trip.getId());
-        if (tripEntry) {
-            if (orders.findByBusinessId(header.getBusinessId()).isPresent()) throw invalid();
-            header.setCurrency(product.getCurrency());
-            line.setCurrency(product.getCurrency());
+        if ((tripEntry || multi) && orders.findByBusinessId(header.getBusinessId()).isPresent()) throw invalid();
+        for (int i=0; i<items.size(); i++) {
+            var item = items.get(i);
+            var product = catalog.get(item.productId());
+            String name = product.getName().getOrDefault("ja-JP",product.getName().values().stream().findFirst().orElse(item.productId()));
+            OrderLine line = new OrderLine(item.productId(),name,null,item.quantity(),item.unitPrice());
+            if (tripEntry || multi) {
+                if (product.getSale()!=null) line.setSpec(product.getSale().unit());
+                header.setCurrency(product.getCurrency());
+                line.setCurrency(product.getCurrency());
+            }
+            if (revision!=null) {
+                var source = current.content().lines().get(i);
+                if (!MerchantDraftSubmission.ordinaryPiece(product,source.unit())
+                        || product.getSale()!=null && !source.unit().equals(product.getSale().unit())) throw invalid();
+                line.setSpec(source.unit());
+            }
+            OrderProductSnapshot.capture(line,product);
+            header.addLine(line);
         }
         header.setMerchantProfileId(current.profileId());
         header.setStatus(OrderStatus.NEW);
         header.setPaymentStatus(PaymentStatus.UNPAID);
         header.setDeliveryStatus(DeliveryStatus.PENDING_DELIVERY);
-        header.addLine(line);
         OrderHeader saved = store.upsertOrder(header);
         db.sql("update bb_merchant_order_draft set order_id=? where merchant_id=? and id=?").params(saved.getId(),merchant,id).update();
         return saved;

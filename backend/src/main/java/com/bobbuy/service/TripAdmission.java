@@ -60,7 +60,15 @@ public class TripAdmission {
 
     @Bean
     MerchantDraftSubmission.PieceAdmission draftAdmission() {
-        return (merchant, draft) -> allowed(merchant, draft.tripId());
+        return new MerchantDraftSubmission.PieceAdmission() {
+            public boolean allowed(long merchant, MerchantMultiDrafts.Draft draft) {
+                return TripAdmission.this.allowed(merchant, draft.tripId());
+            }
+
+            public boolean legacy(long merchant, MerchantMultiDrafts.Draft draft) {
+                return owner() == merchant && effectiveMode(draft.tripId()) == Mode.LEGACY;
+            }
+        };
     }
 
     @Bean

@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:merchant_workflow;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 @Sql(scripts={"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
-    "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql"})
+    "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql", "/db/migration/V94__legacy_order_draft_content.sql"})
 class MerchantWorkflowIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired BobbuyStore store;
@@ -255,7 +255,7 @@ class MerchantWorkflowIntegrationTest {
 
     @Test
     @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
-        "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
+        "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql", "/db/migration/V94__legacy_order_draft_content.sql",
         "/db/migration/V71__merchant_operation_receipt.sql"})
     void operationOuterRollback(@Autowired org.springframework.transaction.PlatformTransactionManager manager) {
         Trip trip = trip("Rollback");
@@ -284,7 +284,7 @@ class MerchantWorkflowIntegrationTest {
 
     @Test
     @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
-        "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
+        "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql", "/db/migration/V94__legacy_order_draft_content.sql",
         "/db/migration/V71__merchant_operation_receipt.sql"})
     void operationReceipts() throws Exception {
         Trip trip = trip("Receipt");
@@ -412,6 +412,82 @@ class MerchantWorkflowIntegrationTest {
         db.sql("update bb_trip set status='COMPLETED' where id=?").param(pending.getId()).update();
         mvc.perform(merchant(delete("/api/trips/"+pending.getId()))).andExpect(status().isBadRequest());
         assertThat(store.getTrip(pending.getId()).orElseThrow().isDeleted()).isFalse();
+    }
+
+    @Test void accountOnlyMultiLineAndTripEntry() throws Exception {
+        var source = trip("Account lines");
+        order(source,"account-history",OrderStatus.NEW);
+        var id = UUID.randomUUID();
+        String base = "/api/merchant/order-drafts";
+        write(base,Map.of("id",id,"tripId",source.getId(),"accountId",1001),200);
+        String path = base+"/"+id+"/submit";
+        var skus = store.listProducts().stream().filter(p -> Long.valueOf(1000).equals(p.getMerchantId())
+                && com.bobbuy.service.MerchantProductLookup.enabled(p)).limit(2).toList();
+        var a = piece(skus.get(0),2,700);
+        var b = piece(skus.get(1),1,650);
+        String content = base+"/"+id+"/content";
+        var incomplete = new java.util.HashMap<>(a);
+        incomplete.remove("unitPrice");
+        incomplete.put("unit","");
+        save(content,0,java.util.List.of(incomplete,b),200);
+        write(path,Map.of("revision",1),400);
+        write(path,Map.of("productId",skus.get(0).getId(),"quantity",1,"unitPrice",1),409);
+        var lines = java.util.List.of(a,b);
+        save(content,0,lines,409);
+        save(content,1,lines,200);
+        save(content,1,lines,200);
+        mvc.perform(merchant(get(base))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].revision").value(2))
+            .andExpect(jsonPath("$.data[0].content.lines[1].productId").value(skus.get(1).getId()));
+        write(path,Map.of("revision",1),409);
+        assertThat(headers.findByTripId(source.getId())).hasSize(1);
+        for (int i=0;i<2;i++) write(path,Map.of("revision",2),200);
+        assertThat(headers.findByTripId(source.getId())).hasSize(2).filteredOn(o->o.getLines().size()==2)
+                .singleElement().satisfies(o->{
+                    assertThat(o.getCustomerId()).isEqualTo(1001L);
+                    assertThat(o.getMerchantProfileId()).isNull();
+                    assertThat(o.getTotalAmount()).isEqualTo(2050);
+                });
+        db.sql("update bb_trip set status='IN_PROGRESS' where id=?").param(source.getId()).update();
+        var mobile = UUID.randomUUID();
+        var body = Map.of("accountId",1001,"requestId",mobile);
+        String mobilePath = "/api/merchant/trips/"+source.getId()+"/customers/order-drafts";
+        write(mobilePath,Map.of("accountId",1003,"requestId",UUID.randomUUID()),403);
+        for (int i=0;i<2;i++) write(mobilePath,body,200);
+        save(base+"/"+mobile+"/content",0,lines,200);
+        write(base+"/"+mobile+"/submit",Map.of("revision",1),200);
+        assertThat(headers.findByTripId(source.getId())).hasSize(3);
+    }
+
+    private Map<String,Object> piece(Product p,int quantity,int price) {
+        return Map.of("draftLineId",UUID.randomUUID(),"fragmentIds",java.util.List.of(),"productId",p.getId(),
+            "quantity",quantity,"unit",p.getSale()==null?"box":p.getSale().unit(),"unitPrice",price,
+            "pricing","MANUAL","match","MATCHED");
+    }
+
+    private void save(String path,int revision,java.util.List<?> lines,int code) throws Exception {
+        var body=Map.of("revision",revision,"content",Map.of("source","MANUAL","currency","JPY",
+                "fragments",java.util.List.of(),"lines",lines));
+        mvc.perform(merchant(put(path)).contentType(MediaType.APPLICATION_JSON)
+            .content(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(body))).andExpect(status().is(code));
+    }
+
+    @Test void oldEmptyProfileDraftResumesAfterMigration(@Autowired javax.sql.DataSource source) throws Exception {
+        var trip = trip("Previous");
+        var id = UUID.randomUUID();
+        String base = "/api/merchant/order-drafts";
+        write(base,Map.of("id",id,"tripId",trip.getId(),"newAlias","Saved"),200);
+        new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+            new org.springframework.core.io.ClassPathResource("db/migration/V94__legacy_order_draft_content.sql")).execute(source);
+        var product=store.listProducts().stream().filter(p -> Long.valueOf(1000).equals(p.getMerchantId())
+                && com.bobbuy.service.MerchantProductLookup.enabled(p)).findFirst().orElseThrow();
+        save(base+"/"+id+"/content",0,java.util.List.of(piece(product,1,810)),200);
+        write(base+"/"+id+"/submit",Map.of("revision",1),200);
+        assertThat(headers.findByTripId(trip.getId())).singleElement().satisfies(order -> {
+            assertThat(order.getCustomerId()).isNull();
+            assertThat(order.getMerchantProfileId()).isEqualTo(id);
+            assertThat(order.getTotalAmount()).isEqualTo(810);
+        });
     }
 
     @Test void offlineDraftCanBecomeAFormalOrderWithoutAUserOrPublicAlias() throws Exception {

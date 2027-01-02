@@ -24,9 +24,13 @@ public class MerchantDraftSubmission {
     private static final MerchantOperations.Operation<Request, Result> SUBMIT =
         new MerchantOperations.Operation<>("multi-submit", Result.class);
 
-    // No production implementation until C3/D/E protect new orders. No client/config opt-in.
+    // Preserve the original mapping even if a legacy editor later changes the order lines.
+    private static final MerchantOperations.Operation<Request, Result> LEGACY_MAPPING =
+        new MerchantOperations.Operation<>("legacy-draft-mapping", Result.class);
+
     interface PieceAdmission {
         boolean allowed(long merchant, Draft draft);
+        default boolean legacy(long merchant, Draft draft) { return false; }
     }
 
     // Policy must independently verify product mode, quote basis and operator gift permission.
@@ -75,7 +79,8 @@ public class MerchantDraftSubmission {
         Draft draft = drafts.checkRevision(drafts.get(id), revision);
         if (draft.tripId() == null) return new Capability(id, revision, false, "DRAFT_TRIP_REQUIRED");
         long owner = scopes.readPlacement(draft.tripId()).merchantId();
-        if (admission.isEmpty() || !admission.get().allowed(owner, draft))
+        boolean legacy = admission.isPresent() && admission.get().legacy(owner, draft);
+        if (!legacy && (admission.isEmpty() || !admission.get().allowed(owner, draft)))
             return new Capability(id, revision, false, "DRAFT_SUBMISSION_DISABLED");
         customers.draftCustomer(draft.profileId());
         var lines = draft.content().lines();
@@ -91,7 +96,7 @@ public class MerchantDraftSubmission {
         if (catalog.size() != ids.size()) throw forbidden();
         Instant now = sales.now();
         try {
-            for (Line line : lines) rate(catalog.get(line.productId()), line, draft.content().currency(), now);
+            for (Line line : lines) rate(catalog.get(line.productId()), line, draft.content().currency(), now, legacy);
         } catch (Conflict conflict) {
             return new Capability(id, revision, false, conflict.getMessage());
         }
@@ -122,7 +127,8 @@ public class MerchantDraftSubmission {
         if (draft.state() == State.SUBMITTED) return replay(draft, request.ignoredFragments());
         long owner = scopes.merchant().merchantId();
         if (draft.tripId() == null) throw new Conflict("DRAFT_TRIP_REQUIRED");
-        if (admission.isEmpty() || !admission.get().allowed(owner, draft))
+        boolean legacy = admission.isPresent() && admission.get().legacy(owner, draft);
+        if (!legacy && (admission.isEmpty() || !admission.get().allowed(owner, draft)))
             throw new Conflict("DRAFT_SUBMISSION_DISABLED");
         Long account = customers.lockDraftCustomer(draft.profileId());
         Content content = draft.content();
@@ -138,7 +144,7 @@ public class MerchantDraftSubmission {
         List<Rate> rates = new ArrayList<>();
         for (Line line : content.lines()) {
             Product product = catalog.get(line.productId());
-            Rate rate = rate(product, line, content.currency(), now);
+            Rate rate = rate(product, line, content.currency(), now, legacy);
             rates.add(rate);
             var price = rate.manual() != null ? rate.manual() : rate.snapshot();
             String name = product.getName().getOrDefault("ja-JP",
@@ -166,21 +172,23 @@ public class MerchantDraftSubmission {
                     || mapping.put(item.getId(), line.draftLineId().toString()) != null)
                 throw new Conflict("DRAFT_LINE_MAPPING");
         }
-        refs.registerDraft(saved.getId(), id, mapping);
-        for (int i = 0; i < items.size(); i++) {
-            Line line = content.lines().get(i);
-            Rate rate = rates.get(i);
-            db.sql("""
-                insert into bb_draft_order_snapshot
-                (order_id,line_id,draft_id,draft_line_id,product_id,quantity,currency,spec,sale_unit,
-                 price_mode,snapshot_rate,quote_ref,manual_rate,actor_id)
-                values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                """).params(saved.getId(), items.get(i).getId(), id, line.draftLineId(), line.productId(),
-                    line.quantity(), content.currency(), line.spec(), line.unit(), line.mode().name(), rate.snapshot(),
-                    rate.reference(), rate.manual(), owner).update();
-            if (line.pricing() == Pricing.GIFT) {
-                db.sql("insert into bb_draft_order_gift(order_id,line_id,actor_id,reason) values (?,?,?,?)")
-                    .params(saved.getId(), items.get(i).getId(), owner, line.giftReason().strip()).update();
+        if (!legacy) {
+            refs.registerDraft(saved.getId(), id, mapping);
+            for (int i = 0; i < items.size(); i++) {
+                Line line = content.lines().get(i);
+                Rate rate = rates.get(i);
+                db.sql("""
+                    insert into bb_draft_order_snapshot
+                    (order_id,line_id,draft_id,draft_line_id,product_id,quantity,currency,spec,sale_unit,
+                     price_mode,snapshot_rate,quote_ref,manual_rate,actor_id)
+                    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    """).params(saved.getId(), items.get(i).getId(), id, line.draftLineId(), line.productId(),
+                        line.quantity(), content.currency(), line.spec(), line.unit(), line.mode().name(), rate.snapshot(),
+                        rate.reference(), rate.manual(), owner).update();
+                if (line.pricing() == Pricing.GIFT) {
+                    db.sql("insert into bb_draft_order_gift(order_id,line_id,actor_id,reason) values (?,?,?,?)")
+                        .params(saved.getId(), items.get(i).getId(), owner, line.giftReason().strip()).update();
+                }
             }
         }
         request.ignoredFragments().forEach((fragment, reason) -> db.sql("""
@@ -189,7 +197,8 @@ public class MerchantDraftSubmission {
         var receipt = drafts.markSubmitted(id, request.revision(), saved.getId());
         var ids = new LinkedHashMap<UUID,Long>();
         mapping.forEach((line, source) -> ids.put(UUID.fromString(source), line));
-        return new Result(id, receipt.revision(), saved.getId(), saved.getBusinessId(), ids, List.of("CONFIRM_ORDER"));
+        var result = new Result(id, receipt.revision(), saved.getId(), saved.getBusinessId(), ids, List.of("CONFIRM_ORDER"));
+        return legacy ? operations.execute(LEGACY_MAPPING, id, request, () -> result, this::authorize) : result;
     }
 
     private Map<String,Product> lockProducts(long owner, Content content) {
@@ -210,7 +219,25 @@ public class MerchantDraftSubmission {
         return result;
     }
 
-    private Rate rate(Product product, Line line, String currency, Instant now) {
+    private Rate rate(Product product, Line line, String currency, Instant now, boolean legacy) {
+        if (legacy) {
+            if (line.mode() != PriceMode.PIECE || line.pricing() == Pricing.GIFT)
+                throw new Conflict("DRAFT_PRICING_DISABLED");
+            if (line.pricing() == Pricing.PENDING) throw new Conflict("DRAFT_PRICE_PENDING");
+            var sale = product.getSale();
+            var data = product.getCatalogData();
+            var specs = data == null ? null : data.specification();
+            if (!ordinaryPiece(product, line.unit()) || !"JPY".equals(currency) || !currency.equals(product.getCurrency())
+                    || sale != null && (!currency.equals(sale.currency()) || !line.unit().equals(sale.unit()))
+                    || (specs != null && specs.values().stream().anyMatch(v -> v != null && !v.isBlank())
+                        ? line.spec() == null || !specs.containsValue(line.spec()) : line.spec() != null && !line.spec().isBlank()))
+                throw new Conflict("DRAFT_BASIS_MISMATCH");
+            if (line.pricing() == Pricing.MANUAL) {
+                checkPrice(line.unitPrice(), currency);
+                return new Rate(null, null, line.unitPrice());
+            }
+            return quotedRate(product, line, currency, now);
+        }
         var data = product.getCatalogData();
         var sale = product.getSale();
         if (!"JPY".equals(currency) || !currency.equals(product.getCurrency()) || sale == null || !currency.equals(sale.currency())
@@ -225,6 +252,17 @@ public class MerchantDraftSubmission {
             // Explicitly deferred and gifted lines must never inherit the catalog quote.
             if (deferred || gift) return new Rate(null, null, null);
         }
+        return quotedRate(product, line, currency, now);
+    }
+
+    static boolean ordinaryPiece(Product product, String unit) {
+        var basis = product.getMerchantBasis();
+        return MerchantProductPricing.basisMatches(MerchantProductBasis.Mode.PIECE, unit)
+                && (basis == null || basis.mode() == MerchantProductBasis.Mode.PIECE
+                    && unit.equals(basis.unit()) && Objects.equals(product.getCurrency(), basis.currency()));
+    }
+
+    private Rate quotedRate(Product product, Line line, String currency, Instant now) {
         var quote = sales.quoteAt(product, now).filter(q -> currency.equals(q.currency())
                 && line.unit().equals(q.unit())).orElse(null);
         BigDecimal snapshot = quote == null ? null : quote.amount();
@@ -262,6 +300,7 @@ public class MerchantDraftSubmission {
         db.sql("select draft_line_id,line_id from bb_draft_order_snapshot where draft_id=? and order_id=?")
             .params(draft.draftId(), draft.orderId()).query((row,n) -> Map.entry(row.getObject(1, UUID.class), row.getLong(2)))
             .list().forEach(entry -> ids.put(entry.getKey(), entry.getValue()));
+        if (ids.isEmpty()) return operations.result(LEGACY_MAPPING, draft.draftId(), this::authorize);
         ids.keySet().retainAll(draft.content().lines().stream().map(Line::draftLineId).toList());
         if (ids.size() != draft.content().lines().size()) throw new Conflict("DRAFT_LINE_MAPPING");
         return new Result(draft.draftId(), draft.revision(), draft.orderId(), businessId(draft.draftId()),
