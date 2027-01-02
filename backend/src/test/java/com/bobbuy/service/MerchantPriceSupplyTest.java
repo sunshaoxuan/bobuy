@@ -64,6 +64,7 @@ class MerchantPriceSupplyTest {
             .param(profile).update();
         trip = store.createTrip(new Trip(null,1000L,"B2",LocalDate.now().plusDays(2),TripStatus.PUBLISHED,null)).getId();
         product = products.findByMerchantId(1000L).get(0);
+        product.setMerchantBasis(null);
         product.setCartEnabled(true);
         product.setVisibilityStatus(ProductVisibility.PUBLIC);
         product.setOrderMethod(OrderMethod.PRE_ORDER);
@@ -99,10 +100,11 @@ class MerchantPriceSupplyTest {
         return new Purchase(tripId,Instant.parse("2027-01-01T03:00:00Z"),List.of(
             new PurchaseLine(item(Mode.PIECE), Collections.nCopies(count,new Piece(BigDecimal.valueOf(400),null)))));
     }
-    private long submitOrder() {
+    private long submitOrder() { return submitOrder(Pricing.DEFAULT); }
+    private long submitOrder(Pricing pricing) {
         var content = new Content(Source.PASTE,"JPY",
             List.of(new Fragment(fragment,"four boxes"),new Fragment(extra,"hi")),
-            List.of(line(4,Pricing.DEFAULT,"large")));
+            List.of(line(4,pricing,"large")));
         var id = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
         return submit.submit(UUID.randomUUID(),id,input).orderId();
     }
@@ -144,6 +146,135 @@ class MerchantPriceSupplyTest {
     }
 
     @MockBean MerchantDraftSubmission.PricingPermission permission;
+
+    @Autowired ProductSaleService sales;
+
+    private List<UUID> allocate(long order) {
+        var target = confirm(order).get(0).target();
+        var units = purchases.buy(UUID.randomUUID(),purchase(trip,4)).units();
+        purchases.apply(UUID.randomUUID(),new Change(target,units,0,null));
+        return units.stream().map(Selection::stockUnitId).toList();
+    }
+
+    private long deferred() {
+        when(permission.allows(eq(1000L),any(),argThat(l -> l != null && l.pricing()==Pricing.PENDING))).thenReturn(true);
+        return submitOrder(Pricing.PENDING);
+    }
+
+    private void offer(int amount, long revision) {
+        product.setSale(new ProductSale(BigDecimal.valueOf(amount),"JPY","box",null,null,revision,1000L,Instant.now(),true));
+        product = products.saveAndFlush(product);
+    }
+
+    @Test void catalogChanges() {
+        long order = deferred();
+        assertThat(prices.prices(order).pendingCount()).isEqualTo(4);
+        var stock = allocate(order);
+        product = products.findById(product.getId()).orElseThrow();
+        offer(950,2);
+        var automatic = stock.get(0);
+        var manual = stock.get(1);
+        var frozen = stock.get(2);
+        var paid = stock.get(3);
+        var original = item(order,automatic).evidence().detail().finalPrice();
+        assertThat(original.source()).isEqualTo(MerchantSharePricing.Source.MERCHANT);
+        assertThat(original.reference()).isEqualTo(sales.quote(product).orElseThrow().priceToken());
+        assertThat(prices.prices(order).knownAmount()).isEqualByComparingTo("3800");
+        revise(item(order,automatic).target(),null);
+        var before = item(order,automatic);
+        assertThat(before.needsRefresh()).isFalse();
+        revise(item(order,manual).target(),850);
+        revise(item(order,frozen).target(),null);
+        prices.confirm(UUID.randomUUID(),item(order,frozen).target(),"checked");
+        when(receiptGate.allowed(1000L,trip)).thenReturn(true);
+        var ticket = new MerchantReceipts.Ticket(trip,"catalog","store",Instant.now(),"JPY",BigDecimal.valueOf(700));
+        var receipt = receipts.upload(UUID.randomUUID(),syntheticUpload(ticket)).receiptId();
+        receipts.confirm(UUID.randomUUID(),new MerchantReceipts.Review(receipt,0,List.of(row(paid,700)),Set.of()));
+        revise(item(order,paid).target(),null);
+
+        offer(990,3);
+        assertThat(item(order,automatic).needsRefresh()).isTrue();
+        assertThatThrownBy(() -> prices.confirm(UUID.randomUUID(),before.target(),"stale"))
+                .hasMessage("Refresh or review price first");
+        revise(before.target(),null);
+        var updated = item(order,automatic);
+        assertThat(updated.evidence().detail().difference()).isEqualByComparingTo("40");
+        assertThat(updated.evidence().detail().finalPrice().reference()).isNotEqualTo(original.reference());
+        prices.confirm(UUID.randomUUID(),updated.target(),"updated");
+        assertThat(item(order,manual).needsRefresh()).isFalse();
+        assertThat(item(order,manual).evidence().detail().difference()).isEqualByComparingTo("140");
+        prices.confirm(UUID.randomUUID(),item(order,manual).target(),"manual");
+        prices.confirm(UUID.randomUUID(),item(order,paid).target(),"paid");
+        assertThat(item(order,paid).evidence().detail().finalPrice().source()).isEqualTo(MerchantSharePricing.Source.ALLOCATED);
+        assertThat(item(order,frozen).billable()).isTrue();
+        var target = item(order,frozen).target();
+        tx.executeWithoutResult(t -> prices.bill(UUID.randomUUID(),target,"catalog-bill"));
+        offer(1000,4);
+        var billed = item(order,frozen);
+        assertThat(billed.needsRefresh()).isFalse();
+        assertThat(billed.evidence().detail().statementRef()).isEqualTo("catalog-bill");
+        assertThat(billed.evidence().detail().finalPrice()).isEqualTo(original);
+        assertThat(billed.evidence().detail().difference()).isEqualByComparingTo("50");
+        assertThat(prices.prices(order).knownAmount()).isEqualByComparingTo("3490");
+        assertThat(prices.history(order,target.lineId(),target.allocationId())).hasSize(3);
+    }
+
+    @Test void snapshotBeforeCatalog() {
+        long order = submitOrder();
+        var stock = allocate(order).get(0);
+        product = products.findById(product.getId()).orElseThrow();
+        offer(950,2);
+        var share = item(order,stock);
+        assertThat(share.evidence().merchantRate().unitPrice()).isEqualByComparingTo("950");
+        assertThat(share.evidence().detail().finalPrice().source()).isEqualTo(MerchantSharePricing.Source.ORDER_SNAPSHOT);
+        assertThat(share.evidence().detail().finalPrice().amount()).isEqualByComparingTo("980");
+        revise(share.target(),null);
+        var saved = item(order,stock).target();
+        offer(1050,3);
+        prices.confirm(UUID.randomUUID(),saved,"snapshot");
+        assertThat(item(order,stock).billable()).isTrue();
+    }
+
+    private void expectPending(long order) {
+        product = products.saveAndFlush(product);
+        var result = prices.prices(order);
+        assertThat(result.pendingCount()).isEqualTo(4);
+        assertThat(result.knownAmount()).isNull();
+        assertThat(result.items()).allMatch(i -> i.evidence().merchantRate() == null);
+    }
+
+    @Test void missingCatalog() {
+        long order = deferred();
+        allocate(order);
+        product = products.findById(product.getId()).orElseThrow();
+        var sale = product.getSale();
+        var catalog = product.getCatalogData();
+        product.setMerchantBasis(new MerchantProductBasis(MerchantProductBasis.Mode.PIECE,"box",BigDecimal.TEN,"JPY",1));
+        product.setSale(null);
+        expectPending(order);
+        product.setSale(new ProductSale(BigDecimal.TEN,"JPY","box",null,LocalDate.of(2000,1,1),2,1000L,Instant.now(),true));
+        expectPending(order);
+        product.setSale(new ProductSale(BigDecimal.TEN,"JPY","box",null,null,3,2000L,Instant.now(),true));
+        expectPending(order);
+        product.setSale(new ProductSale(BigDecimal.TEN,"JPY","bag",null,null,4,1000L,Instant.now(),true));
+        expectPending(order);
+        product.setSale(sale);
+        product.setCurrency("USD");
+        expectPending(order);
+        product.setCurrency("JPY");
+        product.setCatalogData(new ProductCatalogData(Map.of("ja-JP","small"),null,"box",List.of(),null,null,null,null));
+        expectPending(order);
+        product.setCatalogData(catalog);
+        product.setMerchantBasis(new MerchantProductBasis(MerchantProductBasis.Mode.PER_100G,"100g",BigDecimal.TEN,"JPY",2));
+        expectPending(order);
+        product.setMerchantBasis(null);
+        product.setMerchantId(2000L);
+        try { expectPending(order); }
+        finally {
+            product.setMerchantId(1000L);
+            products.saveAndFlush(product);
+        }
+    }
 
     @Test void verifiedGiftStaysFreeWhenOrdinaryQuantityChanges() {
         when(permission.allows(eq(1000L),any(),argThat(l -> l != null && l.pricing()==Pricing.GIFT))).thenReturn(true);
