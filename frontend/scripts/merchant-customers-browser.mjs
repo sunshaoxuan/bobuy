@@ -118,7 +118,7 @@ const capture = async (width, locale) => {
             frame['border-radius'] !== (desktop ? '18px' : '16px')) bad.push('frame');
         if (desktop && !table.querySelector('.is-expanded,.customer-link') &&
             (heights.some(h => h < 60 || h > 68) || geometry.tableHeight > 310 || geometry.sidebar !== 232)) bad.push(geometry);
-        for (const el of table.querySelectorAll('th,td,.customer-identity,.is-expanded .customer-preview,.customer-number')) {
+        for (const el of table.querySelectorAll('th,td,.customer-identity,.is-expanded .customer-preview')) {
           if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) bad.push(el.innerText);
         }
         for (const btn of table.querySelectorAll('.customer-icon')) {
@@ -146,8 +146,8 @@ const capture = async (width, locale) => {
   await page.goto(base + '/admin/customers');
   await root.getByText('Alex Chen').waitFor();
   if (listOnly) {
-    const row = number => root.locator('tbody').filter({ hasText: number });
-    const target = row(sample.profileNumber);
+    const row = text => root.locator('tbody').filter({ hasText: text });
+    const target = row(sample.addresses[0]);
     const toggle = target.locator('button[aria-expanded]');
     const activate = locator => desktop ? locator.press('Enter') : locator.tap();
     assert.equal(await root.locator('tbody').count(), profiles.length);
@@ -160,7 +160,7 @@ const capture = async (width, locale) => {
     await record('expanded');
     await activate(toggle);
     assert.equal(await target.getByText(sample.addresses[1]).count(), 0);
-    const long = row('C000125');
+    const long = row('Mika Tanaka');
     const address = long.locator('.customer-address .customer-preview');
     const longToggle = long.locator('button[aria-expanded]');
     if (await address.evaluate(el => el.scrollHeight > el.clientHeight)) {
@@ -173,14 +173,15 @@ const capture = async (width, locale) => {
       await activate(longToggle);
     }
     if (pictures) {
-      const edit = target.getByRole('button', { name: /编辑档案.*小林.*C000126/ });
+      const edit = target.getByRole('button', { name: /编辑档案.*小林.*樱花町/ });
       if (width === 1280) {
         await edit.focus();
         await page.getByRole('tooltip').getByText('编辑档案').waitFor();
         assert.equal(await edit.evaluate(el => getComputedStyle(el).outlineWidth), '2px');
       }
       await activate(edit);
-      await root.getByText('档案编号 C000126').waitFor();
+      await root.locator('#addresses_1').waitFor();
+      assert.equal(await root.getByText(/C000126/).count(), 0);
       assert.equal(await page.locator('#addresses_1').inputValue(), sample.addresses[1]);
       await activate(button(/取\s*消/));
     }
@@ -193,7 +194,7 @@ const capture = async (width, locale) => {
     await confirm.waitFor();
     await record('link', false);
     await activate(confirm);
-    await target.getByText(/701/).waitFor();
+    await target.getByText(/已关联 · 小林/).waitFor();
     assert.deepEqual(links, [['POST', '/api/merchant/customer-profiles/' + sample.id + '/link', { accountId: 701 }]]);
     await page.close();
     return;
@@ -206,7 +207,7 @@ const capture = async (width, locale) => {
     assert.equal(await page.locator('#phone').evaluate(el => getComputedStyle(el).outlineWidth), '2px');
     await record('create');
     await button(/保存档案/).click();
-    await root.getByText(/C000126/).waitFor();
+    await root.locator('.customer-identity').getByText(sample.alias).waitFor();
   }
   await root.locator('.customer-tools button:has(.anticon-edit)').click();
   await page.locator('#alias').waitFor();
@@ -244,7 +245,7 @@ const capture = async (width, locale) => {
     await button(/保存档案/).click();
     await root.locator('.customer-profile').first().waitFor();
     await page.reload();
-    await root.getByText(/C000126/).waitFor();
+    await root.locator('.customer-identity').getByText(sample.alias).waitFor();
     assert.equal(await root.locator('.customer-detail').count(), 0);
     await record('cleared');
     await page.goto(base + '/admin/orders');

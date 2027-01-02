@@ -1,0 +1,40 @@
+[data-testid="orderdesk-root"] .client-history {
+  display:flex; flex-direction:column; gap:12px; min-width:0;
+}
+[data-testid="orderdesk-root"] .client-history .ant-space { max-width:100%; }
+[data-testid="orderdesk-root"] .client-send { display:flex; gap:8px; flex-wrap:wrap; }
+[data-testid="orderdesk-root"] .client-send .ant-input { flex:1 1 150px; min-width:0; }
+[data-testid="orderdesk-root"] .client-send .ant-btn { flex:auto; }
+[data-testid="orderdesk-root"] :is(small,.desk-review p) { color:#58585e; font-size:14px; line-height:1.55; margin:0; }
+[data-testid="orderdesk-root"] .client-review-bar {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+}
+[data-testid="orderdesk-root"] .client-match {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:6px; border-top:var(--zen-line); padding-top:12px; margin-top:4px;
+}
+[data-testid="orderdesk-root"] .client-match strong { font-size:16px; }
+[data-testid="orderdesk-root"] .client-match + .client-match { margin-top:12px; }
+.merchant-content :is([data-testid="orderdesk-root"],.merchant-text-request) .ant-input { font-size:16px; }
+.merchant-content .merchant-text-request { gap:0; }
+.merchant-content .merchant-text-request .request-layout { align-items:start; }
+.merchant-content .merchant-text-request :is(.request-compose,.request-targets>section) { gap:10px; }
+.merchant-text-request :is(.request-order-list,.request-cart-picker) {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:6px; max-height:280px; overflow:auto; padding:3px;
+}
+.merchant-text-request :is(.request-order-list,.request-cart-picker) button {
+  display:flex; gap:4px 12px; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  min-height:44px; height:auto; width:100%; padding:10px 12px; text-align:start; font:inherit;
+  line-height:1.45; white-space:normal; overflow-wrap:anywhere; border:1px solid #d9d9de; border-radius:8px;
+  background:white; color:var(--zen-ink); cursor:pointer;
+}
+.merchant-text-request :is(.request-order-list,.request-cart-picker) button span { font-size:14px; }
+.merchant-text-request .request-order-list button span:last-child { width:100%; }
+.merchant-text-request :is(.request-order-list,.request-cart-picker) button:is([aria-pressed=true],:active) { background:#252529; color:white; border-color:#252529; }
+.merchant-text-request :is(.request-order-list,.request-cart-picker) button:hover { border-color:#45454c; }
+.merchant-text-request :is(.request-order-list,.request-cart-picker) button:disabled { cursor:not-allowed; opacity:.7; }
+.merchant-text-request .request-verified { padding:12px; border-radius:8px; background:#edf4ee; color:#254734; }
+.merchant-content .merchant-text-request .request-line { margin-top:16px; }
+.merchant-content .merchant-text-request .request-layout section > .ant-btn { max-width:100%; }
+@media(max-width:767px){
+  .merchant-content .merchant-text-request .request-layout section > .ant-btn { justify-self:stretch; }
+}
