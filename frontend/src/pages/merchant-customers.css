@@ -4,7 +4,7 @@
   overflow-wrap: anywhere;
 }
 .merchant-customers p,
-.merchant-customers .customer-empty, .merchant-customers .customer-editor .customer-bar > span {
+.merchant-customers .customer-empty {
   color: #606069;
   font-size: 14px;
   line-height: 1.6;
@@ -153,7 +153,6 @@
 .customer-profile:nth-of-type(3n + 2) .customer-avatar { background: #f4ebdf; color: #765634; }
 .customer-profile:nth-of-type(3n) .customer-avatar { background: #ebedf6; color: #53587c; }
 .customer-identity strong, .merchant-customers .customer-accounts h3 { font-size: 15px; line-height: 22px; font-weight: 600; }
-.customer-number { display: block; font: 13px/18px ui-monospace, monospace; color: #606069; }
 .customer-detail { display: flex; align-items: baseline; gap: 6px; color: #44444c; }
 .customer-detail .anticon { flex: none; color: #606069; font-size: 13px; }
 .customer-detail small { flex: none; color: #55555d; font-weight: 600; }
@@ -255,3 +254,12 @@
   /* Keep contact near its previous maximum so names and addresses get the extra space. */
   .merchant-customers .customer-table thead th:nth-child(3) { width: 250px; }
 }
+
+.merchant-customers #customer-profiles { justify-content: space-between; }
+.merchant-customers .customer-profile tr .customer-identity .customer-preview {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.merchant-customers .customer-identity strong { display: block; }
+.merchant-customers .customer-editor .ant-input { font-size: 16px; }
