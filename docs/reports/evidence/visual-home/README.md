@@ -1,5 +1,20 @@
 # 后台首页组实拍
 
+## PM 复核后更新的审核页
+
+下表替代原审核页列。其余页面沿用原表。使用四条记录验证按操作人、发布状态组合、发送人回退及恢复。缺少两种标识的记录只参与全部结果。进入 frontend 后只复测本项可执行 `node ../docs/reports/evidence/visual-home/check.cjs audit`。
+
+|样本|全部|选择记录|同一操作人|测量|
+|---|---|---|---|---|
+|zh-CN-390|[查看](actor-zh-CN-390-audit.png)|[查看](actor-zh-CN-390-options.png)|[查看](actor-zh-CN-390-filtered.png)|[查看](actor-zh-CN-390.json)|
+|zh-TW-390|[查看](actor-zh-TW-390-audit.png)|[查看](actor-zh-TW-390-options.png)|[查看](actor-zh-TW-390-filtered.png)|[查看](actor-zh-TW-390.json)|
+|en-US-390|[查看](actor-en-US-390-audit.png)|[查看](actor-en-US-390-options.png)|[查看](actor-en-US-390-filtered.png)|[查看](actor-en-US-390.json)|
+|ja-JP-390|[查看](actor-ja-JP-390-audit.png)|[查看](actor-ja-JP-390-options.png)|[查看](actor-ja-JP-390-filtered.png)|[查看](actor-ja-JP-390.json)|
+|en-US-767|[查看](actor-en-US-767-audit.png)|[查看](actor-en-US-767-options.png)|[查看](actor-en-US-767-filtered.png)|[查看](actor-en-US-767.json)|
+|zh-CN-1280|[查看](actor-zh-CN-1280-audit.png)|[查看](actor-zh-CN-1280-options.png)|[查看](actor-zh-CN-1280-filtered.png)|[查看](actor-zh-CN-1280.json)|
+
+## 首页组原验收
+
 本地 Chromium，合成样本，写请求在浏览器拦截。图均为 PNG。各行最后两列记录加载资源摘要、检查结果与控件样式。日常状态中行程全页截图的固定底栏会覆盖截图中段，滚动列表及页底图用于核对实际可达性。宽屏菜单随页面实拍。
 
 |视口与语言|看板|菜单|行程|列表|详情|对账|审核|删除|取消表单|取消记录|页面测量|风险测量|
