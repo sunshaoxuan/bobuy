@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Form, Input, Select, Skeleton, Tag } from 'antd';
+import { Alert, Button, Form, Input, Popconfirm, Select, Skeleton, Tag } from 'antd';
 import { ReloadOutlined, RobotOutlined, SaveOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons';
 import { api, type AiSettingsView } from '../api';
 import { useI18n } from '../i18n';
@@ -27,7 +27,9 @@ export default function AiSettings(){
    <Button icon={<SearchOutlined/>} loading={busy==='models'} disabled={!!busy} onClick={()=>void discover()}>{t('ai.discover')}</Button>
    <Form.Item name="model" label={t('ai.primary_model')} rules={[{required:true,message:t('ai.select_model')}]}><Select aria-label={t('ai.primary_model')} disabled={!models.length||!!busy} options={models.map(value=>({value,label:value}))} placeholder={t(models.length?'ai.select_model':'ai.discover_first')}/></Form.Item>
    <p className="mail-small">{t('ai.scope')}</p><footer className="mail-form-actions"><Button type="primary" htmlType="submit" icon={<SaveOutlined/>} loading={busy==='save'} disabled={!!busy||!models.length}>{t('ai.save')}</Button>
-    <Button icon={<ReloadOutlined/>} disabled={!!busy} onClick={()=>void load()}>{t('mail.reload')}</Button><Button loading={busy==='restore'} disabled={!!busy} onClick={()=>void restore()}><span className={locale==='en-US'?'ai-restore-content':undefined}><UndoOutlined/><span>{t('ai.restore')}</span></span></Button></footer>
+    <Button icon={<ReloadOutlined/>} disabled={!!busy} onClick={()=>void load()}>{t('mail.reload')}</Button><Popconfirm overlayClassName="config-check" title={t('ai.confirmRestore')} okText={t('ai.restore')} cancelText={t('common.cancel')} onConfirm={restore} disabled={!!busy}>
+     <Button loading={busy==='restore'} disabled={!!busy}><span className={locale==='en-US'?'ai-restore-content':undefined}><UndoOutlined/><span>{t('ai.restore')}</span></span></Button>
+    </Popconfirm></footer>
   </Form>}
  </section>;
 }

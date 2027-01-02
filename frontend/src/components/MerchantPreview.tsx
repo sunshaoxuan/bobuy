@@ -1,4 +1,5 @@
-import { orderLabel, productSummary } from '../displayLabels';
+import {letter} from './customerLabels';
+import { productSummary } from '../displayLabels';
 import {Button,Input,Select} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import {tripCustomers,type MerchantProfile,type Order,type ChatMessage} from '../api';
@@ -11,7 +12,7 @@ import {multiLabels} from './multiDraftLabels';
 import './merchantPreview.css';
 
 export type Mode='paste'|'chat';
-type Props={owner:string|null;profile:MerchantProfile;tripId:number|null;tripName:string;mode:Mode;
+type Props={owner:string|null;profile:MerchantProfile;customerName?:string;tripId:number|null;tripName:string;mode:Mode;
   back:(original?:string)=>void;open:(id:string)=>Promise<void>;amended:(trip:number)=>void};
 
 function Messages({owner,account,path,selected,select,disabled}:{disabled:boolean;owner:string|null;account:number;path:string;
@@ -81,7 +82,7 @@ function Differences({data,order}:{data:Preview;order?:Order}){
   </>;
 }
 
-export default function MerchantPreview({owner,profile,tripId,tripName,mode,back,open,amended}:Props){
+export default function MerchantPreview({owner,profile,customerName,tripId,tripName,mode,back,open,amended}:Props){
   const {locale,t}=useI18n();
   const l=previewLabels[locale];
   const m=multiLabels[locale];
@@ -100,6 +101,7 @@ export default function MerchantPreview({owner,profile,tripId,tripName,mode,back
   const flight=useRef(false);
   const registration=useRef<{body:string;id:string}>();
   const account=profile.accountId;
+  const orderLabel=(o:Order,i:number)=>[productSummary(o.lines[0])||t('support.order'),orders.length>1?letter(i):''].filter(Boolean).join(' · ');
   const order=orders.find(o=>o.id===orderId);
   const target={profileId:profile.id,tripId,orderId};
   const path=channel==='private'?'private/cursor?userA='+owner+'&userB='+account:
@@ -155,15 +157,15 @@ export default function MerchantPreview({owner,profile,tripId,tripName,mode,back
   const invalid=!raw.trim()||raw.length>4000||(!data && !!orderId && !order);
   const needsReview=!!orderId && data?.fragments.some(f=>f.review);
   return <div className="md-stack pv-entry">
-    <strong>{profile.alias} · {profile.profileNumber} · {tripName}</strong>
+    <strong>{customerName??profile.alias} · {tripName}</strong>
     {receipt?<div className="md-line" role="status">
       {receipt.draftId?<Button disabled={busy} onClick={()=>void run()}>{l.open}</Button>:
-        <strong>{l.done} · v{receipt.revision}</strong>}
+        <strong>{l.done}</strong>}
       <Button onClick={()=>back()}>{m.close}</Button>
     </div>:<>
-      {data?<b>{order?orderLabel(order,orders.indexOf(order),l.amend)+' · v'+data.orderRevision:l.fresh}</b>:<>
-        <Select aria-label={l.target} value={orderId??0} disabled={busy||denied||used}
-          options={[{value:0,label:l.fresh},...orders.map((o,i)=>({value:o.id,label:l.amend+' · '+orderLabel(o,i,l.amend)}))]}
+      {data?<b>{order?orderLabel(order,orders.indexOf(order)):l.fresh}</b>:<>
+        <Select aria-label={l.target} value={order?.id??0} disabled={busy||denied||used}
+          options={[{value:0,label:l.fresh},...orders.map((o,i)=>({value:o.id,label:l.amend+' · '+orderLabel(o,i)}))]}
           onChange={id=>{setOrderId(id||null);select([]);setChannel(id?'order':tripId?'trip':'private');setError('');}}/>
         {loadFailed && <span>{m.failed} <Button onClick={()=>retry(n=>n+1)}>{t('tripNav.retry')}</Button></span>}
         {mode==='paste'?<Input.TextArea rows={5} aria-label={m.original} placeholder={m.original} disabled={busy||denied||used}

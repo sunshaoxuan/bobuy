@@ -23,3 +23,19 @@ describe('catalog file transfer',()=>{
   expect(get).not.toHaveBeenCalled();
  });
 });
+
+it('ignores a file that finishes after a paste replacement',async()=>{
+ const onLoad=vi.fn();
+ const view=(revision:number)=><CatalogFileTransfer ids={[]} disabled={false} onLoad={onLoad} pasteRevision={revision}/>;
+ const {container,rerender}=render(view(0));
+ const file=new File(['sample'],'old.json',{type:'application/json'});
+ let finish!:(text:string)=>void;
+ const read=vi.fn(()=>new Promise<string>(resolve=>{finish=resolve;}));
+ Object.defineProperty(file,'text',{value:read});
+ fireEvent.change(container.querySelector('input[type=file]')!,{target:{files:[file]}});
+ await waitFor(()=>expect(read).toHaveBeenCalled());
+ rerender(view(1));
+ finish('[{"productId":"old"}]');
+ await waitFor(()=>expect(container.querySelector('input[type=file]')).toBeEnabled());
+ expect(onLoad).not.toHaveBeenCalled();
+});

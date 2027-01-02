@@ -41,5 +41,8 @@ it('moves only the English restore content and reports restore failures inline',
  mocks.restore.mockRejectedValue(new Error('unavailable'));render(<I18nProvider><AiSettings/></I18nProvider>);
  const button=await screen.findByRole('button',{name:/Restore deployment baseline/});const content=button.querySelector('.ai-restore-content');
  expect(content).not.toBeNull();expect(button).not.toHaveClass('ai-restore-content');fireEvent.click(button);
+ expect(mocks.restore).not.toHaveBeenCalled();
+ const confirm=await screen.findByText('Replace the current AI settings with the deployment baseline?');
+ fireEvent.click(confirm.closest('.ant-popconfirm')!.querySelector('button.ant-btn-primary')!);
  await screen.findByText('The deployment baseline could not be restored, so the current settings remain active.');
 });

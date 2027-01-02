@@ -1,3 +1,4 @@
+import { homeStatus } from '../homeStatus';
 import { Button, DatePicker, Form, Input, Space, Table, Tag, Tooltip, message } from 'antd';
 import { CloseOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
@@ -55,7 +56,7 @@ export default function Trips() {
     { title: t('trips.table.delivery_date'), dataIndex: 'deliveryDate', width: 150, onCell: () => ({ 'data-label': t('trips.table.delivery_date'), className: 'trip-date' }) },
     { title: t('trips.table.execution_date'), dataIndex: 'executionDate', width: 150, onCell: () => ({ 'data-label': t('trips.table.execution_date'), className: 'trip-date' }) },
     { title: t('trips.table.status'), dataIndex: 'status', width: 150,
-      render: (status: string) => <Tag color={status === 'SETTLED' ? 'green' : 'blue'}>{t(`enum.trip_status.${status}`)}</Tag> },
+      render: (status: string) => <Tag color={status === 'SETTLED' ? 'green' : 'blue'}>{t(homeStatus('trip', status))}</Tag> },
     { title: t('trips.table.actions'), width: 180,
       render: (_: unknown, trip) => <div className="trip-row-actions">{!deleted && <Tooltip title={t('trips.form.edit')}><Button icon={<EditOutlined />} aria-label={t('trips.form.edit')}
         disabled={submitting || trip.settlementFrozen} onClick={() => {
@@ -91,7 +92,7 @@ export default function Trips() {
           rules={[{ required: true, message: t('trips.form.execution_date.required') }]}>
           <DatePicker style={{ width: '100%' }} placeholder={t('trips.form.execution_date.placeholder')} />
         </Form.Item>
-        <div className="trip-form-actions"><Space>
+        <div className="trip-form-actions"><Space wrap>
           {editingId !== null && <Button icon={<CloseOutlined />} onClick={cancelEdit}>{t('trips.form.cancel')}</Button>}
           <Button type="primary" icon={<SaveOutlined />} htmlType="submit" loading={submitting} data-testid="trips-submit">
             {t(editingId !== null ? 'trips.form.save' : 'trips.form.submit')}
@@ -102,7 +103,7 @@ export default function Trips() {
     <section className="trip-list-section">
       <div className="trip-list-heading"><h2>{t('trips.list.title')}</h2><span>{t('admin.trip_count', { count: trips.length })}</span>{filter}<RequestListButton /></div>
       <Table<Trip> className="regional-trips-table" loading={loading} dataSource={trips} rowKey="id" columns={columns}
-        pagination={{ current: Number.isSafeInteger(page) && page > 0 ? page : 1,
+        pagination={{ hideOnSinglePage: true, current: Number.isSafeInteger(page) && page > 0 ? page : 1,
           pageSize: [10, 20, 50, 100].includes(size) ? size : 10,
           onChange: (current, pageSize) => {
             const next = new URLSearchParams(params);

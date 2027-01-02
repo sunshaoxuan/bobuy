@@ -1,3 +1,4 @@
+import { clientLabels } from './clientLabels';
 import SettlementEntry from '../statements/SettlementEntry';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Form, Input, Select, Spin, Tag, Tooltip } from 'antd';
@@ -11,8 +12,9 @@ import './merchant-customers.css';
 import FeeDrawer from '../fees/FeeDrawer';
 import { copy } from '../fees/copy';
 
-export function ProfileEditor({ profile, onSaved, onCancel, checkRevision, onSavingChange }: {
+export function ProfileEditor({ profile, displayName, onSaved, onCancel, checkRevision, onSavingChange }: {
   onSavingChange?: (saving: boolean) => void;
+  displayName?: string;
   checkRevision?: boolean;
   profile: MerchantProfile | null;
   onSaved: (saved: MerchantProfile) => void;
@@ -52,7 +54,7 @@ export function ProfileEditor({ profile, onSaved, onCancel, checkRevision, onSav
     initialValues={{ alias: profile?.alias, phone: profile?.phone ?? '', addresses: profile?.addresses ?? [], socials: profile?.socials ?? [] }}>
     <div className="customer-bar">
       <h2>{t(profile ? 'customers.edit' : 'customers.new')}</h2>
-      {profile && <span>{t('customers.profile_number', { id: profile.profileNumber })}</span>}
+      {profile && displayName && <span>{displayName}</span>}
     </div>
     {!profile && <p>{t('customers.hint')}</p>}
     <div className="customer-fields">
@@ -103,15 +105,19 @@ function RowAction({ label, context, icon, disabled, onClick, expanded }: {
   </Tooltip>;
 }
 
-function ProfileRow({ profile, children, actions }: {
-  profile: MerchantProfile; children: ReactNode; actions: ReactNode;
+function profileContext(profile: MerchantProfile) {
+  return [profile.alias,profile.addresses[0]?.trim(),profile.phone,profile.socials[0]?.handle].filter(Boolean).join(' · ');
+}
+
+function ProfileRow({ profile, account, children, actions }: {
+  profile: MerchantProfile; account?: string; children: ReactNode; actions: ReactNode;
 }) {
   const { t } = useI18n();
   const row = useRef<HTMLTableRowElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [clipped, setClipped] = useState<string[]>([]);
-  const { alias, profileNumber, addresses, phone, socials, accountId } = profile;
-  const linked = accountId != null ? t('customers.linked') + ' · ' + t('customers.number', { id: accountId }) : '';
+  const { alias, addresses, phone, socials, accountId } = profile;
+  const linked = accountId != null ? [t('customers.linked'),account].filter(Boolean).join(' · ') : '';
   const contacts = [
     ...(linked ? [{ icon: <LinkOutlined />, text: linked }] : []),
     ...(phone ? [{ icon: <PhoneOutlined />, text: phone }] : []),
@@ -147,7 +153,6 @@ function ProfileRow({ profile, children, actions }: {
           <span className="customer-avatar" aria-hidden="true">{Array.from(alias)[0]}</span>
           <div>
             <strong>{preview(alias)}</strong>
-            <span className="customer-number" aria-label={t('customers.profile_number', { id: profileNumber })}>{profileNumber}</span>
           </div>
         </div>
       </th>
@@ -168,7 +173,7 @@ function ProfileRow({ profile, children, actions }: {
       <td className="customer-tools">
         <div className="customer-actions">
           {(more || clipped.length > 0 || expanded) && <RowAction label={t(expanded ? 'customers.collapse' : 'customers.expand')}
-            context={alias + ' · ' + profileNumber} icon={expanded ? <UpOutlined /> : <DownOutlined />}
+            context={profileContext(profile)} icon={expanded ? <UpOutlined /> : <DownOutlined />}
             expanded={expanded} onClick={() => setExpanded(!expanded)} />}
           {actions}
         </div>
@@ -228,8 +233,11 @@ export default function MerchantCustomers() {
     finally { setBusy(false); }
   }
   const linked = new Set(profiles?.map(row => row.accountId));
+  const accountNames = new Map(customers?.map((c,i) => [c.customerId,
+    customers.some(other => other.customerId !== c.customerId && other.name === c.name)
+      ? c.name + ' · ' + (i+1) : c.name]));
   const options = customers?.filter(c => c.emailVerified && c.merchantApproved && !linked.has(c.customerId))
-    .map(c => ({ value: c.customerId, label: c.name + ' · ' + t('customers.number', { id: c.customerId }) })) ?? [];
+    .map(c => ({ value: c.customerId, label: accountNames.get(c.customerId) })) ?? [];
   return <section className="merchant-customers">
     <div className="customer-bar">
       <h1 className="section-title">{t('nav.customers')}</h1>
@@ -247,7 +255,7 @@ export default function MerchantCustomers() {
         {!!profiles?.length && <div className="customer-sort" role="group" aria-label={t('customers.sort')}>
           {sortFields.map(field => {
             const active = sort.field === field;
-            const label = t('customers.sort_' + field);
+            const label = field === 'number' ? clientLabels[locale].created : t('customers.sort_' + field);
             const direction = t(sort.ascending ? 'customers.ascending' : 'customers.descending');
             return <Button key={field} type="text" aria-pressed={active}
               aria-label={active ? label + ' · ' + direction : label}
@@ -267,8 +275,8 @@ export default function MerchantCustomers() {
             <th scope="col">{t('common.actions')}</th>
           </tr></thead>
           {sortedProfiles.map(profile => {
-            const context = profile.alias + ' · ' + profile.profileNumber;
-            return <ProfileRow key={profile.id} profile={profile} actions={<>
+            const context = profileContext(profile);
+            return <ProfileRow key={profile.id} profile={profile} account={accountNames.get(profile.accountId!)} actions={<>
               {!profile.accountId && options.length > 0 && link?.id !== profile.id &&
                 <RowAction label={t('customers.link')} context={context} icon={<LinkOutlined />}
                   disabled={busy} onClick={() => setLink({ id: profile.id })} />}
@@ -292,11 +300,11 @@ export default function MerchantCustomers() {
       <p>{t('customers.scope')}</p>
       {!customers ? !loadFailed && <Spin /> : !customers.length ? <div className="customer-empty">{t('customers.empty')}</div> :
         <ul className="customer-accounts">{customers.map(c => <li className="customer-bar" key={c.customerId}>
-          <div><h3>{c.name}</h3><span className="customer-number">{t('customers.number', { id: c.customerId })}</span></div>
+          <div><h3>{accountNames.get(c.customerId)}</h3></div>
           <div className="customer-actions">
             <Tag>{t(c.emailVerified ? 'store.verified' : 'customers.unverified')}</Tag>
             {c.merchantApproved ? <Tag>{t('customers.approved')}</Tag> :
-              <Button icon={<CheckOutlined />} aria-label={t('customers.approve') + ' · ' + c.name + ' · ' + c.customerId} disabled={busy} onClick={() => void act(async () => {
+              <Button icon={<CheckOutlined />} aria-label={t('customers.approve') + ' · ' + accountNames.get(c.customerId)} disabled={busy} onClick={() => void act(async () => {
                 await storefrontApi.approve(c.customerId);
                 setCustomers(customers.map(row => row.customerId === c.customerId ? { ...row, merchantApproved: true } : row));
               })}>{t('customers.approve')}</Button>}

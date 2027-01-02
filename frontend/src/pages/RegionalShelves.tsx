@@ -1,4 +1,5 @@
-import {Alert, Button, Card, Select, Space, Switch, Tag} from 'antd';
+import './referencePages.css';
+import {Alert, Button, Card, Empty, Select, Space, Switch} from 'antd';
 import {useEffect, useState} from 'react';
 import {api, regionalShelfApi, type ProductRegionConfig, type TripRegionConfig} from '../api';
 import RegionPicker from '../components/RegionPicker';
@@ -14,11 +15,13 @@ type Kind = Config['kind'];
 function AreaList({label, values, onChange, disabled}: {
     label:string; values:string[]; onChange:(codes:string[])=>void; disabled:boolean;
 }) {
-    return <section aria-label={label}>
+    const {t} = useI18n();
+    return <section className="shelf-areas" aria-label={label}>
         <p>{label}</p>
-        <Space wrap>{values.map(code => <Tag key={code} closable={!disabled}
-            onClose={() => onChange(values.filter(value => value !== code))}>{code}</Tag>)}</Space>
-        <RegionPicker label={label} disabled={disabled} onPick={({areaCode}) => {
+        <div className="area-values">{values.map(code =>
+            <Button key={code} disabled={disabled} aria-label={t('reference.remove')+' '+code}
+                onClick={() => onChange(values.filter(value => value !== code))}>{code} ×</Button>)}</div>
+        <RegionPicker popupClassName="reference-options" label={label} disabled={disabled} onPick={({areaCode}) => {
             if (!values.includes(areaCode)) onChange([...values,areaCode]);
         }}/>
     </section>;
@@ -39,8 +42,8 @@ export default function RegionalShelves() {
         void Promise.all([api.products(), api.suppliers(), api.trips()]).then(([products,suppliers,trips]) => {
             if (!active) return;
             setCatalog({
-                products:products.map(({product}) => ({value:product.id,label:localizedContent(product.name,locale)||product.itemNumber||'—'})),
-                suppliers:suppliers.map(supplier => ({value:supplier.id,label:localizedContent(supplier.name,locale)||'—'})),
+                products:products.map(({product}) => ({value:product.id,label:localizedContent(product.name,locale)||product.itemNumber||t('common.unknown')})),
+                suppliers:suppliers.map(supplier => ({value:supplier.id,label:localizedContent(supplier.name,locale)||t('common.unknown')})),
                 trips:trips.map(trip => ({value:String(trip.id),label:`${trip.deliveryDate} · ${trip.deliveryArea}`}))
             });
         }, () => { if (active) setNotice('error'); });
@@ -74,26 +77,28 @@ export default function RegionalShelves() {
         }
     }
 
+    const choices = catalog?.[kind === 'product' ? 'products' : kind === 'supplier' ? 'suppliers' : 'trips'];
     const picker = (key:string, areas:string[], change:(values:string[])=>void) =>
         <AreaList label={t('region.' + key)} values={areas} onChange={change} disabled={saving}/>;
     const product = config?.kind === 'product' ? config.value : undefined;
     const trip = config?.kind === 'trip' ? config.value : undefined;
-    return <div className="page-card">
+    return <div className="page-card reference-page shelf-reference">
         <h1>{t('region.title')}</h1>
         <Card className="shelf-config">
             <Space direction="vertical" size="middle" style={{width:'100%'}}>
                 <div className="shelf-scope">
                 <div><strong>{t('region.record_type')}</strong>
-                <Select<Kind> aria-label={t('region.record_type')} value={kind} disabled={saving}
+                <Select<Kind> popupClassName="reference-options" aria-label={t('region.record_type')} value={kind} disabled={saving}
                     style={{width:'100%', minHeight:44}}
                     options={(['product','supplier','trip'] as const).map(value => ({value,label:t('region.'+value)}))}
                     onChange={value => { setKind(value); setId(undefined); setConfig(undefined); setLoading(false); setNotice(undefined); }}/>
                 </div>
                 <div><strong>{t('region.'+kind)}</strong>
-                <Select aria-label={t('region.'+kind)} placeholder={t('region.'+kind)} value={id} disabled={saving || !catalog}
+                {choices?.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} /> :
+                <Select popupClassName="reference-options" aria-label={t('region.'+kind)} placeholder={t('region.'+kind)} value={id} disabled={saving || !catalog}
                     style={{width:'100%', minHeight:44}} showSearch optionFilterProp="label"
-                    options={catalog?.[kind === 'product' ? 'products' : kind === 'supplier' ? 'suppliers' : 'trips']}
-                    onChange={value => { setId(value); setConfig(undefined); setNotice(undefined); }}/>
+                    options={choices}
+                    onChange={value => { setId(value); setConfig(undefined); setNotice(undefined); }}/>}
                 </div></div>
                 {notice === 'error' && <Alert type="error" message={t('errors.request_failed')}
                     action={<Button onClick={() => { setNotice(undefined); setAttempt(n => n + 1); }}>{t('maintenance.retry')}</Button>}/>}
@@ -101,18 +106,20 @@ export default function RegionalShelves() {
                 {loading && <Alert type="info" message={t("products.archive_loading")}/>}
                 {product && <>
                     <div><strong>{t('region.supplier')}</strong>
-                    <Select aria-label={t('region.supplier')} placeholder={t('region.supplier')} value={product.supplierId ?? undefined}
-                        allowClear disabled={saving} options={catalog?.suppliers} style={{width:'100%', minHeight:44}}
+                    <Select popupClassName="reference-options" aria-label={t('region.supplier')} placeholder={t('region.supplier')} value={product.supplierId ?? undefined}
+                        allowClear disabled={saving} options={catalog?.suppliers}
+                        labelRender={({label}) => label ?? t('reference.unavailable')} style={{width:'100%', minHeight:44}}
                         onChange={value => setConfig({kind:'product',value:{...product,supplierId:value ?? null}})}/>
                     </div><div><strong>{t('region.bound_trips')}</strong>
-                    <Select mode="multiple" aria-label={t('region.bound_trips')} placeholder={t('region.bound_trips')}
+                    <Select popupClassName="reference-options" mode="multiple" aria-label={t('region.bound_trips')} placeholder={t('region.bound_trips')}
+                        labelRender={({label}) => label ?? t('reference.unavailable')}
                         value={product.tripIds.map(String)} options={catalog?.trips} disabled={saving}
                         style={{width:'100%', minHeight:44}} onChange={values =>
                             setConfig({kind:'product',value:{...product,tripIds:values.map(Number)}})}/>
                     </div>
                     {picker('purchase_points',product.purchasePointAreas,purchasePointAreas =>
                         setConfig({kind:'product',value:{...product,purchasePointAreas}}))}
-                    <label><Switch aria-label={t('region.override')} checked={product.shippingOverride !== null} disabled={saving}
+                    <label className="shelf-toggle"><Switch aria-label={t('region.override')} checked={product.shippingOverride !== null} disabled={saving}
                         onChange={checked => setConfig({kind:'product',value:{...product,shippingOverride:checked ? [] : null}})}/> {t('region.override')}</label>
                     {product.shippingOverride !== null && <>
                         {picker('shipping_areas',product.shippingOverride,shippingOverride =>

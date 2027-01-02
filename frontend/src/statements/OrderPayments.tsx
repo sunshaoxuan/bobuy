@@ -74,8 +74,7 @@ export function OrderPaymentStatus({order}:{order:Order}) {
   const scope=useOrderPayments();
   const states=scope && order.merchantCustomerAlias
     ? scope.data ? collection(scope.data,order.id) : ['check' as const] : null;
-  return <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12,
-    flexWrap:'wrap',gap:8}}>
+  return <div className="order-payment-group">
     <Typography.Text type="secondary">{states ? text('bills') :
       scope ? copy(locale)('legacyPayment') : t('orders.header.payment_status')}</Typography.Text>
     <Tag color="blue" style={{maxWidth:'100%',whiteSpace:'normal',overflowWrap:'anywhere'}}>

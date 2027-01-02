@@ -1,4 +1,5 @@
-import { authorizedFetch } from '../api';
+import {customerLabels} from '../components/merchantDisplay';
+import { authorizedFetch, type MerchantProfile } from '../api';
 import type { Locale } from '../i18n';
 
 import type { Candidates } from '../statements/api';
@@ -48,8 +49,8 @@ async function read<T>(path:string, signal?:AbortSignal):Promise<T> {
 }
 
 export async function profileNames(signal:AbortSignal) {
-  const rows = await read<{id:string;alias:string;profileNumber:string}[]>('customer-profiles',signal);
-  return new Map(rows.map(r => [r.id, r.alias+' · '+r.profileNumber]));
+  const rows = await read<MerchantProfile[]>('customer-profiles',signal);
+  return customerLabels(rows);
 }
 
 export async function loadCandidates(merchant:number, profile:string, signal?:AbortSignal,

@@ -37,7 +37,19 @@
 .trip-results[data-section=deficit] b, .trip-results[data-section=ledger] article span:last-child b { color: #894509; }
 .trip-results[data-section=ledger] article { grid-template-columns: minmax(0,1.5fr) repeat(3,minmax(0,1fr)); }
 .trip-results[data-section=picking] .trip-product { margin-top: 4px; color: #605e56; }
-.trip-results .self-delivery-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; padding: 16px; font-size: 14px; }
+.trip-results .self-delivery-summary {
+  display: grid;
+  grid-template-columns: minmax(0, .75fr) minmax(0, 1.1fr) minmax(0, 1.35fr);
+  gap: 8px;
+  padding: 16px;
+  font-size: 14px;
+}
+.trip-results .self-delivery-summary > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-wrap: balance;
+}
 .trip-results .self-delivery-summary b { display: block; font-size: 22px; }
 .trip-results .delivery-work .delivery-actions { gap: 12px; flex-wrap: wrap; }
 @media(max-width:767px) {

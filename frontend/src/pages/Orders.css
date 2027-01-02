@@ -1,0 +1,84 @@
+.orders-heading, .orders-scope, .order-overview, .order-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.orders-heading, .order-overview { justify-content: space-between; }
+.orders-heading .section-title { margin: 0; font-size: 24px; line-height: 1.35; }
+.orders-heading > .ant-card {
+  margin-block: 0 !important;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.orders-page .orders-heading > .ant-card > .ant-card-body { padding: 0; }
+.orders-scope { margin-block: 12px; gap: 8px; }
+.orders-scope .ant-select { flex: 1 1 240px; max-width: 480px; min-width: 0; height: 44px; }
+.orders-scope .ant-tag { margin: 0; }
+.orders-bulk { margin-inline-start: auto; max-width: 100%; }
+.orders-bulk[open] { flex-basis: 100%; }
+.orders-bulk summary {
+  cursor: pointer;
+  width: fit-content;
+  margin-inline-start: auto;
+  line-height: 24px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--work-sub);
+}
+.orders-bulk summary:hover, .orders-bulk[open] summary { background: white; color: var(--zen-ink); }
+.orders-bulk summary:focus-visible { outline: 2px solid #795908; outline-offset: 2px; }
+.orders-bulk .ant-space { margin-top: 8px; }
+.orders-bulk .ant-btn { min-height: 44px; height: auto; white-space: normal; }
+.orders-page .orders-list > .ant-card-head { min-height: 44px; }
+.orders-page .orders-list > .ant-card-body { padding: 12px; }
+@media (max-width: 767px) {
+  .orders-page .order-lines .ant-table-row > td:empty { display: none; }
+  .orders-page .orders-list > .ant-card-body { padding: 8px; }
+}
+
+.orders-page .order-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.orders-page :is(.order-status-group, .order-payment-group) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 44px;
+}
+.orders-page .order-status-group .ant-select { width: 132px; height: 44px; }
+.orders-page .order-payment-group .ant-tag { margin: 0; min-width: 0; }
+.orders-page .order-controls > .ant-btn {
+  margin: 0;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  border-radius: 8px;
+}
+.orders-page .order-reference {
+  flex: 1 1 172px;
+  color: var(--work-sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.orders-page .order-adjust-form {
+  order: 1;
+  flex: 1 0 100%;
+  min-width: 0;
+  padding-block: 8px;
+  border-top: var(--work-rule);
+}
+@media (max-width: 767px) {
+  .orders-page .order-controls { gap: 6px 10px; }
+  .orders-page .order-status-group .ant-select { width: 112px; }
+  .orders-page .order-controls .ant-typography { font-size: 13px; }
+  .orders-page .order-reference { flex-basis: 144px; }
+}

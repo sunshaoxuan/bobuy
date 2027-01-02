@@ -125,6 +125,7 @@ describe('Orders page', () => {
     renderOrders();
     const entry=await screen.findByRole('button',{name:'Create order'});
     const panel=within(entry.closest('.ant-card') as HTMLElement);
+    expect(screen.queryByText('Batch Actions')).toBeNull();
     expect(panel.getAllByRole('button')).toHaveLength(2);
     expect(panel.getByRole('button',{name:'Drafts'})).toBeVisible();
     expect(panel.queryByRole('combobox')).toBeNull();
@@ -151,7 +152,9 @@ describe('Orders page', () => {
     await waitFor(() => expect(mockApi.orders).toHaveBeenCalledWith(2000));
 
     const collapse = await screen.findByTestId('collapse');
-    expect(within(collapse).getByText('Matcha Kit · 1')).toBeInTheDocument();
+    expect(screen.getByText('Batch Actions').closest('details')).not.toHaveAttribute('open');
+    expect(within(collapse).getByText('Order · 1')).toBeInTheDocument();
+    expect(within(collapse).getByText('Matcha Kit × 2')).toBeInTheDocument();
   });
 
   it('asks for confirmation when the server marks an unpaid order as bound', async () => {
@@ -161,7 +164,7 @@ describe('Orders page', () => {
       lines: [{id: 9, skuId: 'SKU', itemName: 'Tea', quantity: 2, unitPrice: 3}]
     }]);
     renderOrders();
-    await screen.findByText('Tea · 1');
+    await screen.findByText('Order · 1');
     expect(screen.queryByRole('checkbox',{name:'Split selected quantities'})).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'Move order'}));
     fireEvent.click(screen.getByRole('checkbox', {name: 'Split selected quantities'}));
@@ -193,11 +196,16 @@ describe('Orders page', () => {
 
   it('does not offer a completed trip as a draft destination', async () => {
     mockApi.trips.mockResolvedValueOnce([{id:2000,deliveryArea:'Frozen',deliveryDate:'2099-02-01',
-      status:'COMPLETED',settlementFrozen:true}]);
+      status:'COMPLETED',settlementFrozen:true,settlementFreezeStage:'DELIVERY_PENDING_SETTLEMENT',
+      settlementFreezeReason:'Delivery completed; operational changes are frozen pending settlement.'}]);
     renderOrders();
-    await screen.findByText('Frozen');
+    expect(await screen.findByText('Delivered')).toBeVisible();
+    expect(screen.getByRole('combobox',{name:'Select a trip'})).toHaveDisplayValue('Frozen · 2099-02-01');
+    expect(screen.getByText('Awaiting settlement. Trip locked.')).toBeVisible();
+    expect(screen.queryByText(/DELIVERY_PENDING_SETTLEMENT|operational changes/)).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'Create order'}));
     const panel=within(await screen.findByRole('dialog'));
+    expect(panel.getByRole('option',{name:'No trip',selected:true})).toBeInTheDocument();
     expect(panel.queryByRole('option',{name:/Frozen/})).toBeNull();
     expect(merchantWorkflows.createDraft).not.toHaveBeenCalled();
   });

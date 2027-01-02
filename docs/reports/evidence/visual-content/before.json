@@ -1,0 +1,448 @@
+{
+  "before-zh-CN-390-import": {
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "88px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "123.375px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "textarea": {
+        "width": "324px",
+        "height": "66px",
+        "min-width": "0px",
+        "min-height": "66px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-checkbox-wrapper": {
+        "width": "358px",
+        "height": "44px",
+        "min-width": "auto",
+        "min-height": "44px",
+        "border-radius": "0px",
+        "border-color": "rgba(0, 0, 0, 0.88)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "before-zh-CN-390-tree": {
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "358px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "358px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "before-zh-CN-390-move": {
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "61.7969px",
+        "height": "44px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "8px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "rgba(255, 55, 5, 0.06) 0px 2px 0px 0px"
+      },
+      "button": {
+        "width": "44px",
+        "height": "44px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "border-radius": "6px",
+        "border-color": "rgba(0, 0, 0, 0.45)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      },
+      ".ant-select-selector": {
+        "width": "326px",
+        "height": "44px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "border-radius": "8px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "before-zh-CN-390-list": {
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "118px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "88px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "a": {
+        "width": "358px",
+        "height": "507.188px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "border-radius": "24px",
+        "border-color": "rgb(233, 230, 225)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "before-zh-CN-390-edit": {
+    "overflow": 0,
+    "small": [
+      [
+        "ant-tabs-nav-more",
+        46,
+        38
+      ],
+      [
+        "我已核实这是日文原文",
+        172,
+        22
+      ],
+      [
+        "帮我明确想法",
+        116,
+        42
+      ],
+      [
+        "供应商档案",
+        80,
+        18
+      ],
+      [
+        "ant-checkbox-wrapper ant-checkbox-wrapper-disabled css-dev-only-do-not-override-p28o4",
+        16,
+        22
+      ],
+      [
+        "ant-checkbox-wrapper ant-checkbox-wrapper-disabled css-dev-only-do-not-override-p28o4",
+        16,
+        22
+      ],
+      [
+        "ant-pagination-item-link",
+        24,
+        24
+      ],
+      [
+        "1",
+        22,
+        22
+      ],
+      [
+        "ant-pagination-item-link",
+        24,
+        24
+      ],
+      [
+        "ant-pagination-item-link",
+        24,
+        24
+      ],
+      [
+        "1",
+        22,
+        22
+      ],
+      [
+        "ant-pagination-item-link",
+        24,
+        24
+      ],
+      [
+        "查看基础档案中的币种",
+        160,
+        18
+      ],
+      [
+        "ant-checkbox-wrapper ant-checkbox-wrapper-disabled css-dev-only-do-not-override-p28o4",
+        16,
+        22
+      ],
+      [
+        "ant-checkbox-wrapper ant-checkbox-wrapper-disabled css-dev-only-do-not-override-p28o4",
+        16,
+        22
+      ],
+      [
+        "ant-pagination-item-link",
+        24,
+        24
+      ],
+      [
+        "1",
+        22,
+        22
+      ],
+      [
+        "ant-pagination-item-link",
+        24,
+        24
+      ],
+      [
+        "批量选择已核官方图片",
+        333,
+        24
+      ],
+      [
+        "内部原始促销图（不作商品主图）",
+        328,
+        18
+      ]
+    ],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "118px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgba(0, 0, 0, 0)",
+        "border-width": "1px",
+        "background-color": "rgb(37, 37, 41)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "118px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "input.ant-input": {
+        "width": "324px",
+        "height": "44px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "textarea": {
+        "width": "324px",
+        "height": "328.25px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-checkbox-wrapper": {
+        "width": "172px",
+        "height": "22px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "border-radius": "0px",
+        "border-color": "rgba(0, 0, 0, 0.88)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      },
+      ".ant-select-selector": {
+        "width": "328px",
+        "height": "44px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "10px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "a": {
+        "width": "80px",
+        "height": "18.3906px",
+        "min-width": "auto",
+        "min-height": "auto",
+        "border-radius": "0px",
+        "border-color": "rgb(0, 0, 238)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": [
+      "9456"
+    ]
+  },
+  "before-zh-CN-390-date": {
+    "overflow": 0,
+    "small": [
+      [
+        "我已核对这份来源的期次日期",
+        290,
+        22
+      ]
+    ],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "116px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(216, 216, 220)",
+        "border-width": "1px",
+        "background-color": "rgb(237, 237, 238)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "160px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      "input.ant-input": {
+        "width": "290px",
+        "height": "44px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "8px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-checkbox-wrapper": {
+        "width": "290px",
+        "height": "22.3906px",
+        "min-width": "0px",
+        "min-height": "0px",
+        "border-radius": "0px",
+        "border-color": "rgba(0, 0, 0, 0.88)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": null
+  },
+  "before-zh-CN-390-item": {
+    "overflow": 0,
+    "small": [],
+    "sample": {
+      ".ant-btn-primary": {
+        "width": "128px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(216, 216, 220)",
+        "border-width": "1px",
+        "background-color": "rgb(237, 237, 238)",
+        "box-shadow": "none"
+      },
+      "button": {
+        "width": "116px",
+        "height": "44px",
+        "min-width": "44px",
+        "min-height": "44px",
+        "border-radius": "999px",
+        "border-color": "rgb(217, 217, 217)",
+        "border-width": "1px",
+        "background-color": "rgb(255, 255, 255)",
+        "box-shadow": "none"
+      },
+      ".ant-checkbox-wrapper": {
+        "width": "147px",
+        "height": "66px",
+        "min-width": "0px",
+        "min-height": "44px",
+        "border-radius": "0px",
+        "border-color": "rgba(0, 0, 0, 0.88)",
+        "border-width": "0px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "box-shadow": "none"
+      }
+    },
+    "exposed": [
+      "9456"
+    ]
+  }
+}

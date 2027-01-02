@@ -83,7 +83,7 @@ export default function MultiDraftLines({pieceOnly,content,tripId,disabled,reado
   return <>{holder}
     {fragments.length>0 && <div className="md-source"><b>{l.original}</b>
       {fragments.map(f=><div key={f.fragmentId}>{f.text}</div>)}</div>}
-    <div className="md-bar"><strong>{l.lines} · {lines.length}</strong>
+    <div className={lines.length?"md-bar":"md-bar md-empty"}><strong>{l.lines} · {lines.length}</strong>
       {!readonly && <MerchantProductRow {...scope} addLabel={l.add} rowKey="add" current={{name:''}} disabled={disabled} onChoose={p=>choose(p)}/>}
     </div>
     {!!(counts.giftCount||counts.pendingCount||counts.missingWeightCount) && <PricingCounts counts={counts}/>}

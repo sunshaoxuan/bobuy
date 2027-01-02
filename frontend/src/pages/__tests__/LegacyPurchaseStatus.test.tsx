@@ -27,5 +27,6 @@ it.each([
   </MemoryRouter></I18nProvider>);
   expect(await screen.findByText(label)).toBeVisible();
   if (!entries) expect(screen.queryByText(/No orders entered/)).toBeNull();
-  else expect(screen.getByText(entries.length ? /Use Work below/ : /Use Entry below/)).toBeVisible();
+  else if (entries.length) expect(screen.getByText(/Use Work below/)).toBeVisible();
+  else expect(await screen.findByText(/Use Entry below/)).toBeVisible();
 });

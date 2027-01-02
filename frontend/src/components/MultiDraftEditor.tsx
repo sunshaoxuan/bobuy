@@ -1,3 +1,4 @@
+import {customerLabels,letter} from './customerLabels';
 import {Alert,Button,Drawer,Input,Modal,Select} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import {useBlocker} from 'react-router-dom';
@@ -24,7 +25,7 @@ type Props={
   profiles:MerchantProfile[];trips:Trip[];profileId?:string;tripId?:number|null;
   orders?:Order[];accounts?:MerchantCustomer[];
   onProfile?:(p:MerchantProfile)=>void;
-  scoped?:{account?:{accountId:number;name:string};writable:boolean;submitted:()=>void};
+  scoped?:{name:string;account?:{accountId:number;name:string};writable:boolean;submitted:()=>void};
   browse:boolean;amended:(trip:number)=>void;close:()=>void;
 };
 type Filter='DRAFT'|'VOIDED';
@@ -76,13 +77,14 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     row.pricing==='MANUAL' && Number.isInteger(row.unitPrice) && Number(row.unitPrice)>0 && Number(row.unitPrice)<=1_000_000_000));
   const required=usesOrderDraft ? (!input.tripId?t('orders.trip.select.label'):'') : (!input.profileId?l.profile:'');
   const missing=required || (invalid?l.invalid:'') || (!usesOrderDraft && pricingIssue(lines,input.content.currency,locale));
-  const customer=(p:MerchantProfile)=>p.alias+' · '+t('customers.profile_number',{id:p.profileNumber});
+  const names=customerLabels(profiles,t('purchase.customer'),accounts);
+  const customer=(p:MerchantProfile)=>scoped?.name??names.get(p.id)??l.profile;
   const tripName=(trip:Trip)=>trip.deliveryArea+' · '+trip.deliveryDate;
   function context(row:Summary) {
     const person=profiles.find(p=>p.id===row.profileId);
     const trip=trips.find(r=>r.id===row.tripId);
     return <span>{person?customer(person):l.profile} · {trip?tripName(trip):row.tripId ? t('workflow.trip_unavailable') : l.noTrip}
-      <small>{new Date(row.updatedAt).toLocaleString(locale)} · v{row.revision}</small>
+      <small>{new Date(row.updatedAt).toLocaleString(locale)}</small>
     </span>;
   }
   const available=(trip:Trip)=>trip.status==='PUBLISHED' && !trip.settlementFrozen && trip.deliveryDate>=new Date().toLocaleDateString('sv-SE');
@@ -94,8 +96,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
   const populated=!!(input.content.lines.length||input.content.fragments.length);
   const accountName=(id?:number)=>{
     if(fixedAccount && fixedAccount.accountId===id)return fixedAccount.name;
-    const a=accounts.find(a=>a.customerId===id);
-    return a?a.name+' · '+t('customers.number',{id:a.customerId}):l.profile;
+    return names.get('account:'+id)??t('purchase.customer');
   };
   const heading=(d:EarlierDraft)=>{
     const p=profiles.find(p=>p.id===d.profileId);
@@ -263,7 +264,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
     {failed && <Alert type="error" message={l.failed} action={filter?<Button onClick={()=>retry(n=>n+1)}>{t('tripNav.retry')}</Button>:undefined}/>}
     {completed?<div role="status" className="md-stack md-receipt"><strong>{submissionLabels[locale].receipt}</strong>
       <OrderItemSummary content={input.content} catalog={catalog}/></div>
-    :mode && person?<MerchantPreview owner={owner} profile={person} mode={mode} tripId={input.tripId}
+    :mode && person?<MerchantPreview owner={owner} profile={person} customerName={customer(person)} mode={mode} tripId={input.tripId}
       tripName={trip?tripName(trip):l.noTrip} back={original=>{
         setMode(undefined);setFailed(false);
         if(original)edit({...input,content:{...input.content,source:'PASTE',
@@ -290,7 +291,7 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
             setCatalog({});setEarlier(d);setAccount(d.accountId);setBase(undefined);setFilter(undefined);
             setDirty(false);setStatus(undefined);setFailed(false);
             setInput({profileId:d.profileId??'',tripId:d.tripId,content:d.content??{source:'MANUAL',currency:'JPY',lines:[],fragments:[]}});
-          }}><span>{heading(d)} · {i+1}
+          }}><span>{heading(d)}{history.length>1?' · '+letter(i):''}
             <small>{d.content?.lines.length ? l.lines+' · '+d.content.lines.length : l.history} {!d.bookable && t('workflow.trip_unavailable')}</small></span></Button>)}
       </>}
     </div>:<div className="md-stack">
@@ -304,12 +305,12 @@ export default function MultiDraftEditor({profiles,trips,profileId,tripId,browse
           onChange={id=>void changeScope({...input,tripId:id===-1?null:id})}
           options={[{value:-1,label:l.noTrip},...tripOptions]}/>
       </div>}
-      {!usesOrderDraft && !base && !input.content.lines.length && !input.content.fragments.length && <div className="md-bar pv-modes">
-        {(['paste','chat'] as const).map(key=><Button key={key} disabled={!person||disabled||locked}
-          onClick={()=>setMode(key)}>{previewLabels[locale][key]}</Button>)}
-      </div>}
       <MultiDraftLines pieceOnly={usesOrderDraft} onCatalog={setCatalog} key={JSON.stringify([input.profileId,account,input.tripId])} content={input.content} tripId={input.tripId}
         readonly={readonly} disabled={disabled||locked||reason!==undefined||(!person&&!usesOrderDraft)} onChange={content=>edit({...input,content})}/>
+      {!usesOrderDraft && !base && !input.content.lines.length && !input.content.fragments.length && <div className="md-bar pv-modes">
+        {(['paste','chat'] as const).map(key=><Button type="text" key={key} disabled={!person||disabled||locked}
+          onClick={()=>setMode(key)}>{previewLabels[locale][key]}</Button>)}
+      </div>}
     </div>}
     <Modal open={discard} title={t('operation.leave')} onCancel={()=>setDiscard(false)} cancelText={t('common.cancel')}
       okText={status==='conflict'&&base?l.reload:l.discard} onOk={()=>{

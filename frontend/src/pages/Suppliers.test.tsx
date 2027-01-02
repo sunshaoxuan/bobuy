@@ -59,12 +59,12 @@ describe('Suppliers page', () => {
     expect(screen.getByText('2 rules defined')).toBeInTheDocument();
   });
 
-  it('shows dash for supplier with no onboarding rules', async () => {
+  it('shows a readable status for supplier with no onboarding rules', async () => {
     renderSuppliers();
     await waitFor(() => expect(mockApi.suppliers).toHaveBeenCalled());
 
     await screen.findByText('Costco Wholesale');
-    const dashes = screen.getAllByText('-');
+    const dashes = screen.getAllByText('No rules');
     expect(dashes.length).toBeGreaterThan(0);
   });
 
@@ -87,13 +87,13 @@ describe('Suppliers page', () => {
     const editButtons = screen.getAllByRole('button', { name: /编辑|edit/i });
     fireEvent.click(editButtons[0]);
 
-    const textarea = await screen.findByPlaceholderText(/itemNumberRule/i);
-    expect(textarea).toHaveValue(JSON.stringify(supplierWithRules.onboardingRules, null, 2));
+    const textarea = await screen.findByLabelText('Item number format');
+    expect(textarea).toHaveValue('5-6 digits only');
   });
 
   it('submits structured onboarding rules when saving', async () => {
     mockApi.updateSupplier.mockResolvedValue({ ...supplierWithRules });
-    mockApi.suppliers.mockResolvedValue([supplierWithRules]);
+    mockApi.suppliers.mockResolvedValue([{...supplierWithRules,onboardingRules:{...supplierWithRules.onboardingRules, empty:'',enabled:false,flag:null}}]);
 
     renderSuppliers();
     await waitFor(() => expect(mockApi.suppliers).toHaveBeenCalled());
@@ -102,20 +102,41 @@ describe('Suppliers page', () => {
     const editButtons = screen.getAllByRole('button', { name: /编辑|edit/i });
     fireEvent.click(editButtons[0]);
 
-    const rulesTextarea = await screen.findByPlaceholderText(/itemNumberRule/i);
-    fireEvent.change(rulesTextarea, { target: { value: '{"newRule":"value"}' } });
+    const rulesTextarea = await screen.findByLabelText('Item number format');
+    fireEvent.change(rulesTextarea, { target: { value: '8 digits' } });
 
-    const okButton = screen.getByRole('button', { name: /ok/i });
+    const okButton = screen.getByRole('button', { name: /save/i });
     fireEvent.click(okButton);
 
     await waitFor(() =>
       expect(mockApi.updateSupplier).toHaveBeenCalledWith(
         'costco',
         expect.objectContaining({
-          onboardingRules: { newRule: 'value' }
+          onboardingRules: { itemNumberPattern: '8 digits', preferredLanguage: 'ja', empty:'',enabled:false,flag:null }
         })
       )
     );
+  });
+
+  it('edits advanced rules without overwriting text fields or losing typed values', async () => {
+    const mixed = { preferredLanguage:null, active:false, count:0, note:'', items:[1,null,{ok:true}] };
+    mockApi.suppliers.mockResolvedValue([{ ...supplierWithRules, onboardingRules:{...mixed, itemNumberPattern:'5 digits'} }]);
+    renderSuppliers();
+    fireEvent.click(await screen.findByRole('button',{name:/edit Costco Wholesale/i}));
+    expect(screen.queryByLabelText('Other rules (JSON object)')).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:/Advanced rules/}));
+    const extra = screen.getByLabelText('Other rules (JSON object)');
+    expect(JSON.parse((extra as HTMLTextAreaElement).value)).toEqual(mixed);
+    const save = screen.getByRole('button',{name:/save/i});
+    fireEvent.change(extra,{target:{value:'{"itemNumberPattern":"conflict"}'}});
+    fireEvent.click(save);
+    await screen.findByText('Check the format and remove fields already shown above.');
+    expect(mockApi.updateSupplier).not.toHaveBeenCalled();
+    const updated = {...mixed, nested:{limit:10,units:['kg','g']}};
+    fireEvent.change(extra,{target:{value:JSON.stringify(updated)}});
+    fireEvent.click(save);
+    await waitFor(()=>expect(mockApi.updateSupplier).toHaveBeenCalledWith('costco',
+      expect.objectContaining({onboardingRules:{...updated,itemNumberPattern:'5 digits'}})));
   });
 
   it('creates a new supplier with onboarding rules', async () => {
@@ -123,7 +144,7 @@ describe('Suppliers page', () => {
     mockApi.createSupplier.mockResolvedValue({
       id: 'newsupp',
       name: { 'zh-CN': '新供应商', 'en-US': 'New Supplier' },
-      onboardingRules: { rule: 'value' }
+      onboardingRules: { itemNumberPattern: '6 digits' }
     });
     mockApi.suppliers.mockResolvedValue([]);
 
@@ -132,18 +153,18 @@ describe('Suppliers page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /add supplier/i }));
 
-    await user.type(screen.getByPlaceholderText('e.g. costco'), 'newsupp');
+    expect(screen.queryByPlaceholderText('e.g. costco')).toBeNull();
     await user.type(screen.getByPlaceholderText('e.g. Costco'), '新供应商');
-    const rulesTextarea = screen.getByPlaceholderText(/itemNumberRule/i);
-    fireEvent.change(rulesTextarea, { target: { value: '{"rule":"value"}' } });
+    const rulesTextarea = screen.getByLabelText('Item number format');
+    fireEvent.change(rulesTextarea, { target: { value: '6 digits' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /ok/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() =>
       expect(mockApi.createSupplier).toHaveBeenCalledWith(
         expect.objectContaining({
-          id: 'newsupp',
-          onboardingRules: { rule: 'value' }
+          id: expect.any(String),
+          onboardingRules: { itemNumberPattern: '6 digits' }
         })
       )
     );

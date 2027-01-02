@@ -1,4 +1,6 @@
-import { orderLabel, productSummary } from '../displayLabels';
+import { tripFreezeNotice } from '../components/tripFreezeNotice';
+import './Orders.css';
+import { productSummary } from '../displayLabels';
 import PriceDesk from "../components/PriceDesk";
 import { OrderPayments, OrderPaymentStatus, useOrderPayments } from '../statements/OrderPayments';
 import SettlementEntry from '../statements/SettlementEntry';
@@ -35,18 +37,18 @@ function TripAdjustment(props:ComponentProps<typeof OrderReassignmentForm>) {
   // The legacy move endpoint excludes submitted versioned drafts, even before collection.
   if (data?.lines.some(line=>line.orderId===id && line.shortage!=null) ||
       data?.statements.bills.some(bill=>bill.shares.some(share=>share.orderId===id))) return null;
-  return <div style={{marginBlock:'8px 12px'}}>
+  return <>
     <Button aria-expanded={expanded} disabled={props.busy} onClick={()=>setExpanded(!expanded)}
       style={{minHeight:44,height:'auto',borderRadius:8,whiteSpace:'normal'}}>
       {t(expanded?'common.cancel':'orders.reassign')}
     </Button>
-    {expanded && <div style={{marginTop:8}}>
+    {expanded && <div className="order-adjust-form">
       <OrderReassignmentForm {...props} onSubmit={async input=>{
         await props.onSubmit(input);
         setExpanded(false);
       }}/>
     </div>}
-  </div>;
+  </>;
 }
 
 export default function Orders() {
@@ -128,7 +130,10 @@ export default function Orders() {
     {
       title: t('orders.lines.spec'),
       dataIndex: 'spec',
-      render: (_value,record) => <OrderSpecification line={record}/>
+      render: (_value,record) => {
+        const spec = record.specifications?.[locale] || record.specifications?.['ja-JP'] || record.spec;
+        return spec?.trim() && !/^[-—]+$/.test(spec.trim()) ? <OrderSpecification line={record}/> : null;
+      }
     },
     {
       title: t('orders.lines.quantity'), align: 'right',
@@ -174,156 +179,145 @@ export default function Orders() {
   const counts=new Map(pricing?.orders.map(item=>[item.orderId,item]));
   const selectedTrip = trips.find((trip) => trip.id === selectedTripId);
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
+  const freezeNotice = tripFreezeNotice(locale, selectedTrip?.settlementFreezeStage, settlementFrozen,
+    Boolean(selectedTrip?.settlementFreezeReason));
   const bulkDisabled = typeof selectedTripId !== 'number' || selectedTripId < 0 || orders.length === 0 || settlementFrozen;
   const today = new Date().toISOString().slice(0, 10);
   const destinations = trips.filter((trip) => trip.id !== selectedTripId && !trip.settlementFrozen && trip.status === 'PUBLISHED' && trip.deliveryDate >= today)
     .map((trip) => ({id: trip.id, label: `${trip.deliveryArea} · ${trip.deliveryDate}`}));
 
-  const orderPanels = orders.map((order,i) => ({
-    key: order.businessId,
-    label: (
-      <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', flexWrap: 'wrap', rowGap: 8, columnGap: 12 }}>
+  const orderPanels = orders.map((order,i) => {
+    const customer = order.merchantCustomerAlias?.trim() || (order as Order & {customerName?: string}).customerName?.trim();
+    const lines = order.lines ?? [];
+    const items = lines.map(line => {
+      const name = productSummary(line, line.names?.[locale]);
+      return `${name || t('orders.lines.item_name')} × ${line.quantity}`;
+    });
+    const number = `${t('support.order')} · ${i+1}`;
+    const label = [customer, items[0], number].filter(Boolean).join(' · ');
+    return {
+      key: order.businessId,
+      label: (
+        <div className="order-overview">
+          <div className="order-identity">
+            <Text type="secondary">{number}</Text>
+            {customer && <Text strong>{customer}</Text>}
+            {items.slice(0,2).map((item,index) => <Text key={index} strong>{item}</Text>)}
+            {items.length > 2 && <Text type="secondary">…</Text>}
+          </div>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Text>
+              {snapshot.total}: {order.lines?.some(line=>line.unitPrice==null) ? labels.incomplete : order.totalAmount?.toFixed(2)??labels.incomplete}
+            </Text>
+            {counts.has(order.id) && <PricingCounts counts={counts.get(order.id)!} hideZero/>}
+            <Tag color="gold">{t(`enum.order_status.${order.status}`)}</Tag>
+            {order.held&&<Tag color="orange">{t('workflow.held')}</Tag>}
+          </div>
+        </div>
+      ),
+      children: (
         <div>
-          <Text strong style={{overflowWrap:'anywhere'}}>{orderLabel(order,i,t('support.order'))}</Text>
-        </div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Text>
-            {snapshot.total}: {order.lines?.some(line=>line.unitPrice==null) ? labels.incomplete : order.totalAmount?.toFixed(2)??labels.incomplete}
-          </Text>
-          {counts.has(order.id) && <PricingCounts counts={counts.get(order.id)!}/>}
-          <Tag color="gold">{t(`enum.order_status.${order.status}`)}</Tag>
-          {order.held&&<Tag color="orange">{t('workflow.held')}</Tag>}
-        </div>
-      </div>
-    ),
-    children: (
-      <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', rowGap: 8, columnGap: 12 }}>
-          <Text type="secondary">{t('orders.header.status')}</Text>
+          <div className="order-controls">
+            <div className="order-status-group">
+              <Text type="secondary">{t('orders.header.status')}</Text>
               <Select
+                aria-label={t('orders.header.status')}
                 value={order.status}
                 onChange={(newStatus) => handleStatusChange(order.id, newStatus, order.status)}
                 options={statusOptions.map((status) => ({ value: status, label: t(`enum.order_status.${status}`) }))}
                 disabled={order.status === 'SETTLED' || order.status === 'CANCELLED' || settlementFrozen || order.held}
-                style={{ width: 160 }}
               />
+            </div>
+            <OrderPaymentStatus order={order}/>
+            {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order} label={label}/>}
+            <SettlementEntry order={order} trip={selectedTrip} label={label}/>
+            {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && !counts.has(order.id)
+              && (!settlementFrozen || selectedTrip?.status==='CANCELLED')
+              && (order.tripId!=null ? order.tripId===selectedTripId : selectedTripId===-1 && destinations.length>0)
+              && <TripAdjustment key={"move:"+order.id}
+              order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: productSummary(line), quantity: line.quantity, unitPrice: line.unitPrice}))}}
+              trips={destinations} busy={bulkUpdating !== null}
+              onSubmit={async (input) => {
+                await merchantWorkflows.reassignOrder(order.id, input);
+                message.success(t('orders.reassign_done'));
+                await refreshOrders(selectedTripId);
+                await refreshTrips();
+              }}/>}
+            {selectedTripId===order.tripId && <MerchantAmendment label={label} order={order} refresh={()=>refreshOrders(selectedTripId)}/>}
+            <small className="order-reference">{snapshot.note}</small>
           </div>
-        <OrderPaymentStatus order={order}/>
-        <Typography.Paragraph type="secondary">{snapshot.note}</Typography.Paragraph>
-        {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order} label={orderLabel(order,i,t('support.order'))}/>}
-        <SettlementEntry order={order} trip={selectedTrip} label={orderLabel(order,i,t('support.order'))}/>
-        {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && !counts.has(order.id)
-          && (!settlementFrozen || selectedTrip?.status==='CANCELLED')
-          && (order.tripId!=null ? order.tripId===selectedTripId : selectedTripId===-1 && destinations.length>0)
-          && <TripAdjustment key={"move:"+order.id}
-          order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: productSummary(line), quantity: line.quantity, unitPrice: line.unitPrice}))}}
-          trips={destinations} busy={bulkUpdating !== null}
-          onSubmit={async (input) => {
-            await merchantWorkflows.reassignOrder(order.id, input);
-            message.success(t('orders.reassign_done'));
-            await refreshOrders(selectedTripId);
-            await refreshTrips();
-          }}/>}
-        {selectedTripId===order.tripId && <MerchantAmendment label={orderLabel(order,i,t('support.order'))} order={order} refresh={()=>refreshOrders(selectedTripId)}/>}
-        <Table<OrderLine>
-          dataSource={order.lines}
-          rowKey={(record) => record.id ?? `${record.skuId}-${record.spec ?? 'default'}`}
-          columns={lineColumns}
-          pagination={false}
-          locale={{ emptyText: t('table.empty') }}
-          className="order-lines" tableLayout="fixed"
-        />
-      </div>
-    )
-  }));
+          <Table<OrderLine>
+            dataSource={order.lines}
+            rowKey={(record) => record.id ?? `${record.skuId}-${record.spec ?? 'default'}`}
+            columns={lineColumns}
+            pagination={false}
+            locale={{ emptyText: t('table.empty') }}
+            className="order-lines" tableLayout="fixed"
+          />
+        </div>
+      )
+    };
+  });
 
   return (
-    <div className="page-card">
-      <h1 className="section-title" data-testid="orders-title">{t('orders.title')}</h1>
-      <Text className="helper-text">{t('orders.helper')}</Text>
+    <div className="page-card orders-page">
+      <header className="orders-heading">
+        <h1 className="section-title" data-testid="orders-title">{t('nav.orders')}</h1>
+        <MerchantDraftPanel orders={orders} trips={trips} selectedTripId={selectedTripId} onSubmitted={id=>{setSelectedTripId(id);void refreshOrders(id);}}/>
+      </header>
+      <div className="orders-scope">
+        <Select
+          aria-label={t('orders.trip.select.label')} value={selectedTripId ?? undefined}
+          onChange={(value) => setSelectedTripId(value)}
+          placeholder={t('orders.trip.select.placeholder')}
+          options={[{value: -1, label: t('orders.no_trip')}, ...trips.map((trip) => ({
+            value: trip.id,
+            label: `${trip.deliveryArea} · ${trip.deliveryDate}`
+          }))]}
+          style={{ width: '100%' }}
+        />
+        {selectedTrip && <>
+          <Tag color="blue">{t(`enum.trip_status.${selectedTrip.status}`)}</Tag>
+          {freezeNotice
+            ? <Tag color="red" style={{whiteSpace:'normal'}}>{freezeNotice}</Tag>
+            : <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
+          {pricing && pricing.orders.length>0 && <PricingCounts counts={pricing} trip hideZero/>}
+          {failedTrip===selectedTripId && <div role="status">{labels.failed}</div>}
+          {orders.length>0 && <details key={selectedTrip.id} className="orders-bulk">
+            <summary>{t('orders.trip.actions.title')}</summary>
+            <Space wrap>
+              <Button
+                onClick={() => handleBulkStatusUpdate('CONFIRMED')}
+                disabled={bulkDisabled || bulkUpdating !== null}
+                loading={bulkUpdating === 'CONFIRMED'}
+              >
+                {t('orders.trip.actions.confirm_all')}
+              </Button>
+              <Button
+                onClick={() => handleBulkStatusUpdate('PURCHASED')}
+                disabled={bulkDisabled || bulkUpdating !== null}
+                loading={bulkUpdating === 'PURCHASED'}
+              >
+                {t('orders.trip.actions.mark_purchased')}
+              </Button>
+              <Button
+                onClick={() => handleBulkStatusUpdate('DELIVERED')}
+                disabled={bulkDisabled || bulkUpdating !== null}
+                loading={bulkUpdating === 'DELIVERED'}
+              >
+                {t('orders.trip.actions.mark_delivered')}
+              </Button>
+            </Space>
+          </details>}
+        </>}
+      </div>
 
-      <Card style={{ marginTop: 16, marginBottom: 24 }} bordered={false} title={t('orders.trip.title')}>
-        <div className="order-context">
-          <div className="order-trip-choice">
-            <Text type="secondary">{t('orders.trip.select.label')}</Text>
-            <div>
-              <Select
-                aria-label={t('orders.trip.select.label')} value={selectedTripId ?? undefined}
-                onChange={(value) => setSelectedTripId(value)}
-                placeholder={t('orders.trip.select.placeholder')}
-                options={[{value: -1, label: t('orders.no_trip')}, ...trips.map((trip) => ({
-                  value: trip.id,
-                  label: `${trip.deliveryArea} · ${trip.deliveryDate}`
-                }))]}
-                style={{ width: '100%' }}
-              />
-            </div>
-          </div>
-          {selectedTrip ? (
-            <div className="order-trip-facts">
-              <div>
-                <Text type="secondary">{t('orders.trip.delivery_area')}</Text>
-                <div>{selectedTrip.deliveryArea}</div>
-              </div>
-              <div>
-                <Text type="secondary">{t('orders.trip.delivery_date')}</Text>
-                <div>{selectedTrip.deliveryDate}</div>
-              </div>
-              <div>
-                <Text type="secondary">{t('orders.trip.status')}</Text>
-                <div><Tag color="blue">{t(`enum.trip_status.${selectedTrip.status}`)}</Tag></div>
-              </div>
-              <div>
-                <Text type="secondary">{t('orders.trip.freeze_status')}</Text>
-                <div>
-                  {settlementFrozen ? <Tag color="red">{selectedTrip.status==='CANCELLED'?t('enum.trip_status.CANCELLED'):selectedTrip.settlementFreezeStage}</Tag> : <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
-                </div>
-              </div>
-              {pricing && pricing.orders.length>0 && <PricingCounts counts={pricing} trip/>}
-              {failedTrip===selectedTripId && <div role="status">{labels.failed}</div>}
-              <div>
-                <Text type="secondary">{t('orders.trip.actions.title')}</Text>
-                <div>
-                  <Space wrap>
-                    <Button
-                      onClick={() => handleBulkStatusUpdate('CONFIRMED')}
-                      disabled={bulkDisabled || bulkUpdating !== null}
-                      loading={bulkUpdating === 'CONFIRMED'}
-                    >
-                      {t('orders.trip.actions.confirm_all')}
-                    </Button>
-                    <Button
-                      onClick={() => handleBulkStatusUpdate('PURCHASED')}
-                      disabled={bulkDisabled || bulkUpdating !== null}
-                      loading={bulkUpdating === 'PURCHASED'}
-                    >
-                      {t('orders.trip.actions.mark_purchased')}
-                    </Button>
-                    <Button
-                      onClick={() => handleBulkStatusUpdate('DELIVERED')}
-                      disabled={bulkDisabled || bulkUpdating !== null}
-                      loading={bulkUpdating === 'DELIVERED'}
-                    >
-                      {t('orders.trip.actions.mark_delivered')}
-                    </Button>
-                  </Space>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <p className="work-empty">{t('table.empty')}</p>
-          )}
-        </div>
-      </Card>
-
-      <MerchantDraftPanel orders={orders} trips={trips} selectedTripId={selectedTripId} onSubmitted={id=>{setSelectedTripId(id);void refreshOrders(id);}}/>
-
-      <Card bordered={false} title={t('orders.list.title')}>
+      <Card className="orders-list" bordered={false} title={t('orders.list.title')}>
         {orders.length === 0 ? (
           <p className="work-empty">{t('table.empty')}</p>
         ) : (
           <OrderPayments trip={selectedTrip} orders={orders}>
-            <Collapse items={orderPanels} defaultActiveKey={orders[0]?.businessId} />
+            <Collapse items={orderPanels} />
           </OrderPayments>
         )}
       </Card>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { RightOutlined } from '@ant-design/icons';
 import type {Target} from '../components/stockOrderApi';
 import { productSummary } from '../displayLabels';
 import { Alert, Button, Form, Grid, InputNumber, Modal, Spin, Tag, message } from 'antd';
@@ -68,9 +69,17 @@ function TripHome({owner}:{owner:string|null}) {
       {!loading && !failed && !trips.length && (deleted ? <p>{t('table.empty')}</p> :
         <Button href="/admin/trips">{t('trips.form.create')}</Button>)}
       {trips.map(row => {
-        const text = `${row.deliveryArea} · ${row.deliveryDate} · ${t('enum.trip_status.'+row.status)}`;
+        const details = <span className="trip-choice-details">
+          <strong>{row.deliveryArea}</strong>
+          <span className="trip-choice-meta">
+            <time dateTime={row.deliveryDate}>{row.deliveryDate}</time>
+            <span>{t('enum.trip_status.'+row.status)}</span>
+          </span>
+        </span>;
         return <article className="trip-row" key={row.id}>
-          {deleted ? <strong>{text}</strong> : <Button onClick={() => navigate(workTarget(params, step, row))}>{text}</Button>}
+          {deleted ? details : <Button className="trip-choice" onClick={() => navigate(workTarget(params, step, row))}>
+            {details}<RightOutlined aria-hidden="true"/>
+          </Button>}
           <div className="trip-row-actions">{actions(row)}</div>
         </article>;
       })}
@@ -111,7 +120,7 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [offline,setOffline] = useState(!navigator.onLine);
   const [edit,setEdit] = useState<Edit>();
-  const [draft,setDraft] = useState<{profile?:MerchantProfile; account?:{accountId:number;name:string}; browse:boolean; trigger:HTMLElement}>();
+  const [draft,setDraft] = useState<{profile?:MerchantProfile; account?:{accountId:number;name:string}; name:string; browse:boolean; trigger:HTMLElement}>();
   const request = useRef(0);
   const foreground = useRef(0);
   const refresh = useCallback(async (priority = false) => {
@@ -172,7 +181,7 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
   const legacy = view.orderMode==='LEGACY' || view.orderMode===undefined;
   const writable = view.orderMode==='ACTIVE' && active && view.trip.id===id;
   const canPlace = (writable || (legacy && active && view.trip.id===id)) && view.bookable;
-  const {people,categories} = tripGroups(view,profiles);
+  const {people,categories} = tripGroups(view,profiles,t('purchase.customer'));
   const byProfile = new Map(profiles.map(profile=>[profile.id,profile]));
   function orderActions(person:Person) {
     if (!canPlace || !person.createAs) return null;
@@ -182,9 +191,9 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
     if (!profile && !account) return null;
     return <>
       <Button type="primary" disabled={offline}
-        onClick={event=>setDraft({profile,account,browse:false,trigger:event.currentTarget})}>{t('orders.form.submit')}</Button>
+        onClick={event=>setDraft({profile,account,name:person.name,browse:false,trigger:event.currentTarget})}>{t('orders.form.submit')}</Button>
       <Button disabled={offline}
-        onClick={event=>setDraft({profile,account,browse:true,trigger:event.currentTarget})}>{multiLabels[locale].resume}</Button>
+        onClick={event=>setDraft({profile,account,name:person.name,browse:true,trigger:event.currentTarget})}>{multiLabels[locale].resume}</Button>
     </>;
   }
   const describe = (line:OrderLine) => [
@@ -262,14 +271,14 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
       <p>{t('tripNav.subtotal')} · {Array.from(category.totals,([unit,n]) => quantity(n,unit)).join(' / ')}</p>
       {Array.from(category.items,([identity,item]) => <details key={identity}>
         <summary>{describe(item.line)} <b>× {quantity(item.total,item.unit)}</b></summary>
-        {Array.from(item.customers,([person,n]) => <p key={person.key}>{person.name} · {quantity(n,item.unit)}</p>)}
+        {Array.from(item.customers,([person,n]) => <p className="trip-person-quantity" key={person.key}><span>{person.name}</span><b>{quantity(n,item.unit)}</b></p>)}
       </details>)}
     </article>)}
     {!categories.size && !offline && <EmptyPurchases view={view} canPlace={canPlace}
       hasPeople={people.size > 0} choose={() => switchTo('clients')} />}
     </MobilePurchases>}
     {draft && <MultiDraftEditor orders={view.entries.map(e=>e.order)} profiles={draft.profile?[draft.profile]:[]} trips={[view.trip]} profileId={draft.profile?.id}
-      tripId={id} browse={draft.browse} scoped={{account:draft.account,writable:canPlace && !offline &&
+      tripId={id} browse={draft.browse} scoped={{name:draft.name,account:draft.account,writable:canPlace && !offline &&
         (draft.profile?byProfile.has(draft.profile.id):legacy && view.entries.some(e=>!e.order.held &&
           e.order.tripId===id && e.order.customerId===draft.account?.accountId)),
         submitted:()=>void refresh(true)}} amended={()=>void refresh(true)}

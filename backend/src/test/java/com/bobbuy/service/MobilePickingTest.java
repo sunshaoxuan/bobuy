@@ -107,11 +107,12 @@ class MobilePickingTest {
         return new Purchase(tripId,Instant.parse("2027-01-01T03:00:00Z"),List.of(
             new PurchaseLine(item(Mode.PIECE), Collections.nCopies(count,new Piece(BigDecimal.valueOf(400),null)))));
     }
-    private long submitOrder() {
+    private long submitOrder() { return submitOrder(profile); }
+    private long submitOrder(UUID customer) {
         var content = new Content(Source.PASTE,"JPY",
             List.of(new Fragment(fragment,"four boxes"),new Fragment(extra,"hi")),
             List.of(line(4,Pricing.DEFAULT,"large"),line(2,Pricing.DEFAULT,"large")));
-        var id = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+        var id = drafts.create(UUID.randomUUID(),new Create(customer,trip,content)).draftId();
         return submit.submit(UUID.randomUUID(),id,input).orderId();
     }
     private List<Demand> confirm(long id) {
@@ -135,6 +136,29 @@ class MobilePickingTest {
         return confirm(order).stream().filter(d -> d.target().orderId()==order && d.balance().requested()==4)
                 .findFirst().orElseThrow();
     }
+    @Test void pickingNames() {
+        var second = UUID.randomUUID();
+        db.sql("insert into bb_merchant_customer_profile(id,merchant_id,alias) values (?,1000,'Synthetic')")
+                .param(second).update();
+        int minute = 0;
+        for (UUID customer : List.of(profile,second,profile)) {
+            long id = submitOrder(customer);
+            var order = orders.findById(id).orElseThrow();
+            order.setCreatedAt(LocalDateTime.of(2027,1,2,10,minute++));
+            orders.saveAndFlush(order);
+            confirm(id);
+        }
+        var rows = controller.view(trip).getData().rows();
+        assertThat(rows).hasSize(6);
+        assertThat(rows).filteredOn(r -> profile.equals(r.profileId())).hasSize(4)
+                .extracting(MobilePicking.Row::customer).containsOnly("Synthetic · 01/02 10:00:00");
+        assertThat(rows).filteredOn(r -> second.equals(r.profileId())).hasSize(2)
+                .extracting(MobilePicking.Row::customer).containsOnly("Synthetic · 01/02 10:01:00");
+        assertThat(MobilePicking.displayName(" 陳女士 ")).isEqualTo("陳女士");
+        for (String unsafe : List.of("C000123","090-1234-5678","a@example.org","deadbeefdeadbeef",
+                "profile_123",profile.toString(),"  ")) assertThat(MobilePicking.displayName(unsafe)).isEmpty();
+    }
+
     @Test void giftDelivery() {
         product.setMerchantBasis(new MerchantProductBasis(MerchantProductBasis.Mode.PIECE,"box",null,"JPY",1));
         products.saveAndFlush(product);
@@ -186,7 +210,7 @@ class MobilePickingTest {
         var row = controller.view(trip).getData().rows().stream().filter(r -> r.requested()==4).findFirst().orElseThrow();
         assertThat(row.pending()).isEqualTo(2);
         assertThat(row.shortage()).isOne();
-        assertThat(row.customer()).startsWith("Synthetic #");
+        assertThat(row.customer()).isEqualTo("Synthetic");
         var a = row.portions().get(0);
         assertThat(a.priceConfirmed()).isFalse();
         assertThat(a.receipt()).isEqualTo(Receipt.MISSING);

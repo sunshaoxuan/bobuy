@@ -72,7 +72,8 @@ export function useTripList(listDeleted = false, onFilter?: (deleted: boolean) =
       onDismiss={() => setCancelling(undefined)} onChanged={() => void refresh()}/>}
     {target && <Modal open title={label} wrapClassName="trip-confirm" closable={false}
       onCancel={() => { if (!busy) setTarget(undefined); }} onOk={confirm}
-      confirmLoading={busy} cancelButtonProps={{disabled:busy}} okButtonProps={{danger:!deleted}}
+      confirmLoading={busy} cancelButtonProps={{disabled:busy, className:'trip-visibility-dismiss'}}
+      afterOpenChange={open => { if (open) document.querySelector<HTMLButtonElement>('.trip-confirm .trip-visibility-dismiss')?.focus(); }} okButtonProps={{danger:!deleted}}
       cancelText={t('trips.form.cancel')} okText={label}>
       <strong>{target.deliveryDate} · {target.deliveryArea}</strong>
       <p>{t(deleted ? 'tripNav.restoreHint' : 'tripNav.deleteHint')}</p>

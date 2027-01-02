@@ -51,6 +51,7 @@ function AuditValues({raw, phase}: {raw?: string | null; phase: 'before' | 'afte
 export default function AuditEntry({log}: {log: FinancialAuditLog}) {
   const {t, locale} = useI18n();
   const operator = log.operatorName?.trim();
+  const technical = /^(?:\d+|[a-f\d]{8}-[a-f\d-]{27}|(?:draft|multi|web)-.+|(?:operator|user|agent|admin|merchant|customer|id|v(?:ersion)?)[_:# -]*\d+)$/i;
   const name = operator === 'SYSTEM' ? t('auditEntry.system') : operator;
   return <article className="audit-entry">
     <header>
@@ -61,7 +62,7 @@ export default function AuditEntry({log}: {log: FinancialAuditLog}) {
       <AuditValues raw={log.originalValue} phase="before"/>
       <AuditValues raw={log.modifiedValue} phase="after"/>
     </div>
-    {name && !/^(?:\d+|[a-f\d]{8}-[a-f\d-]{27}|(?:draft|multi|web)-.+)$/i.test(name) &&
+    {name && !technical.test(name) && !/^[A-Z]+(?:_[A-Z0-9]+)+$/.test(name) &&
       <footer>{t('audit.by',{name})}</footer>}
   </article>;
 }

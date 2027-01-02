@@ -56,3 +56,13 @@
 .multi-draft .md-record:disabled {color:#595959}
 .multi-draft .md-rate .ant-input-number-affix-wrapper:not(.ant-input-number-status-error) {border-color:var(--admin-border,#d9d9d9)}
 .multi-draft .md-rate .ant-input-number-affix-wrapper:focus-within {outline:2px solid #795908;outline-offset:2px}
+
+.multi-draft .md-empty {justify-content:space-between}
+.multi-draft .md-empty .mp-row {flex:1 1 160px}
+.multi-draft .md-empty .ant-btn {width:100%}
+.multi-draft .md-empty .ant-btn:not(:disabled) {background:#252529;color:white;border-color:#252529}
+.multi-draft .md-empty .ant-btn:not(:disabled):hover {background:#45454c}
+.multi-draft .pv-modes {justify-content:center}
+
+.md-customer-options .ant-select-item-option {min-height:44px;align-items:center;border-radius:8px}
+.md-customer-options .ant-select-item-option-content {white-space:normal;overflow-wrap:anywhere}

@@ -333,7 +333,7 @@ describe('StockMaster Component', () => {
 
   it('filters table rows based on search input', async () => {
     renderWithI18n(<StockMaster />);
-    const searchInput = screen.getByPlaceholderText(/搜索商品名称 or SKU.../i);
+    const searchInput = screen.getByPlaceholderText(/搜索商品名称或货号/i);
     fireEvent.change(searchInput, { target: { value: 'Milk' } });
     
     expect(await screen.findByText(/Organic Milk/i)).toBeInTheDocument();
@@ -349,7 +349,7 @@ describe('StockMaster Component', () => {
     expect(await screen.findByText(/编辑商品详情/i)).toBeInTheDocument();
     // Use drawer-scoped SKU input to avoid matching table inline editors
     const drawer = await screen.findByRole('dialog');
-    const skuInput = within(drawer).getByPlaceholderText(/输入唯一 SKU 编号/i);
+    const skuInput = within(drawer).getByPlaceholderText(/输入商品货号/i);
     fireEvent.change(skuInput, { target: { value: 'NEW-SKU-999' } });
     
     const saveButton = screen.getByText(/保存并关闭/i);
@@ -362,14 +362,23 @@ describe('StockMaster Component', () => {
     renderWithI18n(<StockMaster />);
     await screen.findByText(/Organic Milk/i);
     const initialRows = screen.getAllByRole('row');
+    const remaining=(await api.products()).filter(row=>row.product.id!=='prd-1000');
+    const reload=vi.spyOn(api,'products').mockResolvedValueOnce(remaining);
+    vi.mocked(api.deleteProduct).mockClear();
     const deleteButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.anticon-delete'));
     
     fireEvent.click(deleteButtons[0]);
+    expect(api.deleteProduct).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button',{name:'删除商品'}));
+    await waitFor(()=>expect(api.deleteProduct).toHaveBeenCalled());
     
     await waitFor(() => {
       const finalRows = screen.getAllByRole('row');
+      expect(reload).toHaveBeenCalled();
       expect(finalRows.length).toBe(initialRows.length - 1);
+      expect(screen.queryByText('Organic Milk')).not.toBeInTheDocument();
     });
+    reload.mockRestore();
   });
 
   it('shows error message and does not remove row when delete fails', async () => {
@@ -377,9 +386,13 @@ describe('StockMaster Component', () => {
     renderWithI18n(<StockMaster />);
     await screen.findByText(/Organic Milk/i);
     const initialRows = screen.getAllByRole('row');
+    vi.mocked(api.deleteProduct).mockClear();
     const deleteButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.anticon-delete'));
 
     fireEvent.click(deleteButtons[0]);
+    expect(api.deleteProduct).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button',{name:'删除商品'}));
+    await waitFor(()=>expect(api.deleteProduct).toHaveBeenCalled());
 
     await waitFor(() => {
       const finalRows = screen.getAllByRole('row');
@@ -401,6 +414,7 @@ describe('StockMaster Component', () => {
 
     const drawer = await screen.findByRole('dialog');
     const categoryInput = within(drawer).getByRole('textbox', { name: /类目|Category/i });
+    expect(categoryInput).toHaveValue('食品');
     fireEvent.change(categoryInput, { target: { value: '服装' } });
 
     await waitFor(() => {
@@ -429,7 +443,7 @@ it.each([false,true])('manual creation saves translations without AI and keeps f
  fireEvent.click(save);await screen.findByText(/Japanese source name is required/i);expect(create).not.toHaveBeenCalled();
  const firstItem=drawer.querySelector('.ant-form-item')!;
  fireEvent.change(within(firstItem as HTMLElement).getByRole('textbox'),{target:{value:'中文新商品'}});
- fireEvent.click(within(firstItem as HTMLElement).getByRole('button',{name:'ja-JP'}));
+ fireEvent.click(within(firstItem as HTMLElement).getByRole('button',{name:'日本語'}));
  fireEvent.change(within(firstItem as HTMLElement).getByRole('textbox'),{target:{value:'手入力'}});
  fireEvent.click(save);await waitFor(()=>expect(create).toHaveBeenCalledTimes(1));
  await waitFor(()=>expect(save).not.toHaveClass('ant-btn-loading'));
@@ -463,7 +477,7 @@ it('requests pages and searches the entire archive while ignoring an older slow 
  await screen.findByText('Page one');
  fireEvent.click(screen.getByRole('button',{name:'Next'}));
  await screen.findByText('Page two');
- const search=screen.getByPlaceholderText(/search.*SKU/i);
+ const search=screen.getByPlaceholderText(/search.*item number/i);
  fireEvent.change(search,{target:{value:'slow'}});
  await waitFor(()=>expect(late).toBeTypeOf('function'));
  fireEvent.change(search,{target:{value:'target'}});

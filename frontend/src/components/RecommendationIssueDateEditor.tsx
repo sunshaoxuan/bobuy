@@ -104,7 +104,7 @@ export default function RecommendationIssueDateEditor({post,actorKey,sessionKey,
    <dt>{copy.current}</dt><dd>{view.review.source==='UNKNOWN'?copy.unknown:copy.reviewedState}</dd>
    {view.review.source==='UNKNOWN'?<dd>{copy.unknownHint}</dd>:<>
     <dt>{copy.date}</dt><dd><time dateTime={view.review.issueDate!}>{view.review.issueDate}</time></dd>
-    <dt>{copy.reference}</dt><dd><code>{view.review.sourceRef}</code></dd><dt>{copy.hash}</dt><dd><code>{view.review.sourceHash}</code></dd>
+    <dt>{copy.reference}</dt><dd><code>{view.review.sourceRef}</code></dd><dt>{copy.hash}</dt><dd><details><summary>{copy.hashHelp}</summary><code>{view.review.sourceHash}</code></details></dd>
     <dt>{copy.reviewedAt}</dt><dd><time dateTime={view.review.reviewedAt!}>{view.review.reviewedAt}</time></dd>
    </>}
   </dl>

@@ -1,3 +1,4 @@
+import * as transfer from './CatalogImportText';
 vi.mock('./ProductPhotoHistory',()=>({default:()=>null}));
 import {fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {beforeEach,expect,it,vi} from 'vitest';
@@ -68,10 +69,13 @@ it.each<[Locale,string]>([
  expect(note).toHaveValue('first line\nsecond line');expect(note).not.toHaveDisplayValue(placeholder);
 });
 it('exports actual audit originals without previewing or canonicalizing legacy masters',async()=>{
+ const download=vi.spyOn(transfer,'downloadCatalogText').mockImplementation(()=>{});
  const original={current:{value,canonical:false,sourceItemIds:[248]},originalCatalogData:null,sources:[{itemId:248,postId:7,referencePrice:1234}]};mock.audit.mockResolvedValue([original]);
  render(<I18nProvider><ProductCatalogPanel entries={[]} onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);
  fireEvent.click(screen.getByRole('button',{name:/review and complete/i}));fireEvent.click(await screen.findByRole('button',{name:'Read original masters and linked issues (read only)'}));
- const input=await screen.findByRole('textbox',{name:'Read original masters and linked issues (read only)'});expect(JSON.parse((input as HTMLTextAreaElement).value)).toEqual([original]);expect(input).toHaveAttribute('readonly');
+ await waitFor(()=>expect(download).toHaveBeenCalledWith(JSON.stringify([original],null,2),'product-audit.json'));
+ expect(screen.queryByDisplayValue(/sourceItemIds/)).not.toBeInTheDocument();
+ download.mockRestore();
  expect(mock.preview).not.toHaveBeenCalled();expect(mock.save).not.toHaveBeenCalled();
 });
 it('restores a complete checkpoint explicitly and reports legacy state without saving it as canonical',async()=>{
@@ -88,9 +92,9 @@ it('requires a successful preview again after bulk JSON correction',async()=>{
  mock.proposals.mockResolvedValue([{value,changes:['master.canonical_save'],warnings:[]},{value:{...value,productId:'unrelated-no-source'},changes:[],warnings:['master.no_source']}]);
  render(<I18nProvider><ProductCatalogPanel entries={[]} onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);
  fireEvent.click(screen.getByRole('button',{name:/review and complete/i}));fireEvent.click(await screen.findByRole('button',{name:/suggest/i}));
- const input=await screen.findByRole('textbox',{name:/json/i});await waitFor(()=>expect((input as HTMLTextAreaElement).value).toContain('p1'));
- expect((input as HTMLTextAreaElement).value).not.toContain('unrelated-no-source');
- fireEvent.change(input,{target:{value:'invalid'}});fireEvent.click(screen.getByRole('button',{name:/preview/i}));
+ const input=await screen.findByRole('button',{name:'Paste full contents'});await screen.findByText(/Received. Paste again/);
+ expect(document.body.textContent).not.toContain('unrelated-no-source');
+ fireEvent.paste(input,{clipboardData:{getData:()=>'invalid'}});fireEvent.click(screen.getByRole('button',{name:/preview/i}));
  await waitFor(()=>expect(screen.getByRole('button',{name:/confirm and save/i})).toBeDisabled());expect(mock.save).not.toHaveBeenCalled();
 });
 it('previews translation-only changes in every language and saves with one confirmation',async()=>{
@@ -98,7 +102,7 @@ it('previews translation-only changes in every language and saves with one confi
  mock.preview.mockResolvedValue([{value:translated,changes:[],warnings:[],translationOnly:true}]);
  render(<I18nProvider><ProductCatalogPanel entries={[]} onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);
  fireEvent.click(screen.getByRole('button',{name:/review and complete/i}));
- fireEvent.change(await screen.findByRole('textbox',{name:/json/i}),{target:{value:JSON.stringify([translated])}});
+ fireEvent.paste(await screen.findByRole('button',{name:'Paste full contents'}),{clipboardData:{getData:()=>JSON.stringify([translated])}});
  fireEvent.click(screen.getByRole('button',{name:/preview/i}));
  await screen.findByText(/Verified English description/);
  expect(screen.queryByRole('checkbox',{name:/reviewed/i})).not.toBeInTheDocument();
@@ -128,7 +132,7 @@ it('reports every rejected import row and keeps confirmation disabled',async()=>
  mock.preview.mockRejectedValue(new Error('master.conflict'));
  render(<I18nProvider><ProductCatalogPanel entries={[]} onChoose={vi.fn()} onSaved={vi.fn()}/></I18nProvider>);
  fireEvent.click(screen.getByRole('button',{name:/review and complete/i}));
- fireEvent.change(await screen.findByRole('textbox',{name:/json/i}),{target:{value:JSON.stringify([value,{...value,productId:'p2'}])}});
+ fireEvent.paste(await screen.findByRole('button',{name:'Paste full contents'}),{clipboardData:{getData:()=>JSON.stringify([value,{...value,productId:'p2'}])}});
  fireEvent.click(screen.getByRole('button',{name:/preview/i}));
  await waitFor(()=>expect(screen.getByRole('alert')).toHaveTextContent(/1:.*2:/));
  expect(screen.getByRole('button',{name:/confirm and save/i})).toBeDisabled();expect(mock.save).not.toHaveBeenCalled();

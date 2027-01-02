@@ -2,8 +2,8 @@ import {fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {I18nProvider} from '../i18n';
 import LiveCarts from './LiveCarts';
 
-const mocks=vi.hoisted(()=>({authorizedFetch:vi.fn(),parseOrderText:vi.fn(),merchantChanges:vi.fn(),merchantAdd:vi.fn(),merchantAddForTarget:vi.fn(),merchantTemporary:vi.fn(),merchantDismiss:vi.fn(),merchantLink:vi.fn()}));
-vi.mock('../api',()=>({liveCartApi:mocks,api:mocks,authorizedFetch:mocks.authorizedFetch}));
+const mocks=vi.hoisted(()=>({orders:vi.fn(),trips:vi.fn(),customers:vi.fn(),authorizedFetch:vi.fn(),parseOrderText:vi.fn(),merchantChanges:vi.fn(),merchantAdd:vi.fn(),merchantAddForTarget:vi.fn(),merchantTemporary:vi.fn(),merchantDismiss:vi.fn(),merchantLink:vi.fn()}));
+vi.mock('../api',()=>({storefrontApi:mocks,liveCartApi:mocks,api:mocks,authorizedFetch:mocks.authorizedFetch}));
 
 beforeEach(()=>{vi.resetAllMocks();localStorage.setItem('bobbuy_locale','zh-CN');mocks.merchantChanges.mockResolvedValue({changes:[{id:4,merchantId:1,version:1,customerName:'林小姐',openLines:[{id:8,productId:null,quantity:1,unitPrice:null,currency:'JPY',ready:false,settlementId:null,version:0,productName:{},originalRequest:'猕猴桃',requestedName:'猕猴桃',candidates:[{productId:'kiwi',name:{'zh-CN':'绿心猕猴桃'}}]}],openTotal:{amount:0,unpricedLineCount:1}}],version:1});});
 
@@ -24,12 +24,29 @@ it('appends by order without sending the revision of the selected cart',async()=
  mocks.merchantAddForTarget.mockResolvedValue({cart:{id:9,customerId:77,merchantId:1,version:7,customerName:'Order customer',openLines:[]},alreadyPresent:[]});
  render(<I18nProvider><LiveCarts/></I18nProvider>);
  expect(await screen.findByRole('button',{name:/林小姐/})).toHaveAttribute('aria-pressed','false');
- mocks.authorizedFetch.mockResolvedValue({ok:true,json:async()=>({data:{id:3000,tripId:2,customerId:77,merchantCustomerAlias:"Nina"}})});
- fireEvent.change(screen.getByRole('textbox',{name:'Order number'}),{target:{value:'3000'}});
+ const order={id:3000,tripId:2,customerId:77,merchantCustomerAlias:"Nina",orderRevision:4,lines:[{itemName:'Milk',quantity:2}]};
+ mocks.orders.mockResolvedValue([order,{...order,id:3001,customerId:78,merchantCustomerAlias:'Lee'}]);
+ mocks.customers.mockResolvedValue([]);
+ mocks.trips.mockResolvedValue([{id:2,deliveryDate:'2027-02-01',deliveryArea:'Tokyo'}]);
+ mocks.authorizedFetch.mockResolvedValueOnce({ok:true,json:async()=>({data:{...order,customerId:78}})})
+   .mockResolvedValue({ok:true,json:async()=>({data:order})});
+ fireEvent.click(screen.getByText('Find customer by order'));
+ const pick=await screen.findByRole('button',{name:/Nina.*2027-02-01.*Milk/});
+ expect(pick).toHaveAttribute('aria-pressed','false');
+ expect(screen.queryByText('Check order customer')).toBeNull();
+ fireEvent.click(pick);
+ fireEvent.click(screen.getByText('Check order customer'));
+ await screen.findByText(/Unable to verify/);
+ expect(screen.queryByText("Add to that order's customer cart")).toBeNull();
  fireEvent.change(screen.getByRole('textbox',{name:'Original request'}),{target:{value:'Milk'}});
  fireEvent.click(screen.getByRole('button',{name:"Check order customer"}));
  expect(await screen.findByText(/Customer · Nina/)).toBeInTheDocument();
- fireEvent.click(screen.getByRole('button',{name:"Add to that order's customer cart"}));
+ fireEvent.click(screen.getByRole('button',{name:/Lee/}));
+ expect(screen.queryByText("Add to that order's customer cart")).toBeNull();
+ expect(mocks.merchantAddForTarget).not.toHaveBeenCalled();
+ fireEvent.click(pick);
+ fireEvent.click(screen.getByText('Check order customer'));
+ fireEvent.click(await screen.findByRole('button',{name:"Add to that order's customer cart"}));
  await waitFor(()=>expect(mocks.merchantAddForTarget).toHaveBeenCalledWith({operationId:expect.any(String),orderId:3000,text:'Milk',recognize:true}));
  expect(await screen.findByRole('button',{name:/Order customer/})).toHaveAttribute('aria-pressed','true');
 });
@@ -81,7 +98,7 @@ it('replaces only the second row after checking its quantity, keeps the original
  mocks.merchantLink.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({...cart,version:5,openLines:[
   lines[0],{...lines[1],productId:product.id,productName:product.name,itemNumber:product.number}]});
  render(<I18nProvider><LiveCarts/></I18nProvider>);
- fireEvent.click(await screen.findByText('陈 · 1'));
+ fireEvent.click(await screen.findByText('陈'));
  fireEvent.click(screen.getAllByText('更换')[1]);
  const input=await screen.findByRole('textbox',{name:/别名/});
  expect(input).toHaveValue('牛肉2');
@@ -103,8 +120,9 @@ it('replaces only the second row after checking its quantity, keeps the original
  fireEvent.click(screen.getByText('确认选择'));
  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
  expect(mocks.merchantLink).toHaveBeenLastCalledWith(3,2,'p',4);
- expect(screen.getByText('牛肉1')).toBeVisible();
- expect(screen.getByText('牛肋条')).toBeVisible();
+ const [first,second]=screen.getAllByRole('article');
+ expect(first).toHaveTextContent('牛肉1');
+ expect(second).toHaveTextContent('牛肋条');
 });
 
 it('drops the old lookup when switching customer and waits for IME completion',async()=>{
@@ -126,4 +144,30 @@ it('drops the old lookup when switching customer and waits for IME completion',a
  expect(signal.aborted).toBe(true);
  expect(screen.queryByRole('dialog')).toBeNull();
  expect(mocks.merchantLink).not.toHaveBeenCalled();
+});
+
+it('distinguishes repeat orders by visible creation time and blocks unresolved order keys',async()=>{
+ const base={tripId:2,customerId:77,merchantCustomerAlias:'林',orderRevision:4,lines:[{itemName:'牛奶',quantity:2}]};
+ const orders=['08:00:00.001','08:00:00.002','09:30:15','11:00:00',null,null].map((time,i)=>({
+  ...base,id:83000+i,createdAt:time?'2027-01-02T'+time:null
+ }));
+ mocks.orders.mockResolvedValue([...orders,{...orders[0],id:84000,merchantCustomerAlias:'陈'}]);
+ mocks.customers.mockResolvedValue([]);
+ mocks.trips.mockResolvedValue([{id:2,deliveryDate:'2027-01-03',deliveryArea:'東京'}]);
+ mocks.authorizedFetch.mockResolvedValue({ok:true,json:async()=>({data:orders[2]})});
+ render(<I18nProvider><LiveCarts/></I18nProvider>);
+ fireEvent.click(screen.getByText('按订单查找顾客'));
+ const blocked=await screen.findAllByRole('button',{name:/无法区分/});
+ expect(blocked).toHaveLength(4);
+ for(const button of blocked){expect(button).toBeDisabled();fireEvent.click(button);}
+ expect(screen.queryByText('核对订单顾客')).toBeNull();
+ expect(screen.getByRole('button',{name:/陈.*牛奶/})).not.toHaveTextContent('下单时间');
+ expect(screen.getByRole('button',{name:/11:00:00/})).toBeEnabled();
+ fireEvent.click(screen.getByRole('button',{name:/09:30:15/}));
+ expect(mocks.authorizedFetch).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByText('核对订单顾客'));
+ await screen.findByText('顾客 · 林');
+ expect(screen.getAllByText(/下单时间.*09:30:15/)).toHaveLength(2);
+ expect(mocks.authorizedFetch).toHaveBeenCalledWith('/api/orders/83002',{cache:'no-store'});
+ expect(mocks.merchantAddForTarget).not.toHaveBeenCalled();
 });
