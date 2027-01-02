@@ -59,7 +59,7 @@ type ReconcileDetailRow = {
   purchasedQuantity: number;
 };
 
-const SummaryPanel = lazy(() => import('../procurementSummary/Panel'));
+const SummaryPanel = lazy(() => import('../statements/SettlementHost'));
 class SummaryBoundary extends Component<{children:ReactNode; message:string}> {
   state = {failed:false};
   static getDerivedStateFromError() { return {failed:true}; }

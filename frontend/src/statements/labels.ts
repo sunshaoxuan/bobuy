@@ -1,6 +1,10 @@
 import type { Locale } from '../i18n';
 
 const labels = {
+  reverse:['冲正','沖正','Reverse','入金取消'],
+  reason:['填写冲正原因','填寫沖正原因','Enter a reversal reason','取消理由を入力'],
+  reverseNow:['确认冲正','確認沖正','Confirm reversal','取消を確定'],
+  original:['原流水','原流水','Original payment','元の入金'],
   title:['客户结算','客戶結算','Checkout','顧客精算'],
   collect:['分次收款','分次收款','Collect a payment','分割入金'],
   total:['本次合计','本次合計','Bill total','今回の合計'],

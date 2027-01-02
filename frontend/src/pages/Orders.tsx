@@ -1,3 +1,4 @@
+import SettlementEntry from '../statements/SettlementEntry';
 import {OrderProductIdentity,OrderSpecification} from '../components/OrderProductIdentity';
 import { Button, Card, Collapse, Select, Space, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -152,6 +153,7 @@ export default function Orders() {
             <Text type="secondary">{t('orders.header.payment_status')}</Text>
             <Tag color="blue">{t(`enum.payment_status.${order.paymentStatus ?? 'UNPAID'}`)}</Tag>
           </div>
+        <SettlementEntry order={order} trip={selectedTrip}/>
         {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && <OrderReassignmentForm
           order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: line.itemName, quantity: line.quantity, unitPrice: line.unitPrice}))}}
           trips={destinations} busy={bulkUpdating !== null}
