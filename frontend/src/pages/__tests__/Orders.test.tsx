@@ -198,9 +198,12 @@ describe('Orders page', () => {
     mockApi.trips.mockResolvedValueOnce([{id:2000,deliveryArea:'Frozen',deliveryDate:'2099-02-01',
       status:'COMPLETED',settlementFrozen:true}]);
     renderOrders();
-    await screen.findByText('Frozen');
+    expect(await screen.findByText('Delivered')).toBeVisible();
+    expect(screen.getByRole('combobox',{name:'Select a trip'})).toHaveDisplayValue('Frozen · 2099-02-01');
+    expect(screen.getByText('Trip is frozen for settlement and cannot be changed.')).toBeVisible();
     fireEvent.click(screen.getByRole('button',{name:'Create order'}));
     const panel=within(await screen.findByRole('dialog'));
+    expect(panel.getByRole('option',{name:'No trip',selected:true})).toBeInTheDocument();
     expect(panel.queryByRole('option',{name:/Frozen/})).toBeNull();
     expect(merchantWorkflows.createDraft).not.toHaveBeenCalled();
   });
