@@ -42,3 +42,11 @@ PM 回派 CI 53296812090，Orders.test.tsx 的 does not offer a completed trip a
 Trip.java 返回 DELIVERY_PENDING_SETTLEMENT、SETTLED_FROZEN、CANCELLED、ACTIVE 和服务端英文原因。两页原先直显阶段值，桌面采购还在顶部、对账表和收款区直显阶段或原因。按真实输入提供四语提示，阶段缺省或未知时安全降级，不重复状态。采购账本同一格按 ProcurementHudService.resolveSettlementStatus 的四种状态显示；收款只读仍以既有规则控制。仅定向测试实际冻结阶段、服务原文隐藏、缺省或未知提示和原完成行程保护。复用其余验证，权限和请求不变。
 
 定向 Vitest 3 例通过，跳过 10 例。订单覆盖已送达待结算与草稿排除，采购覆盖已结算锁定、收款只读和服务原文隐藏。四语映射用例覆盖取消、可编辑、缺省、未知及账本状态。完成和取消、已结算分别由行程状态与锁定提示表达，缺阶段且已冻结时显示行程已锁定。未复跑其他测试或重新实拍。
+
+## 展开区第二轮整改
+
+用户截图 codex-clipboard-2fa9084a-f5c8-4020-bacc-afb39239e823.png 中状态与值分隔过远，付款状态、说明、调整行程分占多行。round2/390-orders_counts_1.png 中全零徽标重复占行。以 cde67ddb 为基线，仅改订单页展开区和该页计价徽标。成组排列状态和控件，说明保留可见，展开表单独占整行，减少商品表前空白。隐藏零计数，不过滤业务数据或改变调行程准入。复用 §8 和既有未受影响项。只验证本批交互和显示，车厘子 2kg 一箱 5980 未付款样例，四语 390、767、1280、1600 实拍测量，核对计价非零、调行程打开关闭、冻结保护。仅本地提交，交 PM 组合。
+
+* 本地 Chromium 合成样例「新西兰大粒车厘子 2kg（整箱）」数量 1，未付款，5980。四语 [1280](../reports/evidence/admin-v1-visual-orders/expanded/zh-CN-1280-main.png) 和 [1600](../reports/evidence/admin-v1-visual-orders/expanded/zh-CN-1600-main.png) 状态、支付、调整与说明同行高 44px，商品表上间隔 8px。[390](../reports/evidence/admin-v1-visual-orders/expanded/zh-CN-390-main.png) 简繁两组同行，英日整组换行。[767](../reports/evidence/admin-v1-visual-orders/expanded/ja-JP-767-main.png) 日文说明换行后整行 58.5px，其他语言 44px。四语均无页面横向溢出。
+* 390、1280 简中额外验证 [选择目标后取消](../reports/evidence/admin-v1-visual-orders/expanded/zh-CN-1280-move.png)、[核价](../reports/evidence/admin-v1-visual-orders/expanded/zh-CN-390-price.png) 抽屉开关后调整入口仍在、[冻结](../reports/evidence/admin-v1-visual-orders/expanded/zh-CN-390-frozen.png) 禁用改状态且无调整入口。未提交写入。行程和单笔均保留待价 1、待称重 1，赠送 0 和全零订单徽标不占位。共 22 张截图及[测量结果](../reports/evidence/admin-v1-visual-orders/expanded/measurements.json)。
+* 定向 tsc 订单入口通过。Orders.test.tsx 的绑定订单确认与 3 个禁止调整场景共 4 例通过，其他用例未重跑。撤回本地新增提交即可回退本轮布局。

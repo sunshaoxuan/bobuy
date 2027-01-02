@@ -37,18 +37,18 @@ function TripAdjustment(props:ComponentProps<typeof OrderReassignmentForm>) {
   // The legacy move endpoint excludes submitted versioned drafts, even before collection.
   if (data?.lines.some(line=>line.orderId===id && line.shortage!=null) ||
       data?.statements.bills.some(bill=>bill.shares.some(share=>share.orderId===id))) return null;
-  return <div style={{marginBlock:'8px 12px'}}>
+  return <>
     <Button aria-expanded={expanded} disabled={props.busy} onClick={()=>setExpanded(!expanded)}
       style={{minHeight:44,height:'auto',borderRadius:8,whiteSpace:'normal'}}>
       {t(expanded?'common.cancel':'orders.reassign')}
     </Button>
-    {expanded && <div style={{marginTop:8}}>
+    {expanded && <div className="order-adjust-form">
       <OrderReassignmentForm {...props} onSubmit={async input=>{
         await props.onSubmit(input);
         setExpanded(false);
       }}/>
     </div>}
-  </div>;
+  </>;
 }
 
 export default function Orders() {
@@ -209,7 +209,7 @@ export default function Orders() {
             <Text>
               {snapshot.total}: {order.lines?.some(line=>line.unitPrice==null) ? labels.incomplete : order.totalAmount?.toFixed(2)??labels.incomplete}
             </Text>
-            {counts.has(order.id) && <PricingCounts counts={counts.get(order.id)!}/>}
+            {counts.has(order.id) && <PricingCounts counts={counts.get(order.id)!} hideZero/>}
             <Tag color="gold">{t(`enum.order_status.${order.status}`)}</Tag>
             {order.held&&<Tag color="orange">{t('workflow.held')}</Tag>}
           </div>
@@ -217,33 +217,35 @@ export default function Orders() {
       ),
       children: (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', rowGap: 8, columnGap: 12 }}>
-            <Text type="secondary">{t('orders.header.status')}</Text>
-                <Select
-                  value={order.status}
-                  onChange={(newStatus) => handleStatusChange(order.id, newStatus, order.status)}
-                  options={statusOptions.map((status) => ({ value: status, label: t(`enum.order_status.${status}`) }))}
-                  disabled={order.status === 'SETTLED' || order.status === 'CANCELLED' || settlementFrozen || order.held}
-                  style={{ width: 160 }}
-                />
+          <div className="order-controls">
+            <div className="order-status-group">
+              <Text type="secondary">{t('orders.header.status')}</Text>
+              <Select
+                aria-label={t('orders.header.status')}
+                value={order.status}
+                onChange={(newStatus) => handleStatusChange(order.id, newStatus, order.status)}
+                options={statusOptions.map((status) => ({ value: status, label: t(`enum.order_status.${status}`) }))}
+                disabled={order.status === 'SETTLED' || order.status === 'CANCELLED' || settlementFrozen || order.held}
+              />
             </div>
-          <OrderPaymentStatus order={order}/>
-          <Typography.Paragraph type="secondary">{snapshot.note}</Typography.Paragraph>
-          {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order} label={label}/>}
-          <SettlementEntry order={order} trip={selectedTrip} label={label}/>
-          {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && !counts.has(order.id)
-            && (!settlementFrozen || selectedTrip?.status==='CANCELLED')
-            && (order.tripId!=null ? order.tripId===selectedTripId : selectedTripId===-1 && destinations.length>0)
-            && <TripAdjustment key={"move:"+order.id}
-            order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: productSummary(line), quantity: line.quantity, unitPrice: line.unitPrice}))}}
-            trips={destinations} busy={bulkUpdating !== null}
-            onSubmit={async (input) => {
-              await merchantWorkflows.reassignOrder(order.id, input);
-              message.success(t('orders.reassign_done'));
-              await refreshOrders(selectedTripId);
-              await refreshTrips();
-            }}/>}
-          {selectedTripId===order.tripId && <MerchantAmendment label={label} order={order} refresh={()=>refreshOrders(selectedTripId)}/>}
+            <OrderPaymentStatus order={order}/>
+            {order.status !== "CANCELLED" && <PriceDesk key={order.id} order={order} label={label}/>}
+            <SettlementEntry order={order} trip={selectedTrip} label={label}/>
+            {order.status !== 'SETTLED' && order.status !== 'CANCELLED' && !counts.has(order.id)
+              && (!settlementFrozen || selectedTrip?.status==='CANCELLED')
+              && (order.tripId!=null ? order.tripId===selectedTripId : selectedTripId===-1 && destinations.length>0)
+              && <TripAdjustment key={"move:"+order.id}
+              order={{id: order.id, businessId: order.businessId, bound: order.bound === true, lines: (order.lines ?? []).filter(line => line.id != null).map(line => ({id: line.id as number, itemName: productSummary(line), quantity: line.quantity, unitPrice: line.unitPrice}))}}
+              trips={destinations} busy={bulkUpdating !== null}
+              onSubmit={async (input) => {
+                await merchantWorkflows.reassignOrder(order.id, input);
+                message.success(t('orders.reassign_done'));
+                await refreshOrders(selectedTripId);
+                await refreshTrips();
+              }}/>}
+            {selectedTripId===order.tripId && <MerchantAmendment label={label} order={order} refresh={()=>refreshOrders(selectedTripId)}/>}
+            <small className="order-reference">{snapshot.note}</small>
+          </div>
           <Table<OrderLine>
             dataSource={order.lines}
             rowKey={(record) => record.id ?? `${record.skuId}-${record.spec ?? 'default'}`}
@@ -279,7 +281,7 @@ export default function Orders() {
           {freezeNotice
             ? <Tag color="red" style={{whiteSpace:'normal'}}>{freezeNotice}</Tag>
             : <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
-          {pricing && pricing.orders.length>0 && <PricingCounts counts={pricing} trip/>}
+          {pricing && pricing.orders.length>0 && <PricingCounts counts={pricing} trip hideZero/>}
           {failedTrip===selectedTripId && <div role="status">{labels.failed}</div>}
           {orders.length>0 && <details key={selectedTrip.id} className="orders-bulk">
             <summary>{t('orders.trip.actions.title')}</summary>
