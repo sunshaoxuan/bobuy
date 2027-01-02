@@ -1,7 +1,6 @@
 package com.bobbuy.service;
 
 import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 import com.bobbuy.api.response.ApiException;
@@ -28,12 +27,13 @@ import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:d1_mobile;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
-    "bobbuy.field-label.enabled=true","bobbuy.mobile-purchase.enabled=true","bobbuy.seed.force-reset-on-invoke=false"})
+    "bobbuy.product-basis.enabled=true","bobbuy.field-label.enabled=true","bobbuy.mobile-purchase.enabled=true","bobbuy.seed.force-reset-on-invoke=false"})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
-      "/db/migration/V77__merchant_purchase.sql"})
+      "/db/migration/V77__merchant_purchase.sql", "/db/migration/V82__merchant_receipts.sql",
+      "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V91__merchant_product_basis.sql"})
 class MobilePurchasesTest {
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
@@ -41,7 +41,8 @@ class MobilePurchasesTest {
     @Autowired ProductRepository products;
     @Autowired OrderHeaderRepository orders;
     @Autowired JdbcClient db;
-    @MockBean MerchantDraftSubmission.PieceAdmission admission;
+    @Autowired TripAdmission flow;
+    @MockBean TripAdmission.SyntheticPermit permit;
 
     private final UUID profile = UUID.randomUUID();
     private final UUID fragment = UUID.randomUUID();
@@ -58,6 +59,7 @@ class MobilePurchasesTest {
         trip = store.createTrip(new Trip(null,1000L,"B2",LocalDate.now().plusDays(2),TripStatus.PUBLISHED,null)).getId();
         product = products.findByMerchantId(1000L).get(0);
         product.setCartEnabled(true);
+        product.setMerchantBasis(null);
         product.setVisibilityStatus(ProductVisibility.PUBLIC);
         product.setOrderMethod(OrderMethod.PRE_ORDER);
         product.setCurrency("JPY");
@@ -65,9 +67,11 @@ class MobilePurchasesTest {
         product.setSale(new ProductSale(BigDecimal.valueOf(980),"JPY","box",null,null,1L,1000L,Instant.now(),true));
         products.saveAndFlush(product);
         login(1000);
-        when(admission.allowed(eq(1000L),argThat(d -> d != null && profile.equals(d.profileId())
-            && trip.equals(d.tripId()) && d.content().lines().stream().allMatch(l -> product.getId().equals(l.productId())))))
-            .thenReturn(true);
+    }
+
+    private void activate() {
+        when(permit.includes(1000,trip)).thenReturn(true);
+        flow.activate(trip);
     }
 
     private void login(long id) {
@@ -78,14 +82,17 @@ class MobilePurchasesTest {
     @AfterEach void clear() { SecurityContextHolder.clearContext(); }
 
     private Line line(int quantity, Pricing pricing, String spec) {
+        if (product.getMerchantBasis()!=null)
+            return new Line(UUID.randomUUID(),List.of(fragment),product.getId(),spec,quantity,"100g",pricing,
+                    null,Match.MATCHED,PriceMode.PER_100G,null);
         return new Line(UUID.randomUUID(),List.of(fragment),product.getId(),spec,quantity,"box",pricing,
             pricing == Pricing.MANUAL ? BigDecimal.valueOf(1200) : null,Match.MATCHED);
     }
 
     @Autowired MerchantPurchases purchases;
-    @MockBean MerchantPurchases.Admission gate;
 
     private long submitOrder() {
+        activate();
         var content = new Content(Source.PASTE,"JPY",
             List.of(new Fragment(fragment,"four boxes"),new Fragment(extra,"hi")),
             List.of(line(4,Pricing.DEFAULT,"large"),line(2,Pricing.DEFAULT,"large")));
@@ -96,7 +103,6 @@ class MobilePurchasesTest {
         var order = orders.findById(id).orElseThrow();
         order.setStatus(OrderStatus.CONFIRMED);
         orders.saveAndFlush(order);
-        when(gate.allowed(1000,trip)).thenReturn(true);
         return purchases.demand(trip).get(0).households();
     }
     @Autowired MobilePurchases mobile;
@@ -119,7 +125,7 @@ class MobilePurchasesTest {
         assertThatThrownBy(() -> mobile.save(trip,UUID.randomUUID(),input)).isInstanceOf(Conflict.class);
         var shortage = request(List.of(new MobilePurchases.Split(receipt.decisions().get(0).target(),List.of(),1,"sold out")));
         assertThat(mobile.save(trip,UUID.randomUUID(),shortage).batch()).isNull();
-        when(gate.allowed(1000,trip)).thenReturn(false);
+        when(permit.includes(1000,trip)).thenReturn(false);
         assertThat(mobile.board(trip).legacy()).isFalse();
         assertThat(mobile.board(trip).writable()).isFalse();
         assertThat(mobile.result(trip,key)).isEqualTo(receipt);
@@ -127,6 +133,28 @@ class MobilePurchasesTest {
         login(2000);
         assertThatThrownBy(() -> mobile.board(trip)).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> mobile.result(trip,key)).isInstanceOf(ApiException.class);
+    }
+
+    @Test void readOnlyBeforeFirstPurchase() {
+        var first = confirm(submitOrder()).get(0);
+        assertThat(mobile.board(trip).writable()).isTrue();
+        var input = request(List.of(new MobilePurchases.Split(first.target(),
+                List.of(new Piece(BigDecimal.valueOf(980),null)),0,null)));
+        when(permit.includes(1000,trip)).thenReturn(false);
+        assertReadOnly(input);
+        when(permit.includes(1000,trip)).thenReturn(true);
+        flow.stop(trip);
+        assertReadOnly(input);
+    }
+
+    private void assertReadOnly(MobilePurchases.Input input) {
+        var board = mobile.board(trip);
+        assertThat(board.legacy()).isFalse();
+        assertThat(board.writable()).isFalse();
+        assertThat(board.photos()).isFalse();
+        assertThat(board.rows().get(0).summary().total().pending()).isEqualTo(6);
+        assertThatThrownBy(() -> mobile.listingCategories(trip)).isInstanceOf(Conflict.class);
+        assertThatThrownBy(() -> mobile.save(trip,key,input)).isInstanceOf(Conflict.class);
     }
 
     @Test void rollbackAndRetry() {
@@ -145,10 +173,16 @@ class MobilePurchasesTest {
     }
 
     @Test void weightedAndFrozen() {
-        long id = submitOrder();
-        // Until the draft service supports weight, simulate the V74 basis before confirmation.
-        db.sql("update bb_draft_order_snapshot set price_mode='PER_100G' where order_id=?").param(id).update();
-        var rows = confirm(id);
+        product = products.findById(product.getId()).orElseThrow();
+        product.setMerchantBasis(new MerchantProductBasis(MerchantProductBasis.Mode.PER_100G,"100g",null,"JPY",1L));
+        product.setSale(new ProductSale(BigDecimal.valueOf(398),"JPY","100g",null,null,1L,1000L,Instant.now(),true));
+        products.saveAndFlush(product);
+        var rows = confirm(submitOrder());
+        var row = mobile.board(trip).rows().get(0);
+        assertThat(row.summary().item().mode()).isEqualTo(MerchantPurchases.Mode.PER_100G);
+        assertThat(row.summary().item().unit()).isEqualTo("100g");
+        assertThat(row.quote().unit()).isEqualTo("100g");
+        assertThat(row.quote().amount()).isEqualByComparingTo("398");
         var a = new Piece(BigDecimal.valueOf(5970),BigDecimal.valueOf(1500));
         var b = new Piece(BigDecimal.valueOf(4776),BigDecimal.valueOf(1200));
         var input = request(List.of(
@@ -173,7 +207,7 @@ class MobilePurchasesTest {
 
     @Test void listingCategoriesRequireTripAdmission() {
         assertThatThrownBy(() -> mobile.listingCategories(trip)).isInstanceOf(Conflict.class);
-        when(gate.allowed(1000,trip)).thenReturn(true);
+        activate();
         assertThat(mobile.listingCategories(trip)).isEqualTo(reviewer.archiveCategoryOptions());
         login(2000);
         assertThatThrownBy(() -> mobile.listingCategories(trip)).isInstanceOf(ApiException.class);

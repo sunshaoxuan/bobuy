@@ -2,14 +2,12 @@ package com.bobbuy.service;
 
 import com.bobbuy.model.*;
 import com.bobbuy.repository.ProductRepository;
-import com.bobbuy.repository.TripRepository;
 import com.bobbuy.service.MerchantPurchases.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,19 +28,18 @@ public class MobilePurchases {
     private final MerchantPurchases purchases;
     private final Optional<MerchantPurchases.Admission> admission;
     private final OrderWriteCoordinator locks;
-    private final TripRepository trips;
+    private final TripAdmission flow;
     private final ProductRepository products;
     private final ProductSaleService sales;
     private final FieldLabelListing listings;
     private final CostcoPinnedStageReviewer reviewer;
     private final EntityManager entities;
-    private final JdbcClient db;
     private final boolean enabled;
     private final boolean photos;
 
     public MobilePurchases(MerchantWorkScope scope, MerchantOperations operations, MerchantPurchases purchases,
-            Optional<MerchantPurchases.Admission> admission, OrderWriteCoordinator locks, TripRepository trips,
-            ProductRepository products, ProductSaleService sales, EntityManager entities, JdbcClient db,
+            Optional<MerchantPurchases.Admission> admission, OrderWriteCoordinator locks, TripAdmission flow,
+            ProductRepository products, ProductSaleService sales, EntityManager entities,
             FieldLabelListing listings, CostcoPinnedStageReviewer reviewer,
             @Value("${bobbuy.mobile-purchase.enabled:false}") boolean enabled,
             @Value("${bobbuy.field-label.enabled:false}") boolean photos) {
@@ -51,13 +48,12 @@ public class MobilePurchases {
         this.purchases = purchases;
         this.admission = admission;
         this.locks = locks;
-        this.trips = trips;
+        this.flow = flow;
         this.products = products;
         this.sales = sales;
         this.listings = listings;
         this.reviewer = reviewer;
         this.entities = entities;
-        this.db = db;
         this.enabled = enabled;
         this.photos = photos;
     }
@@ -73,9 +69,8 @@ public class MobilePurchases {
 
     @Transactional(readOnly=true)
     public Map<String,String> listingCategories(long trip) {
-        long owner = scope.legacyTrip(trip).merchantId();
-        require(enabled && photos && admission.isPresent() && admission.get().allowed(owner,trip)
-                && active(trips.findById(trip).orElseThrow()));
+        scope.legacyTrip(trip);
+        require(enabled && photos && flow.effectiveMode(trip) == TripAdmission.Mode.ACTIVE);
         return reviewer.archiveCategoryOptions();
     }
 
@@ -91,15 +86,9 @@ public class MobilePurchases {
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public Board board(long trip) {
         long owner = scope.legacyTrip(trip).merchantId();
-        boolean admitted = admission.isPresent() && admission.get().allowed(owner, trip);
-        // Keep converted trips visible after writes are stopped, including shortage-only trips.
-        if (!admitted && db.sql("""
-                select 1 from bb_purchase_batch where merchant_id=? and trip_id=?
-                union all select 1 from bb_purchase_decision d join bb_merchant_multi_draft m
-                  on m.order_id=d.order_id where d.merchant_id=? and m.trip_id=? limit 1
-                """).params(owner,trip,owner,trip).query(Integer.class).list().isEmpty())
-            return new Board(trip,true,false,false,List.of());
-        boolean writable = enabled && admitted && active(trips.findById(trip).orElseThrow());
+        var mode = flow.effectiveMode(trip);
+        if (mode == TripAdmission.Mode.LEGACY) return new Board(trip,true,false,false,List.of());
+        boolean writable = enabled && mode == TripAdmission.Mode.ACTIVE;
         var rows = purchases.demand(trip).stream().map(summary -> {
             var item = summary.item();
             var product = products.findById(item.productId()).filter(p -> Objects.equals(p.getMerchantId(),owner))

@@ -35,7 +35,7 @@
 
 手机沿用行程「按品」。宽屏验收同页可用 /admin/procurement?trip=2000&view=items&d1=1。普通桌面入口不变。
 
-* AGENT 的 GET /api/merchant/trips/2000/purchases 返回 trip、legacy、writable、photos、rows。未准入且无 V77 事实的行程仍显示原按品汇总。有 V77 事实的行程停用后保留符合 demand 条件的只读需求，原回执可另查。已备按异行程或无行程来源的已分配实物统计，同程来源记为已买。V77 尚无独立留货标记，同程转留货须等 D4 确定口径。
+* AGENT 的 GET /api/merchant/trips/2000/purchases 返回 trip、legacy、writable、photos、rows。仅有效模式 LEGACY 显示原按品汇总。已切换行程停用或撤权后，即使无 V77 事实也保留符合 demand 条件的只读需求，原回执可另查。已备按异行程或无行程来源的已分配实物统计，同程来源记为已买。V77 尚无独立留货标记，同程转留货须等 D4 确定口径。
 * POST /api/merchant/trips/2000/purchases/550e8400-e29b-41d4-a716-446655440000 用以下合成请求。以 GET 返回的 item、target 和 quote.priceToken 为准。每个 split 内按实际包件顺序送件，计件时每件 grams 为空，缺货时给出原因。只报缺货可传空 pieces。GET 同一操作路径回查 trip、batch、decisions 和分配号。冲突返回 409。缺货回执不生成空批次。
 
 ```json
@@ -43,7 +43,7 @@
 ```
 
 * 实拍沿用 [C1 契约](ADMIN-V1-C1-LABEL.md)，价签按商品组带来源行与版本，成功的 current 与清单现价令牌一致才可采用。称重只有净重和包价完整才可指定分户。手录金额作为实购原始成本，异价明确提示，不从手机直接改商城定价。只拍照不创建采购记录。
-* 写入同时要求 bobbuy.mobile-purchase.enabled=true、已有 MerchantPurchases.Admission 按商家及行程准入、行程有效。生产无 Admission 实现，单开属性不能写。停用将属性置 false 并重启，撤销行程准入，保留表和历史。实拍另受 bobbuy.field-label.enabled 控制。接入生产前须由 PM 确认旧写隔离及 C3/D/E 保护，不得开放两套写入。未改生产配置或全局导航。
+* 写入同时要求 bobbuy.mobile-purchase.enabled=true、已有 MerchantPurchases.Admission 按商家及行程准入、行程有效。主线 #308 按服务端商家和行程授权，单开页面属性不能写。停用将属性置 false 并重启，撤销行程准入，保留表和历史。实拍另受 bobbuy.field-label.enabled 控制。接入生产前须由 PM 确认旧写隔离及 C3/D/E 保护，不得开放两套写入。未改生产配置或全局导航。
 
 ## 验收与限制
 
@@ -81,7 +81,7 @@
 
 * Maven 3.9.9 离线 MobilePurchasesTest#listing* 新增 2/2 通过。H2 模拟准入和来源绑定，覆盖分类准入与跨商家拒绝、私有商品无来源不回价、有来源按令牌采购且保持非公开。
 * 修改的四个 TS/TSX 文件定向类型检查零诊断。Chromium 合成接口 [截图与样式](../reports/evidence/d1-listing/) 覆盖 390 四语补档、中文 390 与 1280 补图及桌面补档。无横向溢出，按钮、链接、输入与确认标签热区至少 44px。合成 PNG 为单色占位。仅补英文说明与分类，原号建档一次、取价重试一次。官方候选与来源出现，正面首次拒绝后重置勾选，重确认后成功。迟到结果保留手录 1111，未发生实购请求。末次按剩余目标限制采用后单独验证重叠优惠待核、未来 980 不替代当前 1280、已买齐隐藏采用且保留补图。前述截图的资源摘要对应此单独保护调整前的渲染。
-* 未用真实相机、外部 AI 与官方来源，也未验证生产或真实 PostgreSQL。照片与草稿仅当前页面内存保留，重试需留在本页。候选链接没有自动采纳功能。公开发布仍独立。无生产准入实现。
+* 未用真实相机、外部 AI 与官方来源，也未验证生产或真实 PostgreSQL。照片与草稿仅当前页面内存保留，重试需留在本页。候选链接没有自动采纳功能。公开发布仍独立。当时尚无生产准入实现。
 
 ## #293 正面图预览修复
 
@@ -104,3 +104,21 @@
 主线 V85 已提供 TripAdmission.purchaseAdmission，生产仍无 SyntheticPermit，不能靠页面开关取得写权限。以此说明更新此前准入实现缺失的历史描述。V88 需求查询采用更正后的数量，#305 的释放及留货分配另有调用路径，D1 apply 仍使用普通分配参数。合并后准入、来源锁与需求查询输入已变，仅定向执行 MobilePurchasesTest#partialReplayAndStop 覆盖手机读取、分配、缺货、重放及停用。其余原生检查由 PM 跟踪。
 
 静态核对通过：共享规范与 d9b0ee43 完全一致，任务文档含原样第 8 节和两项 D1 验收条款，七处相对链接均有效，无冲突标记。Maven 3.9.9 离线 MobilePurchasesTest#partialReplayAndStop 在隔离 H2 与模拟准入下 1/1 通过。
+
+## #293 d26b1e86 商品标记测试交接
+
+[前端作业 164791199534](https://github.com/sunshaoxuan/bobuy/actions/runs/53214590544/job/164791199534) 检出 7347dc8，d26b1e86 合入 d9b0ee43 的测试提交。2027-01-01 23:16:20 UTC，1236 项仅 ProductMarkerEditor.test.tsx:11:477 失败。
+
+* 第 11 行首次点击、模拟 assign 参数核对和等待 Markers saved 均已通过。随后同步 getByRole 按 Save markers 精确查询才失败。快照同时显示 Markers saved、按钮 disabled、ant-btn-loading 及 aria-label="loading" 图标，实际无障碍名称为 loading Save markers。失败点在 toBeDisabled 执行前。组件第 30、34、39 行分别处理保存状态、成功提示和按钮加载态。证据指向成功提示已出现、加载图标尚未退出的时序窗口，日志未记录退出时刻。
+* [前一候选首次作业](https://github.com/sunshaoxuan/bobuy/actions/runs/53198558647/job/164740374069) 和[重试作业](https://github.com/sunshaoxuan/bobuy/actions/runs/53198558647/job/164751091126) 实际检出 493562a，同文件均 12/12 通过。两版均 Node 20.20.2、npm test。557b70d3 至本候选前端差异仅商家草稿与预览相关七个文件。此测试直接挂载标记编辑器，模拟 API 和用户上下文，测试、组件、标记依赖、词条、依赖锁与测试配置相同。未发现 D1 直接关联。整套测试数量不同，历史通过不能替代当前门禁。
+* 只读调查，记录留在本机，未修改无关模块，未执行本地复跑、推送或 CI 重跑。由 PM 处理原失败作业。
+
+### #308 合入后的 D1 准入与称重核对
+
+本次随分支同步归档上次本地调查。PM 报告重跑 164801194113 命中已知 ClientOrders:56 Quantity 时序问题，不改商城，不重跑 CI。合入 37f6cbc7 后，已切换但尚无 V77 实购或缺货记录的行程在撤权或停用后会被旧推断分流到旧页。仅调整手机看板、建档分类和登记准入，使用 V85 有效模式，核对 V91 实拍计价方式及单位。最小验证限 MobilePurchasesTest，用实际行程切换覆盖无实购撤权、停用、禁止写入和已购回读，称重走真实草稿和目录单位，复用既有手机交互证据。仅核本次差异和冲突，不动生产授权。
+
+* 看板和分类读取 TripAdmission.effectiveMode，不再在只读事务调用加锁准入。登记仍在行程锁内调用 purchaseAdmission，复核授权、开放状态与 V85 模式。只读回执保持原商家范围。
+* 核对 FieldLabelListing 调用的 MerchantProductPricing.fromLabel、FieldLabelPricing 与 PurchaseLabels。主档按件对应 EACH，称重对应 PER_100G，价签须与主档和绑定单位一致。手机还核对订单单位、货号、规格、有效价及令牌。每百克价签接受 100g、100g当たり、每100克、每百克，不把 kg 或其他别名自动换算。复用 [C1 主档测试](ADMIN-V1-C1-PRODUCT-PRICING.md) 的 masterBlocksWrongBasisWithoutSale 和销售单位拒绝证据。
+* 首轮 6 例中 5 例通过。weightedAndFrozen 在更新合成商品前沿用 seed 首次保存前的对象，触发 prd-1000 乐观锁。仅该用例改取最新商品版本，单跑该例，复用其余结果。
+* 同一 H2 库内 store.seed() 遇到已有商品会跳过。称重用例写入的 V91 主档会污染后续按件用例。测试初始化显式恢复原有空主档，与首轮各按件用例实际输入一致。
+* 单跑 weightedAndFrozen 通过。合计 6 个不同用例通过，使用 H2、真实 V85 切换与 V91 主档，测试替身只提供行程许可和建档来源。验证 398 JPY/100g 读回、1500g 和 1200g 分包、失效令牌拒绝和完成后禁写。未复跑清空主档后的整组，未验真实相机、外部 AI、PostgreSQL 行锁或生产。
