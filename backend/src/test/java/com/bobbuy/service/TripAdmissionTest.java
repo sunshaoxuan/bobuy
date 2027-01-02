@@ -2,6 +2,12 @@ package com.bobbuy.service;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.bobbuy.security.RoleInjectionFilter;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 
 import com.bobbuy.api.response.ApiException;
 import com.bobbuy.model.*;
@@ -22,6 +28,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
 
+@AutoConfigureMockMvc
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:trip_admission;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
@@ -30,13 +37,17 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V77__merchant_purchase.sql", "/db/migration/V82__merchant_receipts.sql",
-      "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V85__merchant_trip_admission.sql"})
+      "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V85__merchant_trip_admission.sql",
+      "/db/migration/V94__legacy_order_draft_content.sql"})
 class TripAdmissionTest {
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
     @Autowired BobbuyStore store;
     @Autowired ProductRepository products;
     @Autowired TripAdmission flow;
+    @Autowired MerchantOrderDrafts earlier;
+    @org.springframework.boot.test.mock.mockito.SpyBean MerchantRollout config;
+    @Autowired TripCustomers customers;
     @Autowired ProcurementHudService hud;
     @Autowired com.bobbuy.repository.ProcurementReceiptRepository receipts;
     @Autowired JdbcClient db;
@@ -116,13 +127,135 @@ class TripAdmissionTest {
         assertThatThrownBy(write::run).isInstanceOf(ApiException.class).hasMessage("error.order.versioned_pricing");
     }
 
+    @Test void legacyOrdersDoNotRequireSharePricing(@Autowired MockMvc mvc) throws Exception {
+        var lines = new ArrayList<Line>();
+        for (int i = 1; i <= 3; i++) {
+            String sku = UUID.randomUUID().toString();
+            var item = new Product(sku, Map.of("ja-JP","Sample "+i), Map.of(), "Test", i*100, null,
+                    null, List.of(), product.getStorageCondition(), OrderMethod.PRE_ORDER, product.getCategoryId(), Map.of());
+            item.setMerchantId(1000L);
+            item.setVisibilityStatus(ProductVisibility.PUBLIC);
+            item.setCartEnabled(true);
+            item.setCurrency("JPY");
+            products.saveAndFlush(item);
+            lines.add(new Line(UUID.randomUUID(),List.of(),sku,null,1,"box",Pricing.MANUAL,
+                    BigDecimal.valueOf(i*100),Match.MATCHED));
+        }
+        for (int count : List.of(1,3)) {
+            login(1000);
+            var content = new Content(Source.MANUAL,"JPY",List.of(),lines.subList(0,count));
+            var id = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+            var result = submit.submit(UUID.randomUUID(),id,input);
+            clear();
+            mvc.perform(get("/api/merchant/multi-drafts/trips/{trip}/pricing",trip)
+                    .header(RoleInjectionFilter.ROLE_HEADER,"AGENT").header(RoleInjectionFilter.USER_HEADER,"1000"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.orders").isArray())
+                    .andExpect(jsonPath("$.data.orders").isEmpty());
+            login(1000);
+            var order = store.getOrder(result.orderId()).orElseThrow();
+            assertThat(order.getLines()).hasSize(count);
+            assertThat(order.getTotalAmount()).isEqualTo(count == 1 ? 100 : 600);
+        }
+        assertThat(store.listOrders(trip)).hasSize(2);
+    }
+
+    @Test void legacyMultiProductOrderKeepsOriginalReceiptAfterEdit() {
+        var other = products.findByMerchantId(1000L).stream().filter(p -> !p.getId().equals(product.getId())).findFirst().orElseThrow();
+        other.setVisibilityStatus(ProductVisibility.PUBLIC);
+        other.setCartEnabled(true);
+        other.setCurrency("JPY");
+        other.setCatalogData(null);
+        other.setSale(null);
+        products.saveAndFlush(other);
+        var second = new Line(UUID.randomUUID(),List.of(),other.getId(),null,3,"box",Pricing.MANUAL,
+                BigDecimal.valueOf(500),Match.MATCHED);
+        var first = line();
+        var content = new Content(Source.MANUAL,"JPY",List.of(new Fragment(fragment,"two")),List.of(first,second));
+        var id = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+        login(2000);
+        assertThatThrownBy(() -> submit.submit(key,id,input)).isInstanceOf(ApiException.class);
+        login(1000);
+        assertThat(submit.capability(id,1).allowed()).isTrue();
+        var result = submit.submit(key,id,input);
+        assertThat(result.lineIds()).containsOnlyKeys(first.draftLineId(),second.draftLineId());
+        assertThat(store.listOrders(trip)).hasSize(1);
+        var order = store.getOrder(result.orderId()).orElseThrow();
+        assertThat(order.getMerchantProfileId()).isEqualTo(profile);
+        assertThat(order.getCustomerId()).isNull();
+        assertThat(order.getLines()).hasSize(2);
+        assertThat(order.getTotalAmount()).isEqualTo(3460);
+        for (String table : List.of("bb_draft_order_snapshot","bb_order_line_ref"))
+            assertThat(db.sql("select count(*) from "+table+" where order_id=?").param(order.getId()).query(Integer.class).single()).isZero();
+        customers.change(trip,order.getId(),new TripCustomers.Change(profile,null,order.getOrderRevision(),
+                result.lineIds().get(second.draftLineId()),0,null,null));
+        assertThat(store.getOrder(order.getId()).orElseThrow().getTotalAmount()).isEqualTo(1960);
+        assertThat(submit.result(key)).isEqualTo(result);
+        assertThat(submit.submit(key,id,input)).isEqualTo(result);
+        assertThat(submit.submit(UUID.randomUUID(),id,input)).isEqualTo(result);
+        assertThat(store.listOrders(trip)).hasSize(1);
+        assertThat(flow.effectiveMode(trip)).isEqualTo(TripAdmission.Mode.LEGACY);
+    }
+
+    @Test void legacyRejectsNewPricingAndFrozenTrip() {
+        for (var kind : List.of(Pricing.PENDING,Pricing.GIFT,Pricing.DEFAULT)) {
+            var special = new Line(UUID.randomUUID(),List.of(),product.getId(),"large",1,"box",kind,null,Match.MATCHED,
+                    kind==Pricing.DEFAULT ? PriceMode.PER_100G : PriceMode.PIECE,kind==Pricing.GIFT?"test":null);
+            var content = new Content(Source.MANUAL,"JPY",List.of(new Fragment(fragment,"two")),List.of(line(),special));
+            var id = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+            assertThat(submit.capability(id,1).allowed()).isFalse();
+            assertThatThrownBy(() -> submit.submit(key,id,input)).isInstanceOf(MerchantMultiDrafts.Conflict.class);
+            assertThat(drafts.get(id).state()).isEqualTo(State.DRAFT);
+        }
+        var id = draft();
+        db.sql("update bb_trip set status='COMPLETED' where id=?").param(trip).update();
+        assertThatThrownBy(() -> submit.submit(key,id,input)).isInstanceOf(ApiException.class);
+        assertThat(store.listOrders(trip)).isEmpty();
+    }
+
+    @Test void configuredStopWithoutActivationBlocksBothDraftPathsAndKeepsReceipts() {
+        var other = new MerchantRollout.Pair(2000,trip);
+        when(config.stoppedTrips()).thenReturn(Set.of(other));
+        assertThat(flow.effectiveMode(trip)).isEqualTo(TripAdmission.Mode.LEGACY);
+        legacy(trip);
+        var completed = draft();
+        var receipt = submit.submit(key,completed,input);
+        var pending = draft();
+        var account = earlier.create(new MerchantOrderDrafts.Create(UUID.randomUUID(),trip,null,1001L,null));
+        var line = new Line(UUID.randomUUID(),List.of(),product.getId(),"large",2,"box",Pricing.MANUAL,
+                BigDecimal.valueOf(980),Match.MATCHED);
+        var save = new MerchantOrderDrafts.Save(0L,new Content(Source.MANUAL,"JPY",List.of(),List.of(line)));
+        earlier.saveContent(account.id(),save);
+        var old = earlier.create(new MerchantOrderDrafts.Create(UUID.randomUUID(),trip,null,1001L,null));
+        var order = earlier.submit(old.id(),product.getId(),1,980);
+        int count = store.listOrders(trip).size();
+
+        var stop = new MerchantRollout.Pair(1000,trip);
+        when(config.stoppedTrips()).thenReturn(Set.of(stop));
+        assertThat(flow.applyConfigured(stop)).contains(TripAdmission.Mode.READ_ONLY);
+        assertThat(db.sql("select count(*) from bb_merchant_trip_admission where trip_id=?")
+                .param(trip).query(Integer.class).single()).isZero();
+        assertThat(submit.capability(pending,1).allowed()).isFalse();
+        denied(this::draft);
+        denied(() -> submit.submit(UUID.randomUUID(),pending,input));
+        denied(() -> earlier.create(new MerchantOrderDrafts.Create(UUID.randomUUID(),trip,null,1001L,null)));
+        denied(() -> earlier.saveContent(account.id(),save));
+        denied(() -> earlier.submitSaved(account.id(),1));
+        assertThat(submit.result(key)).isEqualTo(receipt);
+        assertThat(submit.submit(key,completed,input)).isEqualTo(receipt);
+        assertThat(earlier.drafts()).filteredOn(d -> d.id().equals(old.id())).singleElement()
+                .satisfies(d -> assertThat(d.orderId()).isEqualTo(order.getId()));
+        assertThat(earlier.drafts()).filteredOn(d -> d.id().equals(account.id())).singleElement()
+                .satisfies(d -> assertThat(d.bookable()).isFalse());
+        assertThat(store.listOrders(trip)).hasSize(count);
+    }
+
     @Test void offUntilExplicitlyAdmitted() {
         var id = draft();
-        assertThat(submit.capability(id,1).allowed()).isFalse();
+        assertThat(submit.capability(id,1).allowed()).isTrue();
         denied(() -> flow.activate(trip));
         assertThatThrownBy(() -> purchases.buy(key,purchase(trip,1))).hasMessage("PURCHASE_DISABLED");
         when(permit.includes(1000,trip)).thenReturn(true);
-        assertThatThrownBy(() -> submit.submit(key,id,input)).hasMessage("DRAFT_SUBMISSION_DISABLED");
+        assertThat(flow.effectiveMode(trip)).isEqualTo(TripAdmission.Mode.LEGACY);
         assertThatThrownBy(() -> purchases.buy(key,purchase(null,1))).hasMessage("PURCHASE_DISABLED");
         login(2000);
         assertThatThrownBy(() -> flow.activate(trip)).hasMessage("error.merchant.trip_scope");
@@ -134,6 +267,8 @@ class TripAdmissionTest {
         assertThat(submit.capability(id,1).allowed()).isFalse();
         denied(() -> legacy(trip));
         denied(() -> drafts.edit(key,id,new Edit(1,drafts.get(id).content())));
+        denied(() -> submit.submit(key,id,input));
+        assertThat(store.listOrders(trip)).isEmpty();
     }
 
     @Test void oldDraftAndStoppedEmptyTripCannotConvert() {

@@ -134,6 +134,8 @@ class MerchantRolloutTest {
         assertThat(flow.effectiveMode(9002)).isEqualTo(TripAdmission.Mode.LEGACY);
         assertThat(flow.review(9003).shopReceipts()).isOne();
         assertThat(flow.effectiveMode(9003)).isEqualTo(TripAdmission.Mode.LEGACY);
+        assertThat(db.sql("select mode from bb_merchant_trip_admission where trip_id=9004")
+                .query(String.class).single()).isEqualTo("READ_ONLY");
         assertThat(flow.review(9004).mode()).isEqualTo(TripAdmission.Mode.READ_ONLY);
         var key = UUID.randomUUID();
         var batch = purchases.buy(key,buy(9001L));

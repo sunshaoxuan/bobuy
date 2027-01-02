@@ -37,6 +37,12 @@ public class TripCustomerController {
         return ApiResponse.success(null);
     }
 
+    @PostMapping("/order-drafts")
+    public ApiResponse<com.bobbuy.service.MerchantOrderDrafts.Draft> accountDraft(@PathVariable long tripId,
+            @RequestBody TripCustomers.Create input) {
+        return ApiResponse.success(customers.accountDraft(tripId,input));
+    }
+
     @PostMapping("/orders")
     public ApiResponse<Void> create(@PathVariable long tripId, @RequestBody TripCustomers.Create input) {
         customers.create(tripId,input);

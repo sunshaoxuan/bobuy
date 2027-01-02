@@ -129,15 +129,27 @@ public class TripCustomers {
     }
 
     @Transactional
-    public void create(long id, Create input) {
-        Trip trip = owned(id,true);
+    public MerchantOrderDrafts.Draft accountDraft(long id, Create input) {
+        if (input.accountId()==null || input.profileId()!=null || input.item()!=null) throw invalid();
+        return start(owned(id,true),input);
+    }
+
+    private MerchantOrderDrafts.Draft start(Trip trip, Create input) {
+        long id = trip.getId();
+        if (trip.isDeleted()) throw invalid();
         if (!canPlaceOrder(trip)) throw invalid();
         if (input.requestId()==null || (input.profileId()==null)==(input.accountId()==null)) throw invalid();
         boolean joined = input.profileId()!=null && members(trip).contains(input.profileId());
         if (!joined && store.listOrders(id).stream().noneMatch(o -> input.profileId()!=null
                 ? input.profileId().equals(o.getMerchantProfileId()) : input.accountId().equals(o.getCustomerId())))
             throw forbidden();
-        var draft = drafts.createForTrip(new MerchantOrderDrafts.Create(input.requestId(),id,input.profileId(),input.accountId(),null));
+        return drafts.createForTrip(new MerchantOrderDrafts.Create(input.requestId(),id,input.profileId(),input.accountId(),null));
+    }
+
+    @Transactional
+    public void create(long id, Create input) {
+        Trip trip = owned(id,true);
+        var draft = start(trip,input);
         Item item = input.item();
         product(trip,item);
         if (draft.orderId()!=null) return;

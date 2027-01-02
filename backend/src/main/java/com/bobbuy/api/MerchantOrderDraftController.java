@@ -7,8 +7,7 @@ import com.bobbuy.api.response.ApiError;
 import org.springframework.http.ResponseEntity;
 import static com.bobbuy.service.MerchantOperations.SAVE_DRAFT;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.AssertTrue;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
@@ -30,7 +29,12 @@ public class MerchantOrderDraftController {
         return ResponseEntity.status(409).body(new ApiError("OPERATION_CONFLICT", "Operation content changed"));
     }
     public record LinkInput(Long accountId) {}
-    public record SubmitInput(@NotBlank String productId, @NotNull Integer quantity, @NotNull Double unitPrice) {}
+    public record SubmitInput(String productId, Integer quantity, Double unitPrice, Long revision) {
+        @AssertTrue public boolean isValid() {
+            if (revision!=null) return revision>0 && productId==null && quantity==null && unitPrice==null;
+            return productId != null && !productId.isBlank() && quantity != null && unitPrice != null;
+        }
+    }
 
     @GetMapping("/customer-profiles")
     public ApiResponse<List<MerchantOrderDrafts.Profile>> profiles() { return ApiResponse.success(workflow.profiles()); }
@@ -74,8 +78,15 @@ public class MerchantOrderDraftController {
     public ApiResponse<MerchantOrderDrafts.Draft> result(@PathVariable UUID id) {
         return ApiResponse.success(operations.result(SAVE_DRAFT, id, workflow::authorizeReceipt));
     }
+    @PutMapping("/order-drafts/{id}/content")
+    public ApiResponse<MerchantOrderDrafts.Draft> saveContent(@PathVariable UUID id,
+            @RequestBody MerchantOrderDrafts.Save input) {
+        return ApiResponse.success(workflow.saveContent(id,input));
+    }
+
     @PostMapping("/order-drafts/{id}/submit")
     public ApiResponse<com.bobbuy.model.OrderHeader> submit(@PathVariable UUID id, @Valid @RequestBody SubmitInput input) {
+        if (input.revision()!=null) return ApiResponse.success(workflow.submitSaved(id,input.revision()));
         return ApiResponse.success(workflow.submit(id,input.productId(),input.quantity(),input.unitPrice()));
     }
 }
