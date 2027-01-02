@@ -64,7 +64,7 @@ export function readDraft(owner:string|null,id:string) {
 
 // The immutable body and operation id live only for this editing session.
 export function mutation(input:Input,base?:Summary,reason?:string) {
-  const action=reason!=null?'void':base?'edit':'create';
+  const action:'void'|'edit'|'create'=reason!=null?'void':base?'edit':'create';
   const body=base ? {revision:base.revision,...(reason!=null?{reason}:{content:input.content})} : input;
   return {action,id:crypto.randomUUID(),draftId:base?.draftId,revision:(base?.revision??0)+1,
     path:base?'/'+encodeURIComponent(base.draftId)+(action==='void'?'/void':''):'',
@@ -110,7 +110,7 @@ export function submission(base:Summary,content:Content,reasons:Record<string,st
 }
 export type Submission=ReturnType<typeof submission>;
 
-export function submitOrder(owner:string|null,op:Submission,retry=false) {
+export function submitOrder(owner:string|null,op:Submission,retry=false,lookupOnly=false) {
   function validate(r:SubmissionResult) {
     const ids=op.lines.map(line=>r.lineIds?.[line]);
     if (r.draftId!==op.draftId || r.revision!==op.revision || !Number.isSafeInteger(r.orderId) ||
@@ -120,6 +120,7 @@ export function submitOrder(owner:string|null,op:Submission,retry=false) {
     return r;
   }
   const lookup=async()=>validate(await request<SubmissionResult>(owner,'/operations/submit/'+op.id));
+  if (retry && lookupOnly) return lookup().catch(()=>{throw new DraftError("pending");});
   return deliver(owner,op,retry,lookup,validate);
 }
 

@@ -1,3 +1,4 @@
+import {createMemoryRouter,RouterProvider} from 'react-router-dom';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import MerchantCustomers from '../MerchantCustomers';
@@ -223,25 +224,24 @@ it('sorts profiles without losing expanded details, link target or selection on 
   expect(displayedNumbers()).toEqual(['C10', 'C2', 'C3', 'C4']);
 });
 
-it('shows the profile number but submits UUIDs and preserves quick creation in the draft panel', async () => {
+it('shows business numbers and adds a new customer inside create order',async()=>{
+  localStorage.setItem('bobbuy_auth_user',JSON.stringify({id:1,name:'Demo',username:'demo',roles:['AGENT']}));
   vi.mocked(merchantWorkflows.profiles).mockResolvedValue([profile]);
-  vi.spyOn(merchantWorkflows, 'drafts').mockResolvedValue([
-    { id: '119a502a-7029-408c-8d7f-af68468f54a0', tripId: 1, profileId: profile.id, bookable: true },
-    { id: '87cab163-9016-4bee-95fc-99b37ed28c37', tripId: 1, profileId: profile.id, bookable: true }
-  ]);
-  const create = vi.spyOn(merchantWorkflows, 'createDraft').mockResolvedValue({ id: 'draft', tripId: 1, bookable: true });
-  const trip = { id: 1, status: 'PUBLISHED', deliveryArea: 'East', deliveryDate: '2099-01-01' } as Trip;
-  render(<I18nProvider><MerchantDraftPanel trips={[trip]} onSubmitted={vi.fn()} /></I18nProvider>);
-  await choose(/选择行程/, 'East · 2099-01-01');
-  await choose(/^客户$/, 'Sam · 档案编号 C000025');
-  expect(screen.getByText('Sam · 档案编号 C000025 · East · 1')).toBeVisible();
-  expect(screen.getByText('Sam · 档案编号 C000025 · East · 2')).toBeVisible();
-  expect(screen.queryByText(/8b16cbfd/)).toBeNull();
-  click(/保存草稿/);
-  await waitFor(() => expect(create).toHaveBeenCalledWith({ id: expect.any(String), tripId: 1, profileId: profile.id }));
-  await choose(/选择行程/, 'East · 2099-01-01');
-  await choose(/^客户$/, '新建客户资料');
-  change(/客户名称/, ' Sam ');
-  click(/保存草稿/);
-  await waitFor(() => expect(create).toHaveBeenLastCalledWith({ id: expect.any(String), tripId: 1, newAlias: 'Sam' }));
+  vi.spyOn(merchantWorkflows,'drafts').mockResolvedValue([]);
+  const create=vi.spyOn(merchantWorkflows,'createProfile').mockImplementation(async(id,fields)=>
+    ({...fields,id,profileNumber:'C000026'}));
+  const trip={id:1,status:'PUBLISHED',deliveryArea:'East',deliveryDate:'2099-01-01'} as Trip;
+  const router=createMemoryRouter([{path:'/',element:<MerchantDraftPanel trips={[trip]} selectedTripId={1} onSubmitted={vi.fn()}/>}]);
+  try{
+    render(<I18nProvider><RouterProvider router={router}/></I18nProvider>);
+    click(/^创建订单$/);
+    await choose(/选择客户档案/,'Sam · 档案编号 C000025');
+    expect(screen.queryByText(/8b16cbfd/)).toBeNull();
+    await choose(/选择客户档案/,'新建客户资料');
+    change(/客户名称/,' Alex ');
+    click(/^新建客户资料$/);
+    await waitFor(()=>expect(create).toHaveBeenCalledWith(expect.any(String),{alias:'Alex',addresses:[],phone:null,socials:[]}));
+    expect(await screen.findByRole('option',{name:/Alex.*C000026/})).toBeVisible();
+    expect(screen.getByRole('combobox',{name:/选择行程/})).toHaveValue('1');
+  }finally{localStorage.removeItem('bobbuy_auth_user');}
 });

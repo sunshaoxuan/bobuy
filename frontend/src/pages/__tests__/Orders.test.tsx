@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {createMemoryRouter,RouterProvider} from 'react-router-dom';
 import Orders from '../Orders';
 import { I18nProvider } from '../../i18n';
 import { api, merchantWorkflows } from '../../api';
@@ -84,7 +85,7 @@ const mockApi = api as unknown as {
 const renderOrders = () =>
   render(
     <I18nProvider>
-      <Orders />
+      <RouterProvider router={createMemoryRouter([{path:'/',element:<Orders/>}])}/>
     </I18nProvider>
   );
 
@@ -120,25 +121,15 @@ describe('Orders page', () => {
     vi.mocked(merchantWorkflows.createDraft).mockReset();
   });
 
-  it('saves a draft from the trip and internal alias without invoking formal order creation', async () => {
-    const user = userEvent.setup();
-    vi.stubGlobal('crypto',{randomUUID:()=> '00000000-0000-4000-8000-000000000111'});
-    try {
-      vi.mocked(merchantWorkflows.createDraft).mockResolvedValue({id:'draft',tripId:2000,bookable:true});
-      renderOrders();
-      const draft = await screen.findByText('Order drafts');
-      const panel=within(draft.closest('.ant-card') as HTMLElement);
-      const [trip,customer]=panel.getAllByRole('combobox');
-      await within(trip).findByRole('option',{name:/Shanghai/});
-      await user.selectOptions(trip,'2000');
-      await user.selectOptions(customer,'new');
-      await user.type(panel.getByRole('textbox',{name:'Customer name'}),'Offline example');
-      await user.click(panel.getByRole('button',{name:'Save draft'}));
-      await waitFor(()=>expect(merchantWorkflows.createDraft).toHaveBeenCalledWith({
-        id:'00000000-0000-4000-8000-000000000111',tripId:2000,newAlias:'Offline example'
-      }));
-      expect(mockApi.createOrder).not.toHaveBeenCalled();
-    } finally {vi.unstubAllGlobals();}
+  it('offers one create order action and a secondary drafts action', async () => {
+    renderOrders();
+    const entry=await screen.findByRole('button',{name:'Create order'});
+    const panel=within(entry.closest('.ant-card') as HTMLElement);
+    expect(panel.getAllByRole('button')).toHaveLength(2);
+    expect(panel.getByRole('button',{name:'Drafts'})).toBeVisible();
+    expect(panel.queryByRole('combobox')).toBeNull();
+    expect(merchantWorkflows.createDraft).not.toHaveBeenCalled();
+    expect(mockApi.createOrder).not.toHaveBeenCalled();
   });
 
   it('renders order header and line items when data is available', async () => {
@@ -191,8 +182,9 @@ describe('Orders page', () => {
       status:'COMPLETED',settlementFrozen:true}]);
     renderOrders();
     await screen.findByText('Frozen');
-    const panel=within(screen.getByText('Order drafts').closest('.ant-card') as HTMLElement);
-    expect(within(panel.getAllByRole('combobox')[0]).queryByRole('option',{name:/Frozen/})).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Create order'}));
+    const panel=within(await screen.findByRole('dialog'));
+    expect(panel.queryByRole('option',{name:/Frozen/})).toBeNull();
     expect(merchantWorkflows.createDraft).not.toHaveBeenCalled();
   });
 });
