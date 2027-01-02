@@ -342,6 +342,34 @@ class StatementsTest {
     @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
     @Sql({"/db/migration/V75__merchant_request_units.sql","/db/migration/V77__merchant_purchase.sql","/db/migration/V82__merchant_receipts.sql",
           "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql"})
+    @Test void summaryCandidateEvidence(@Autowired MerchantWorkScope scope,
+            @Autowired MerchantPurchases purchases, @Autowired MerchantReceipts receipts,
+            @Autowired StatementSummary statements) {
+        var ref = purchase(1,500).get(0);
+        long trip = attach(ref);
+        var stockId = supplies.get(ref.orderId()).units().get(0).stockUnitId();
+        long line = headers.findById(ref.orderId()).orElseThrow().getLines().get(0).getId();
+        var stock = purchases.allocations(ref.orderId(),line).get(0);
+        long revision = db.sql("select max(revision) from bb_merchant_price_revision where allocation_id=?")
+                .param(ref.allocationId()).query(Long.class).single();
+        var target = new Target(ref.orderId(),line,ref.allocationId(),revision,stock.unit().revision());
+        var proof = org.mockito.Mockito.mock(StatementCandidateEvidence.class);
+        var reader = new ProcurementSummary(scope,headers,purchases,receipts,db,statements,Optional.of(proof));
+        when(proof.verified(1000L,profile,target,stockId)).thenReturn(true,false);
+        when(proof.delivered(1000L,profile,stock)).thenReturn(Optional.of(true))
+                .thenReturn(Optional.of(false)).thenReturn(Optional.empty());
+        tx.executeWithoutResult(status -> {
+            assertThat(reader.candidates(profile).rows().get(0).eligible()).isTrue();
+            assertThat(reader.candidates(profile).rows().get(0).eligible()).isFalse();
+            assertThat(reader.summary(Set.of(trip),profile).lines().get(0).delivered()).isOne();
+            assertThat(reader.summary(Set.of(trip),profile).lines().get(0).delivered()).isZero();
+            assertThat(reader.summary(Set.of(trip),profile).lines().get(0).delivered()).isNull();
+        });
+    }
+
+    @org.springframework.test.context.jdbc.SqlMergeMode(org.springframework.test.context.jdbc.SqlMergeMode.MergeMode.MERGE)
+    @Sql({"/db/migration/V75__merchant_request_units.sql","/db/migration/V77__merchant_purchase.sql","/db/migration/V82__merchant_receipts.sql",
+          "/db/migration/V83__merchant_pick_review.sql","/db/migration/V84__stock_custody.sql"})
     @Test void summaryAmendedQuantity() {
         var ref = purchase(2,500).get(0);
         long trip = attach(ref);

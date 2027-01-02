@@ -36,3 +36,11 @@ H2 PostgreSQL 模式 `StatementsTest#summaryAmendedQuantity+summaryGiftAndUnknow
 ## 同步 #305
 
 从 f9e9ecb0 合入 origin/main d9b0ee43ca9d88c41fa1962597d2f4f81ec1311c，无冲突。共享 StatementsTest 自动合并只增加 DeliveryLedger 导入并将 DeliveryFacts mock 改为具体实现，保留 E2 用例、桩和断言。复用 [#305 记录](ADMIN-V1-D4-ORDERS.md) 中独立修复 ad1aa27a5eb30ea278007f39d93c5d0f35969af9 的 5/5 结果，不重复实现或重跑。主线对 MerchantPriceRevisions 的调整仅涉及已释放分配的历史审计，E2 仍按当前有效分配查询，不引入配送写锁或新的资格实现。E2 生产代码未变，沿用前述适用证据，仅核对合并差异和静态检查。PM 跟踪自动门禁。
+
+## 同步 #319 与预备 #315
+
+本地合并 db979b80 带入 origin/main cc5bd6b4。StatementsTest 的两处冲突统一为主线 SqlConfig 及 V87、V88 顺序，保留 #305 的 DeliveryLedger mock、主线赠送案例与 E2 断言。复用 #305 共享上下文、E2 既有金额与 #315 资格判定证据。
+
+#315 25ad4ab3 的 StatementCandidateEvidence 与此前嵌套 CandidateProof 无类型关系，即便适配已注册也会保持关闭。仅改用 #315 的只读接口，保留可选依赖，不调用写锁。直接验证 verified 收到同客、同分配的价格版本和实物版本，delivered 的真、假与未知独立于可结资格，并检查缺适配禁选及合并后的赠送分支。临时使用 #315 原接口声明编译，运行后移除，不提交其文件，不合入候选。等 PM 通知再同步推送。
+
+H2 PostgreSQL 模式定向 `StatementsTest#summaryCandidateEvidence+summaryCandidatesAndUnknownEvidence+summaryGiftAndUnknownPrice` 3/3 通过。临时接口已移除，使用模拟证据验证读端契约，未实接 #315 服务。JaCoCo 历史数据不匹配，未采用覆盖率。预备提交依赖 #315，独立检出需先同步该接口后方可编译。未推送。

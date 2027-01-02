@@ -21,13 +21,6 @@ public class ProcurementSummary {
                             Long finalYen, boolean eligible) {}
     public record Candidates(UUID profileId, long merchantId, String currency, List<Candidate> rows) {}
 
-    /** A future D3/F2 reader must revalidate current pricing, receipt, picking, visit and admission.
-     * Never call StatementEligibility.lock from a GET. Issue still requires its own locked proof. */
-    public interface CandidateProof {
-        default Optional<Boolean> delivered(long merchant, UUID profile, Stock stock) { return Optional.empty(); }
-        boolean verified(long merchant, UUID profile, MerchantPriceRevisions.Target target, UUID stockId);
-    }
-
     public record Line(long orderId, Long tripId, UUID profileId, Long lineId, String state, String unit,
                        String currency, int ordered, boolean gift, BigDecimal recorded, List<UUID> allocated, int picked, Integer shortage, Integer delivered) {}
     public record Piece(UUID stockId, Long tripId, UUID profileId, String unit, String state,
@@ -49,10 +42,10 @@ public class ProcurementSummary {
     private final MerchantReceipts receipts;
     private final JdbcClient db;
     private final StatementSummary bills;
-    private final Optional<CandidateProof> proof;
+    private final Optional<StatementCandidateEvidence> proof;
 
     public ProcurementSummary(MerchantWorkScope scope, OrderHeaderRepository orders, MerchantPurchases purchases,
-                              MerchantReceipts receipts, JdbcClient db, StatementSummary bills, Optional<CandidateProof> proof) {
+                              MerchantReceipts receipts, JdbcClient db, StatementSummary bills, Optional<StatementCandidateEvidence> proof) {
         this.scope = scope;
         this.orders = orders;
         this.purchases = purchases;
