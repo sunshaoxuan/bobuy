@@ -26,3 +26,9 @@ Chromium 打开本地四个实际路由。修前 7 张，修后 49 张，390×84
 
 定向严格类型检查通过。复验在 frontend 运行 `node scripts/visual-admin.mjs`，可用 CHROME 指定 Chromium 路径。端口 5713，默认输出 .visual-cache/results。留存脚本已移除修前模式，加入本次样式记录汇总时的断言。未对生产、真机、邮件发送或真实账号执行操作。PM 二验与发布待办。
 AI 恢复英文确认与失败保留单例在命令超时 30 秒下通过，实测 10.02 秒，默认 5 秒在当前高负载机器有超时风险。
+
+## 组合复验补充
+PM 在 390px 用户及客服搜索发现清空 span 约 12×19。原样式采样未包含输入有字的清空区域。只复验这两处输入、命中边界、清空与恢复搜索，若不足 44px 只调整对应热区。合成数据，增量仅本地交 PM。
+输入 Yuki 后两处均为 12×18.84px，以图标为中心的 44×44 网格仅命中 247、260 点。调整局部热区后复核同网格和左上角内 2px 触摸。
+
+390×844 Chromium 合成触摸通过。[用户](../reports/evidence/visual-admin/clear-users.png)和[客服](../reports/evidence/visual-admin/clear-support.png)清空 span 均为 44×44px，逐像素 elementFromPoint 各命中 1936/1936，外框仍高 44px。左上内 2px 点击清空后，用户结果由 1 恢复 2，客服请求从空到 Yuki 再回空。图标尺寸、透明背景、无边框无阴影和原搜索逻辑不变。
