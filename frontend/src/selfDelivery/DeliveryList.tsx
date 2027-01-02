@@ -3,7 +3,7 @@ import { Button, Checkbox, Drawer, Input } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import type { Locale } from '../i18n';
 import { currentOwner } from '../merchantOperation';
-import { client, Conflict, Denied, Unavailable, Unsaved, type Address, type Board,
+import { loadCompanions, sameDestination, type Companions, type Parcel, client, Conflict, Denied, Unavailable, Unsaved, type Address, type Board,
   type Command, type EventRow, type Outcome, type Stop } from './deliveryApi';
 import { labels } from './deliveryLabels';
 import './deliveryList.css';
@@ -29,9 +29,10 @@ function completion(stop: Stop, label: ReturnType<typeof labels>) {
 function visits(rows: EventRow[]) {
   const grouped = new Map<string, EventRow[]>();
   for (const row of rows) {
-    const group = grouped.get(row.operationId);
+    const key = row.visitId ? 'visit/'+row.visitId : 'operation/'+row.operationId;
+    const group = grouped.get(key);
     if (group) group.push(row);
-    else grouped.set(row.operationId,[row]);
+    else grouped.set(key,[row]);
   }
   return [...grouped.values()];
 }
@@ -45,6 +46,7 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
   const [sort, setSort] = useState<Stop[]>();
   const [missing, setMissing] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [others, setOthers] = useState<Companions | 'loading' | 'unavailable'>();
   const [reason, setReason] = useState('');
   const [address, setAddress] = useState(empty);
   const [outcome, setOutcome] = useState<Outcome>();
@@ -89,6 +91,17 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
   }, [editor,owner,trip]);
 
   useEffect(() => {
+    if (others !== 'loading' || editor?.mode !== 'next' || typeof board === 'string') return;
+    const c = new AbortController();
+    loadCompanions(owner,board,editor.stop,c.signal).then(rows => {
+      if (!c.signal.aborted) setOthers(rows);
+    }).catch(() => {
+      if (!c.signal.aborted) setOthers('unavailable');
+    });
+    return () => c.abort();
+  }, [others,editor,owner,board]);
+
+  useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     const guard = (e: MouseEvent) => {
@@ -107,7 +120,7 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
   }, [dirty,locale]);
 
   function reset() {
-    setEditor(undefined); setSelected([]); setReason(''); setAddress(empty); setSort(undefined);
+    setOthers(undefined); setEditor(undefined); setSelected([]); setReason(''); setAddress(empty); setSort(undefined);
     setOutcome(undefined); setState(undefined); setHistory('loading');
   }
   function refresh() {
@@ -172,13 +185,23 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
       .filter((v,i,a) => v && a.indexOf(v) === i).join(' · ');
   };
   const stop = editor?.stop;
-  const related = stop ? board.stops.filter(s => s === stop || (!s.missing && !stop.missing &&
-    s.profileId === stop.profileId && s.address && stop.address &&
-    s.address.countryRegion === stop.address.countryRegion && s.address.city === stop.address.city &&
-    s.address.addressLine === stop.address.addressLine && s.address.postalCode === stop.address.postalCode &&
-    s.address.areaCode === stop.address.areaCode)) : [];
-  const units = related.flatMap(s => s.packages.filter(p => selected.includes(p.portion.token.allocationId))
+  const related = stop ? board.stops.filter(s => s === stop || sameDestination(s,stop)) : [];
+  const local = related.flatMap(s => s.packages.filter(p => selected.includes(p.portion.token.allocationId))
     .map(p => ({token:p.portion.token, attempt:p.attempt, supplementId:s.supplementId ?? null})));
+  const extra = Array.isArray(others) ? others.flatMap(row => row.parcels.map(p => p.unit))
+    .filter(unit => selected.includes(unit.token.allocationId)) : [];
+  const units = [...local,...extra];
+  const parcelChoice = (source: Board, s: Stop, p: Parcel, i: number) => {
+    const token = p.portion.token;
+    const id = token.allocationId;
+    const item = source.orders.get(s.orderId)?.order.lines.find(l => l.id === token.target.lineId);
+    const enabled = p.portion.deliverable && (!p.outcome || p.outcome==='FAILED') && !!item;
+    return <Checkbox key={id} checked={selected.includes(id)} disabled={locked || !enabled}
+      onChange={e => {setOutcome(undefined); setSelected(e.target.checked ? [...selected,id] : selected.filter(v => v!==id));}}>
+      #{i+1} {item?.itemName} {item?.spec} {p.portion.grams ? p.portion.grams+' g' : ''}
+      {p.outcome && ' · '+label(p.outcome)} {p.failure} {!enabled && !p.outcome && label('blocked')}
+    </Checkbox>;
+  };
   const move = (i:number, delta:number) => {
     const copy = [...sort!];
     [copy[i],copy[i+delta]] = [copy[i+delta],copy[i]];
@@ -237,10 +260,15 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
       {editor.mode === 'history' && (typeof history === 'string' ? <p>{label(history)}</p> :
         history.length ? visits(history).map(group => {
           const e = group[0];
+          const trips = [...new Set(group.map(row => row.tripId))];
           return <div className="delivery-event" key={e.operationId}>
-          <strong>{label(e.outcome)} · {label('trip')} #{e.tripId}</strong>
+          <strong>{label(e.outcome)}{trips.length === 1 && ' · '+label('trip')+' #'+e.tripId}</strong>
           <div>{label('actor')} #{e.actorId} · {new Date(e.occurredAt).toLocaleString(locale)}</div>
-          <div>{label('order')} #{[...new Set(group.map(row => row.orderId))].join(', #')} · {label('parcels')} {group.length}</div>
+          {trips.map(id => {
+            const rows = group.filter(row => row.tripId === id);
+            return <div key={id}>{trips.length > 1 && label('trip')+' #'+id+' · '}
+              {label('order')} #{[...new Set(rows.map(row => row.orderId))].join(', #')} · {label('parcels')} {rows.length}</div>;
+          })}
           <div>{place(e.address)} {e.reason}</div>
         </div>}) : label('empty'))}
       {editor.mode === 'fill' && addressToken && <>
@@ -257,22 +285,27 @@ export function DeliveryList({owner, trip, locale, fallback}: Props) {
       {editor.mode === 'next' && <>
         {related.map(s => <div className="delivery-event" key={s.orderId}>
           <strong>{name(s)}</strong>
-          {s.packages.map((p,i) => {
-            const token = p.portion.token;
-            const id = token.allocationId;
-            const item = board.orders.get(s.orderId)?.order.lines.find(l => l.id === token.target.lineId);
-            const enabled = p.portion.deliverable && (!p.outcome || p.outcome==='FAILED') && !!item;
-            return <Checkbox key={id} checked={selected.includes(id)} disabled={locked || !enabled}
-              onChange={e => {setOutcome(undefined); setSelected(e.target.checked ? [...selected,id] : selected.filter(v => v!==id));}}>
-              #{i+1} {item?.itemName} {item?.spec} {p.portion.grams ? p.portion.grams+' g' : ''}
-              {p.outcome && ' · '+label(p.outcome)} {p.failure} {!enabled && !p.outcome && label('blocked')}
-            </Checkbox>;
-          })}
+          {s.packages.map((p,i) => parcelChoice(board,s,p,i))}
         </div>)}
+        {!stop.missing && <div className="delivery-event">
+          {(!others || others === 'unavailable') && <>
+            {others && <p role="status">{label(others)}</p>}
+            <Button disabled={locked} onClick={() => setOthers('loading')}>{label('companions')}</Button>
+          </>}
+          {others === 'loading' && <span role="status">{label('loading')}</span>}
+          {Array.isArray(others) && <>
+            <p role="status">{label(others.length ? 'combine' : 'none')}</p>
+            {others.map(({source,stop:s,parcels}) => <div key={source.tripId+'/'+s.orderId}>
+              <strong>{label('trip')} #{source.tripId} · {label('order')} #{source.orders.get(s.orderId)!.order.businessId}</strong>
+              <div>{s.window}</div>
+              {parcels.map(({parcel,index}) => parcelChoice(source,s,parcel,index))}
+            </div>)}
+          </>}
+        </div>}
         <p>{label('selected')} {units.length}</p>
         <div className="delivery-actions">
           {(['DELIVERED','FAILED','PICKUP'] as const).map(k => <Button key={k} aria-pressed={outcome===k}
-            disabled={locked || !units.length || (stop.missing && k!=='PICKUP')}
+            disabled={locked || !local.length || (k==='PICKUP' ? extra.length > 0 : stop.missing)}
             onClick={() => setOutcome(k)}>{label(k==='DELIVERED'?'delivered':k==='FAILED'?'fail':'pickup')}</Button>)}
         </div>
         {outcome==='FAILED' && <label>{label('reason')}<Input disabled={locked} maxLength={500} value={reason}
