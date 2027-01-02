@@ -196,11 +196,13 @@ describe('Orders page', () => {
 
   it('does not offer a completed trip as a draft destination', async () => {
     mockApi.trips.mockResolvedValueOnce([{id:2000,deliveryArea:'Frozen',deliveryDate:'2099-02-01',
-      status:'COMPLETED',settlementFrozen:true}]);
+      status:'COMPLETED',settlementFrozen:true,settlementFreezeStage:'DELIVERY_PENDING_SETTLEMENT',
+      settlementFreezeReason:'Delivery completed; operational changes are frozen pending settlement.'}]);
     renderOrders();
     expect(await screen.findByText('Delivered')).toBeVisible();
     expect(screen.getByRole('combobox',{name:'Select a trip'})).toHaveDisplayValue('Frozen · 2099-02-01');
-    expect(screen.getByText('Trip is frozen for settlement and cannot be changed.')).toBeVisible();
+    expect(screen.getByText('Awaiting settlement. Trip locked.')).toBeVisible();
+    expect(screen.queryByText(/DELIVERY_PENDING_SETTLEMENT|operational changes/)).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'Create order'}));
     const panel=within(await screen.findByRole('dialog'));
     expect(panel.getByRole('option',{name:'No trip',selected:true})).toBeInTheDocument();

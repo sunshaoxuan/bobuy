@@ -1,3 +1,4 @@
+import { tripFreezeNotice } from '../components/tripFreezeNotice';
 import './Orders.css';
 import { productSummary } from '../displayLabels';
 import PriceDesk from "../components/PriceDesk";
@@ -178,6 +179,8 @@ export default function Orders() {
   const counts=new Map(pricing?.orders.map(item=>[item.orderId,item]));
   const selectedTrip = trips.find((trip) => trip.id === selectedTripId);
   const settlementFrozen = Boolean(selectedTrip?.settlementFrozen);
+  const freezeNotice = tripFreezeNotice(locale, selectedTrip?.settlementFreezeStage, settlementFrozen,
+    Boolean(selectedTrip?.settlementFreezeReason));
   const bulkDisabled = typeof selectedTripId !== 'number' || selectedTripId < 0 || orders.length === 0 || settlementFrozen;
   const today = new Date().toISOString().slice(0, 10);
   const destinations = trips.filter((trip) => trip.id !== selectedTripId && !trip.settlementFrozen && trip.status === 'PUBLISHED' && trip.deliveryDate >= today)
@@ -273,11 +276,8 @@ export default function Orders() {
         />
         {selectedTrip && <>
           <Tag color="blue">{t(`enum.trip_status.${selectedTrip.status}`)}</Tag>
-          {settlementFrozen
-            ? <Tag color="red" style={{whiteSpace:'normal'}}>
-                {selectedTrip.status==='CANCELLED' ? t('orders.trip.freeze_status')
-                  : selectedTrip.settlementFreezeStage?.trim() || t('orders.trip.freeze_warning')}
-              </Tag>
+          {freezeNotice
+            ? <Tag color="red" style={{whiteSpace:'normal'}}>{freezeNotice}</Tag>
             : <Tag color="green">{t('orders.trip.freeze_active')}</Tag>}
           {pricing && pricing.orders.length>0 && <PricingCounts counts={pricing} trip/>}
           {failedTrip===selectedTripId && <div role="status">{labels.failed}</div>}
