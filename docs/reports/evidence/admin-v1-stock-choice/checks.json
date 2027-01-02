@@ -1,0 +1,246 @@
+{
+  "columns": "tag|width|height|minWidth|minHeight|borderRadius|borderColor|borderWidth|backgroundColor|boxShadow",
+  "mockPosts": [
+    {
+      "action": "TRANSFER",
+      "path": "/api/merchant/stock/dispositions",
+      "destination": true,
+      "operationKey": true,
+      "displayFields": false
+    },
+    {
+      "action": "RETURN_PUBLIC",
+      "path": "/api/merchant/stock/move",
+      "destination": false,
+      "operationKey": true,
+      "displayFields": false
+    },
+    {
+      "action": "KEEP_FOR_CUSTOMER",
+      "path": "/api/merchant/stock/move",
+      "destination": false,
+      "operationKey": true,
+      "displayFields": false
+    },
+    {
+      "action": "PUBLIC",
+      "path": "/api/merchant/stock/dispositions",
+      "destination": false,
+      "operationKey": true,
+      "displayFields": false
+    },
+    {
+      "action": "RETURN_STORE",
+      "path": "/api/merchant/stock/dispositions",
+      "destination": false,
+      "operationKey": true,
+      "displayFields": false
+    },
+    {
+      "action": "CORRECTION",
+      "path": "/api/merchant/stock/dispositions",
+      "destination": false,
+      "operationKey": true,
+      "displayFields": false
+    }
+  ],
+  "revokedDisabled": true,
+  "styles": {
+    "en-US390-wanted": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "en-US390-cancel": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(242, 242, 242)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none",
+      "BUTTON|340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "en-US390-transfer": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|342px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none",
+      "TEXTAREA|342px|60.2812px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|95.9844px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|254.016px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "en-US1280-wanted": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|1222px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "en-US1280-cancel": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none",
+      "BUTTON|1222px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "en-US1280-transfer": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1224px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "TEXTAREA|1224px|54px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|70.3906px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|228.406px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "zh-CN390-wanted": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-CN390-cancel": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(242, 242, 242)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(70, 70, 77)|none",
+      "BUTTON|340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-CN390-transfer": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|342px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "TEXTAREA|342px|60.2812px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|136.094px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|213.906px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "zh-CN1280-wanted": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|1222px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-CN1280-cancel": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none",
+      "BUTTON|1222px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-CN1280-transfer": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1224px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "TEXTAREA|1224px|54px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|135.594px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "zh-TW390-wanted": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-TW390-cancel": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none",
+      "BUTTON|340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-TW390-transfer": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|342px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "TEXTAREA|342px|60.2812px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|136.094px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|213.906px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "zh-TW1280-wanted": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|1222px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-TW1280-cancel": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(242, 242, 242)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(70, 70, 77)|none",
+      "BUTTON|1222px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "zh-TW1280-transfer": [
+      "BUTTON|57.7969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1224px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "TEXTAREA|1224px|54px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|135.594px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "ja-JP390-wanted": [
+      "BUTTON|54px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "ja-JP390-cancel": [
+      "BUTTON|54px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|366px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(238, 238, 238)|none",
+      "BUTTON|166px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(74, 74, 80)|none",
+      "BUTTON|340px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "ja-JP390-transfer": [
+      "BUTTON|54px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|342px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none",
+      "TEXTAREA|342px|60.2812px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|141.625px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|208.375px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "ja-JP1280-wanted": [
+      "BUTTON|54px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|1222px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "ja-JP1280-cancel": [
+      "BUTTON|54px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1248px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(243, 243, 243)|none",
+      "BUTTON|607px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(69, 69, 76)|none",
+      "BUTTON|1222px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none"
+    ],
+    "ja-JP1280-transfer": [
+      "BUTTON|54px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|1224px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none",
+      "TEXTAREA|1224px|54px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|96px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|162.75px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "RETURN_PUBLIC": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "TEXTAREA|719px|60.2812px|44px|44px|8px|rgb(217, 54, 48)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|292.969px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|434.031px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none"
+    ],
+    "KEEP_FOR_CUSTOMER": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "TEXTAREA|342px|60.2812px|44px|44px|8px|rgb(217, 54, 48)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|83.9688px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|266.031px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none"
+    ],
+    "PUBLIC": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "TEXTAREA|342px|60.2812px|44px|44px|8px|rgb(217, 54, 48)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|358px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|358px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "RETURN_STORE": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "TEXTAREA|342px|60.2812px|44px|44px|8px|rgb(217, 54, 48)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|358px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|358px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(154, 48, 42)|none"
+    ],
+    "CORRECTION": [
+      "BUTTON|57.7656px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "TEXTAREA|342px|60.2812px|44px|44px|8px|rgb(217, 54, 48)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|107.703px|44px|44px|44px|8px|rgb(217, 217, 217)|1px|rgb(255, 255, 255)|none",
+      "BUTTON|242.297px|44px|44px|44px|8px|rgba(0, 0, 0, 0)|1px|rgb(37, 37, 41)|none"
+    ]
+  }
+}

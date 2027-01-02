@@ -1,9 +1,11 @@
 import {useProductSummaries} from './useProductSummaries';
 import {Button,Drawer,Input} from 'antd';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {useBlocker} from 'react-router-dom';
 import type {MerchantProfile} from '../api';
-import {useI18n} from '../i18n';
+import {productSummary} from '../displayLabels';
+import type {DisplayScope} from './useStockAccess';
+import {localizedContent,useI18n} from '../i18n';
 import {RequestError} from './requestApi';
 import {requestLabels} from './requestLabels';
 import {stockLabels} from './stockLabels';
@@ -14,7 +16,7 @@ import type {Key} from './stockApi';
 
 type Item=LineScope['units'][number];
 type Action=Item['actions'][number]|'withdraw';
-export type StockSession={tripId:number;profileId:string;scope?:LineScope;shared?:boolean};
+export type StockSession={tripId:number;profileId:string;scope?:DisplayScope;shared?:boolean};
 export function StockOrderDrawer({session,owner,profiles,close,refresh,authorized,targetLabel}:{
   targetLabel:(target:Target)=>string;
   authorized:boolean;
@@ -27,7 +29,11 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh,authorize
   const [shared,setShared]=useState(!!session.shared);
   const [selected,setSelected]=useState<Key[]>([]);
   const [preview,setPreview]=useState<Preview>();
-  const products=useProductSummaries(preview?.rows??[]);
+  const rows=useMemo(()=>scope?scope.units.map(u=>u.entry):preview?.rows??[],[scope,preview]);
+  const products=useProductSummaries(rows);
+  const line=scope?.orderLine;
+  const titleFor=(u:Item)=>stockTitle(u.entry,products.get(u.entry.stock.item.productId) ||
+    productSummary(line,localizedContent(line?.names??{},locale)) || t('purchase.unnamed'));
   const [item,setItem]=useState<Item>();
   const [action,setAction]=useState<Action>();
   const [destination,setDestination]=useState<Target>();
@@ -93,6 +99,9 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh,authorize
   const limit=Math.min(500,scope?.withdrawable??0);
   const valid=preview || (action && reason.trim() && (action!=='TRANSFER'||destination) &&
     (action!=='withdraw'||(Number.isInteger(+qty)&&+qty>=1&&+qty<=limit)));
+  const recipient=scope?.destinations.find(d=>d.target===destination);
+  const cancels=action==='PUBLIC'||action==='TRANSFER'||action==='RETURN_STORE';
+  const keepsQuantity=action==='RETURN_PUBLIC'||action==='CORRECTION';
   const title=name(profileId)+' · '+(scope?targetLabel(scope.target)||r('order'):l('list'));
   return <Drawer rootClassName="rq-panel" placement="bottom" height="90dvh" open title={title}
     closable={false} keyboard={!locked} maskClosable={!dirty} onClose={leave}
@@ -103,10 +112,10 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh,authorize
         <Button disabled={locked} onClick={()=>{setSelected([]);setError('');}}>{r('clear')}</Button>
         <Button disabled={locked||!authorized} type="primary" onClick={review}>{l('preview')} · {selected.length}</Button>
       </div>:<>
-        {!valid && <small>{action==='TRANSFER'&&!destination?l('TRANSFER'):!reason.trim()?r('reason'):t('orders.form.quantity.label')+' 1–'+limit}</small>}
+        {!valid && <small>{action==='TRANSFER'&&!destination?l('recipient'):!reason.trim()?r('reason'):t('orders.form.quantity.label')+' 1–'+limit}</small>}
         <div className="rq-tools">
           {!locked && !stale && <Button onClick={()=>{choose();setPreview(undefined);}}>{t('common.cancel')}</Button>}
-          <Button type="primary" loading={busy} disabled={!valid||busy||stale||(!authorized&&!pending)} onClick={submit}>
+          <Button type="primary" danger={cancels} loading={busy} disabled={!valid||busy||stale||(!authorized&&!pending)} onClick={submit}>
             {pending?r('check'):r('confirm')+' · '+l(action??'ADD')}</Button>
         </div>
       </>}
@@ -134,7 +143,20 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh,authorize
         }}/>
       </>:action?<div className="rq-stack stock-summary">
         <strong>{l(action)}</strong>
-        {item && <b>{stockTitle(item.entry)}</b>}
+        {item && scope && <>
+          <b>{titleFor(item)}</b>
+          {cancels && <strong>{l('cancelOne')}</strong>}
+          <div className="stock-impact">
+            <div><span>{l('original')}</span><b>{line?line.quantity+' → '+(keepsQuantity?line.quantity:line.quantity-1):
+              keepsQuantity?l('sameQty'):'−1'}</b></div>
+            <div><span>{l('pending')}</span><b>{action==='RETURN_PUBLIC'?'+1':l('sameQty')}</b></div>
+            <div><span>{l('to')}</span><b>{action==='TRANSFER'?recipient?name(recipient.profileId):l('recipient'):
+              action==='KEEP_FOR_CUSTOMER'?name(profileId)+' · '+l('reserved'):
+              action==='RETURN_STORE'?l('returned'):action==='CORRECTION'?l('sameQty'):l('shared')}</b></div>
+          </div>
+          {!keepsQuantity && scope.lastUnit && <strong role="alert">{l('last')}</strong>}
+          {action==='TRANSFER' && recipient && <small>{l('covered')}</small>}
+        </>}
         {action==='withdraw' && <>
           <label>{t('orders.form.quantity.label')} (1–{limit})<Input type="number" min={1} max={limit} disabled={locked}
             value={qty} onChange={e=>setQty(e.target.value)}/></label>
@@ -146,21 +168,44 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh,authorize
             onClick={()=>setDestination(d.target)}>{name(d.profileId)} · {targetLabel(d.target)||r('order')+' '+(i+1)}</Button>)}
         {action==='CORRECTION' && l('note')}
         {action==='RETURN_STORE' && l('returnNote')}
-        {action==='RETURN_PUBLIC' && l('gap')}
         <label>{action==='withdraw'?r('evidence'):r('reason')}<Input.TextArea maxLength={500} disabled={locked}
           value={reason} onChange={e=>setReason(e.target.value)}/></label>
       </div>:<>
         {limit>0 && <Button disabled={!authorized} onClick={()=>choose('withdraw')}>{l('withdraw')} · {limit}</Button>}
         {scope.units.map(u=><article key={u.entry.stock.unit.stockUnitId}>
-          <strong>{stockTitle(u.entry)}</strong>
+          <strong>{titleFor(u)}</strong>
           <StockHistory owner={owner} id={u.entry.stock.unit.stockUnitId} profiles={profiles}/>
-          <div className="rq-tools">{u.actions.filter(a=>
-            (!u.actions.includes('CORRECTION')||a==='CORRECTION') &&
-            (a!=='RETURN_PUBLIC'||!u.entry.profileId) &&
-            (a!=='TRANSFER'||scope.destinations.some(d=>d.profileId!==profileId))
-          ).map(a=><Button key={a} disabled={!authorized} onClick={()=>choose(a,u)}>{l(a)}</Button>)}</div>
+          <UnitChoice unit={u} authorized={authorized} onChoose={choose}
+            canTransfer={scope.destinations.some(d=>d.profileId!==profileId)}/>
         </article>)}
       </>}
     </div>
   </Drawer>;
+}
+
+function UnitChoice({unit,authorized,canTransfer,onChoose}:{
+  unit:Item;authorized:boolean;canTransfer:boolean;onChoose:(action:Action,unit:Item)=>void
+}) {
+  const {locale}=useI18n();
+  const l=stockLabels(locale);
+  const [wanted,setWanted]=useState<boolean>();
+  const actions=unit.actions.filter(a=>(a!=='RETURN_PUBLIC'||!unit.entry.profileId) &&
+    (a!=='TRANSFER'||canTransfer));
+  if(actions.includes('CORRECTION'))return <Button disabled={!authorized}
+    onClick={()=>onChoose('CORRECTION',unit)}>{l('CORRECTION')}</Button>;
+  const keep=actions.filter(a=>a==='RETURN_PUBLIC'||a==='KEEP_FOR_CUSTOMER');
+  const cancel=actions.filter(a=>a==='PUBLIC'||a==='TRANSFER'||a==='RETURN_STORE');
+  if(!actions.length)return null;
+  return <div className="rq-stack stock-choice" role="group" aria-label={l('question')}>
+    <b>{l('question')}</b>
+    <div className="rq-tools">
+      {[true,false].map(value=>(value?keep:cancel).length>0 &&
+        <Button key={String(value)} disabled={!authorized} aria-pressed={wanted===value}
+          onClick={()=>setWanted(value)}>{l(value?'wants':'declines')}</Button>)}
+    </div>
+    {wanted!==undefined && (wanted?keep:cancel).map(a=>
+      <Button key={a} disabled={!authorized} onClick={()=>onChoose(a,unit)}>
+        {l(a==='RETURN_PUBLIC'?'replace':a==='KEEP_FOR_CUSTOMER'?'later':a)}
+      </Button>)}
+  </div>;
 }

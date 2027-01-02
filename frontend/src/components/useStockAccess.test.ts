@@ -48,3 +48,16 @@ it('may look up but never repeat a pending withdrawal or move after revocation',
   }
   expect(send.mock.calls.map(([,init])=>init.method)).toEqual([undefined,undefined]);
 });
+
+it('previews the matched line quantity without treating the withdrawable balance as the order size',()=>{
+  const order=view.entries[0].order;
+  const row={...order.lines[0],quantity:5};
+  const snapshot=(lines:typeof order.lines)=>({...view,entries:[{...view.entries[0],order:{...order,lines}}]});
+  expect(checkedAccess(grant,'1',snapshot([row])).lines[0]).toMatchObject({
+    orderLine:{quantity:5},withdrawable:1,lastUnit:false
+  });
+  const last={...row,quantity:1};
+  expect(checkedAccess(grant,'1',snapshot([last])).lines[0].lastUnit).toBe(true);
+  expect(checkedAccess(grant,'1',snapshot([last,{...last,id:9}])).lines[0].lastUnit).toBe(false);
+  expect(checkedAccess(grant,'1',snapshot([{...row,id:9}])).lines).toHaveLength(0);
+});
