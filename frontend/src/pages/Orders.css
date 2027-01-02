@@ -1,0 +1,41 @@
+.orders-heading, .orders-scope, .order-overview, .order-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.orders-heading, .order-overview { justify-content: space-between; }
+.orders-heading .section-title { margin: 0; font-size: 24px; line-height: 1.35; }
+.orders-heading > .ant-card {
+  margin-block: 0 !important;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.orders-page .orders-heading > .ant-card > .ant-card-body { padding: 0; }
+.orders-scope { margin-block: 12px; gap: 8px; }
+.orders-scope .ant-select { flex: 1 1 240px; max-width: 480px; min-width: 0; height: 44px; }
+.orders-scope .ant-tag { margin: 0; }
+.orders-bulk { margin-inline-start: auto; max-width: 100%; }
+.orders-bulk[open] { flex-basis: 100%; }
+.orders-bulk summary {
+  cursor: pointer;
+  width: fit-content;
+  margin-inline-start: auto;
+  line-height: 24px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--work-sub);
+}
+.orders-bulk summary:hover, .orders-bulk[open] summary { background: white; color: var(--zen-ink); }
+.orders-bulk summary:focus-visible { outline: 2px solid #795908; outline-offset: 2px; }
+.orders-bulk .ant-space { margin-top: 8px; }
+.orders-bulk .ant-btn { min-height: 44px; height: auto; white-space: normal; }
+.orders-page .orders-list > .ant-card-head { min-height: 44px; }
+.orders-page .orders-list > .ant-card-body { padding: 12px; }
+@media (max-width: 767px) {
+  .orders-page .order-lines .ant-table-row > td:empty { display: none; }
+  .orders-page .orders-list > .ant-card-body { padding: 8px; }
+}
