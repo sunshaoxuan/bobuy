@@ -20,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class StatementEvidence implements StatementEligibility, StatementCandidateEvidence {
     private final MerchantWorkScope scope;
     private final TripAdmission admission;
-    private final MerchantPurchases.Admission access;
     private final OrderHeaderRepository orders;
     private final MerchantPurchases purchases;
     private final MerchantReceipts receipts;
@@ -28,18 +27,23 @@ public class StatementEvidence implements StatementEligibility, StatementCandida
     private final DeliveryLedger ledger;
     private final JdbcClient db;
 
-    public StatementEvidence(MerchantWorkScope scope, TripAdmission admission, MerchantPurchases.Admission access,
+    public StatementEvidence(MerchantWorkScope scope, TripAdmission admission,
             OrderHeaderRepository orders, MerchantPurchases purchases, MerchantReceipts receipts,
             MerchantPriceRevisions prices, DeliveryLedger ledger, JdbcClient db) {
         this.scope = scope;
         this.admission = admission;
-        this.access = access;
         this.orders = orders;
         this.purchases = purchases;
         this.receipts = receipts;
         this.prices = prices;
         this.ledger = ledger;
         this.db = db;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireCollection(long tripId) {
+        admission.requireActive(tripId);
     }
 
     @Override
@@ -72,9 +76,9 @@ public class StatementEvidence implements StatementEligibility, StatementCandida
         if (merchant != scope.merchant().merchantId() || profile == null || stockId == null || target == null
                 || target.allocationId() == null) return Optional.empty();
         var owner = scope.order(target.orderId());
-        if (!profile.equals(owner.profileId()) || owner.tripId() == null
-                || !access.allowed(merchant, owner.tripId())) return Optional.empty();
+        if (!profile.equals(owner.profileId()) || owner.tripId() == null) return Optional.empty();
         if (writing) admission.requireActive(owner.tripId());
+        else if (admission.effectiveMode(owner.tripId()) != TripAdmission.Mode.ACTIVE) return Optional.empty();
         var order = orders.findById(target.orderId()).orElseThrow();
         if (order.isHeld() || order.getBillingConfirmedAt() != null || order.getPaymentStatus() != PaymentStatus.UNPAID
                 || !"JPY".equals(order.getCurrency()) || !EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.PURCHASED,

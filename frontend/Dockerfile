@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
 COPY . .
+ARG VITE_PROCUREMENT_SUMMARY=false
 RUN npm run build
 
 # --- Stage 2: Runtime ---

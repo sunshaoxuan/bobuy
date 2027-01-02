@@ -1,3 +1,4 @@
+import { translate } from './i18n';
 import { api } from './api';
 import { message } from 'antd';
 import { act } from '@testing-library/react';
@@ -333,4 +334,19 @@ describe('AI settings error presentation', () => {
 
     expect(toast).not.toHaveBeenCalled();
   });
+});
+
+it('keeps generated references out of order error notifications', async () => {
+  localStorage.setItem('bobbuy_locale','en-US');
+  const notify = vi.spyOn(message,'error');
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json({message:'Missing draft-119a502a-7029-408c-8d7f-af68468f54a0-split-92'},{status:400})));
+  try {
+    const expected = translate('en-US','errors.request_failed');
+    await expect(api.orders(27)).rejects.toThrow(expected);
+    expect(notify).toHaveBeenCalledWith(expected);
+  } finally {
+    notify.mockRestore();
+    vi.unstubAllGlobals();
+    localStorage.removeItem('bobbuy_locale');
+  }
 });

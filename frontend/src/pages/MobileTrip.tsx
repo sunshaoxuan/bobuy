@@ -1,3 +1,4 @@
+import { productSummary } from '../displayLabels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, InputNumber, Modal, Spin, Tag, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
@@ -48,15 +49,15 @@ export default function MobileTrip() {
       {!loading && !failed && !trips.length && (deleted ? <p>{t('table.empty')}</p> :
         <Button href="/admin/trips">{t('trips.form.create')}</Button>)}
       {trips.map(row => {
-        const text = `#${row.id} · ${row.deliveryArea} · ${row.deliveryDate} · ${t('enum.trip_status.'+row.status)}`;
+        const text = `${row.deliveryArea} · ${row.deliveryDate} · ${t('enum.trip_status.'+row.status)}`;
         return <article className="trip-row" key={row.id}>
           {deleted ? <strong>{text}</strong> : <Button onClick={() => select(row.id,'people')}>{text}</Button>}
           <div className="trip-row-actions">{actions(row)}</div>
         </article>;
       })}
     </> : <>
-      {tab!=='clients' && <h2>#{id} · {trip.deliveryArea} · {trip.deliveryDate}</h2>}
-      {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip}/></div> :
+      {tab!=='clients' && <h2>{trip.deliveryArea} · {trip.deliveryDate}</h2>}
+      {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip} summaryTrips={trips}/></div> :
         <Workspace key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
   </section>;
@@ -128,7 +129,8 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
       onClick={event=>setDraft({profile,trigger:event.currentTarget})}>{t('tripNav.create')}</Button>;
   }
   const describe = (line:OrderLine) => [
-    localizedContent(line.names ?? {},locale) || line.itemName, line.itemNumber || line.skuId,
+    productSummary(line,localizedContent(line.names ?? {},locale)),
+    line.itemName!==line.skuId && line.itemNumber,
     line.model,line.packaging,line.spec!==line.saleUnit && line.spec,
     localizedContent(line.specifications ?? {},locale)
   ].filter(Boolean).join(' · ');
@@ -145,13 +147,13 @@ function Workspace({id,tab,switchTo}:{id:number;tab:Tab;switchTo:(key:Tab)=>void
         <h3>{person.name}</h3>
         {createButton(person)}
       </div>
-      {person.orders.map(entry => {
+      {person.orders.map((entry,i) => {
         const {order} = entry;
         const editable = legacy && active && entry.editable;
         const next = order.held || view.trip.status==='CANCELLED' ? [] :
           (transitions[order.status] ?? []).filter(status => legacy ? !view.trip.settlementFrozen || status==='SETTLED' : writable && status==='CONFIRMED');
         return <section key={order.id} className="trip-order">
-          <strong>#{order.id} · {t('enum.order_status.'+order.status)}</strong>
+          <strong>{t('support.order')} {i+1} · {t('enum.order_status.'+order.status)}</strong>
           {order.lines.map((line,index) => <div key={line.id ?? index} className="trip-line">
             <MerchantProductRow rowKey={order.id+':'+(line.id??index)} tripId={id} currency={order.currency}
               current={{id:line.skuId,name:describe(line),unit:line.saleUnit || line.spec}} quantity={line.quantity}>
@@ -226,7 +228,7 @@ function OrderEditor({id,edit,description,close,saved}:{
     t(line?'tripNav.change':entry?'tripNav.add':'tripNav.create');
   return <Modal open title={title} wrapClassName="trip-edit" footer={null} closable={false}
     onCancel={() => !busy && close()} maskClosable={false}>
-    <p>{person.name} {entry && ' · #'+entry.order.id}</p>
+    <p>{person.name} {productSummary(entry?.order.lines[0])}</p>
     {description && <p>{description}</p>}
     <Form form={form} disabled={busy} onFinish={save} layout="vertical" initialValues={{quantity:line?.quantity ?? 1}}>
       {adding && <>

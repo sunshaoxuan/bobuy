@@ -55,7 +55,7 @@ function ScopedModal({ open, supplierId, market, labels, enqueue, onQueued, onCl
     </form>
     {busy && <p role="status">{labels.pending}</p>}
     {message && <p role="status">{message}</p>}
-    {job && <output aria-label="job">{job.id} · {job.state}</output>}
+    {job && <output aria-label="job">{job.state}</output>}
     {job&&<button type="button" onClick={()=>{setRaw('');setJob(undefined);setMessage('');retry.current=undefined;}}>{labels.newTask||labels.submit}</button>}
   </div>;
 }

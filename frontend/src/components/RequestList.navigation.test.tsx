@@ -87,7 +87,7 @@ it('blocks navigation during POST and missing receipt, then recovers the origina
   fireEvent.click(screen.getByText('Other'));
   expect(screen.getByRole('button',{name:'Close'})).toBeDisabled();
   expect(window.confirm).not.toHaveBeenCalled();
-  expect(screen.getByText('Operation ID '+id)).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent(id);
   expect(window.dispatchEvent(new Event('beforeunload',{cancelable:true}))).toBe(false);
   send.mockResolvedValueOnce(ok({state:'PENDING',units:[{requestUnitId:'unit',revision:1}]}));
   fireEvent.click(screen.getByText('Check and retry'));

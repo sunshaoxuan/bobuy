@@ -993,6 +993,10 @@ async function parseErrorMessage(response: Response, requestUrl = ''): Promise<s
         }
         if (payload?.message) {
             if(payload.message.startsWith('onboarding.')||payload.message.startsWith('master.'))return translate(getStoredLocale(),payload.message);
+            // Only server error copy is screened. Never rewrite user content or request values.
+            if (/(?:[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}|\bWEB-\d+-|\b(?:draft|multi)-[\w-]+|-split-\d+|\b(?:business|order|trip|request|product|operation)Id\s*[:=]|\/api\/)/i.test(payload.message)) {
+                return genericErrorMessage();
+            }
             return payload.message;
         }
     } catch {

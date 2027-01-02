@@ -1,0 +1,42 @@
+{
+  "assets": {
+    "/src/pages/ProcurementHUD.tsx": "cf249b8e946823543b4cdeef28d61e888ae5772de5e332d1267b5df146837328",
+    "/src/pages/MobileTrip.tsx": "2150c292a5283de9c8fc1ea1386a3890288f5e48e99c1cbe8404b838dedaa1ca",
+    "/src/pages/MobilePurchases.tsx": "cb783d1d2acec524df316903492a13a4bf941cc6ef5cb02b3e2cd5e1ec3fbccf",
+    "/src/locales/mobilePurchases.ts": "836218f7dc6303a3fc5b7273d8eaed4bb75584aaf985981645af2b6bd19752ef",
+    "/src/pages/PurchaseLabels.tsx": "3d2724f3e1cdecb006ef1a752d8aab67f3ed89297da5efe42e74e2de56d5f48e",
+    "/src/pages/mobile-purchases.css": "05fc072fe2226777c2ef30bdf2976980ea5879d70fb37a8a4a1fc03e9a409dd8",
+    "/src/pages/PurchaseListing.tsx": "340288af10693a3a9a3c3f027de1d5a28ab1235a78bff8c8b3f4158bb2caf26a"
+  },
+  "overflow": 0,
+  "controls": [
+    [
+      "关联已有商品",
+      {
+        "width": "116px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ],
+    [
+      "拍新品价签",
+      {
+        "width": "102px",
+        "height": "44px",
+        "minWidth": "44px",
+        "minHeight": "44px",
+        "borderRadius": "8px",
+        "borderColor": "rgb(217, 217, 217)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "boxShadow": "none"
+      }
+    ]
+  ]
+}

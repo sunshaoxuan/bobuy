@@ -153,7 +153,7 @@
   "suppliers.created": "供应商已创建",
   "suppliers.rule_count": "{count} 条规则",
   "suppliers.rules_column": "识别规则",
-  "audit.search_title": "聊天商品闭环检索（行程 {id}）",
+  "audit.search_title": "聊天商品闭环检索",
   "audit.operator": "按操作人筛选",
   "audit.limit": "显示 {count} 条",
   "audit.hits": "命中 {count} / {total}",

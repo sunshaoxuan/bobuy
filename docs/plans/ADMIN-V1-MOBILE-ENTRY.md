@@ -40,3 +40,9 @@ multiDraftApi.deliver 在查无回执时会按原号重发。核对中已发请�
 8508f28e 的 GitHub job 164861289556 在 MobileTrip.tsx(127,41) 报 TS2740，Ant Button.currentTarget 仅保证 HTMLElement，焦点引用按实际类型保存。评审发现 ACTIVE 且 PUBLISHED 的行程过配送日后 bookable=false，错误隐藏已有 NEW 的确认按钮和弹窗。BobbuyStore.applyOrderStatusTransition 对确认要求 requireWritableFlow，保留未封存、未取消、未挂起、当前行程及商家权限，只有新建与草稿写入要求可下单。仅验证改动文件 TypeScript 诊断、手机过期确认交互及 TripAdmissionTest 新增过期行程真实服务用例，复用其他通过项。无样式变化。
 
 TypeScript 按项目配置仅取 MobileTrip.tsx、MobileTripPolling.test.tsx 语法和语义诊断，均为 0。Vitest 用 -t 'confirms an existing NEW' 验证无新建、打开确认弹窗并调用 change，1/1 通过，原轮询用例未选。Maven 离线 TripAdmissionTest#expiredPublishedTripStillConfirmsExistingOrder 1/1 通过，在 H2 合成行程先成单再将配送日期设为昨日，确认 ACTIVE 且不可预订、草稿创建被拒，按原档案与版本调用 TripCustomers.change 后回读 CONFIRMED。CI 交 PM 跟踪。
+
+## #323 合并 #328
+
+4366ae64 合入 origin/main cb5c6848。主线替换工作区样式、行程商品摘要及提交回执显示，MultiDraftEditor.context 和本分支档案绑定改动相交。保留按人、同档案同行程过滤、停用恢复和过期确认分流。可见摘要只用客户编号、地区、日期、时间及版本，去掉此前实拍中的内部行程和草稿编号。沿用上文 §8。仅核对三处组件的类型和直接调用、手机新建与续录、提交刷新和确认摘要、四语窄屏及 767、1280 预览，更新失效截图。复用后端和断线等未变证据。无商城改动，PM 独占门禁和发布。
+
+本轮仅 MultiDraftEditor.tsx 有冲突。采用主线 context 摘要和选项保护，移除本分支新建、续录标题中的内部行程号。MobileTrip、MultiDraftEditor、DraftSubmission 按 tsconfig 逐文件语法及语义诊断均 0，Vitest 指定过期确认交互 1/1 通过。Playwright 合成 12 个同名客户，从 C108 键盘打开，选品保存后焦点恢复，重载仅返回当前客户同行程的一条草稿，停用再恢复后提交一次并刷新，确认弹窗可见。页面文字断言未见样本内部行程号、草稿号、档案键、订单号和商品键，保留档案编号与货号。已替换 8 张截图，390 四语、767 和 1280 组件预览均无横向溢出，767 控件 44px，记录 70px，圆角 8px。此前带内部号截图由本轮取代。未运行全量测试、真实设备或生产验证。

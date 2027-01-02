@@ -5,7 +5,7 @@ import CustomerOrderAmendment, { AmendmentLabels, AmendmentOrder } from './Custo
 afterEach(cleanup);
 const labels: AmendmentLabels = { title: 'Edit order', quantity: 'Quantity', save: 'Save', reload: 'Reload', conflict: 'Changed: your draft is kept', failed: 'Retry', locked: 'Contact merchant', saved: 'Saved' };
 const productId = '98e8de5e-2122-451b-89c8-693439d90b60';
-const quantityLabel = `Quantity ${productId}`;
+const quantityLabel = 'Quantity 1';
 const order: AmendmentOrder = { id: 4, revision: 'a'.repeat(64), editable: true, lines: [{ productId, quantity: 2 }] };
 describe('independent customer amendment form', () => {
   it('retains the draft across conflict and only replaces it on explicit reload', async () => {
@@ -87,7 +87,7 @@ describe('independent customer amendment form', () => {
     const extra={...labels,remove:'Remove',add:'Add',select:'Pick',changeAddress:'Change address',contactName:'Name',phone:'Phone',countryRegion:'Country',city:'City',addressLine:'Street',postalCode:'Postcode',total:'Total'};
     render(<CustomerOrderAmendment subject="customer:2" order={rich} labels={extra} save={save}/>);
     expect(screen.getByText(/80 × 2/)).toBeTruthy();expect(screen.getByText(/ITEM-1/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Pick'),{target:{value:second}});fireEvent.click(screen.getByText('Add'));expect(screen.getByLabelText('Quantity '+second)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Pick'),{target:{value:second}});fireEvent.click(screen.getByText('Add'));expect(screen.getByLabelText('Quantity Rice · bag')).toBeTruthy();
     fireEvent.click(screen.getAllByText('Remove')[0]);fireEvent.click(screen.getByLabelText('Change address'));
     fireEvent.change(screen.getByLabelText('Name'),{target:{value:'B'}});fireEvent.change(screen.getByLabelText('Country'),{target:{value:'JP'}});fireEvent.change(screen.getByLabelText('City'),{target:{value:'Osaka'}});fireEvent.change(screen.getByLabelText('Street'),{target:{value:'New street'}});
     fireEvent.click(screen.getByText('Save'));await screen.findByText('Saved');
