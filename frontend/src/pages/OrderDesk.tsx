@@ -1,6 +1,6 @@
 import './adminEntry.css';
 import { useState } from 'react';
-import { Card, Breadcrumb, Typography, List, Avatar, Input, Button, Space, message, Grid } from 'antd';
+import { Card, Typography, List, Avatar, Input, Button, Space, message, Grid } from 'antd';
 import { RobotOutlined, UserOutlined, SendOutlined, CheckCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { useI18n } from '../i18n';
 import { api } from '../api';
@@ -100,25 +100,24 @@ export default function OrderDesk() {
 
   return (
     <div style={{ minHeight: 'calc(100vh - 150px)', display: 'flex', flexDirection: 'column' }} data-testid="orderdesk-root">
-      <Breadcrumb style={{ marginBottom: 16 }} items={[{ title: t('nav.dashboard') }, { title: t('nav.order_desk') }]} />
+      <h1>{t('nav.order_desk')}</h1>
 
-      <div style={{ display: 'flex', flex: 1, flexDirection: isMobile ? 'column' : 'row', gap: 24, overflow: 'hidden' }}>
+      <div className="desk-columns">
         {/* Chat Area */}
-        <Card title={t('nav.order_desk')} style={{ minWidth: 0, flex: isMobile ? 'none' : 1 }}
+        <Card title={t('purchase.original')} style={{ minWidth: 0, flex: isMobile ? 'none' : 1 }}
           styles={{ body: { display: 'grid', gap: 16, padding: 16 } }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {messages.map((msg) => (
-              <div key={msg.id} style={{ alignSelf: msg.sender === 'merchant' ? 'flex-end' : 'flex-start', maxWidth: '70%', textAlign: msg.sender === 'merchant' ? 'right' : 'left' }}>
+              <div key={msg.id} style={{ alignSelf: msg.sender === 'merchant' ? 'flex-end' : 'flex-start', maxWidth: '90%', textAlign: msg.sender === 'merchant' ? 'right' : 'left' }}>
                 <Space align="start" direction="horizontal" style={{ flexDirection: msg.sender === 'merchant' ? 'row-reverse' : 'row' }}>
                   <Avatar size="small" icon={msg.sender === 'ai' ? <RobotOutlined /> : <UserOutlined />} />
                   <div style={{
-                    background: msg.sender === 'merchant' ? '#1890ff' : msg.sender === 'ai' ? '#f0f5ff' : '#f5f5f5',
+                    background: msg.sender === 'merchant' ? 'var(--zen-ink)' : 'var(--zen-bg)',
                     color: msg.sender === 'merchant' ? 'white' : '#000',
                     padding: '8px 16px',
-                    borderRadius: 12,
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
+                    borderRadius: 8
                   }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.8em', marginBottom: 4, display: 'flex', justifyContent: 'space-between', color: msg.sender === 'merchant' ? '#e6f7ff' : '#8c8c8c' }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.8em', marginBottom: 4, display: 'flex', justifyContent: 'space-between', color: msg.sender === 'merchant' ? '#f4f4ee' : '#605e56' }}>
                       <span>{t(`order_desk.sender.${msg.sender}`)}</span>
                       <span style={{ marginLeft: 8 }}>{msg.time}</span>
                     </div>
@@ -131,21 +130,21 @@ export default function OrderDesk() {
 
           <div style={{ display: 'flex', gap: 8 }}>
             <Input
-              data-testid="orderdesk-input"
+              aria-label={t('purchase.original')} data-testid="orderdesk-input"
               placeholder={t('order_desk.input_placeholder')}
               value={inputValue}
               onChange={e => setInputValue(e.target.value)}
               onPressEnter={handleSend}
               disabled={isParsing}
             />
-            <Button disabled={!inputValue.trim()} type="primary" icon={<SendOutlined />} onClick={handleSend} loading={isParsing} data-testid="orderdesk-send" />
+            <Button disabled={!inputValue.trim()} type="primary" icon={<SendOutlined />} onClick={handleSend} loading={isParsing} aria-label={t('support.send')} data-testid="orderdesk-send" />
           </div>
         </Card>
 
         {/* AI Extraction Panel */}
         <Card
           title={<Space><RobotOutlined /> <Title level={5} style={{ margin: 0 }}>{t('order_desk.extraction_title')}</Title></Space>}
-          style={{ width: isMobile ? '100%' : 320, height: '100%' }}
+          className="desk-review"
           styles={{ body: { padding: 16 } }}
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -154,7 +153,7 @@ export default function OrderDesk() {
           </div>
 
           <p>{t('adminA.only')}</p>
-          <List
+          <List locale={{emptyText:t('order_desk.no_item_detected')}}
             dataSource={extractedItems}
             renderItem={(item) => (
               <Card size="small" style={{ marginBottom: 12, border: item.status === 'mapped' ? '1px solid #52c41a' : '1px solid #f0f0f0' }}>

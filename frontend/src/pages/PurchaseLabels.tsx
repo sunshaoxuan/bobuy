@@ -10,10 +10,11 @@ import { prepareProductPhotoUpload } from '../productPhotoUpload';
 
 export type Suggestion = {id:string;grams:string;cost:string};
 type Photo = {id:string;url:string;file:File;capture:Blob;state:'upload'|'waiting'|'review'|'ready'|'used';task?:Task};
-type Props = {camera:RefObject<HTMLInputElement>;row?:PurchaseRow;supplier?:string;path?:string;load:()=>Promise<void>;disabled:boolean;
+type Link = (product:string,token:string)=>void;
+type Props = {link?:Link;camera:RefObject<HTMLInputElement>;row?:PurchaseRow;supplier?:string;path?:string;load:()=>Promise<void>;disabled:boolean;
   targets?:{id:string;name:string}[];usePhoto?:(key:string,s:Suggestion)=>void};
 
-export function NewLabels({path,load,disabled}:{path:string;load:()=>Promise<void>;disabled:boolean}) {
+export function NewLabels({path,load,disabled,link}:{link?:Link;path:string;load:()=>Promise<void>;disabled:boolean}) {
   const {locale,t} = useI18n();
   const l = purchaseText(locale);
   const camera = useRef<HTMLInputElement>(null);
@@ -44,12 +45,12 @@ export function NewLabels({path,load,disabled}:{path:string;load:()=>Promise<voi
           </select></label>
           <Button type="primary" disabled={disabled || !supplier} onClick={()=>camera.current?.click()}>{l('capture')}</Button>
         </div>}
-      <LabelQueue camera={camera} supplier={supplier} path={path} load={load} disabled={disabled}/>
+      <LabelQueue camera={camera} link={link} supplier={supplier} path={path} load={load} disabled={disabled}/>
     </div>
   </div>;
 }
 
-export function LabelQueue({camera,row,supplier,path:boardPath,load,disabled,targets,usePhoto}:Props) {
+export function LabelQueue({link,camera,row,supplier,path:boardPath,load,disabled,targets,usePhoto}:Props) {
   const {locale} = useI18n();
   const l = purchaseText(locale);
   const [photos,setPhotos] = useState<Photo[]>([]);
@@ -150,6 +151,8 @@ export function LabelQueue({camera,row,supplier,path:boardPath,load,disabled,tar
           {verified && result?.promotion && <span className="d1-promotion">{l('promo')} ¥{result.promotion.amount} · {facts?.from} ~ {facts?.through}</span>}
           {linked && <span>{' · '+l('pricePending')}</span>}
         </span>
+        {verified && link && result && current && <Button disabled={disabled}
+          onClick={()=>link(result.productId,current.priceToken)}>{l('linkPhoto')}</Button>}
         {supplement && p.task && <ListingFields task={p.task} path={boardPath} disabled={disabled}
           complete={next=>receive(p,next)}/>}
         {!supplement && p.state==='review' && <Button disabled={disabled} onClick={()=>void send(p)}>{l(linked?'priceRetry':'retry')}</Button>}

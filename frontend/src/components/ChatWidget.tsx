@@ -736,9 +736,6 @@ export default function ChatWidget({ orderId, tripId, senderId, recipientId }: C
                                     msg.metadata?.candidateSummary?.brand
                                       ? `${t('chat.candidate_brand')}: ${msg.metadata.candidateSummary.brand}`
                                       : null,
-                                    msg.metadata?.candidateSummary?.categoryId
-                                      ? `${t('chat.candidate_category')}: ${msg.metadata.candidateSummary.categoryId}`
-                                      : null
                                   ]
                                     .filter(Boolean)
                                     .join(' · ')}
@@ -762,7 +759,7 @@ export default function ChatWidget({ orderId, tripId, senderId, recipientId }: C
                             {msg.metadata?.candidateAudit?.reviewedBy || msg.metadata?.candidateSummary?.rejectedCount ? (
                               <div style={{ marginTop: 6 }}>
                                 <Text style={{ color: 'inherit', opacity: 0.85 }}>
-                                  {t('chat.audit_label')}: {msg.metadata?.candidateAudit?.reviewedBy ?? senderId}
+                                  {t('chat.audit_label')}
                                   {msg.metadata?.candidateSummary?.rejectedCount
                                     ? ` · ${t('chat.audit_rejected')} ${msg.metadata.candidateSummary.rejectedCount}`
                                     : ''}
@@ -892,11 +889,10 @@ export default function ChatWidget({ orderId, tripId, senderId, recipientId }: C
                           {candidate.itemNumber ? ` · ${candidate.itemNumber}` : ''}
                           {candidate.matchSignals?.length ? ` · ${candidate.matchSignals.join(' / ')}` : ''}
                         </Text>
-                        {candidate.brand || candidate.categoryId ? (
+                        {candidate.brand ? (
                           <Text type="secondary">
                             {[
                               candidate.brand ? `${t('chat.candidate_brand')}: ${candidate.brand}` : null,
-                              candidate.categoryId ? `${t('chat.candidate_category')}: ${candidate.categoryId}` : null
                             ]
                               .filter(Boolean)
                               .join(' · ')}

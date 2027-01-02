@@ -32,9 +32,10 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
 
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:f2_delivery;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
-    "bobbuy.seed.force-reset-on-invoke=false"})
+    "bobbuy.delivery.enabled=true", "bobbuy.seed.force-reset-on-invoke=false"})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
@@ -299,5 +300,114 @@ class DeliveryWorkTest {
         assertThat(work.route(trip).revision()).isOne();
         assertThat(ledger.history(profile)).extracting(DeliveryLedger.Event::visitId)
                 .containsExactly(delivered.visitId());
+    }
+
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+    @Autowired com.fasterxml.jackson.databind.ObjectMapper json;
+    @Autowired com.bobbuy.security.JwtTokenService jwt;
+    @Autowired com.bobbuy.repository.UserRepository users;
+    @Autowired StatementEvidence statements;
+
+    private Unit nextTrip(String address) {
+        trip = store.createTrip(new Trip(null,1000L,"next",LocalDate.now().plusDays(3),TripStatus.PUBLISHED,null)).getId();
+        when(enabled.allowed(1000,trip)).thenReturn(true);
+        activate();
+        return prepare(1,address).get(0);
+    }
+
+    @Test void threeOriginalTripsOneVisit() throws Exception {
+        activate();
+        var first = prepare(1,"QA").get(0);
+        var second = nextTrip("QA");
+        var anchor = nextTrip("QA");
+        var auth = "Bearer "+jwt.createAccessToken(users.findById(1000L).orElseThrow());
+        var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/merchant/delivery/trips/{trip}/orders/{order}/companions",trip,anchor.token().target().orderId())
+                .header("Authorization",auth)).andReturn().getResponse();
+        assertThat(result.getStatus()).isEqualTo(200);
+        var candidates = json.treeToValue(json.readTree(result.getContentAsByteArray()).get("data"),DeliveryWork.Companion[].class);
+        assertThat(candidates).flatExtracting(DeliveryWork.Companion::units).containsExactlyInAnyOrder(first,second);
+        login(1000);
+        assertThat(ledger.history(profile)).isEmpty();
+
+        var request = send(first,second,anchor);
+        var response = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/merchant/delivery/attempts/{operation}",key).contentType("application/json")
+                .header("Authorization",auth).content(json.writeValueAsBytes(request))).andReturn().getResponse();
+        assertThat(response.getStatus()).isEqualTo(200);
+        var receipt = json.treeToValue(json.readTree(response.getContentAsByteArray()).get("data"),DeliveryWork.Receipt.class);
+        login(1000);
+        assertThat(receipt.visitId()).isNotNull();
+        assertThat(work.record(key,request)).isEqualTo(receipt);
+        assertThat(work.result(key,false)).isEqualTo(receipt);
+        assertThat(ledger.history(profile)).hasSize(3);
+        for (var u : request.units()) {
+            var t = u.token();
+            var target = t.target();
+            var event = ledger.completed(profile,target.orderId(),target.lineId(),t.allocationId(),t.unit().stockUnitId())
+                    .orElseThrow();
+            assertThat(event.tripId()).isEqualTo(t.tripId());
+            assertThat(event.visitId()).isEqualTo(receipt.visitId());
+            assertThat(event.stockRevision()).isEqualTo(t.unit().revision());
+            assertThat(event.reviewRevision()).isEqualTo(t.reviewRevision());
+            assertThat(event.address().addressLine()).isEqualTo("QA");
+            assertThat(orders.findById(target.orderId()).orElseThrow().getTripId()).isEqualTo(t.tripId());
+            assertThat(overview.overview(t.tripId()).deliveryIds()).containsExactly("1000:profile:"+profile+":"+receipt.visitId());
+            assertThat(statements.delivered(1000,profile,purchases.stock(t.unit().stockUnitId()))).contains(true);
+            assertThat(work.route(t.tripId()).remainingStops()).isZero();
+        }
+        assertThatThrownBy(() -> work.record(UUID.randomUUID(),send(anchor,first))).hasMessage("DELIVERY_STALE");
+        flow.stop(first.token().tripId());
+        assertThat(work.record(key,request)).isEqualTo(receipt);
+        login(1001);
+        assertThatThrownBy(() -> work.result(key,false)).isInstanceOf(ApiException.class);
+    }
+
+    @Test void crossTripFailureRetryUsesEachOriginalAttempt() {
+        activate();
+        var a = prepare(1,"QA").get(0);
+        var b = nextTrip("QA");
+        var failed = new Attempt(trip,List.of(a,b),Outcome.FAILED,"absent");
+        assertThat(work.record(key,failed).visitId()).isNull();
+        assertThat(work.record(key,failed).visitId()).isNull();
+        assertThat(ledger.history(profile)).hasSize(2).allMatch(e -> e.visitId()==null && "absent".equals(e.reason()));
+        var retryA = work.companions(trip,b.token().target().orderId()).get(0).units().get(0);
+        assertThat(retryA.attempt()).isOne();
+        var retryB = new Unit(b.token(),1,b.supplementId());
+        assertThatThrownBy(() -> work.record(UUID.randomUUID(),send(a,retryB))).hasMessage("DELIVERY_STALE");
+        var done = work.record(UUID.randomUUID(),send(retryB,retryA));
+        assertThat(done.visitId()).isNotNull();
+        assertThat(ledger.history(profile)).hasSize(4).filteredOn(e -> done.visitId().equals(e.visitId())).hasSize(2);
+    }
+
+    @Test void crossTripRejectsWrongSourceCustomerAddressAndRevokedTrip() {
+        activate();
+        var a = prepare(1,"QA").get(0);
+        var otherAddress = nextTrip("other");
+        var customer = profile;
+        profile = UUID.randomUUID();
+        db.sql("insert into bb_merchant_customer_profile(id,merchant_id,alias) values (?,1000,'Other')")
+                .param(profile).update();
+        var otherCustomer = nextTrip("QA");
+        profile = customer;
+        var b = nextTrip("QA");
+        long order = b.token().target().orderId();
+        assertThat(work.companions(trip,order)).flatExtracting(DeliveryWork.Companion::units).containsExactly(a);
+        assertThatThrownBy(() -> work.record(key,send(a))).hasMessage("DELIVERY_GROUP");
+        assertThatThrownBy(() -> work.record(key,send(b,otherAddress))).hasMessage("DELIVERY_ADDRESS");
+        assertThatThrownBy(() -> work.record(key,send(b,otherCustomer))).hasMessage("DELIVERY_GROUP");
+        assertThatThrownBy(() -> work.record(key,send(b,a,a))).hasMessage("DELIVERY_GROUP");
+        var t = a.token();
+        var forged = new Token(trip,profile,t.target(),t.allocationId(),t.unit(),t.reviewRevision());
+        assertThatThrownBy(() -> work.record(key,send(b,new Unit(forged,0,a.supplementId())))).hasMessage("DELIVERY_TARGET");
+        login(1001);
+        assertThatThrownBy(() -> work.companions(trip,order)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> work.record(key,send(a,b))).isInstanceOf(ApiException.class);
+        login(1000);
+        flow.stop(t.tripId());
+        assertThat(work.companions(trip,order)).isEmpty();
+        assertThatThrownBy(() -> work.record(key,send(a,b))).isInstanceOf(ApiException.class);
+        assertThat(ledger.history(profile)).isEmpty();
+        assertThat(ledger.frozen(b.token().unit().stockUnitId())).isFalse();
     }
 }

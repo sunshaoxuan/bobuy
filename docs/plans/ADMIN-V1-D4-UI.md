@@ -87,3 +87,15 @@ PM 指定 GET /api/merchant/stock/trips/{tripId}/access。#293 d26b1e86 的 Mobi
 PM 已确认 c0918121 原门禁转绿。上节调查记录随本次必要合并保留。#314 合入后 MobileTrip.tsx 与 D4 共改手机行程宿主，需解决内容冲突。范围限双方挂接，最小验证为宿主定向类型检查及对照两侧差异核查汇总行程、商品采购和小票、客户库存准入与切换隔离，检查本次文档及宿主空白。复用原功能通过记录，不重跑 CI。
 
 唯一冲突在管理页和工作区相邻两行。保留 ProcurementDashboard 的 summaryTrips={trips} 与 Workspace 的 owner={owner}、key={id}。以共同祖先为基准，分别比对合并结果相对两父版本的增删行及次数，均与另一侧改动一致。核对 MobileReceipts、MobilePurchases 及 useStockAccess 的主体、行程和页面条件均保留。复用锁文件相同的依赖，以临时配置继承 frontend/tsconfig.json，入口仅 MobileTrip.tsx 与 src/*.d.ts，tsc -p d4-tsconfig.json 退出 0。未重跑既有功能集或浏览器验收。
+
+### #328 合入后的手机摘要与留货入口
+
+8d00a737 与主线 cb5c6848 同改 MobileTrip。主线隐藏内部标识并重整样式，旧截图无法证明新挂接效果。本批只合并主线、解决手机宿主冲突并处理本 PR 商家请购、留货、订单抽屉中的内部标识。保留货号、客户编号、位置序号和原操作幂等载荷。沿用上文第 8 节，最小验证为相关入口 TypeScript、可见字段核对、手机按人打开库存及摘要、追溯和抽屉交互与样式。复用已有接口、重试及授权测试，不改商城，CI 归 PM。
+
+首轮类型检查和手机按人、预览通过。追溯截图中小票版本与净额连写为 v1Net，另发现客户档案缺失时 StockFilter 仍向 Select 传入无选项的内部值。调整 StockList.tsx 的分行和缺档回退，仅复核此文件类型、追溯与缺档选择器。保留按人和预览证据。
+
+唯一冲突文件 MobileTrip.tsx 保留主线 productSummary、订单序号、原样式及按人库存入口和逐行准入。库存列表与预览复用请购的限并发目录查询，缺档保留规格与单位。抽屉使用客户编号、客户下的订单和行位置及商品摘要。追溯保留来源类型、实购时间、金额、归属变化与原因，回执显示动作和数量。内部引用与幂等号用于请求和校验，旧截图中的标识展示已废止。
+
+* 复用锁文件匹配的依赖。临时 tsconfig 继承前端配置，入口 MobileTrip、RequestList 与 src/*.d.ts，tsc 退出 0。后续 StockList 单入口及声明检查退出 0。
+* Chromium 英文 390 × 844，真实路由与组件，模拟接口。[按人](../reports/evidence/admin-v1-d4-ui/summary/people.png) 显示客户编号 001、货号 MILK-85、专属及公用件数。[逐件追溯](../reports/evidence/admin-v1-d4-ui/summary/trace.png) 小票与净额分行。[选货抵用](../reports/evidence/admin-v1-d4-ui/summary/preview.png) 显示订单及行位置。可见文本未出现测试内部引用，缺档选择器不回显原始值。相关按钮高度至少 44px，圆角 8px，无阴影，测量未见横向溢出。[计算样式](../reports/evidence/admin-v1-d4-ui/summary/checks.json)。
+* 仅调用模拟预览，无实际写入。浏览器无错误，有 React Router 未来版本提示。其他语言、桌面与已有写入流程沿用前批覆盖，未在本次新样式下复测。未改商城或共享样式。

@@ -29,6 +29,11 @@ public class DeliveryController {
     @GetMapping("/trips/{trip}")
     public ResponseEntity<?> route(@PathVariable long trip) { return ok(work.route(trip)); }
 
+    @GetMapping("/trips/{trip}/orders/{order}/companions")
+    public ResponseEntity<?> companions(@PathVariable long trip, @PathVariable long order) {
+        return ok(work.companions(trip,order));
+    }
+
     @GetMapping("/profiles/{profile}")
     public ResponseEntity<?> history(@PathVariable UUID profile) { return ok(ledger.history(profile)); }
 

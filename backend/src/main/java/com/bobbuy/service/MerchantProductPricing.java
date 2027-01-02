@@ -33,7 +33,7 @@ public class MerchantProductPricing {
         Long owner=MerchantScope.current();
         return enabled && owner!=null && owner.equals(product.getMerchantId())?product.getMerchantBasis():null;
     }
-    private static boolean basisMatches(MerchantProductBasis.Mode mode,String unit){
+    static boolean basisMatches(MerchantProductBasis.Mode mode,String unit){
         if(mode==null || unit==null || unit.isBlank() || unit.length()>80 || !unit.equals(unit.strip()))return false;
         String u=java.text.Normalizer.normalize(unit,java.text.Normalizer.Form.NFKC)
                 .replaceAll("\\s+","").toLowerCase(Locale.ROOT);

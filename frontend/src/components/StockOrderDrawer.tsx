@@ -1,3 +1,4 @@
+import {useProductSummaries} from './useProductSummaries';
 import {Button,Drawer,Input} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import {useBlocker} from 'react-router-dom';
@@ -14,7 +15,8 @@ import type {Key} from './stockApi';
 type Item=LineScope['units'][number];
 type Action=Item['actions'][number]|'withdraw';
 export type StockSession={tripId:number;profileId:string;scope?:LineScope;shared?:boolean};
-export function StockOrderDrawer({session,owner,profiles,close,refresh,authorized}:{
+export function StockOrderDrawer({session,owner,profiles,close,refresh,authorized,targetLabel}:{
+  targetLabel:(target:Target)=>string;
   authorized:boolean;
   session:StockSession;owner:string;profiles:MerchantProfile[];close:()=>void;refresh:()=>void
 }) {
@@ -25,6 +27,7 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh,authorize
   const [shared,setShared]=useState(!!session.shared);
   const [selected,setSelected]=useState<Key[]>([]);
   const [preview,setPreview]=useState<Preview>();
+  const products=useProductSummaries(preview?.rows??[]);
   const [item,setItem]=useState<Item>();
   const [action,setAction]=useState<Action>();
   const [destination,setDestination]=useState<Target>();
@@ -90,13 +93,12 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh,authorize
   const limit=Math.min(500,scope?.withdrawable??0);
   const valid=preview || (action && reason.trim() && (action!=='TRANSFER'||destination) &&
     (action!=='withdraw'||(Number.isInteger(+qty)&&+qty>=1&&+qty<=limit)));
-  const title=name(profileId)+' · '+(scope?'#'+scope.target.orderId+'/'+scope.target.lineId:l('list'));
+  const title=name(profileId)+' · '+(scope?targetLabel(scope.target)||r('order'):l('list'));
   return <Drawer rootClassName="rq-panel" placement="bottom" height="90dvh" open title={title}
     closable={false} keyboard={!locked} maskClosable={!dirty} onClose={leave}
     extra={<Button disabled={locked} onClick={leave}>{l('back')}</Button>}
     footer={!saved && (action||selected.length>0)?<div className="rq-stack">
       {error && <div role="alert">{error}</div>}
-      {pending && <small>{r('op')} {pending.id}</small>}
       {!scope && !preview?<div className="rq-tools">
         <Button disabled={locked} onClick={()=>{setSelected([]);setError('');}}>{r('clear')}</Button>
         <Button disabled={locked||!authorized} type="primary" onClick={review}>{l('preview')} · {selected.length}</Button>
@@ -111,16 +113,14 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh,authorize
     </div>:null}>
     <div className="rq-stack stock-form">
       {!authorized && !saved && <div role="alert">{t('operation.forbidden')}</div>}
-      {saved?<div className="rq-receipt" role="status"><strong>{r('receipt')} {saved.orders.map(id=>'#'+id).join(', ')}</strong>
-        <small>{r('op')} {saved.id}</small></div>
+      {saved?<div className="rq-receipt" role="status"><strong>{r('receipt')} · {l(action??'ADD')}{saved.orders.length>0 && ' · '+r('order')+' × '+saved.orders.length}</strong></div>
       :preview?<>
         <strong>{l('match')} × {preview.matchedCount} · {l('added')} × {preview.addedCount}</strong>
         {preview.createOrder && <b>{l('create')}</b>}
-        {preview.rows.map(row=><article key={row.unit.stockUnitId}>
-          <b>{row.productId} · {row.spec} · {row.saleUnit} {row.grams!=null && row.grams+' g'}</b>
-          <div>{row.target?l('match')+' #'+row.target.orderId+'/'+row.target.lineId:
+        {preview.rows.map((row,i)=><article key={row.unit.stockUnitId}>
+          <b>{i+1} · {products.get(row.productId)||t('purchase.unnamed')} · {row.spec} · {row.saleUnit} {row.grams!=null && row.grams+' g'}</b>
+          <div>{row.target?[l('match'),targetLabel(row.target)].filter(Boolean).join(' · '):
             l('added')+' · JPY '+row.price+(row.grams!=null?' / 100 g':'')}</div>
-          <small>{row.unit.stockUnitId}</small>
         </article>)}
       </>:!scope?<>
         <div className="rq-tools">{[false,true].map(s=><Button key={String(s)} aria-pressed={s===shared}
@@ -134,16 +134,16 @@ export function StockOrderDrawer({session,owner,profiles,close,refresh,authorize
         }}/>
       </>:action?<div className="rq-stack stock-summary">
         <strong>{l(action)}</strong>
-        {item && <><b>{stockTitle(item.entry)}</b><small>{item.entry.stock.unit.stockUnitId}</small></>}
+        {item && <b>{stockTitle(item.entry)}</b>}
         {action==='withdraw' && <>
           <label>{t('orders.form.quantity.label')} (1–{limit})<Input type="number" min={1} max={limit} disabled={locked}
             value={qty} onChange={e=>setQty(e.target.value)}/></label>
           <label>{r('time')} · {r('optional')}<Input type="datetime-local" value={time} disabled={locked}
             onChange={e=>setTime(e.target.value)}/></label>
         </>}
-        {action==='TRANSFER' && scope.destinations.filter(d=>d.profileId!==profileId).map(d=>
+        {action==='TRANSFER' && scope.destinations.filter(d=>d.profileId!==profileId).map((d,i)=>
           <Button key={d.target.orderId+'/'+d.target.lineId} disabled={locked} aria-pressed={destination===d.target}
-            onClick={()=>setDestination(d.target)}>{name(d.profileId)} · #{d.target.orderId}/{d.target.lineId}</Button>)}
+            onClick={()=>setDestination(d.target)}>{name(d.profileId)} · {targetLabel(d.target)||r('order')+' '+(i+1)}</Button>)}
         {action==='CORRECTION' && l('note')}
         {action==='RETURN_STORE' && l('returnNote')}
         {action==='RETURN_PUBLIC' && l('gap')}

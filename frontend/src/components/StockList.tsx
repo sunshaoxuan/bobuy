@@ -10,13 +10,14 @@ import {listStock,stockRead,type Counts,type Entry} from './stockApi';
 import './requestList.css';
 import type {Origin} from './stockOrderApi';
 import './stock.css';
+import {useProductSummaries} from './useProductSummaries';
 
 export function profileName(profiles:MerchantProfile[],id:string|null|undefined,shared:string) {
   const p=profiles.find(v=>v.id===id);
-  return p?p.alias+' · '+p.profileNumber:id||shared;
+  return p?p.alias+' · '+p.profileNumber:id?'…':shared;
 }
-export function stockTitle({stock:s}:Entry) {
-  return [s.item.productId,s.item.spec,s.item.unit,'#'+s.ordinal,
+export function stockTitle({stock:s}:Entry,product?:string) {
+  return [product,s.item.spec,s.item.unit,'#'+s.ordinal,
     s.piece.grams && s.piece.grams+' g',s.piece.originalCost!=null && s.item.currency+' '+s.piece.originalCost].filter(Boolean).join(' · ');
 }
 export function StockHistory({owner,id,profiles}:{owner:string;id:string;profiles:MerchantProfile[]}) {
@@ -33,34 +34,30 @@ export function StockHistory({owner,id,profiles}:{owner:string;id:string;profile
   return <details onToggle={e=>{if(e.currentTarget.open && !data) load();}}>
     <summary>{l('trace')}</summary>
     {failed?<Button onClick={load}>{t('tripNav.retry')}</Button>:!data?t('browse.loading'):<>
-      <div>{l('unit')} · {id}</div>
       <div>{stockTitle(data.entry)} · {data.entry.stock.purchasedAt}</div>
       {origin.ticket && <div className="rq-event">
         <b>{l('ticket')} · v{origin.ticket.revision}</b>
-        <div>{origin.ticket.receiptId} / {origin.ticket.lineId}</div>
-        {l('net')} {origin.ticket.currency} {origin.ticket.net} · {l('discount')} {origin.ticket.discount}
+        <div>{l('net')} {origin.ticket.currency} {origin.ticket.net} · {l('discount')} {origin.ticket.discount}</div>
       </div>}
       {origin.events.map(e=><div className="rq-event" key={e.result.operationId}>
-        <b>{l(e.result.action)}</b> · #{e.orderId}/{e.lineId}
-        <div>{e.reason} · {e.recordedAt}</div>{r('op')} {e.result.operationId}
+        <b>{l(e.result.action)}</b>
+        <div>{e.reason} · {e.recordedAt}</div>
       </div>)}
-      <div>{l('batch')} · {data.entry.stock.batchId}</div>
-      <div>{l('line')} · {data.entry.stock.purchaseLineId}</div>
       {data.requests.map(u=><div className="rq-event" key={u.requestUnitId}>
         <b>{name(u.profileId)} · {r(u.state)}</b>
-        <div>{u.messageId!=null?r('message')+' #'+u.messageId:u.source?r('order')+' '+u.source.orderId+'/'+u.source.lineId:r('manual')} · {u.evidence}</div>
+        <div>{u.messageId!=null?r('message'):u.source?r('order'):r('manual')} · {u.evidence}</div>
         <div>{u.requestedAt?r('time')+' '+u.requestedAt.replace('T',' '):r('unknown')}</div>
-        <div>{r('recorded')} {u.recordedAt}</div>{u.requestUnitId}
+        <div>{r('recorded')} {u.recordedAt}</div>
       </div>)}
       {data.events.map(e=><div className="rq-event" key={e.operationId}>
         <b>{e.action==='ASSIGN'?l('assign'):e.action==='FULFILL'?r('FULFILL'):
           e.action==='ADD'||e.action==='RETURN_PUBLIC'||e.action==='KEEP_FOR_CUSTOMER'?l(e.action):l('trace')}</b>
         <div>{name(e.previousProfileId)} → {name(e.profileId)}</div>
         {e.reason!=='STOCK_RECEIVE' && e.reason}
-        <div>{r('actor')} #{e.actorId} · {e.at}</div>{r('op')} {e.operationId}
+        <div>{e.at}</div>
       </div>)}
       {data.allocations.map(a=><div className="rq-event" key={a.assignedAt}>
-        {r('order')} #{a.orderId}/{a.lineId} · {r('actor')} #{a.actorId}
+        {r('order')}
         <div>{a.assignedAt} {a.releasedAt && ' → '+a.releasedAt}</div>
       </div>)}
     </>}
@@ -68,7 +65,7 @@ export function StockHistory({owner,id,profiles}:{owner:string;id:string;profile
 }
 
 type Props={owner:string;profiles:MerchantProfile[];profile:string;tripId?:number;
-  control?:(entry:Entry)=>ReactNode;match?:{productId:string;saleUnit:string}};
+  control?:(entry:Entry,product?:string)=>ReactNode;match?:{productId:string;saleUnit:string}};
 export function StockList(props:Props) {
   return <Pages key={JSON.stringify([props.owner,props.profile,props.tripId])} {...props}/>;
 }
@@ -90,10 +87,11 @@ function Pages({owner,profiles,profile,tripId,control,match}:Props) {
     }).catch(()=>{if(active)setFailed(true);}).finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[offset,attempt]);
+  const products=useProductSummaries(rows);
   const visible=rows.filter(({stock:s})=>!match || (s.item.productId===match.productId && s.item.unit===match.saleUnit));
   return <>
     {visible.map(e=><article key={e.stock.unit.stockUnitId}>
-      <div className="rq-head"><strong>{stockTitle(e)}</strong>{control?.(e)}</div>
+      <div className="rq-head"><strong>{stockTitle(e,products.get(e.stock.item.productId) || t('purchase.unnamed'))}</strong>{control?.(e,products.get(e.stock.item.productId))}</div>
       <small>{profileName(profiles,e.profileId,stockLabels(locale)('shared'))} · {e.stock.purchasedAt.replace('T',' ')}</small>
       <StockHistory owner={owner} profiles={profiles} id={e.stock.unit.stockUnitId}/>
     </article>)}
@@ -106,7 +104,8 @@ function Pages({owner,profiles,profile,tripId,control,match}:Props) {
 export function StockFilter({profiles,value,onChange,disabled}:{disabled?:boolean;profiles:MerchantProfile[];value:string;onChange:(id:string)=>void}) {
   const {locale}=useI18n();
   const l=stockLabels(locale);
-  return <Select disabled={disabled} aria-label={l('reserved')} showSearch optionFilterProp="label" value={value} onChange={onChange}
+  return <Select disabled={disabled} aria-label={l('reserved')} showSearch optionFilterProp="label"
+    value={!value || profiles.some(p=>p.id===value)?value:undefined} onChange={onChange}
     options={[{label:l('shared'),value:''},...profiles.map(p=>({value:p.id,label:p.alias+' · '+p.profileNumber}))]}/>;
 }
 

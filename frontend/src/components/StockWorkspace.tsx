@@ -1,3 +1,4 @@
+import {productSummary} from '../displayLabels';
 import {Button,Drawer,Input} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import type {MerchantProfile} from '../api';
@@ -23,6 +24,7 @@ export function StockWorkspace({owner,profiles,requests,onBack,onLock}:Props) {
   const [entry,setEntry]=useState<Entry>();
   const [target,setTarget]=useState('');
   const [reason,setReason]=useState('');
+  const [entryProduct,setEntryProduct]=useState<string>();
   const [product,setProduct]=useState<ProductChoice>();
   const [time,setTime]=useState('');
   const [quantity,setQuantity]=useState(String(requests.length||1));
@@ -48,6 +50,7 @@ export function StockWorkspace({owner,profiles,requests,onBack,onLock}:Props) {
     }).catch(()=>{if(!c.signal.aborted)setError(r('failed'));});
     return ()=>c.abort();
   },[first,reload]);
+  const productName=product && productSummary({skuId:product.id},localizedContent(product.name,locale));
   const spec=localizedContent(product?.specification??{},locale);
   const count=mode==='existing'?chosen.length:Number(quantity);
   const n=Number.isInteger(count)&&count>0&&count<=500?count:0;
@@ -92,21 +95,18 @@ export function StockWorkspace({owner,profiles,requests,onBack,onLock}:Props) {
       {saved?<div className="rq-stack rq-receipt" role="status">
         <strong>{r('receipt')} · {l('unit')} × {saved.receipt.units.length}</strong>
         {saved.receipt.requests?.state==='PENDING' && <b>{l('restored')}</b>}
-        <small>{r('op')} {saved.op.id}</small>
         {saved.receipt.units.map((u,i)=><div key={u.stockUnitId}>
           <b>#{i+1} · {name(mode==='assign'?target:saved.op.matches[i]?.profileId)}</b>
-          <small>{u.stockUnitId}</small>
         </div>)}
         <Button onClick={back}>{l('back')}</Button>
       </div>:mode==='list'?<>
         <Button type="primary" onClick={()=>setMode('purchase')}>{l('new')}</Button>
         <StockFilter profiles={profiles} value={profile} onChange={setProfile}/>
-        <StockList owner={owner} profiles={profiles} profile={profile} control={e=>
-          <Button onClick={()=>{setReason('');setEntry(e);setTarget(e.profileId||'');setMode('assign');}}>{l('assign')}</Button>}/>
+        <StockList owner={owner} profiles={profiles} profile={profile} control={(e,label)=>
+          <Button onClick={()=>{setReason('');setEntryProduct(label);setEntry(e);setTarget(e.profileId||'');setMode('assign');}}>{l('assign')}</Button>}/>
       </>:<>
         {mode==='assign' && entry?<div className="rq-stack stock-summary">
-          <b>{stockTitle(entry)}</b>
-          <small>{entry.stock.unit.stockUnitId}</small>
+          <b>{stockTitle(entry,entryProduct)}</b>
           <div>{name(entry.profileId)} → {name(target)}</div>
           <StockFilter disabled={locked} profiles={profiles} value={target} onChange={setTarget}/>
           {entry.profileId && <small>{l('warning')}</small>}
@@ -130,10 +130,10 @@ export function StockWorkspace({owner,profiles,requests,onBack,onLock}:Props) {
               onClick={()=>setChosen(i<0?[...chosen,key]:chosen.filter((_,j)=>i!==j))}>{i<0?r('select'):'#'+(i+1)}</Button>;
           }}/>:<div className="rq-stack stock-summary">
             {!first && <MerchantProductRow rowKey={owner} disabled={locked}
-              current={{id:product?.id,name:product?localizedContent(product.name,locale):''}}
+              current={{id:product?.id,name:productName||''}}
               onChoose={p=>{setProduct(p);setCost('');setPacks({});}}/>}
-            {product?<strong>{[localizedContent(product.name,locale),product.number||product.id,spec,product.unit,product.currency].filter(Boolean).join(' · ')}</strong>:
-              first && <Button onClick={()=>setReload(x=>x+1)}>{first.productId} · {t('tripNav.retry')}</Button>}
+            {product?<strong>{[productName,product.number,spec,product.unit,product.currency].filter(Boolean).join(' · ')}</strong>:
+              first && <Button onClick={()=>setReload(x=>x+1)}>{t('tripNav.retry')}</Button>}
             <label>{l('purchased')}<Input type="datetime-local" value={time} disabled={locked} onChange={e=>setTime(e.target.value)}/></label>
             <div className="rq-tools">{[false,true].map(w=><Button key={String(w)} disabled={locked}
               aria-pressed={weighted===w} onClick={()=>setWeighted(w)}>{l(w?'weight':'piece')}</Button>)}</div>
@@ -148,7 +148,6 @@ export function StockWorkspace({owner,profiles,requests,onBack,onLock}:Props) {
               </div>)}
           </div>}
         </>}
-        {pending && <small>{r('op')} {pending.id}</small>}
         {error && <div role="alert">{error}</div>}
         {conflict && <Button onClick={()=>{
           if(first && window.confirm(t('operation.leave')))onBack(true);

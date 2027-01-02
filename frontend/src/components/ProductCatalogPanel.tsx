@@ -191,7 +191,7 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
        {noteError&&<Alert type="error" message={warning(noteError)}/>}
        {noteSaved&&<p role="status">{t('master.note_saved')}</p>}
       </div>
-     </div><small>{t('master.version')}: {draft.version}</small><details><summary>{t('master.references')} ({sourceItems.length})</summary><p>{sourceItems.join(', ')||t('rec.not_stated')}</p></details></div>},
+     </div><small>{t('master.version')}: {draft.version}</small><p>{t('master.references')} ({sourceItems.length})</p></div>},
      {key:'rating',label:t('review.title'),children:<ProductReviewEditor key={draft.productId} id={draft.productId} onDirtyChange={setRatingDirty} onBusyChange={setRatingBusy}/>},
      {key:'copy',label:t('products.language_copy'),children:<div className="catalog-tab-content">{error&&editorTab==='copy'&&<Alert type="error" message={warning(error)}/>}<Segmented className="catalog-language-switch" aria-label={t('products.language_copy')} value={language} onChange={value=>setLanguage(String(value))} options={languages.map(l=>({value:l.key,label:l.label}))}/><div className="product-catalog-language">
       <label>{t('master.names')}<Input ref={nameInput} maxLength={400} aria-label={t('master.names')+' '+language} aria-invalid={error==='master.japanese_required'&&language==='ja-JP'} value={draft.name[language]??''} onChange={e=>text('name',language,e.target.value)}/></label>
@@ -231,7 +231,7 @@ useEffect(()=>{if(!id)return;let active=true;const current=beginOperation();setB
    ]:[
     {title:t('rec.code'),render:(_,row)=>row.value.itemNumber||t('rec.not_stated')},
     {title:t('rec.name'),render:(_,row)=><><strong>{localizedContent(row.value.name,locale)}</strong></>},
-    {title:t('master.preview_summary'),render:(_,row)=><>{row.value.categoryIds.length} · {row.value.supplierId||'—'} · {row.value.gallery.length} {t('gallery.count')}<p>{row.value.specification[locale]||row.value.specification['ja-JP']}</p>{row.translationOnly&&translationPreview(row)}{row.changes.map(key=><small key={key}>{warning(key)}</small>)}{row.warnings.map(key=><Alert key={key} type="warning" message={warning(key)}/>)}</>}
+    {title:t('master.preview_summary'),render:(_,row)=><>{row.value.categoryIds.length} · {localizedContent(options.suppliers.find(s=>s.id===row.value.supplierId)?.name??{},locale)||'—'} · {row.value.gallery.length} {t('gallery.count')}<p>{row.value.specification[locale]||row.value.specification['ja-JP']}</p>{row.translationOnly&&translationPreview(row)}{row.changes.map(key=><small key={key}>{warning(key)}</small>)}{row.warnings.map(key=><Alert key={key} type="warning" message={warning(key)}/>)}</>}
    ]}/>}
    <p>{t(!validated?'rec.batch_preview':!selectedRows.length?'catalogTransfer.select':!canSaveBulk?'master.review_required':'categoryImport.ready')}</p>{!directSave&&<Checkbox checked={reviewed} disabled={!validated} onChange={e=>setReviewed(e.target.checked)}>{t('master.review')}</Checkbox>}<Button type="primary" loading={busy} disabled={!canSaveBulk} onClick={()=>void saveBulk()}>{t('master.save')} ({selectedRows.length})</Button>
   </Drawer>

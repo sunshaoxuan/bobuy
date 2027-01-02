@@ -26,9 +26,9 @@ export default function OrderReassignmentForm({order,trips,busy,onSubmit}:{
     <Checkbox checked={split} disabled={busy} onChange={event=>setSplit(event.target.checked)} style={{minHeight:44,display:'inline-flex',alignItems:'center'}}>
       {t('orders.split')}
     </Checkbox>
-    {split&&order.lines.map(line=><label key={line.id} style={{display:'flex',gap:8,alignItems:'center',minHeight:44}}>
+    {split&&order.lines.map((line,i)=><label key={line.id} style={{display:'flex',gap:8,alignItems:'center',minHeight:44}}>
       <span>{line.itemName} · {line.unitPrice}</span>
-      <InputNumber aria-label={`${t('orders.split_quantity')} ${line.itemName??line.id}`} min={0} max={line.quantity} value={quantities[line.id]??0}
+      <InputNumber aria-label={`${t('orders.split_quantity')} ${line.itemName || i+1}`} min={0} max={line.quantity} value={quantities[line.id]??0}
         onChange={value=>setQuantities(previous=>({...previous,[line.id]:Number(value??0)}))}/>
     </label>)}
     {split&&order.bound&&<Checkbox checked={confirmBound} disabled={busy} onChange={event=>setConfirmBound(event.target.checked)} style={{minHeight:44,display:'inline-flex',alignItems:'center'}}>

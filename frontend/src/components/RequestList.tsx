@@ -6,7 +6,8 @@ import {subscribeToAuthChanges} from '../authStorage';
 import {localizedContent, useI18n} from '../i18n';
 import {currentOwner} from '../merchantOperation';
 import {MerchantProductRow} from './MerchantProductPicker';
-import {labels, lookupProducts, type ProductChoice} from './merchantProductLookup';
+import {useProductSummaries} from './useProductSummaries';
+import {labels, type ProductChoice} from './merchantProductLookup';
 import {history, listUnits, operation, RequestError, submit,
   type Action, type HistoryEntry, type Operation, type State, type Unit} from './requestApi';
 import {requestLabels} from './requestLabels';
@@ -36,13 +37,11 @@ function Source({owner,row}:{owner:string;row:Unit}) {
   }
   return <details onToggle={e=>{if(e.currentTarget.open && !events) load();}}>
     <summary>{l('source')}</summary>
-    <strong>{row.messageId!=null?l('message')+' #'+row.messageId:
-      row.source?l('order')+' #'+row.source.orderId+' / '+row.source.lineId:l('manual')}</strong>
-    <div>{row.requestUnitId}</div>
+    <strong>{row.messageId!=null?l('message'):
+      row.source?l('order'):l('manual')}</strong>
     {events?.map(e=><div key={e.revision} className="rq-event">
-      <b>{l(e.action)}</b> · {l('actor')} #{e.actorId} · {e.occurredAt.replace('T',' ')}
+      <b>{l(e.action)}</b> · {e.occurredAt.replace('T',' ')}
       {e.reason && <div>{e.reason}</div>}
-      <div>{l('op')} {e.operationId}</div>
     </div>)}
     {failed?<Button onClick={load}>{t('tripNav.retry')}</Button>:!events && t('browse.loading')}
   </details>;
@@ -60,7 +59,7 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
   const [state,setState]=useState<State>('PENDING');
   const [profile,setProfile]=useState('');
   const [rows,setRows]=useState<Unit[]>([]);
-  const [products,setProducts]=useState<Map<string,ProductChoice>>(new Map());
+  const products=useProductSummaries(rows);
   const [loading,setLoading]=useState(true);
   const [failed,setFailed]=useState(false);
   const retryRead=useRef(()=>{});
@@ -143,24 +142,6 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
     }
   }
   useEffect(()=>{loadProfiles();void load();},[]);
-  // Fetch each distinct catalog identity once per page, with bounded concurrency.
-  useEffect(()=>{
-    const controller=new AbortController();
-    const ids=[...new Set(rows.map(r=>r.productId))].filter(id=>!products.has(id));
-    async function worker() {
-      while (ids.length && !controller.signal.aborted) {
-        const id=ids.shift()!;
-        try {
-          const page=await lookupProducts({},'',0,controller.signal,id);
-          const p=page.items.find(item=>item.id===id);
-          if (p && !controller.signal.aborted) setProducts(old=>new Map(old).set(id,p));
-        } catch { /* The recorded product ID remains visible. */ }
-      }
-    }
-    for(let n=0;n<4;n++) void worker();
-    return ()=>controller.abort();
-  },[rows]);
-
   function clear() {
     setSelected([]);setAction(undefined);setReason('');setError(undefined);setDraft(undefined);
   }
@@ -207,17 +188,17 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
   const options=profiles.map(p=>({value:p.id,label:p.alias+' · '+p.profileNumber}));
   function customerPicker(edit?:Draft) {
     const label=edit?l('customer'):l('all');
+    const selectedProfile=edit?edit.profileId:profile;
     return <Select showSearch optionFilterProp="label" aria-label={label}
-      disabled={locked || (!edit && (!!selected.length || !!action))} value={edit?edit.profileId:profile}
+      disabled={locked || (!edit && (!!selected.length || !!action))} value={!selectedProfile||options.some(o=>o.value===selectedProfile)?selectedProfile:undefined}
       options={[{label:edit?l('none'):label,value:''},...options]}
       onChange={v=>edit?setDraft({...edit,profileId:v}):filter(state,v)}/>;
   }
   const footer=<div className="rq-stack">
     {!!missing.length && <small role="status">{l('required')} · {missing.join(' / ')}</small>}
-    {pending && <small>{l('op')} {pending.id}</small>}
     {error && <div role="alert">{error.kind==='forbidden'?t('operation.forbidden'):
       error.kind==='invalid'?l('invalid'):error.kind==='conflict'?l('conflict'):t('operation.pending')}
-      {error.unit && <div>{error.unit}</div>}</div>}
+    </div>}
     {!draft && <div className="rq-tools">
       <strong>{l('selected')} · {selected.length}</strong>
       {!action && <Button onClick={()=>setStock(selected)}>{sl('transfer')}</Button>}
@@ -269,17 +250,16 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
         </div>
         {customerPicker()}
         {saved && <div role="status" className="rq-receipt"><b>{l('receipt')} · {l(saved.expected)} × {saved.count}</b>
-          <div>{l('op')} {saved.id}</div></div>}
+          </div>}
         {failed && <div role="alert">{l('failed')} <Button onClick={()=>retryRead.current()}>{t('tripNav.retry')}</Button></div>}
         {!loading && !failed && !rows.length && t('table.empty')}
         {rows.map((row,i)=>{
           const id=row.requestUnitId;
-          const product=products.get(row.productId);
           const checked=selected.some(u=>u.requestUnitId===id);
-          const customer=row.profileId?options.find(o=>o.value===row.profileId)?.label??row.profileId:l('none');
+          const customer=row.profileId?options.find(o=>o.value===row.profileId)?.label??t('purchase.customer'):l('none');
           return <article key={id+':'+row.revision} className={checked?'rq-checked':''}>
             <div className="rq-head">
-              <strong>{product?localizedContent(product.name,locale):row.productId} · 1 {row.saleUnit}</strong>
+              <strong>{products.get(row.productId) || t('purchase.unnamed')} · 1 {row.saleUnit}</strong>
               {!!actions.length && <Button aria-pressed={checked} disabled={locked || loading || (!!action && !!selected.length) || (!checked && selected.length>=500)}
                 onClick={()=>{
                   setSaved(undefined);
@@ -287,7 +267,7 @@ export function RequestList({owner,onClose}:{owner:string;onClose:()=>void}) {
                   setSelected(checked?selected.filter(u=>u.requestUnitId!==id):[...selected,row]);
                 }}>{checked?'✓ ':l('select')+' '}#{i+1}</Button>}
             </div>
-            <div>{customer} · {product?.number || row.productId}</div>
+            <div>{customer}</div>
             <div className="rq-note">{row.evidence}</div>
             <small>{row.requestedAt?l('time')+' '+row.requestedAt.replace('T',' '):l('unknown')}</small>
             <small>{l('recorded')} {row.recordedAt.replace('T',' ')}</small>

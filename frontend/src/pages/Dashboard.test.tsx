@@ -47,7 +47,8 @@ describe('Dashboard Component', () => {
             </I18nProvider>
         );
 
-        expect(await screen.findByText('10')).toBeInTheDocument();
-        expect(await screen.findByText('5')).toBeInTheDocument();
+        expect(await screen.findByRole('heading',{level:3,name:'10'})).toBeInTheDocument();
+        expect(await screen.findByRole('heading',{level:3,name:'5'})).toBeInTheDocument();
+        expect(screen.getAllByRole('definition').map(node => node.textContent)).toEqual(['10', '5', '5']);
     });
 });

@@ -71,7 +71,7 @@ export default function MobilePicking({trip,initial}:{trip:number;initial:PickVi
     if (!groups.has(key)) groups.set(key,[]);
     groups.get(key)!.push(row);
   }
-  const name = (r:Row) => [localizedContent(r.product ?? {},locale) || r.item.productId,r.item.spec,r.item.unit].join(' · ');
+  const name = (r:Row) => [localizedContent(r.product ?? {},locale) || t.other,r.item.spec,r.item.unit].join(' · ');
   const picked = view.rows.reduce((n,r)=>n+r.portions.filter(p=>p.state==='PICKED').length,0);
   const total = view.rows.reduce((n,r)=>n+r.portions.length,0);
   return <section className="d3-board" aria-busy={busy}>
@@ -86,9 +86,12 @@ export default function MobilePicking({trip,initial}:{trip:number;initial:PickVi
     {[...groups].map(([key,rows])=><section key={key}>
       <h3>{mode==='person' ? rows[0].customer : mode==='category' ?
         localizedContent(rows[0].category ?? {},locale) || t.other : name(rows[0])}</h3>
-      {rows.map(r=><article key={r.orderId+'-'+r.lineId}>
-        <strong>{mode==='item' ? r.customer : name(r)}</strong>
-        <div>{mode==='category' && r.customer+' · '}#{r.orderId} / {r.lineId}</div>
+      {rows.map((r,i)=><article key={r.orderId+'-'+r.lineId}>
+        <div className="pick-identity">
+          <span>{String(i+1).padStart(2,'0')}</span>
+          <strong>{mode==='item' ? r.customer : name(r)}</strong>
+          {mode==='category' && <span>{r.customer}</span>}
+        </div>
         <div>{t.requested} {r.requested} · {t.pending} {r.pending} · {t.shortage} {r.shortage}</div>
         {r.portions.map((p,i)=>{
           const action = (picked:boolean)=><button className={picked?'d3-verify':''}

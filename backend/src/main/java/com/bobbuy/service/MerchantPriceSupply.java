@@ -1,5 +1,8 @@
 package com.bobbuy.service;
 
+import com.bobbuy.model.MerchantProductBasis;
+import com.bobbuy.repository.ProductRepository;
+import com.bobbuy.service.MerchantSharePricing.Rate;
 import com.bobbuy.service.MerchantPriceRevisions.*;
 import com.bobbuy.service.MerchantPurchases.Stock;
 import com.bobbuy.service.MerchantSharePricing.Allocation;
@@ -29,13 +32,18 @@ public class MerchantPriceSupply implements EvidenceProvider {
     private final JdbcClient db;
     private final ReceiptNet receipts;
     private final MerchantWorkScope scope;
+    private final ProductRepository products;
+    private final ProductSaleService sales;
 
     public MerchantPriceSupply(MerchantPurchases purchases, JdbcClient db,
-                               ReceiptNet receipts, MerchantWorkScope scope) {
+                               ReceiptNet receipts, MerchantWorkScope scope,
+                               ProductRepository products, ProductSaleService sales) {
         this.purchases = purchases;
         this.db = db;
         this.receipts = receipts;
         this.scope = scope;
+        this.products = products;
+        this.sales = sales;
     }
 
     @Override
@@ -56,7 +64,37 @@ public class MerchantPriceSupply implements EvidenceProvider {
                 select coalesce(sum(shortage),0) from bb_purchase_decision
                 where merchant_id=? and order_id=? and line_id=?
                 """).params(merchantId, line.orderId(), line.lineId()).query(Integer.class).single();
-        return new Supply(units, shortage, null);
+        // A deferred placement stays pending until there is a real share to price.
+        return new Supply(units, shortage, units.isEmpty() ? null : merchantRate(merchantId, line));
+    }
+
+    private Rate merchantRate(long merchantId, Line line) {
+        var product = products.findById(line.productId()).orElse(null);
+        if (product == null || !Long.valueOf(merchantId).equals(product.getMerchantId())
+                || !MerchantProductLookup.enabled(product)) return null;
+        var basis = line.basis();
+        var catalog = product.getCatalogData();
+        var sale = product.getSale();
+        String currency = basis.currency().getCurrencyCode();
+        // quote() also supports legacy base prices. Require a reviewed offer first.
+        if (sale == null || sale.revision() < 1 || sale.reviewedAt() == null
+                || !Long.valueOf(merchantId).equals(sale.reviewedBy())
+                || !currency.equals(product.getCurrency()) || !currency.equals(sale.currency())
+                || basis.spec() == null || basis.spec().isBlank() || catalog == null
+                || catalog.specification() == null || !catalog.specification().containsValue(basis.spec())
+                || sale.unit() == null || !sale.unit().equals(basis.unit())) return null;
+        var mode = MerchantProductBasis.Mode.valueOf(basis.mode().name());
+        var configured = product.getMerchantBasis();
+        if (!MerchantProductPricing.basisMatches(mode, basis.unit())
+                || (configured == null ? mode != MerchantProductBasis.Mode.PIECE
+                    : configured.mode() != mode || !basis.unit().equals(configured.unit()))) return null;
+        int digits = basis.currency().getDefaultFractionDigits();
+        return sales.quote(product)
+                .filter(q -> q.revision() == sale.revision() && currency.equals(q.currency())
+                        && basis.unit().equals(q.unit()) && q.priceToken() != null && !q.priceToken().isBlank()
+                        && q.amount() != null && q.amount().signum() > 0
+                        && q.amount().stripTrailingZeros().scale() <= digits)
+                .map(q -> new Rate(basis, q.amount().setScale(digits), q.priceToken())).orElse(null);
     }
 
     private Unit unit(Line line, Stock stock) {

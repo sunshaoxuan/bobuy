@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type {Target} from '../components/stockOrderApi';
+import { productSummary } from '../displayLabels';
 import { Alert, Button, Form, InputNumber, Modal, Spin, Tag, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { merchantWorkflows, tripCustomers, type MerchantProfile,
@@ -58,14 +60,14 @@ function TripHome({owner}:{owner:string|null}) {
       {!loading && !failed && !trips.length && (deleted ? <p>{t('table.empty')}</p> :
         <Button href="/admin/trips">{t('trips.form.create')}</Button>)}
       {trips.map(row => {
-        const text = `#${row.id} · ${row.deliveryArea} · ${row.deliveryDate} · ${t('enum.trip_status.'+row.status)}`;
+        const text = `${row.deliveryArea} · ${row.deliveryDate} · ${t('enum.trip_status.'+row.status)}`;
         return <article className="trip-row" key={row.id}>
           {deleted ? <strong>{text}</strong> : <Button onClick={() => select(row.id,'people')}>{text}</Button>}
           <div className="trip-row-actions">{actions(row)}</div>
         </article>;
       })}
     </> : <>
-      {tab!=='clients' && <h2>#{id} · {trip.deliveryArea} · {trip.deliveryDate}</h2>}
+      {tab!=='clients' && <h2>{trip.deliveryArea} · {trip.deliveryDate}</h2>}
       {tab==='manage' ? <div className="trip-dashboard"><ProcurementDashboard key={id} fixedTrip={trip} summaryTrips={trips}/></div> :
         <Workspace owner={owner} key={id} id={id} tab={tab} switchTo={key => select(id,key)}/>}
     </>}
@@ -135,10 +137,21 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
   const active = !view.trip.settlementFrozen && ['PUBLISHED','IN_PROGRESS'].includes(view.trip.status);
   const {people,categories} = tripGroups(view,profiles);
   const describe = (line:OrderLine) => [
-    localizedContent(line.names ?? {},locale) || line.itemName, line.itemNumber || line.skuId,
+    productSummary(line,localizedContent(line.names ?? {},locale)),
+    line.itemName!==line.skuId && line.itemNumber,
     line.model,line.packaging,line.spec!==line.saleUnit && line.spec,
     localizedContent(line.specifications ?? {},locale)
   ].filter(Boolean).join(' · ');
+  const targetLabel = ({orderId,lineId}:Target) => {
+    for (const person of people.values()) {
+      const i=person.orders.findIndex(e=>e.order.id===orderId);
+      if (i<0) continue;
+      const lines=person.orders[i].order.lines;
+      const j=lines.findIndex(line=>line.id===lineId);
+      if (j>=0) return [t('support.order')+' '+(i+1)+' / '+(j+1),describe(lines[j])].filter(Boolean).join(' · ');
+    }
+    return '';
+  };
   const quantity = (n:number,unit?:string) => n+' '+(unit || t('tripNav.units'));
   return <div className="merchant-customers">
     {tab!=='clients' && <Tag>{t('enum.trip_status.'+view.trip.status)}</Tag>}
@@ -148,7 +161,7 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
     {tab==='clients' && <TripClientPicker view={view} profiles={profiles} offline={offline}
       refresh={() => refresh(true)} onJoined={() => { switchTo('people'); window.scrollTo(0,0); }}/>}
     {stock.panel}
-    {session && session.owner===owner && <StockOrderDrawer authorized={authorized} session={session} owner={owner} profiles={profiles}
+    {session && session.owner===owner && <StockOrderDrawer targetLabel={targetLabel} authorized={authorized} session={session} owner={owner} profiles={profiles}
       close={()=>setSession(undefined)} refresh={()=>{setInvalidated(snapshot);void refresh(true);}}/>}
     {tab==='people' && Array.from(people.values(),person => <article key={person.key}>
       <div className="trip-actions">
@@ -157,13 +170,13 @@ function Workspace({id,tab,switchTo,owner}:{owner:string|null;id:number;tab:Tab;
           <Button type="primary" disabled={offline} onClick={() => setEdit({person})}>{t('tripNav.create')}</Button>}
       </div>
       {stock.buttons(person.key)}
-      {person.orders.map(entry => {
+      {person.orders.map((entry,i) => {
         const {order} = entry;
         const editable = active && entry.editable;
         const next = order.held || view.trip.status==='CANCELLED' ? [] :
           (transitions[order.status] ?? []).filter(status => !view.trip.settlementFrozen || status==='SETTLED');
         return <section key={order.id} className="trip-order">
-          <strong>#{order.id} · {t('enum.order_status.'+order.status)}</strong>
+          <strong>{t('support.order')} {i+1} · {t('enum.order_status.'+order.status)}</strong>
           {order.lines.map((line,index) => {
             const scope=access?.lines.find(s=>s.tripId===id && s.profileId===entry.profileId &&
               s.target.orderId===order.id && s.target.lineId===line.id && s.target.orderRevision===order.orderRevision);
@@ -236,7 +249,7 @@ function OrderEditor({id,edit,description,close,saved}:{
     t(line?'tripNav.change':entry?'tripNav.add':'tripNav.create');
   return <Modal open title={title} wrapClassName="trip-edit" footer={null} closable={false}
     onCancel={() => !busy && close()} maskClosable={false}>
-    <p>{person.name} {entry && ' · #'+entry.order.id}</p>
+    <p>{person.name} {productSummary(entry?.order.lines[0])}</p>
     {description && <p>{description}</p>}
     <Form form={form} disabled={busy} onFinish={save} layout="vertical" initialValues={{quantity:line?.quantity ?? 1}}>
       {adding && <>

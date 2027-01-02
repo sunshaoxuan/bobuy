@@ -618,7 +618,7 @@ export default function StockMaster({
       return;
     }
     notification.success({
-      message: `${t('procurement.reconcile_notice_prefix')} [${ids.join(', ')}]`
+      message: `${t('procurement.reconcile_notice_prefix')} × ${ids.length}`
     });
     window.dispatchEvent(new CustomEvent('procurement:reconciled', { detail: { tripId: response.reconciledTripId } }));
   };
@@ -776,7 +776,7 @@ export default function StockMaster({
       title: t('stock.item.category'),
       dataIndex: 'category',
       width: 120,
-      render: (text: string, record: StockItem) => { const category=categories.find(item=>item.id===text); const label=record.categoryPath || category?.name?.[locale] || category?.name?.['en-US'] || text; return compactText(label, label); }
+      render: (text: string, record: StockItem) => { const category=categories.find(item=>item.id===text); const label=record.categoryPath || category?.name?.[locale] || category?.name?.['en-US'] || '—'; return compactText(label, label); }
     },
     {
       title: (
@@ -1251,7 +1251,7 @@ export default function StockMaster({
                                   placeholder={t('stock.merchant_codes.merchant_placeholder')}
                                   options={suppliers.map(s => ({
                                     value: s.id,
-                                    label: getLocalizedFallback(s.name, s.id)
+                                    label: getLocalizedFallback(s.name, '—')
                                   }))}
                                 />
                               </Form.Item>

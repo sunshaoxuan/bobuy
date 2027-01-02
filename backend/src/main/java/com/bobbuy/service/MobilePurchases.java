@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MobilePurchases {
     public record Row(Summary summary, Map<String,String> name, String number, String supplier,
                       Long version, ProductSaleService.Quote quote, int prepared) {}
-    public record Board(long trip, boolean legacy, boolean writable, boolean photos, List<Row> rows) {}
+    public record Board(long trip, boolean legacy, boolean writable, boolean photos, List<Row> rows, List<MobileDemand.Source> sources) {}
     public record Split(Target target, List<Piece> pieces, int shortage, String reason) {}
     public record Input(long trip, Item item, Instant purchasedAt, String priceToken, List<Split> splits) {}
     public record Receipt(long trip, Batch batch, List<Decision> decisions) {}
@@ -28,6 +28,7 @@ public class MobilePurchases {
     private final MerchantPurchases purchases;
     private final Optional<MerchantPurchases.Admission> admission;
     private final OrderWriteCoordinator locks;
+    private final MobileDemand demand;
     private final TripAdmission flow;
     private final ProductRepository products;
     private final ProductSaleService sales;
@@ -38,7 +39,7 @@ public class MobilePurchases {
     private final boolean photos;
 
     public MobilePurchases(MerchantWorkScope scope, MerchantOperations operations, MerchantPurchases purchases,
-            Optional<MerchantPurchases.Admission> admission, OrderWriteCoordinator locks, TripAdmission flow,
+            Optional<MerchantPurchases.Admission> admission, OrderWriteCoordinator locks, TripAdmission flow, MobileDemand demand,
             ProductRepository products, ProductSaleService sales, EntityManager entities,
             FieldLabelListing listings, CostcoPinnedStageReviewer reviewer,
             @Value("${bobbuy.mobile-purchase.enabled:false}") boolean enabled,
@@ -49,6 +50,7 @@ public class MobilePurchases {
         this.admission = admission;
         this.locks = locks;
         this.flow = flow;
+        this.demand = demand;
         this.products = products;
         this.sales = sales;
         this.listings = listings;
@@ -87,23 +89,33 @@ public class MobilePurchases {
     public Board board(long trip) {
         long owner = scope.legacyTrip(trip).merchantId();
         var mode = flow.effectiveMode(trip);
-        if (mode == TripAdmission.Mode.LEGACY) return new Board(trip,true,false,false,List.of());
+        if (mode == TripAdmission.Mode.LEGACY) return new Board(trip,true,false,false,List.of(),List.of());
         boolean writable = enabled && mode == TripAdmission.Mode.ACTIVE;
+        var added = demand.added(owner,trip);
         var rows = purchases.demand(trip).stream().map(summary -> {
             var item = summary.item();
             var product = products.findById(item.productId()).filter(p -> Objects.equals(p.getMerchantId(),owner))
                     .orElseThrow(() -> new MerchantPurchases.Conflict("PURCHASE_PRODUCT"));
             var catalog = product.getCatalogData();
-            // Already allocated from another trip (or without a trip) counts only as prepared stock.
             int prepared = Math.toIntExact(summary.households().stream().filter(h -> h.balance().allocated()>0)
                     .flatMap(h -> purchases.allocations(h.target().orderId(),h.target().lineId()).stream())
-                    .filter(s -> !Objects.equals(s.sourceTripId(),trip)).count());
+                    .filter(s -> !Objects.equals(s.sourceTripId(),trip) || added.contains(s.allocationId())).count());
             return new Row(summary, product.getName(), product.getItemNumber(),
                     catalog == null ? null : catalog.supplierId(),product.getRecordVersion(),
                     quote(product,item).filter(q -> item.currency().equals(q.currency())
                             && item.unit().equals(q.unit())).orElse(null),prepared);
         }).toList();
-        return new Board(trip,false,writable,writable && photos,rows);
+        return new Board(trip,false,writable,writable && photos,rows,demand.pending(owner,trip));
+    }
+
+    @Transactional
+    public MerchantMultiDrafts.Receipt link(long trip, UUID key, MobileDemand.Link input) {
+        long owner=scope.legacyTrip(trip).merchantId();
+        require(enabled && flow.effectiveMode(trip)==TripAdmission.Mode.ACTIVE);
+        var receipt=demand.link(owner,trip,key,input);
+        // B2 edit holds the draft and placement locks. Recheck before committing either write.
+        flow.requireActive(trip);
+        return receipt;
     }
 
     private void authorize(long trip, Receipt receipt) {
