@@ -18,8 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 /** D3. Each live V77 allocation identifies one sale unit in every projection. */
 @Service
 public class MerchantPicking {
-    interface Admission {
-        boolean allowed(long merchant, long trip);
+    @Service
+    static class Admission {
+        private final TripAdmission trips;
+        Admission(TripAdmission trips) { this.trips = trips; }
+        boolean allowed(long merchant, long trip) { return trips.effectiveMode(trip) == TripAdmission.Mode.ACTIVE; }
+        void requireActive(long trip) { trips.requireActive(trip); }
     }
     /** Server-side C/D2/E adapter. Absence of a price decision never grants delivery. */
     public interface Evidence {
@@ -32,7 +36,7 @@ public class MerchantPicking {
                         Selection unit, long reviewRevision) {}
     public record Change(Token token, boolean picked) {}
     public record Portion(Token token, UUID purchaseLineId, UUID packageId, BigDecimal grams,
-                          Receipt receipt, State state, boolean deliverable) {}
+                          Receipt receipt, State state, boolean priceConfirmed, boolean deliverable) {}
     public record Row(Demand demand, Item item, String categoryId, List<Portion> portions) {}
     public record Board(List<Row> rows) {
         public Map<UUID,List<Row>> byPerson() { return group(r -> r.demand().profileId()); }
@@ -53,12 +57,12 @@ public class MerchantPicking {
     private final MerchantOperations operations;
     private final JdbcClient db;
     private final EntityManager entities;
-    private final Optional<Admission> admission;
-    private final Optional<Evidence> evidence;
+    private final Admission admission;
+    private final Evidence evidence;
 
     public MerchantPicking(MerchantPurchases purchases, MerchantWorkScope scope, OrderLineReferences references,
             MerchantOperations operations, JdbcClient db, EntityManager entities,
-            Optional<Admission> admission, Optional<Evidence> evidence) {
+            Admission admission, Evidence evidence) {
         this.purchases = purchases;
         this.scope = scope;
         this.references = references;
@@ -69,11 +73,15 @@ public class MerchantPicking {
         this.evidence = evidence;
     }
 
+    boolean admitted(long owner, long trip) {
+        return admission.allowed(owner,trip);
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Board board(long tripId) {
         long owner = scope.legacyTrip(tripId).merchantId();
         Trip trip = entities.find(Trip.class,tripId);
-        boolean frozen = trip.isDeleted() || trip.getStatus() == null || trip.isSettlementFrozen();
+        boolean frozen = !admitted(owner,tripId) || trip.isDeleted() || trip.getStatus() == null || trip.isSettlementFrozen();
         var rows = new ArrayList<Row>();
         for (var summary : purchases.demand(tripId)) {
             Product product = entities.find(Product.class,summary.item().productId());
@@ -105,7 +113,7 @@ public class MerchantPicking {
             where merchant_id=? and allocation_id=? order by revision desc limit 1
             """).params(owner,s.allocationId()).query((r,n) -> new Review(r.getLong(1),r.getObject(2,UUID.class),
                 r.getLong(3),r.getBigDecimal(4),r.getBoolean(5))).optional().orElse(null);
-        var facts = evidence.map(e -> e.current(s)).orElse(new Facts(Receipt.UNKNOWN,false,false));
+        var facts = evidence.current(s);
         var token = new Token(trip,demand.profileId(),demand.target(),s.allocationId(),s.unit(),
                 last == null ? 0 : last.revision());
         boolean picked = last != null && last.picked();
@@ -113,7 +121,7 @@ public class MerchantPicking {
         if (frozen || facts.frozen() || !"ALLOCATED".equals(s.state())) state = State.FROZEN;
         else if (picked) state = last.matches(s) ? State.PICKED : State.DIFFERENCE;
         return new Current(new Portion(token,s.purchaseLineId(),s.packageId(),s.piece().grams(),facts.receipt(),
-                state,state == State.PICKED && facts.priceConfirmed()),picked);
+                state,facts.priceConfirmed(),state == State.PICKED && facts.priceConfirmed()),picked);
     }
 
     @Transactional
@@ -163,8 +171,9 @@ public class MerchantPicking {
     private Current lock(Token token) {
         long owner = scope.merchant().merchantId();
         var t = token.target();
+        admission.requireActive(token.tripId());
         references.requireActive(t.orderId(),t.lineId());
-        if (admission.isEmpty() || !admission.get().allowed(owner,token.tripId()))
+        if (!admitted(owner,token.tripId()))
             throw new Conflict("PICK_DISABLED",token.allocationId());
         var stock = purchases.lockStock(List.of(token.unit())).get(0);
         if (stock.allocationId() == null || !stock.allocationId().equals(token.allocationId())
