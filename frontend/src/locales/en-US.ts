@@ -75,7 +75,7 @@ const messages: Dictionary = {
   "tripNav.manage": "Manage",
   "tripNav.join": "Add to trip",
   "tripNav.choose": "Select clients",
-  "tripNav.search": "Name or number",
+  "tripNav.search": "Search customers",
   "tripNav.joining": "Adding…",
   "tripNav.retryBatch": "Retry ({count})",
   "tripNav.batch": "Add ({count})",

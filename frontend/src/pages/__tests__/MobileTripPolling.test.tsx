@@ -31,9 +31,11 @@ it('protects both membership checks from polling and ignores a late older read',
     .mockReturnValueOnce(before.promise).mockReturnValueOnce(after.promise);
   const scroll = vi.spyOn(window,'scrollTo').mockImplementation(() => {});
   try {
-    render(<I18nProvider><MemoryRouter initialEntries={['/admin/procurement?trip=71&view=clients']}>
-      <MobileTrip/>
-    </MemoryRouter></I18nProvider>);
+    await act(async () => {
+      render(<I18nProvider><MemoryRouter initialEntries={['/admin/procurement?trip=71&view=clients']}>
+        <MobileTrip/>
+      </MemoryRouter></I18nProvider>);
+    });
     fireEvent.click(await screen.findByRole('checkbox'));
     fireEvent(window, new Event('online'));
     fireEvent.click(screen.getByRole('button',{name:'Add (1)'}));
@@ -46,9 +48,9 @@ it('protects both membership checks from polling and ignores a late older read',
     fireEvent(document, new Event('visibilitychange'));
     expect(view).toHaveBeenCalledTimes(4);
     await act(async () => after.resolve({...empty,members:['a']}));
-    await screen.findByText('Lin · C1');
+    await screen.findByText('Lin');
     await act(async () => old.resolve(empty));
-    expect(screen.getByText('Lin · C1')).toBeVisible();
+    expect(screen.getByText('Lin')).toBeVisible();
     expect(join.mock.calls).toEqual([['a']]);
   } finally {
     scroll.mockRestore();
@@ -65,7 +67,7 @@ it('confirms an existing NEW order after booking closes without offering creatio
   render(<I18nProvider><MemoryRouter initialEntries={['/admin/procurement?trip=72&view=people']}>
     <MobileTrip/>
   </MemoryRouter></I18nProvider>);
-  fireEvent.click((await screen.findByText('Lin · C1')).closest('summary')!);
+  fireEvent.click((await screen.findByText('Lin')).closest('summary')!);
   const confirm = await screen.findByRole('button',{name:/Confirmed/});
   expect(screen.queryByRole('button',{name:'Create Order'})).toBeNull();
   fireEvent.click(confirm);

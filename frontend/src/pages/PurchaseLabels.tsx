@@ -159,7 +159,7 @@ export function LabelQueue({link,camera,row,supplier,path:boardPath,load,disable
         {!!targets?.length && verified && !weighted && <Button disabled={disabled} onClick={()=>accept('')}>{l('use')}</Button>}
         {!!targets?.length && verified && !!pack && <select value="" disabled={disabled} aria-label={l('select')} onChange={e=>accept(e.target.value)}>
           <option disabled value="">{l('select')}</option>
-          {targets?.map((t,i)=><option key={t.id} value={t.id}>{i+1}. {t.name}</option>)}
+          {targets?.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
         </select>}
         {p.task?.listing && result?.state==='READY' && p.state!=='review' &&
           <ListingImages task={p.task} disabled={disabled} load={load}/>}

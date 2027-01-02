@@ -1,3 +1,4 @@
+import {customerLabels} from '../components/customerLabels';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Input, Modal } from 'antd';
 import { CheckOutlined, EditOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
@@ -30,7 +31,8 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
   const members = new Set(view.members);
   const selected = new Set(selection.filter(id => !members.has(id)));
   const term = query.trim().toLowerCase();
-  const matches = profiles.filter(p => [p.alias, p.profileNumber].some(value => value.toLowerCase().includes(term)));
+  const names=customerLabels(profiles,t('purchase.customer'));
+  const matches = profiles.filter(p => [names.get(p.id)!,String(p.profileNumber)].some(value => value.toLowerCase().includes(term)));
 
   const visible = failed
     ? [...matches.filter(p => selected.has(p.id)), ...matches.filter(p => !selected.has(p.id))]
@@ -108,7 +110,8 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
     <div className="picker-list">
       {!visible.length && <p>{t('table.empty')}</p>}
       {visible.map(profile => {
-        const {id, alias, profileNumber} = profile;
+        const {id} = profile;
+        const name=names.get(id)!;
         const joined = members.has(id);
         const checked = selected.has(id);
         return <div key={id} className="picker-row" data-selected={checked} data-joined={joined}>
@@ -119,11 +122,11 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
                 setSelection(ids => checked ? ids.filter(key => key !== id) : [...ids, id]);
               }}/>
             <span className="picker-check" aria-hidden="true">{(joined || checked) && <CheckOutlined/>}</span>
-            <span className="picker-name"><strong>{alias}</strong><small>{profileNumber}</small></span>
+            <span className="picker-name"><strong>{name}</strong></span>
             {joined && <span className="picker-member">{t('tripNav.joined')}</span>}
           </label>
           <Button type="text" icon={<EditOutlined/>} disabled={busy || offline}
-            aria-label={t('customers.edit') + ' · ' + alias + ' · ' + profileNumber}
+            aria-label={t('customers.edit') + ' · ' + name}
             onClick={() => setEditing(profile)}/>
         </div>;
       })}
@@ -132,12 +135,12 @@ export default function TripClientPicker({view, profiles, offline, refresh, onJo
       maskClosable={!savingProfile} keyboard={!savingProfile}
       aria-label={t(editing ? 'customers.edit' : 'customers.new')} className="picker-modal merchant-customers"
       onCancel={() => setEditing(undefined)}>
-      <ProfileEditor profile={editing} checkRevision onSavingChange={setSavingProfile} onCancel={() => setEditing(undefined)}
+      <ProfileEditor profile={editing} displayName={editing?names.get(editing.id):undefined} checkRevision onSavingChange={setSavingProfile} onCancel={() => setEditing(undefined)}
         onSaved={profile => {
           if (!mounted.current) return;
           setEditing(undefined);
           if (!editing) {
-            setQuery(profile.profileNumber);
+            setQuery(profile.alias);
             window.scrollTo(0, 0);
           }
           void refresh();

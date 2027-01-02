@@ -131,3 +131,9 @@
 .trip-person-content .trip-actions:empty {display:none}
 .mobile-trip .trip-purchase-empty h3 { margin: 0 0 12px; }
 .mobile-trip .trip-purchase-empty p { margin: 0; line-height: 1.6; color: #656259; }
+
+.mobile-trip .trip-person-quantity {
+  display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px;
+}
+.trip-person-quantity > * {min-width:0;overflow-wrap:anywhere}
+.trip-person-quantity > :last-child {font-variant-numeric:tabular-nums}

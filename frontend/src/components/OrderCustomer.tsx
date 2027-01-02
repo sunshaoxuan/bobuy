@@ -1,3 +1,4 @@
+import {customerLabels} from './customerLabels';
 import {Button,Input,Modal,Select} from 'antd';
 import {useRef,useState} from 'react';
 import {merchantWorkflows,type MerchantProfile,type MerchantCustomer} from '../api';
@@ -19,6 +20,7 @@ export default function OrderCustomer({owner,profiles,accounts,profileId,account
   const [busy,setBusy]=useState(false);
   const [failed,setFailed]=useState(false);
   const request=useRef<{alias:string;id:string}>();
+  const names=customerLabels(profiles,t('purchase.customer'),accounts);
   const linked=new Set(profiles.map(p=>p.accountId));
   async function create(){
     const name=alias?.trim();
@@ -35,8 +37,8 @@ export default function OrderCustomer({owner,profiles,accounts,profileId,account
     finally{setBusy(false);}
   }
   return <>
-    <Select showSearch optionFilterProp="label" aria-label={l.profile} placeholder={l.profile}
-      disabled={disabled} value={accountId?'account:'+accountId:profileId||undefined}
+    <Select popupClassName="md-customer-options" listItemHeight={44} showSearch optionFilterProp="label" aria-label={l.profile} placeholder={l.profile}
+      disabled={disabled} value={accountId?names.has('account:'+accountId)?'account:'+accountId:undefined:names.has(profileId)?profileId:undefined}
       onChange={key=>{
         if(key==='new'){setAlias('');setFailed(false);}
         else if(key.startsWith('account:'))choose('',Number(key.slice(8)));
@@ -44,9 +46,9 @@ export default function OrderCustomer({owner,profiles,accounts,profileId,account
       }}
       options={[
         ...(onProfile?[{value:'new',label:t('workflow.new_customer')}]:[]),
-        ...profiles.map(p=>({value:p.id,label:p.alias+' · '+t('customers.profile_number',{id:p.profileNumber})})),
+        ...profiles.map(p=>({value:p.id,label:names.get(p.id)})),
         ...accounts.filter(a=>!linked.has(a.customerId)).map(a=>({value:'account:'+a.customerId,
-          label:a.name+' · '+t('customers.number',{id:a.customerId})}))
+          label:names.get('account:'+a.customerId)}))
       ]}/>
     <Modal rootClassName="md-submit" open={alias!==undefined} title={t('workflow.new_customer')}
       footer={null} closable={false} onCancel={()=>{if(!busy)setAlias(undefined);}}>
