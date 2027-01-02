@@ -1,4 +1,9 @@
 const labels = {
+  unmatched:['未关联原话','未關聯原話','Unlinked requests','未連携の依頼'],
+  draftOnly:['仅关联草稿，不计入确认数量。请在成单前核对数量和单位。','僅關聯草稿，不計入確認數量。請在成單前核對數量和單位。','Draft only. Excluded from confirmed totals. Check quantity and unit before ordering.','下書きのみ。確定数には含みません。受注前に数量と単位を確認してください。'],
+  linkPhoto:['关联到这条草稿','關聯到這條草稿','Link to this draft','この下書きに連携'],
+  linkedDraft:['已关联草稿，请回草稿核对后成单','已關聯草稿，請回草稿核對後成單','Linked. Review the draft before ordering.','連携しました。下書きを確認してから受注してください。'],
+  draftOne:['新增草稿行默认 1 份','新增草稿行預設 1 份','New draft line starts at 1','新しい明細の初期数量は1です'],
   newLabel:['拍新品价签','拍新品價標','Scan a new item','新商品の値札'],
   boundary:['价签可自动更新目录价格。新品仅建采购档案，拍照不计入实购。','價標可自動更新目錄價格。新品僅建採購檔案，拍照不計入實購。','Labels may update catalog prices. New items stay private. Photos do not record purchases.','値札から価格を自動更新します。新商品は仕入用に非公開で登録し、購入数には加えません。'],
   missingFields:['补齐采购档案','補齊採購檔案','Complete purchase details','仕入情報を補う'],

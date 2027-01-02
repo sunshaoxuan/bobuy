@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Button } from 'antd';
 import { authorizedFetch } from '../api';
 import type { Locale } from '../i18n';
+import { currentOwner } from '../merchantOperation';
+import { DeliveryList } from './DeliveryList';
 import './overview.css';
 
 type Address = {
@@ -58,7 +60,10 @@ const labels = {
 };
 
 export function SelfDeliveryOverview(props: Props) {
-  return <TripOverview key={props.tripId} {...props} />;
+  const owner = currentOwner();
+  const fallback = <TripOverview key={props.tripId} {...props} />;
+  return owner ? <DeliveryList key={owner + '/' + props.tripId} owner={owner} trip={Number(props.tripId)}
+    locale={props.locale} fallback={fallback} /> : fallback;
 }
 
 function TripOverview({ tripId, locale }: Props) {

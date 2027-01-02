@@ -32,7 +32,8 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
-      "/db/migration/V77__merchant_purchase.sql", "/db/migration/V82__merchant_receipts.sql",
+      "/db/migration/V75__merchant_request_units.sql", "/db/migration/V77__merchant_purchase.sql",
+      "/db/migration/V84__stock_custody.sql", "/db/migration/V82__merchant_receipts.sql",
       "/db/migration/V85__merchant_trip_admission.sql", "/db/migration/V91__merchant_product_basis.sql"})
 class MobilePurchasesTest {
     @Autowired MerchantDraftSubmission submit;
@@ -228,4 +229,66 @@ class MobilePurchasesTest {
         assertThat(products.findById(product.getId()).orElseThrow().getVisibilityStatus())
                 .isEqualTo(ProductVisibility.DRAFTER_ONLY);
     }
+
+    @Test void currentAllocationOnly() {
+        activate();
+        for (int n : List.of(2,2,1)) {
+            UUID person=UUID.randomUUID();
+            db.sql("insert into bb_merchant_customer_profile(id,merchant_id,alias) values (?,1000,?)")
+                    .params(person,person.toString()).update();
+            var content=new Content(Source.PASTE,"JPY",List.of(new Fragment(fragment,person.toString())),
+                    List.of(line(n,Pricing.DEFAULT,"large")));
+            var id=drafts.create(UUID.randomUUID(),new Create(person,trip,content)).draftId();
+            confirm(submit.submit(UUID.randomUUID(),id,new Input(1,Map.of())).orderId());
+        }
+        var rows=mobile.board(trip).rows().get(0).summary().households();
+        assertThat(rows).hasSize(3);
+        var splits=rows.stream().limit(2).map(h->new MobilePurchases.Split(h.target(),
+                List.of(new Piece(BigDecimal.TEN,null)),0,null)).toList();
+        mobile.save(trip,key,request(splits));
+        for (int i=0;i<2;i++) {
+            var t=rows.get(i).target();
+            var stock=purchases.allocations(t.orderId(),t.lineId()).get(0);
+            db.sql("""
+                insert into bb_stock_event(stock_unit_id,revision,actor_id,operation_id,action,allocation_id,reason)
+                values (?,1,1000,?,'ADD',?,'fixture')
+                """).params(stock.unit().stockUnitId(),UUID.randomUUID(),i==0?stock.allocationId():UUID.randomUUID()).update();
+        }
+        var row=mobile.board(trip).rows().get(0);
+        var total=row.summary().total();
+        assertThat(List.of(total.requested(),row.prepared(),total.allocated()-row.prepared(),total.pending()))
+                .containsExactly(5,1,1,3);
+    }
+
+    @Test void linkSourcesWithoutOrdering() {
+        activate();
+        var line=new Line(UUID.randomUUID(),List.of(fragment),null,"large",2,"box",Pricing.DEFAULT,null,Match.UNMATCHED);
+        var c=new Content(Source.PASTE,"JPY",List.of(new Fragment(fragment,"two"),new Fragment(extra,"tea")),List.of(line));
+        drafts.create(UUID.randomUUID(),new Create(profile,null,c));
+        var id=drafts.create(UUID.randomUUID(),new Create(profile,trip,c)).draftId();
+        assertThat(mobile.board(trip).sources()).hasSize(2).allMatch(s->s.draft().equals(id));
+        var link=new MobileDemand.Link(id,1,line.draftLineId(),null,product.getId(),null);
+        mobile.link(trip,key,link);
+        assertThatThrownBy(()->mobile.link(trip,UUID.randomUUID(),link)).isInstanceOf(Conflict.class);
+        var current=products.findById(product.getId()).orElseThrow();
+        current.setVisibilityStatus(ProductVisibility.DRAFTER_ONLY);
+        current=products.saveAndFlush(current);
+        when(listings.origin(1000,current.getId())).thenReturn(new FieldLabelListing.Binding(
+                current.getId(),current.getRecordVersion(),true,"box","PENDING",null));
+        var token=sales.effectiveAt(current,sales.now()).orElseThrow().priceToken();
+        var photo=new MobileDemand.Link(id,2,null,extra,current.getId(),token);
+        when(permit.includes(1000,trip)).thenReturn(false);
+        assertThatThrownBy(()->mobile.link(trip,UUID.randomUUID(),photo)).isInstanceOf(Conflict.class);
+        when(permit.includes(1000,trip)).thenReturn(true);
+        mobile.link(trip,UUID.randomUUID(),photo);
+        var d=drafts.get(id);
+        assertThat(d.content().fragments()).isEqualTo(c.fragments());
+        assertThat(d.content().lines()).hasSize(2).allMatch(l->product.getId().equals(l.productId()));
+        assertThat(d.revision()).isEqualTo(3);
+        assertThat(d.orderId()).isNull();
+        assertThat(mobile.board(trip).sources()).isEmpty();
+        assertThat(mobile.board(trip).rows()).isEmpty();
+    }
+
+    @Autowired ProductSaleService sales;
 }
