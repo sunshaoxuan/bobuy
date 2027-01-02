@@ -122,3 +122,9 @@
 * 首轮 6 例中 5 例通过。weightedAndFrozen 在更新合成商品前沿用 seed 首次保存前的对象，触发 prd-1000 乐观锁。仅该用例改取最新商品版本，单跑该例，复用其余结果。
 * 同一 H2 库内 store.seed() 遇到已有商品会跳过。称重用例写入的 V91 主档会污染后续按件用例。测试初始化显式恢复原有空主档，与首轮各按件用例实际输入一致。
 * 单跑 weightedAndFrozen 通过。合计 6 个不同用例通过，使用 H2、真实 V85 切换与 V91 主档，测试替身只提供行程许可和建档来源。验证 398 JPY/100g 读回、1500g 和 1200g 分包、失效令牌拒绝和完成后禁写。未复跑清空主档后的整组，未验真实相机、外部 AI、PostgreSQL 行锁或生产。
+
+### 同步 #319 的测试授权修复
+
+PM 定位原作业 164808354416 的失败来自 MerchantStockOrdersTest 测试授权。本次仅合入 origin/main cc5bd6b4 并记录依据，最小核对为冲突、差异及直接依赖。沿用 [#319 的验证记录](ADMIN-V1-F2-ADMISSION.md)，合成测试为商家 1000 配置库存许可，deliveryOutcome 先授权并激活行程，修复后该方法 3/3 通过。未改生产名单。
+
+#319 调整 TripAdmission 构造注入及自送使用的 requireActive(long)，D1 通过 Spring 注入，读取 effectiveMode 和登记使用的 purchaseAdmission 实现均未变。#311 调整赠送行更正和计价，未改 D1 需求读取的 MerchantAmendments.QUANTITY。合入无冲突，沿用上节 D1 六例和既有手机证据，不重复执行本地测试或重跑 CI。PM 负责原生门禁与交付。

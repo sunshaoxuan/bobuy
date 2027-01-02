@@ -39,7 +39,9 @@ import org.springframework.test.context.jdbc.Sql;
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
-      "/db/migration/V77__merchant_purchase.sql", "/db/migration/V83__merchant_pick_review.sql", "/db/migration/V89__merchant_self_delivery.sql", "/db/migration/V89__merchant_self_delivery.sql"})
+      "/db/migration/V77__merchant_purchase.sql", "/db/migration/V82__merchant_receipts.sql",
+      "/db/migration/V83__merchant_pick_review.sql", "/db/migration/V85__merchant_trip_admission.sql",
+      "/db/migration/V89__merchant_self_delivery.sql", "/db/migration/V89__merchant_self_delivery.sql"})
 class DeliveryWorkTest {
     @Autowired MerchantDraftSubmission submit;
     @Autowired MerchantMultiDrafts drafts;
@@ -127,6 +129,8 @@ class DeliveryWorkTest {
     private List<Portion> portions() {
         return picking.board(trip).rows().stream().flatMap(r -> r.portions().stream()).toList();
     }
+    @Autowired TripAdmission flow;
+    @MockBean TripAdmission.SyntheticPermit permit;
     @Autowired DeliveryWork work;
     @Autowired DeliveryLedger ledger;
     @Autowired SelfDeliveryService overview;
@@ -153,6 +157,7 @@ class DeliveryWorkTest {
     private Attempt send(Unit... units) { return new Attempt(trip,List.of(units),Outcome.DELIVERED,null); }
 
     @Test void splitCombineFailureRetryAndHistory() {
+        activate();
         var pair = prepare(2,"A");
         var a = pair.get(0);
         var b = pair.get(1);
@@ -192,6 +197,7 @@ class DeliveryWorkTest {
         long original = trip;
         trip = store.createTrip(new Trip(null,1000L,"next",LocalDate.now().plusDays(3),TripStatus.PUBLISHED,null)).getId();
         when(enabled.allowed(1000,trip)).thenReturn(true);
+        activate();
         var next = prepare(1,null);
         work.record(UUID.randomUUID(),new Attempt(trip,next,Outcome.PICKUP,null));
         assertThat(overview.overview(trip).orders().get(0).mode()).isEqualTo(DeliveryFacts.Mode.PICKUP);
@@ -205,6 +211,7 @@ class DeliveryWorkTest {
     }
 
     @Test void eighteenHomesAndStaleSelection() {
+        activate();
         var homes = new ArrayList<Unit>();
         for (int i=0;i<18;i++) {
             profile=UUID.randomUUID();
@@ -230,11 +237,67 @@ class DeliveryWorkTest {
     }
 
     @Test void revokedReviewRejectsWholeVisit() {
+        activate();
         var pair = prepare(2,"A");
         picking.review(UUID.randomUUID(),new Change(pair.get(1).token(),false));
         assertThatThrownBy(() -> work.record(key,send(pair.get(0),pair.get(1)))).isInstanceOf(MerchantPicking.Conflict.class);
         assertThat(ledger.history(profile)).isEmpty();
         assertThat(ledger.frozen(pair.get(0).token().unit().stockUnitId())).isFalse();
         work.record(key,send(pair.get(0)));
+    }
+
+    private void activate() {
+        when(permit.includes(1000,trip)).thenReturn(true);
+        flow.activate(trip);
+    }
+
+    private void rejected(Unit unit, DeliveryWork.Sort sort) {
+        var address = new OrderDeliverySnapshot(1,"Synthetic",null,"Japan","千代田区","B",null);
+        var input = new DeliveryWork.Fill(unit.token(),address);
+        assertThatThrownBy(() -> work.fill(UUID.randomUUID(),input))
+                .isInstanceOf(ApiException.class).hasMessage("error.order.versioned_pricing");
+        assertThatThrownBy(() -> work.reorder(UUID.randomUUID(),sort))
+                .isInstanceOf(ApiException.class).hasMessage("error.order.versioned_pricing");
+        for (var outcome : Outcome.values()) {
+            var attempt = new Attempt(trip,List.of(unit),outcome,outcome==Outcome.FAILED ? "absent" : null);
+            assertThatThrownBy(() -> work.record(UUID.randomUUID(),attempt))
+                    .isInstanceOf(ApiException.class).hasMessage("error.order.versioned_pricing");
+        }
+    }
+
+    @Test void legacyEvenWithPermitCannotStartDelivery() {
+        var unit = prepare(1,null).get(0);
+        when(permit.includes(1000,trip)).thenReturn(true);
+        assertThat(flow.effectiveMode(trip)).isEqualTo(TripAdmission.Mode.LEGACY);
+        rejected(unit,new DeliveryWork.Sort(trip,0,List.of(unit.token().target().orderId())));
+        assertThat(work.route(trip).stops().get(0).missing()).isTrue();
+        assertThat(ledger.history(profile)).isEmpty();
+    }
+
+    @Test void revokedAndStoppedRejectNewWritesButKeepReceipts() {
+        activate();
+        var first = prepare(1,null).get(0);
+        var other = prepare(1,null).get(0);
+        var address = new OrderDeliverySnapshot(1,"Synthetic",null,"Japan","千代田区","A",null);
+        var input = new DeliveryWork.Fill(first.token(),address);
+        var filled = work.fill(key,input);
+        var sorted = new DeliveryWork.Sort(trip,0,List.of(first.token().target().orderId()));
+        var receipt = work.reorder(key,sorted);
+        var attempt = send(new Unit(first.token(),0,key));
+        var delivered = work.record(key,attempt);
+        var next = new DeliveryWork.Sort(trip,1,sorted.orderIds());
+        when(permit.includes(1000,trip)).thenReturn(false);
+        rejected(other,next);
+        when(permit.includes(1000,trip)).thenReturn(true);
+        flow.stop(trip);
+        rejected(other,next);
+        assertThat(work.fill(key,input)).isEqualTo(filled);
+        assertThat(work.reorder(key,sorted)).isEqualTo(receipt);
+        assertThat(work.record(key,attempt)).isEqualTo(delivered);
+        assertThat(work.result(key,false)).isEqualTo(delivered);
+        assertThat(work.result(key,true)).isEqualTo(receipt);
+        assertThat(work.route(trip).revision()).isOne();
+        assertThat(ledger.history(profile)).extracting(DeliveryLedger.Event::visitId)
+                .containsExactly(delivered.visitId());
     }
 }

@@ -27,12 +27,14 @@ import org.springframework.test.context.jdbc.Sql;
 @SpringBootTest(classes=com.bobbuy.api.BobbuyApplication.class, properties={
     "spring.datasource.url=jdbc:h2:mem:c2_supply;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
     "bobbuy.seed.force-reset-on-invoke=false"})
+@org.springframework.test.context.jdbc.SqlConfig(commentPrefixes={"--","SET LOCAL lock_timeout ="})
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
       "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V72__order_line_ref.sql",
       "/db/migration/V73__merchant_multi_draft.sql", "/db/migration/V74__draft_order_snapshot.sql",
       "/db/migration/V77__merchant_purchase.sql","/db/migration/V79__merchant_price_revision.sql",
-      "/db/migration/V82__merchant_receipts.sql","/db/migration/V88__order_amendment.sql"})
+      "/db/migration/V82__merchant_receipts.sql","/db/migration/V87__draft_pricing.sql",
+      "/db/migration/V88__order_amendment.sql"})
 class MerchantPriceSupplyTest {
     @BeforeAll static void prepareAmendmentSchema(@Autowired JdbcClient client) {
         // Replace only the empty Hibernate stub in this private H2 database with V88.
@@ -139,6 +141,53 @@ class MerchantPriceSupplyTest {
         var share = new MerchantReceipts.Share(stock.purchaseLineId(),stock.unit(),BigDecimal.valueOf(net),discount);
         return new MerchantReceipts.Line(UUID.randomUUID(),"box",stock.item(),1,null,
                 share.net().add(discount),discount,false,List.of(share));
+    }
+
+    @MockBean MerchantDraftSubmission.PricingPermission permission;
+
+    @Test void verifiedGiftStaysFreeWhenOrdinaryQuantityChanges() {
+        when(permission.allows(eq(1000L),any(),argThat(l -> l != null && l.pricing()==Pricing.GIFT))).thenReturn(true);
+        var gift = new Line(UUID.randomUUID(),List.of(fragment),product.getId(),"large",1,"box",Pricing.GIFT,
+                null,Match.MATCHED,PriceMode.PIECE,"sample");
+        var regular = line(2,Pricing.DEFAULT,"large");
+        var content = new Content(Source.PASTE,"JPY",
+                List.of(new Fragment(fragment,"two and a sample"),new Fragment(extra,"hi")),List.of(gift,regular));
+        var draft = drafts.create(UUID.randomUUID(),new Create(profile,trip,content)).draftId();
+        var result = submit.submit(UUID.randomUUID(),draft,input);
+        long order = result.orderId(), freeLine = result.lineIds().get(gift.draftLineId());
+        long paidLine = result.lineIds().get(regular.draftLineId());
+        var demands = confirm(order);
+        var units = purchases.buy(UUID.randomUUID(),purchase(trip,2)).units();
+        for (var demand : demands) {
+            var unit = units.get(demand.target().lineId()==freeLine ? 0 : 1);
+            purchases.apply(UUID.randomUUID(),new Change(demand.target(),List.of(unit),0,null));
+        }
+        var sample = units.get(0).stockUnitId();
+        var sale = units.get(1).stockUnitId();
+        when(receiptGate.allowed(1000L,trip)).thenReturn(true);
+        var ticket = new MerchantReceipts.Ticket(trip,"gift","store",Instant.now(),"JPY",BigDecimal.valueOf(1300));
+        var receipt = receipts.upload(UUID.randomUUID(),syntheticUpload(ticket)).receiptId();
+        receipts.confirm(UUID.randomUUID(),new MerchantReceipts.Review(receipt,0,
+                List.of(row(sample,600),row(sale,700)),Set.of()));
+        assertThat(receipts.verified(sample).orElseThrow().net()).isEqualByComparingTo("600");
+        var free = item(order,sample);
+        assertThat(free.gift()).isTrue();
+        assertThat(free.evidence().detail().finalPrice()).isNull();
+        assertThatThrownBy(() -> revise(free.target(),null)).hasMessage("GIFT_NOT_CHARGEABLE");
+        assertThatThrownBy(() -> revise(free.target(),500)).hasMessage("GIFT_NOT_CHARGEABLE");
+        revise(item(order,sale).target(),null);
+        prices.confirm(UUID.randomUUID(),item(order,sale).target(),"checked");
+        var before = amendments.state(order);
+        assertThatThrownBy(() -> amendments.amend(UUID.randomUUID(),new MerchantAmendments.Input(before,
+                List.of(new MerchantAmendments.Edit(freeLine,2,null,null,null)),"increase")))
+                .hasMessage("GIFT_INCREASE_FORBIDDEN");
+        amendments.amend(UUID.randomUUID(),new MerchantAmendments.Input(before,
+                List.of(new MerchantAmendments.Edit(paidLine,1,null,null,null)),"remove spare"));
+        assertThat(item(order,sample)).isEqualTo(free);
+        assertThat(prices.history(order,freeLine,free.target().allocationId())).isEmpty();
+        assertThat(item(order,sale).billable()).isTrue();
+        assertThat(prices.prices(order).knownAmount()).isEqualByComparingTo("700");
+        assertThat(orders.findById(order).orElseThrow().getTotalAmount()).isEqualTo(980d);
     }
 
     @Test void amendedQuantityKeepsVerifiedNet() {
