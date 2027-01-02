@@ -18,7 +18,8 @@ const preview={importId:'private-import',status:'PREVIEWED',productCountBefore:4
  {rowNumber:3,sku:'1495250',breadcrumb:'食品 ＞ 焙じ茶',flag:'推定',outcome:'DEFERRED'}]};
 const extra=process.argv.includes('--invalid');
 const menuOnly=process.argv.includes('--menu');
-const output=dir+(before?'before':'after')+'.json';
+const importsOnly=process.argv.includes('--imports');
+const output=dir+(importsOnly?'imports':before?'before':'after')+'.json';
 const results=fs.existsSync(output)?JSON.parse(fs.readFileSync(output)):{};
 const cases=process.argv.slice(2).filter(x=>!x.startsWith('--'));
 async function check(locale,width,platform=false){
@@ -38,7 +39,7 @@ async function check(locale,width,platform=false){
   if(req.method()!=='GET' && !p.endsWith('/preview')){errors.push(p);return route.abort();}
   const data=p.includes('/product-reviews/')?{average:null,count:0,distribution:[]}:p.endsWith('/issue-date')?{issueDate:'2026-12-19',source:'REVIEWED_SOURCE',reviewedBy:85927,reviewedAt:date,sourceRef:'https://example.org/tea',sourceHash:'a'.repeat(64),version:9642}:({'/api/category-tree/import/preview':{revision:'9642',fileHash:'fixture',valid:true,rows:[{...nodes[2],row:2,action:'UPDATE',errors:[]}]},'/api/auth/me':user,'/api/category-tree':nodes,'/api/category-path-import/preview':invalid?{...preview,unmatched:2,matched:0,deferred:0,newNodes:0,rows:preview.rows.map((r,i)=>({...r,outcome:'UNMATCHED',reason:i?'Operation must be KEEP or ASSIGN':'Product identity/version changed; export or preview again'}))}:preview,
    '/api/merchant/recommendations':[post,{...post,id:72,title:'春のお茶便り',published:true,publishedAt:date,publisherName:'田中'}],
-   '/api/merchant/recommendations/71':{post,body:'冬天的午后，泡一杯热茶。',items:[item]},
+   '/api/merchant/recommendations/71':{post,body:'冬天的午后，泡一杯热茶。',items:[{...item,translationSource:'b'.repeat(64)}]},
    '/api/merchant/recommendation-taxonomy':{categories:[],suppliers:[]}})[p]??[];
   return route.fulfill({json:{status:'success',data}});
  });
@@ -68,7 +69,77 @@ async function check(locale,width,platform=false){
    if(state==='import'||state==='structure')assert.equal(stats.tableOverflow,0,key);
   }
  }
+ // A synthetic paste on the button reaches onPaste without invoking readClipboard.
+ async function checkImport(kind,checkInvalid,checkDownload){
+  const gallery=kind==='gallery';
+  const selector=gallery?'.rec-gallery-admin':'.rec-localization';
+  const area=page.locator(selector).first();
+  const group=area.getByRole('group',{name:gallery?'图集 JSON':'多语 JSON',exact:true});
+  const button=name=>area.getByRole('button',{name,exact:true});
+  const previewButton=button('校验并加入预览');
+  const paste=async text=>{
+   await group.getByRole('button',{name:'粘贴完整内容'}).evaluate((target,text)=>{
+    const clipboardData=new DataTransfer();
+    clipboardData.setData('text/plain',text);
+    target.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}));
+   },text);
+   await group.getByText('已接收，可重新粘贴替换').waitFor();
+  };
+  const capture=async state=>{
+   if(!importsOnly)return;
+   await group.evaluate(e=>e.scrollIntoView({block:'center'}));
+   await shot(kind+'-'+state,selector);
+  };
+  await group.getByText('等待粘贴').waitFor();
+  if(gallery)await area.locator('input[type=file]').setInputFiles({name:'tea.png',buffer:Buffer.from('fixture'),mimeType:'image/png'});
+  assert.ok(await previewButton.isDisabled());
+  if(checkInvalid){
+   await paste('{');
+   await previewButton.click();
+   const alert=area.locator('.ant-alert-error');
+   await alert.waitFor();
+   assert.match(await alert.innerText(),gallery?/请核对商品货号/:/请用最新的商品模板/);
+   assert.doesNotMatch(await area.innerText(),/JSON.parse|SyntaxError|Unexpected/);
+   assert.equal(await area.locator('table').count(),0);
+   await capture('invalid');
+  }
+  const row=gallery?{itemId:item.id,itemNumber:item.itemNumber,mode:'replace',
+   images:[{fileName:'tea.png',sourceUrl:'https://example.org/tea',assetKey:'sample'}]}:
+   {itemId:item.id,sourceHash:'b'.repeat(64),translations:{'zh-CN':{name:'茶会红茶'},'zh-TW':{name:'茶會紅茶'},'en-US':{name:'Tea time'}}};
+  await paste(JSON.stringify([row]));
+  if(checkDownload){
+   const pending=page.waitForEvent('download');
+   await button(gallery?'导出图集匹配模板':'导出当前条目模板').click();
+   const file=await pending;
+   assert.equal(file.suggestedFilename(),kind+'.json');
+   const rows=JSON.parse(fs.readFileSync(await file.path(),'utf8'));
+   const blank={name:'',specification:'',description:'',offerNotes:''};
+   assert.deepEqual(rows,[gallery?{itemId:item.id,itemNumber:item.itemNumber,mode:'append',images:[]}:
+    {itemId:item.id,sourceHash:row.sourceHash,source:{postId:post.id,itemNumber:item.itemNumber,jaName:item.name},
+     specification:'',description:'',translations:{'zh-CN':blank,'zh-TW':blank,'en-US':blank}}]);
+  }
+  await previewButton.click();
+  const table=area.locator('table');
+  await table.waitFor();
+  const text=await table.innerText();
+  assert.ok(text.includes(item.itemNumber));
+  for(const value of gallery?['替换']:['茶会红茶','茶會紅茶','Tea time'])assert.ok(text.includes(value),value);
+  assert.equal(await area.locator('.ant-alert-error').count(),0);
+  assert.doesNotMatch(await area.innerText(),/itemId|sourceHash|assetKey|postId|b{64}/);
+  if(gallery)assert.ok(await area.locator('.ant-btn-primary').isDisabled());
+  await capture('preview');
+  await button('清除内容').click();
+  await group.getByText('等待粘贴').waitFor();
+  assert.ok(await previewButton.isDisabled());
+  assert.equal(await table.count(),0);
+  console.log(kind,'OK',{checkInvalid,checkDownload});
+ }
  try{
+ if(importsOnly){
+  await page.goto(url+'/admin/recommendations?post=71');
+  for(const kind of ['gallery','translations'])await checkImport(kind,true,true);
+  return;
+ }
  if(menuOnly&&platform){
    await page.goto(url+'/admin/category-tree');await page.locator('.category-tree-row').first().waitFor();
    await page.locator('.merchant-menu-toggle').click();
@@ -97,15 +168,8 @@ async function check(locale,width,platform=false){
    await table.evaluate(e=>e.scrollIntoView({block:'center'}));await shot('invalid','.category-import');
    assert.ok(await page.locator('.category-import-actions .ant-btn-primary').isDisabled());
    await page.evaluate(()=>{history.pushState({},'', '/admin/recommendations?post=71');window.dispatchEvent(new PopStateEvent('popstate'))});
-   const area=page.locator('.rec-gallery-admin').first();
-   await area.locator('input[type=file]').setInputFiles({name:'tea.png',buffer:Buffer.from('fixture'),mimeType:'image/png'});
-   const field=area.locator('textarea');
-   const previewButton=area.locator('button').nth(1);
-   await field.fill('{');await previewButton.click();
-   await area.locator('.ant-alert-error').waitFor();assert.doesNotMatch(await area.innerText(),/JSON.parse|SyntaxError|Unexpected/);
-   await field.fill(JSON.stringify([{itemId:item.id,itemNumber:item.itemNumber,mode:'replace',images:[{fileName:'tea.png',sourceUrl:'https://example.org/tea',assetKey:'sample'}]}]));
-   await previewButton.click();await area.locator('table').waitFor();assert.match(await area.locator('table').innerText(),/替换/);
-   await field.fill('');await page.locator('#rec-batch').fill('{');
+   await checkImport('gallery',true,false);
+   await page.locator('#rec-batch').fill('{');
    await page.locator('.rec-uploads button').last().click();
    await page.locator('.rec-editing .ant-alert-error').first().waitFor();assert.doesNotMatch(await page.locator('.rec-editing').innerText(),/JSON.parse|SyntaxError|Unexpected/);
    return;
@@ -152,14 +216,7 @@ async function check(locale,width,platform=false){
   await page.locator('.rec-product-actions .ant-btn-dangerous').first().click();await shot('unlink','.rec-unlink-dialog');
   await page.locator('.rec-unlink-dialog .ant-btn-default').click();
   if(width===390&&locale==='zh-CN'){
-   for(const [section,name] of [['.rec-gallery-admin','gallery'],['.rec-localization','localization']]){
-    const area=page.locator(section).first();await area.locator('textarea').first().fill('draft');
-    const pending=page.waitForEvent('download');await area.locator('button').first().click();
-    const file=await pending;assert.equal(file.suggestedFilename(),name+'.json');
-    const [row]=JSON.parse(fs.readFileSync(await file.path()));assert.equal(row.itemId,item.id);
-    assert.equal(name==='gallery'?row.itemNumber:row.source.postId,name==='gallery'?item.itemNumber:post.id);
-    assert.equal(await area.locator('textarea').first().inputValue(),'draft');
-   }
+   for(const kind of ['gallery','translations'])await checkImport(kind,false,true);
   }
  }
  }catch(e){console.log(errors,(await page.locator('body').innerText()).slice(-550));throw e;}
@@ -167,7 +224,7 @@ async function check(locale,width,platform=false){
 }
 try{
  if(menuOnly)await check('zh-CN',390,true);
- else if(extra)await check('zh-CN',390);
+ else if(extra||importsOnly)await check('zh-CN',390);
  else {
  await check('zh-CN',390);
  if(!before){for(const locale of ['en-US','ja-JP','zh-TW'])await check(locale,390);await check('zh-CN',767);await check('zh-CN',1280);await check('zh-CN',390,true);}
