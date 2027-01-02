@@ -60,3 +60,12 @@ PM 指定 #323 bb0ab55a 合入 origin/main 13ba4449。DraftSubmission 冲突保�
 * 主线 13ba4449，#310 的按包展示和创建事件与 #323 的暂停只查回执同时保留。#296 的权限和留货入口沿用。手机「创建订单」复用 MultiDraftEditor，移除未选单时的旧 create 逻辑，旧改量和状态操作仍用 change。
 * 普通档案使用 #329 multi-drafts，账号只在普通行程明确 accountId 时使用 #329 V94，手机创建校验行程成员来源，列表按 tripId、accountId、无 profileId、未提交及可用状态过滤。仅账号限按件、正整数手动日元价，不自动建档或绑定。服务端未接通时不回退单行。#330 与本分支共享编辑器文件，合并需保留 scoped.account、在途账号创建和停用查回执。
 * 按项目配置取 MobileTrip、MobileTripPolling.test、MultiDraftEditor、DraftSubmission、MultiDraftLines、tripAccountDraft 的 TypeScript 诊断，均 0。Vitest 仅过期确认 1/1。Playwright 合成 LEGACY，390 键盘进入，两行核对自动保存一次，关闭恢复焦点，续录只见同客户同行程，停用暂停、恢复后只提交一次并刷新。账号单品关闭自动保存，重新加载后续录，同一版本提交丢响应后查询得到原单，POST 一次。旧改量弹窗正常打开。修复后账号摘要未显示无效日期。四语 390、767、1280 组件预览无横向溢出，767 按钮 44px、记录 70px、圆角 8px。替换 8 张截图并加账号截图。未实机、真实服务联调或生产验收。先合 #329 及迁移，再部署手机入口。
+
+## #323 a8964159 整合主线 bbf832b8
+
+#318 重布局手机工作区，#329 上线普通行程、V94 与停用保护，#330 改用统一创建和连续选品，旧挂点及截图失效。PM 授权仅本分支整合 TripAdmissionTest、TripCustomers、MobileTrip 及共享编辑器。保留按人绑定、进行中行程准入、账号续填与暂停查回执。最小验证为实际受影响的行程准入用例、改动组件类型和按人交互、390 安全区六户五导航、连续选品并自动保存核对、回执名称价格、账号续填，沿用上文 §8 及未变的 #329 统计、停用和 #330 独立入口证据。停用仍按原保护，PM 独占 CI 发布。
+TripCustomers 自动合并保留 #329 start 成员核验和 canPlaceOrder，view 增加 effectiveMode；仅验 TripAdmissionTest.expiredPublishedTripStillConfirmsExistingOrder、realSubmissionAllocationStopAndReplay 及 MerchantWorkflowIntegrationTest.accountOnlyMultiLineAndTripEntry。前端 node_modules 缺失，复用相同 package-lock 的 95cf 依赖副本。
+首次类型检查发现新增账号初值可为空，MultiDraftEditor 的 useState<number> 不接受 undefined。显式标注可空，仅重验该文件。其余六文件诊断为零，过期确认 Vitest 1/1 已过。
+
+Maven 三项 3/3 通过。Playwright 390×844 模拟上 47 下 34 安全区，首屏 7 户及 5 导航，按人展开键盘新建、连续选同规格牛奶及红茶、自动保存、恢复焦点、同人同程续填、停用后恢复提交与旧改量入口通过。核对及回执可见 430 和 550 日元。账号行程创建、手动价、稍后继续、重载恢复、提交响应丢失后停用查原单，仅一次提交。截图显示抽屉关闭按钮顶边 12px 落在 47px 安全区内。仅修正抽屉顶部，沿合成路径更新受影响的窄屏截图与顶部、溢出检查，复用首屏和桌面及业务结果。
+修正后 390 四语及 767 抽屉关闭按钮均在安全区内，无横向溢出。767 按钮 44px、记录 70px，圆角 8px。1280 为组件预览。#330 的 DraftSubmission 与 MultiDraftLines 直接采用主线，去除重复 tripAccountDraft，V94 复用 earlierDraftApi。未验实机、浏览器连接真实后端或生产。

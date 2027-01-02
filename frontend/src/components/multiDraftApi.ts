@@ -64,7 +64,7 @@ export function readDraft(owner:string|null,id:string) {
 
 // The immutable body and operation id live only for this editing session.
 export function mutation(input:Input,base?:Summary,reason?:string) {
-  const action=reason!=null?'void':base?'edit':'create';
+  const action:'void'|'edit'|'create'=reason!=null?'void':base?'edit':'create';
   const body=base ? {revision:base.revision,...(reason!=null?{reason}:{content:input.content})} : input;
   return {action,id:crypto.randomUUID(),draftId:base?.draftId,revision:(base?.revision??0)+1,
     path:base?'/'+encodeURIComponent(base.draftId)+(action==='void'?'/void':''):'',

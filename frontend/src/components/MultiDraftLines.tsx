@@ -74,10 +74,7 @@ export default function MultiDraftLines({pieceOnly,content,tripId,disabled,reado
       pricing:line && line.pricing!=='DEFAULT'?line.pricing:quoted?'DEFAULT':'PENDING',
       spec:localizedContent(p.specification??{},locale)||null
     };
-    if(pieceOnly){
-      next.pricing='MANUAL';
-      if(!manual)next.unitPrice=quoted?p.price:null;
-    }
+    if(pieceOnly)next.pricing=manual?'MANUAL':'PENDING';
     if(mode)next.priceMode=mode;
     else if(line?.productId && !manual)delete next.priceMode;
     onChange({...content,lines:line?lines.map(row=>row===line?next:row):[...lines,next]});
@@ -87,7 +84,7 @@ export default function MultiDraftLines({pieceOnly,content,tripId,disabled,reado
     {fragments.length>0 && <div className="md-source"><b>{l.original}</b>
       {fragments.map(f=><div key={f.fragmentId}>{f.text}</div>)}</div>}
     <div className="md-bar"><strong>{l.lines} · {lines.length}</strong>
-      {!readonly && <MerchantProductRow {...scope} rowKey="add" current={{name:''}} disabled={disabled} onChoose={p=>choose(p)}/>}
+      {!readonly && <MerchantProductRow {...scope} addLabel={l.add} rowKey="add" current={{name:''}} disabled={disabled} onChoose={p=>choose(p)}/>}
     </div>
     {!!(counts.giftCount||counts.pendingCount||counts.missingWeightCount) && <PricingCounts counts={counts}/>}
     {lines.map((row,index)=>{
@@ -151,9 +148,9 @@ export default function MultiDraftLines({pieceOnly,content,tripId,disabled,reado
           {!readonly && <Button type="text" disabled={disabled} onClick={()=>onChange({...content,lines:lines.filter(r=>r!==row)})}>{l.remove}</Button>}
         </div>
         {pieceOnly && weighted && <strong>{price.disabled}</strong>}
-        {(pieceOnly || row.pricing==='MANUAL') && <label className="md-rate">{rateLabel}
+        {(pieceOnly||row.pricing==='MANUAL') && <label className="md-rate">{rateLabel}
           <InputNumber prefix={currency} aria-label={rateLabel} disabled={disabled}
-            value={row.unitPrice} onChange={unitPrice=>patch({unitPrice,pricing:'MANUAL'})}/></label>}
+            value={row.unitPrice} onChange={unitPrice=>patch({unitPrice,...(pieceOnly?{pricing:unitPrice==null?'PENDING':'MANUAL'}:{})})}/></label>}
         {row.pricing==='GIFT' && <label className="md-gift">{price.reason}
           <Input.TextArea rows={2} maxLength={500} disabled={disabled} value={row.giftReason??''}
             onChange={e=>patch({giftReason:e.target.value})}/></label>}

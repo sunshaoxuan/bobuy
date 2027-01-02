@@ -34,7 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
     "bobbuy.seed.force-reset-on-invoke=false"})
 @AutoConfigureMockMvc
 @Sql({"/db/migration/V66__merchant_trip_order_workflows.sql", "/db/migration/V68__merchant_customer_profiles.sql",
-      "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql",
+      "/db/migration/V69__trip_customers.sql", "/db/migration/V70__trip_visibility.sql", "/db/migration/V94__legacy_order_draft_content.sql",
       "/db/migration/V71__merchant_operation_receipt.sql", "/db/migration/V73__merchant_multi_draft.sql"})
 class MerchantMultiDraftIntegrationTest {
     private static final String BASE = "/api/merchant/multi-drafts";

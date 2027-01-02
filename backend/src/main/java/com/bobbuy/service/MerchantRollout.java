@@ -24,7 +24,8 @@ final class MerchantRollout {
     private final Set<Long> stock;
     boolean stockEnabled(long merchant) { return stock.contains(merchant); }
     final Set<Pair> active;
-    final Set<Pair> stopped;
+    private final Set<Pair> stopped;
+    Set<Pair> stoppedTrips() { return stopped; }
 
     MerchantRollout(@Value("${bobbuy.rollout.stock-merchants:}") String stock,
                     @Value("${bobbuy.rollout.active-trips:}") String active,

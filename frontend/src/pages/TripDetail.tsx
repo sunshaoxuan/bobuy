@@ -1,8 +1,9 @@
+import MobileWorkNav, { editableTrip } from './MobileWorkNav';
 import { orderLabel, productSummary } from '../displayLabels';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { LeftOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
+import { Button, Grid } from 'antd';
 import { authorizedFetch, type CustomerBalanceLedgerEntry, type Order, type PickingChecklist,
   type ProcurementDeficitItemResponse, type Trip } from '../api';
 import { localizedContent, useI18n } from '../i18n';
@@ -123,12 +124,13 @@ export function VisibleTrip({ tripId, children }: {
 }
 
 export default function TripDetail() {
+  const mobile = Grid.useBreakpoint().md === false;
   const { tripId = '' } = useParams();
   const [params] = useSearchParams();
   const { t } = useI18n();
   const section = sections.find(key => key === params.get('section')) ?? 'orders';
   const list = new URLSearchParams(params);
-  list.delete('section');
+  for (const key of ['section', 'trip', 'view', 'nextStep']) list.delete(key);
   const target = (id: number, key: Section) => {
     const search = new URLSearchParams(list);
     search.set('section', key);
@@ -137,6 +139,15 @@ export default function TripDetail() {
   return <div className="page-card trip-detail admin-read">
     <Link to={{ pathname: '/admin/trips', search: list.toString() }}><LeftOutlined />{t('trips.list.title')}</Link>
     <VisibleTrip tripId={tripId}>{(trip, trips) => {
+        const editable = editableTrip(trip);
+        const links = sections.filter(key => !mobile || key === 'ledger' ||
+          (editable && (key === 'deficit' || key === 'picking'))).map(key =>
+          <Link key={key} to={target(trip.id, key)} aria-current={section === key ? 'page' : undefined}>
+            {t(key === 'orders' ? 'nav.orders' : 'tripDetail.' + key)}
+          </Link>);
+        const manage = new URLSearchParams(list);
+        manage.set('trip', String(trip.id));
+        manage.set('view', 'manage');
         return <>
           <header>
             <div>
@@ -149,19 +160,23 @@ export default function TripDetail() {
               {trips.filter(row => row !== trip).map(row =>
                 <Link key={row.id} to={target(row.id, section)}>{row.deliveryArea} · {row.deliveryDate}</Link>)}
             </details>}
+            {mobile && <details className="work-details" key={'details-' + section}>
+              <summary>{t('picking.details')}</summary>
+              {links}
+              {editable && <Link className="work-manage" to={{ pathname: '/admin/procurement', search: manage.toString() }}>
+                {t('tripNav.manage')}
+              </Link>}
+            </details>}
           </header>
-          <nav aria-label={t('nav.trips')}>
-            {sections.map(key => <Link key={key} to={target(trip.id, key)}
-              aria-current={section === key ? 'page' : undefined}>
-              {t(key === 'orders' ? 'nav.orders' : 'tripDetail.' + key)}
-            </Link>)}
-          </nav>
+          {!mobile && <nav aria-label={t('nav.trips')}>{links}</nav>}
           <section key={section} className="trip-results" data-section={section}>
             {section !== 'orders' && section !== 'delivery' && <h2>{t('tripDetail.' + section)}</h2>}
             <PanelBoundary fallback={<p role="alert">{t('adminA.failed')}</p>}>
               <TripSection section={section} id={trip.id} />
             </PanelBoundary>
           </section>
+          <MobileWorkNav trip={trip} active={section === 'delivery' ? 'ship' : editable ? 'work'
+            : section === 'deficit' ? 'buy' : section === 'picking' ? 'pick' : section === 'orders' ? 'entry' : 'work'} />
         </>;
       }}</VisibleTrip>
   </div>;

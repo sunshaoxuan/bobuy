@@ -1,7 +1,7 @@
 export const submissionLabels={
   'zh-CN':{
     inputUnit:'目录未提供单位，请核对原输入。',checkUnit:'新商品未提供单位，请确认或修改原单位。',confirmUnit:'确认单位',
-    review:'核对整单',submit:'提交整单',reason:'填写不计入订单的原因',unused:'未关联的原文',required:'逐条填写原因，或返回草稿补录。',receipt:'提交回执',
+    review:'核对订单',submit:'提交订单',reason:'填写不计入订单的原因',unused:'未关联的原文',required:'逐条填写原因，或返回草稿补录。',receipt:'提交回执',
     order:'订单',draft:'草稿',mapping:'订单明细',next:'提交时待办',confirm:'确认订单',reload:'重读草稿',retry:'查回执并原号重试',
     spec:'请核对目录规格和销售单位。包装不能代替规格，缺少规格时请补齐商品档案或更换商品。',correct:'使用目录规格',
     manual:'更换商品后将保留原手动单价，请核对新商品与单位。',keep:'核对并保留单价',
@@ -9,7 +9,7 @@ export const submissionLabels={
   },
   'zh-TW':{
     inputUnit:'目錄未提供單位，請核對原輸入。',checkUnit:'新商品未提供單位，請確認或修改原單位。',confirmUnit:'確認單位',
-    review:'核對整單',submit:'提交整單',reason:'填寫不計入訂單的原因',unused:'未關聯的原文',required:'逐項填寫原因，或返回草稿補錄。',receipt:'提交回執',
+    review:'核對訂單',submit:'提交訂單',reason:'填寫不計入訂單的原因',unused:'未關聯的原文',required:'逐項填寫原因，或返回草稿補錄。',receipt:'提交回執',
     order:'訂單',draft:'草稿',mapping:'訂單明細',next:'提交時待辦',confirm:'確認訂單',reload:'重新讀取草稿',retry:'查回執並以原編號重試',
     spec:'請核對目錄規格與銷售單位。包裝不能代替規格，缺少規格時請補齊商品資料或更換商品。',correct:'使用目錄規格',
     manual:'更換商品後將保留原手動單價，請核對新商品與單位。',keep:'核對並保留單價',

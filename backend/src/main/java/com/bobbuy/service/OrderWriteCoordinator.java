@@ -23,6 +23,7 @@ public class OrderWriteCoordinator {
     private final EntityManager entities;
     @org.springframework.beans.factory.annotation.Autowired private TripAdmission admission;
 
+    boolean configuredStop(long merchant, long trip) { return admission.configuredStop(merchant, trip); }
     void requireLegacyFlow(Long tripId) { admission.requireLegacy(tripId); }
     void requireWritableFlow(Long tripId) { admission.requireWritable(tripId); }
     public OrderWriteCoordinator(TripRepository trips, OrderHeaderRepository orders, EntityManager entities) {

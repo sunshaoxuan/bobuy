@@ -25,6 +25,7 @@
 }
 .multi-draft .ant-btn:not(:disabled):active,.md-entry .ant-btn:not(:disabled):active {opacity:.78}
 @media (max-width:767px) {
+  .multi-draft .ant-drawer-header {padding-top:calc(12px + env(safe-area-inset-top))}
   .md-context {grid-template-columns:minmax(0,1fr)}
   .multi-draft .ant-drawer-body {padding:12px}
   .multi-draft .mp-row>.ant-input-number {width:72px}
@@ -52,3 +53,6 @@
 }
 .md-submit .md-stack input.ant-input {min-height:44px;border-radius:8px;font-size:16px;box-shadow:none}
 .md-submit .md-stack input.ant-input:focus-visible {outline:2px solid #795908;outline-offset:2px}
+.multi-draft .md-record:disabled {color:#595959}
+.multi-draft .md-rate .ant-input-number-affix-wrapper:not(.ant-input-number-status-error) {border-color:var(--admin-border,#d9d9d9)}
+.multi-draft .md-rate .ant-input-number-affix-wrapper:focus-within {outline:2px solid #795908;outline-offset:2px}

@@ -65,6 +65,7 @@ it('confirms an existing NEW order after booking closes without offering creatio
   render(<I18nProvider><MemoryRouter initialEntries={['/admin/procurement?trip=72&view=people']}>
     <MobileTrip/>
   </MemoryRouter></I18nProvider>);
+  fireEvent.click((await screen.findByText('Lin · C1')).closest('summary')!);
   const confirm = await screen.findByRole('button',{name:/Confirmed/});
   expect(screen.queryByRole('button',{name:'Create Order'})).toBeNull();
   fireEvent.click(confirm);

@@ -204,6 +204,10 @@ public class MerchantMultiDrafts {
     }
 
     private void validate(long owner, Content content) {
+        validate(owner,content,false);
+    }
+
+    void validate(long owner, Content content, boolean incomplete) {
         if (content == null || content.source() == null || content.currency() == null
                 || !content.currency().matches("[A-Z]{3}") || content.fragments() == null
                 || content.lines() == null) throw invalid();
@@ -218,12 +222,12 @@ public class MerchantMultiDrafts {
             if (line == null || line.draftLineId() == null || !lines.add(line.draftLineId())
                     || line.fragmentIds() == null || !fragments.containsAll(line.fragmentIds())
                     || line.match() == null || line.pricing() == null || line.quantity() < 1
-                    || line.quantity() > 99 || blank(line.unit())) throw invalid();
+                    || line.quantity() > 99 || (!incomplete && blank(line.unit()))) throw invalid();
             if (line.pricing() == Pricing.GIFT) {
                 if (blank(line.giftReason()) || line.giftReason().length() > 500) throw invalid();
             } else if (line.giftReason() != null) throw invalid();
             if (line.pricing() == Pricing.MANUAL) {
-                if (line.unitPrice() == null || line.unitPrice().signum() <= 0) throw invalid();
+                if (line.unitPrice() == null ? !incomplete : line.unitPrice().signum() <= 0) throw invalid();
             } else if (line.unitPrice() != null) throw invalid();
             if (line.productId() != null) {
                 if (blank(line.productId()) || line.match() == Match.UNMATCHED) throw invalid();

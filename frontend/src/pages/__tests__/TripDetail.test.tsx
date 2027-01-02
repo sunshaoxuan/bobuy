@@ -39,7 +39,8 @@ it('isolates mismatched data and retries only the failed section', async () => {
   show('2?page=2&section=orders');
   expect(await screen.findByRole('alert')).toHaveTextContent('Data unavailable');
   expect(screen.getByText(/Read only/)).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Delivery' })).toHaveAttribute('href', '/admin/trips/2?page=2&section=delivery');
+  expect(screen.getAllByRole('navigation')).toHaveLength(1);
+  expect(screen.getByRole('link', { name: 'Ship' })).toHaveAttribute('href', '/admin/trips/2?page=2&section=delivery');
   await user.click(screen.getByRole('button'));
   expect(await screen.findByText('No orders')).toBeVisible();
   expect(get.mock.calls.map(([path]) => path)).toEqual(['/api/trips', '/api/orders?tripId=2', '/api/orders?tripId=2']);

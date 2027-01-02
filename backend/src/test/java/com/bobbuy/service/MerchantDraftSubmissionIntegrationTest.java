@@ -195,6 +195,8 @@ class MerchantDraftSubmissionIntegrationTest {
         assertThat(result.at("/orders/0/orderId").asLong()).isEqualTo(id);
         assertThat(result.get("pendingCount").asInt()).isEqualTo(2);
         assertThat(result.at("/orders/0/pendingCount").asInt()).isEqualTo(2);
+        assertThat((Iterable<com.fasterxml.jackson.databind.JsonNode>) result.at("/orders/0/shares")).filteredOn(share -> "PENDING".equals(share.path("state").asText()))
+                .hasSize(5).allSatisfy(share -> assertThat(share.path("amount").isNull()).isTrue());
         assertThat(result.get("giftCount").asInt()).isOne();
         assertThat(result.get("missingWeightCount").asInt()).isEqualTo(3);
         mvc.perform(get(path).header(RoleInjectionFilter.ROLE_HEADER,"AGENT")

@@ -23,6 +23,7 @@ export async function lookupProducts({tripId,currency}:LookupScope, q:string, pa
 
 export const labels = {
   'zh-CN': {
+    continueAdding:'确认并继续',
     choose:'搜索全目录', link:'关联已有商品', change:'更换', detail:'商品详情', current:'当前',
     query:'名称、别名、货号或规格', clear:'清空', more:'加载更多', empty:'未找到商品，请换个关键词',
     disabled:'商品已停用或未上架', currency:'币种不符', unavailable:'当前档案不可用', price:'参考售价',
@@ -30,6 +31,7 @@ export const labels = {
     failed:'操作失败，请重试或刷新数据', check:'请核对数量和单位，数量不自动换算'
   },
   'zh-TW': {
+    continueAdding:'確認並繼續',
     choose:'搜尋全目錄', link:'關聯已有商品', change:'更換', detail:'商品詳情', current:'目前',
     query:'名稱、別名、貨號或規格', clear:'清空', more:'載入更多', empty:'找不到商品，請更換關鍵字',
     disabled:'商品已停用或未上架', currency:'幣別不符', unavailable:'目前商品資料無法使用', price:'參考售價',
@@ -37,6 +39,7 @@ export const labels = {
     failed:'操作失敗，請重試或重新整理', check:'請核對數量和單位，數量不自動換算'
   },
   'en-US': {
+    continueAdding:'Add and continue',
     choose:'Search full catalog', link:'Link existing product', change:'Replace', detail:'Product details', current:'Current',
     query:'Name, alias, item number or size', clear:'Clear', more:'Load more', empty:'No products found. Try another search.',
     disabled:'Disabled or unlisted', currency:'Currency mismatch', unavailable:'Product details unavailable', price:'Reference price',
@@ -44,6 +47,7 @@ export const labels = {
     failed:'Could not complete. Retry or refresh the data.', check:'Check the quantity and unit. Quantities stay unchanged.'
   },
   'ja-JP': {
+    continueAdding:'確定して次へ',
     choose:'全商品を検索', link:'既存商品に紐付ける', change:'変更', detail:'商品詳細', current:'選択中',
     query:'商品名・別名・商品番号・規格', clear:'クリア', more:'さらに表示', empty:'該当する商品がありません。検索語を変更してください',
     disabled:'無効または未掲載の商品', currency:'通貨が異なります', unavailable:'現在の商品情報を利用できません', price:'参考販売価格',
