@@ -1,5 +1,6 @@
 export const pickText = {
   'zh-CN': {
+    customer:'客户', checkName:'同名，请核对订单',
     person:'按人', category:'按类', item:'按单品', other:'未分类', refresh:'刷新',
     requested:'订购', pending:'待采购', shortage:'缺货', review:'确认复核', undo:'撤销复核',
     READY:'可复核', PICKED:'已复核', DIFFERENCE:'包件已变，需重新复核', FROZEN:'已锁定',
@@ -8,6 +9,7 @@ export const pickText = {
     empty:'暂无待拣商品', title:'逐份拣货', portion:'份', retry:'核对并重试'
   },
   'zh-TW': {
+    customer:'客戶', checkName:'同名，請核對訂單',
     person:'按人', category:'按類', item:'按單品', other:'未分類', refresh:'重新整理',
     requested:'訂購', pending:'待採購', shortage:'缺貨', review:'確認複核', undo:'撤銷複核',
     READY:'可複核', PICKED:'已複核', DIFFERENCE:'包件已變，需重新複核', FROZEN:'已鎖定',
@@ -16,6 +18,7 @@ export const pickText = {
     empty:'暫無待揀商品', title:'逐份揀貨', portion:'份', retry:'核對並重試'
   },
   'en-US': {
+    customer:'Customer', checkName:'Same name. Check order',
     person:'Customer', category:'Category', item:'Product', other:'Uncategorized', refresh:'Refresh',
     requested:'Ordered', pending:'To buy', shortage:'Unavailable', review:'Verify', undo:'Undo',
     READY:'To verify', PICKED:'Verified', DIFFERENCE:'Package changed. Verify again', FROZEN:'Locked',
@@ -24,6 +27,7 @@ export const pickText = {
     empty:'No items to pick', title:'Verify each unit', portion:'Unit', retry:'Check and retry'
   },
   'ja-JP': {
+    customer:'お客様', checkName:'同名のため注文を確認',
     person:'顧客別', category:'分類別', item:'商品別', other:'未分類', refresh:'更新',
     requested:'注文', pending:'未購入', shortage:'欠品', review:'確認する', undo:'確認を取消',
     READY:'未確認', PICKED:'確認済み', DIFFERENCE:'内容変更のため再確認', FROZEN:'変更不可',
