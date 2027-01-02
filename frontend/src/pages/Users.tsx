@@ -1,3 +1,4 @@
+import './PlatformWork.css';
 import { useEffect, useState } from 'react';
 import { Alert, Avatar, Button, Checkbox, Drawer, Empty, Form, Grid, Input, Select, Space, Switch, Table, Tag, Tooltip, message } from 'antd';
 import { CheckOutlined, EditOutlined, PlusOutlined, SearchOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
@@ -34,7 +35,7 @@ export default function Users() {
     try {
       if (editing) await api.updateUser(editing.id, values); else await api.createUser(values);
       message.success(t('accounts.saved')); setOpen(false); await load();
-    } catch { /* API displays localized errors and keeps the draft open. */ }
+    } catch { message.error(t('errors.request_failed')); }
     finally { setSaving(false); }
   };
   const filtered = accounts.filter(account =>
@@ -47,8 +48,8 @@ export default function Users() {
     <div className="accounts-toolbar"><Input prefix={<SearchOutlined />} aria-label={t('accounts.search')} placeholder={t('accounts.search')} value={query} onChange={e => setQuery(e.target.value)} allowClear />
       <Select aria-label={t('accounts.types')} value={type} onChange={setType} options={['ALL', 'CUSTOMER', 'AGENT'].map(role => ({ value: role, label: t(role === 'ALL' ? 'accounts.all_types' : `enum.role.${role}`) }))} /></div>
     {error && <Alert type="error" message={t('accounts.load_error')} action={<Button onClick={() => void load()}>{t('accounts.retry')}</Button>} />}
-    <Table<ManagedUser> className="accounts-table" tableLayout="fixed" loading={loading} rowKey="id" dataSource={filtered} scroll={screens.md ? { x: 720 } : undefined} pagination={{ pageSize: 10, showSizeChanger: false }} locale={{ emptyText: <Empty description={t('accounts.empty')} /> }} columns={[
-      { title: t('accounts.account'), key: 'account', width: screens.md ? 250 : undefined, render: (_, account) => <div className="accounts-person"><Avatar icon={<UserOutlined />} /><div><strong title={account.name}>{account.name}</strong><small title={account.username}>@{account.username}</small><div className="accounts-mobile-types">{account.roles.map(role => <Tag key={role}>{t(`enum.role.${role}`)}</Tag>)}<span className={`accounts-status ${account.enabled ? 'enabled' : ''}`} title={t(account.enabled ? 'accounts.enabled' : 'accounts.disabled')} /></div>{account.platformAdmin && <span className="accounts-admin">{t('accounts.platform_admin')}</span>}</div></div> },
+    <Table<ManagedUser> className="accounts-table" tableLayout="fixed" loading={loading} rowKey="id" dataSource={filtered} scroll={screens.md ? { x: 720 } : undefined} pagination={{ hideOnSinglePage:true, pageSize: 10, showSizeChanger: false }} locale={{ emptyText: <Empty description={t('accounts.empty')} /> }} columns={[
+      { title: t('accounts.account'), key: 'account', width: screens.md ? 250 : undefined, render: (_, account) => <div className="accounts-person"><Avatar icon={<UserOutlined />} /><div><strong title={account.name}>{account.name}</strong><small title={account.username}>@{account.username}</small><div className="accounts-mobile-types">{account.roles.map(role => <Tag key={role}>{t(`enum.role.${role}`)}</Tag>)}<span className={`accounts-status ${account.enabled ? 'enabled' : ''}`}  >{t(account.enabled ? 'accounts.enabled' : 'accounts.disabled')}</span></div>{account.platformAdmin && <span className="accounts-admin">{t('accounts.platform_admin')}</span>}</div></div> },
       { title: t('accounts.types'), key: 'types', width: 175, responsive: ['md'], render: (_, account) => <Space wrap size={[4, 6]}>{account.roles.map(role => <Tag key={role}>{t(`enum.role.${role}`)}</Tag>)}</Space> },
       { title: t('accounts.email'), key: 'email', responsive: ['md'], render: (_, account) => <div className="accounts-email"><span>{account.email}</span><small>{account.emailVerified ? <><CheckOutlined /> {t('accounts.verified')}</> : t('accounts.unverified')}</small></div> },
       { title: t('accounts.status'), width: 110, key: 'status', responsive: ['md'], render: (_, account) => <span className={`accounts-status ${account.enabled ? 'enabled' : ''}`}>{t(account.enabled ? 'accounts.enabled' : 'accounts.disabled')}</span> },

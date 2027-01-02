@@ -1008,6 +1008,7 @@ async function parseErrorMessage(response: Response, requestUrl = ''): Promise<s
 }
 
 async function fetchJson<T>(url: string, fallbackValue: T, init?: RequestInit): Promise<T> {
+    const inlineAdminError = ['/api/admin/users','/api/admin/settings/mail','/api/admin/settings/ai'].includes(url);
     let response: Response;
     try {
         response = await authorizedFetch(url, init);
@@ -1021,7 +1022,7 @@ async function fetchJson<T>(url: string, fallbackValue: T, init?: RequestInit): 
         if (/failed to fetch|network error|networkerror/i.test(detail)) {
             throw new Error(translate(getStoredLocale(), 'maintenance.title'));
         }
-        message.error(detail || genericErrorMessage());
+        if (!inlineAdminError) message.error(detail || genericErrorMessage());
         throw error instanceof Error ? error : new Error(detail || genericErrorMessage());
     }
     if (!response.ok) {
@@ -1031,7 +1032,7 @@ async function fetchJson<T>(url: string, fallbackValue: T, init?: RequestInit): 
         const errorMessage = response.status === 503
             ? translate(getStoredLocale(), 'maintenance.title')
             : await parseErrorMessage(response);
-        if ([401, 403].includes(response.status) || errorMessage !== translate(getStoredLocale(), 'maintenance.title')) {
+        if (!inlineAdminError && ([401, 403].includes(response.status) || errorMessage !== translate(getStoredLocale(), 'maintenance.title'))) {
             message.error(errorMessage);
         }
         if (isMockApiEnabled()) {
@@ -1481,8 +1482,8 @@ export const api = {
         return response.blob();
     },
     mailSettings: () => fetchJson<MailSettingsView | null>('/api/admin/settings/mail', null),
-    saveMailSettings: (settings:MailSettingsEdit) => putJson<MailSettingsView,MailSettingsEdit>('/api/admin/settings/mail',settings),
-    testMailSettings: (recipient:string) => postJson<string,{recipient:string}>('/api/admin/settings/mail/test',{recipient}),
+    saveMailSettings: (settings:MailSettingsEdit) => putJson<MailSettingsView,MailSettingsEdit>('/api/admin/settings/mail',settings, {notifyOnError:false}),
+    testMailSettings: (recipient:string) => postJson<string,{recipient:string}>('/api/admin/settings/mail/test',{recipient}, {notifyOnError:false}),
     aiSettings: () => fetchJson<AiSettingsView | null>('/api/admin/settings/ai', null),
     discoverAiModels: (endpoint:string,apiKey:string) => postJson<AiModels,{endpoint:string;apiKey:string}>('/api/admin/settings/ai/models',{endpoint,apiKey},{notifyOnError:false}),
     saveAiSettings: (settings:{revision:number;endpoint:string;model:string;apiKey:string}) => putJson<AiSettingsView,typeof settings>('/api/admin/settings/ai',settings,{notifyOnError:false}),
@@ -1500,8 +1501,8 @@ export const api = {
         postJson<CustomerBalanceLedgerEntry, { action: 'RECEIPT' | 'BILLING' }>(`/api/customer/procurement/${tripId}/ledger/${encodeURIComponent(businessId)}/confirm`, { action }),
     registerAccount: (account: { username: string; password: string; email: string }) =>
         postJson<AuthSessionResponse | {pendingReview:true}, { account: typeof account }>('/api/auth/register-account', { account }, { includeAccessToken: false, retryOnUnauthorized: false }),
-    createUser: (user: UserEdit) => postJson<ManagedUser, UserEdit>('/api/admin/users', user),
-    updateUser: (id: number, user: UserEdit) => putJson<ManagedUser, UserEdit>(`/api/admin/users/${id}`, user),
+    createUser: (user: UserEdit) => postJson<ManagedUser, UserEdit>('/api/admin/users', user, {notifyOnError:false}),
+    updateUser: (id: number, user: UserEdit) => putJson<ManagedUser, UserEdit>(`/api/admin/users/${id}`, user, {notifyOnError:false}),
     createTrip: (trip: Pick<Trip, 'deliveryArea' | 'deliveryDate' | 'executionDate'>) =>
         postJson<Trip, Pick<Trip, 'deliveryArea' | 'deliveryDate' | 'executionDate'>>('/api/trips', trip),
     updateTrip: (id: number, trip: Pick<Trip, 'deliveryArea' | 'deliveryDate' | 'executionDate'>) =>

@@ -77,8 +77,10 @@ export default function SupportThread({conversation,orderId,onChanged,viewer='BU
   finally{if(run===generation.current){sendingRef.current=false;setSending(false);}}
  }
  return <section className="support-thread" aria-label={t('support.thread')}>
-  {error&&<Alert type="error" message={error} action={<Button onClick={()=>void sync()}>{t('support.retry')}</Button>}/>}
-  {loading?<Spin/>:messages.length===0?<Empty description={t('support.empty')}/>:<div className="support-messages" aria-live="polite">{messages.map(message=><article key={message.id} className={'support-message '+(message.senderType==='BUYER'?'buyer':'agent')}><div>{message.text}</div>{message.order&&<aside className="support-order"><strong>{t('support.order')}</strong><Tag>{message.order.status}</Tag><span>{t('price.reference_total')}: {formatMoney(locale,message.order.totalAmount,message.order.currency)}</span></aside>}<time dateTime={message.createdAt}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(new Date(message.createdAt))}</time>{message.senderType===viewer&&message.id<=peerReadId&&<span className="support-receipt">{t('support.message_read')}</span>}</article>)}</div>}
+  {error&&<Alert type="error" message={viewer==='SUPPORT'?t('errors.request_failed'):error} action={<Button onClick={()=>void sync()}>{t('support.retry')}</Button>}/>}
+  {loading?<Spin/>:messages.length===0?<Empty description={t('support.empty')}/>:<div className="support-messages" aria-live="polite">{messages.map(message=><article key={message.id} className={'support-message '+(message.senderType==='BUYER'?'buyer':'agent')}><div>{message.text}</div>{message.order&&<aside className="support-order"><strong>{t('support.order')}</strong> {viewer==='BUYER'?<Tag>{message.order.status}</Tag>:
+     ['NEW','CONFIRMED','PURCHASED','DELIVERED','SETTLED','CANCELLED'].includes(message.order.status)
+     && <Tag>{t('enum.order_status.'+message.order.status)}</Tag>}<span>{t('price.reference_total')}: {formatMoney(locale,message.order.totalAmount,message.order.currency)}</span></aside>}<time dateTime={message.createdAt}>{new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'}).format(new Date(message.createdAt))}</time>{message.senderType===viewer&&message.id<=peerReadId&&<span className="support-receipt">{t('support.message_read')}</span>}</article>)}</div>}
   <div className="support-composer">
    <div className="support-composer-field">
     <Input.TextArea value={text} maxLength={4000} autoSize={{minRows:2,maxRows:6}}

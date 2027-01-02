@@ -46,3 +46,12 @@
 @media(max-width:680px){.mail-fields,.mail-side{grid-template-columns:minmax(0,1fr)}.mail-panel{padding:20px 16px;border-radius:12px}.mail-page-heading{align-items:flex-start;flex-direction:column}.mail-settings-page .mail-page-heading h1{font-size:24px}.mail-layout{gap:20px}.mail-side{gap:20px}.mail-form-actions>.ant-btn{flex:1;min-width:0}.mail-readiness{gap:16px}}
 @media(max-width:680px){.mail-page-heading{position:relative}.mail-page-heading .ant-tag{position:absolute;top:0;right:0;font-size:11px;max-width:55%;padding:3px 8px}.mail-eyebrow{min-height:28px}}
 @media(max-width:440px){.mail-form-actions{flex-direction:column}.mail-form-actions>.ant-btn{width:100%;flex:none}}
+
+.mail-settings-page .mail-delivery-row .ant-switch { min-width:58px; height:44px; }
+.mail-settings-page .mail-delivery-row .ant-switch-handle { top:13px; }
+.mail-settings-page .mail-form-actions .ant-btn { border-radius:8px; }
+.mail-settings-page .mail-side .ant-select-single,
+.ai-settings-page .ant-select-single { height:auto; min-height:44px; }
+.mail-settings-page .mail-side .ant-select-selection-item,
+.ai-settings-page .ant-select-selection-item { white-space:normal; overflow-wrap:anywhere; line-height:1.5; padding-block:8px; }
+.ai-settings-page .mail-config > .ant-btn { margin-bottom:16px; }
