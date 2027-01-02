@@ -26,3 +26,13 @@
 * 出账和补收沿用 MobileSettlement 的按商家及档案隔离恢复。冲正按原流水扣除已有更正后的剩余净额，必须填写原因并明确确认，走原版本及操作号校验。回执刷新当前明细与来源统计，其他页面重新进入时读取最新数据，不做跨标签页推送。服务端需已有 bobbuy.procurement.summary.enabled、bobbuy.statements.enabled 以及对应业务准入。本次未改开关。
 * 复用相同 package-lock.json 的现有依赖。定向 vitest run src/statements/SettlementHost.test.tsx 3/3 通过。覆盖默认关闭、顾客角色、冲突档案、订单入口补收 1625、原流水冲正 2000、刷新及客户入口断线查回执。对三个页面挂点、入口测试及其依赖执行 tsc --noEmit --strict 无诊断。
 * Playwright Chromium 1255 使用实际 MerchantCustomers 编辑页、授权请求封装和统计面板，接口为拦截的合成响应。中文操作选两包合计 3625，输入 2000，临时服务费 0，确认出账、回读流水、从采购统计再打开补收。四语 390、767、1280 宽无横向溢出，抽检按钮和输入均高至少 44px，调整后 390 中文首屏调费按钮底部位于确认区上方。[手机](../reports/evidence/admin-v1-e-host/zh-CN.png) · [桌面](../reports/evidence/admin-v1-e-host/en-US.png) · [计算样式](../reports/evidence/admin-v1-e-host/styles.json)，顺序为文本、宽高、最小宽高、圆角、边色、边宽、背景及阴影。订单入口用组件测试，未实拍整个订单页。未验证真实后端、正式登录、真机或生产。
+
+## #324 P2 统计抽屉连续回执
+
+1dd38320 的统计面板打开同一账单，补收后不关抽屉，继续冲正。首个回执触发 Snapshot 重新加载，旧请求被中止，抽屉保留的回调却仍检查该请求的 signal，导致后续净收、未收停留在首轮。仅调整统计回执的有效期，保留候选加载的单次请求隔离。用同抽屉收款后冲正复现，再定向核验两次刷新和客户、行程切换后旧回执隔离。只检查相关用例、类型与差异，样式和旧入口验证复用。
+
+初次统计抽屉测试在 JSDOM 解析 Ant Select 的 CSS 选择器时中止。参照 Panel 测试替换筛选器，仅驱动其 onChange，补齐合成份额的 allocationId，重新执行同一红例。
+
+红例确认冲正后抽屉净收已为 1625，统计仍显示净收 3625、未收 0。将回执刷新绑定到按商家、行程及客户范围挂载的 Snapshot。原订单补收测试改为参数化共享该流程，故本次仅跑该流程两种入口及新增的两种切换，定向类型检查限于该文件依赖。
+
+定向 vitest run src/statements/SettlementHost.test.tsx -t 'collects the remainder|ignores old receipts' 4/4 通过，另两项未选。统计同抽屉补收、冲正后共读三次（含初次），最终净收 1625、未收 2000。客户及行程分别切换后旧回执未引起新读取，旧候选读取被拒。入口测试文件及依赖 tsc --noEmit --strict 通过。

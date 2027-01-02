@@ -1,10 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { authorizedFetch, type Order, type Trip, type MerchantProfile } from '../api';
 import { I18nProvider } from '../i18n';
-import { SettlementEntry } from './SettlementHost';
+import SettlementPanel, { SettlementEntry } from './SettlementHost';
+import type { OpenSettlement } from '../procurementSummary/api';
 import { UserRoleProvider } from '../context/UserRoleContext';
 
+vi.mock('antd',async()=>({...await vi.importActual<typeof import('antd')>('antd'),
+  Select:({onChange}:{onChange:(value:string)=>void})=><button onClick={()=>onChange('other')}>Switch profile</button>}));
 vi.mock('../api',()=>({authorizedFetch:vi.fn()}));
 const api = vi.mocked(authorizedFetch);
 const profile = {id:'p',alias:'Kato',profileNumber:'21'} as MerchantProfile;
@@ -47,13 +50,19 @@ it('keeps disabled and customer sessions out and refuses ambiguous order ownersh
   expect(api).toHaveBeenCalledTimes(1);
 });
 
-it('resolves order ownership, collects the remainder and reverses against the original ledger',async()=>{
+function dashboard(received:number, id=7, owner='p') {
+  const data=summary(false);
+  return {...data,tripIds:[id],lines:[],statements:{...data.statements,received,outstanding:3625-received,
+    bills:[{...bill,profileId:owner,shares:[{tripId:id,orderId:8,allocationId:"a"}],received,outstanding:3625-received}]}};
+}
+
+it.each(['order','dashboard'])('%s collects the remainder and reverses against the original ledger',async(entry)=>{
   const payments = [{netYen:2000,ledgerId:11,method:'CASH',occurredAt:'2027-01-01'}];
   let version=1, received=2000;
   const posts:Record<string,unknown>[]=[];
   api.mockImplementation(async(url,init)=>{
     if (url.endsWith('customer-profiles')) return ok([profile]);
-    if (url.includes('summary?')) return ok(summary(url.endsWith('profileId=p')));
+    if (url.includes('summary?')) return ok(entry==='dashboard'?dashboard(received):summary(url.endsWith('profileId=p')));
     if (url.includes('/payments/')) {
       const body = JSON.parse(String(init?.body));
       posts.push(body);
@@ -66,20 +75,30 @@ it('resolves order ownership, collects the remainder and reverses against the or
       current:{version,yen:received-3625},payments,carriedForward:false});
     throw Error(url);
   });
-  render(view());
-  fireEvent.click(screen.getByText('Settle account'));
-  fireEvent.click(await screen.findByText(/Partially paid/));
+  if (entry==='dashboard') {
+    render(<I18nProvider><UserRoleProvider><SettlementPanel trip={trip}/></UserRoleProvider></I18nProvider>);
+    fireEvent.click((await screen.findAllByText(/Partially paid/))[0].closest('summary')!);
+    fireEvent.click((await screen.findAllByText('Settle account'))[0]);
+  } else {
+    render(view());
+    fireEvent.click(screen.getByText('Settle account'));
+    fireEvent.click(await screen.findByText(/Partially paid/));
+  }
   fireEvent.change(await screen.findByRole('textbox'),{target:{value:'1625'}});
   fireEvent.click(screen.getByText('Review amounts'));
   fireEvent.click(screen.getByText('Record payment'));
   expect(await screen.findByText(/Payment history · ¥3,625/)).toBeVisible();
+  if (entry==='dashboard') await waitFor(()=>expect(document.querySelector('.e2-metrics')).toHaveTextContent('3,625'));
   expect(posts[0]).toMatchObject({profile:'p',statementId:'bill',version:1,payment:{kind:'RECEIVE',tenderYen:1625}});
   fireEvent.click(screen.getAllByText('Reverse')[0]);
   fireEvent.change(screen.getByLabelText('Enter a reversal reason'),{target:{value:'duplicate'}});
   fireEvent.click(screen.getByText(/Confirm reversal/));
   await waitFor(()=>expect(posts[1]).toMatchObject({version:2,payment:{kind:'REVERSAL',originalLedgerId:11,tenderYen:2000,reason:'duplicate'}}));
   expect(await screen.findByText(/Payment history · ¥1,625/)).toBeVisible();
-  expect(api.mock.calls.filter(([url])=>url.endsWith('summary?profileId=p'))).toHaveLength(3);
+  if (entry==='dashboard') {
+    await waitFor(()=>expect(document.querySelector('.e2-metrics')).toHaveTextContent(/Outstanding.*2,000.*Net received.*1,625/));
+    expect(api.mock.calls.filter(([url])=>url.endsWith('summary?tripIds=7'))).toHaveLength(3);
+  } else expect(api.mock.calls.filter(([url])=>url.endsWith('summary?profileId=p'))).toHaveLength(3);
 });
 
 it('recovers the original operation from the customer entry before offering a new payment',async()=>{
@@ -95,4 +114,33 @@ it('recovers the original operation from the customer entry before offering a ne
   expect(await screen.findByText(/Payment history · ¥2,000/)).toBeVisible();
   expect(api.mock.calls[1][0]).toContain('/results/'+operation+'?payment=true');
   expect(localStorage.getItem('settlement.v1.1000.p')).toBeNull();
+});
+
+it.each(['profile','trip'])('ignores old receipts after switching %s',async(kind)=>{
+  const open = vi.fn<Parameters<OpenSettlement>,void>();
+  const panel = (id:number)=><I18nProvider><UserRoleProvider>
+    <SettlementPanel trip={{...trip,id}} onSettlement={open}/>
+  </UserRoleProvider></I18nProvider>;
+  const reads = vi.fn();
+  api.mockImplementation(async url=>{
+    if (url.endsWith('customer-profiles')) return ok([profile,{...profile,id:'other',alias:'Chen'}]);
+    reads(url);
+    const changed = url.includes('profileId=other');
+    const id = url.includes('tripIds=9') ? 9 : 7;
+    const data = dashboard(changed || id===9 ? 3000 : 2000,id,changed?'other':'p');
+    return ok({...data,profileId:changed?'other':null});
+  });
+  const page=render(panel(7));
+  fireEvent.click((await screen.findAllByText(/Partially paid/))[0].closest('summary')!);
+  fireEvent.click((await screen.findAllByText('Settle account'))[0]);
+  const session = open.mock.calls[0][0];
+  act(()=>session.onRecorded({profile:'other',statementId:'bill'}));
+  expect(reads).toHaveBeenCalledTimes(1);
+  if (kind==='profile') fireEvent.click(screen.getByText('Switch profile'));
+  else page.rerender(panel(9));
+  await waitFor(()=>expect(document.querySelector('.e2-metrics')).toHaveTextContent('3,000'));
+  act(()=>session.onRecorded({profile:'p',statementId:'bill'}));
+  expect(reads).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('.e2-metrics')).toHaveTextContent('3,000');
+  await expect(session.loadCandidates('p')).rejects.toThrow();
 });
