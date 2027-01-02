@@ -44,7 +44,9 @@ it('prevents double submission and retries the exact body after an uncertain res
 it('keeps offer text on version conflict and rebinds the current product only after explicit reload',async()=>{
  mocks.fromProduct.mockRejectedValueOnce(Object.assign(new Error('Product changed'),{status:409}));const view=await selected();
  fireEvent.change(screen.getByLabelText(translate('en-US','rec.fact.offerNotes')),{target:{value:'Keep this offer note'}});fireEvent.change(screen.getByLabelText(translate('en-US','ref.variantKey')),{target:{value:'Original source variant'}});fireEvent.click(reviewChoice());fireEvent.click(submitChoice());
- await screen.findByText('Product changed');expect(submitChoice()).toBeDisabled();expect(screen.getByDisplayValue('Keep this offer note')).toBeInTheDocument();
+ await screen.findByText('Product changed');
+ const blocked = await screen.findByRole('button',{name:translate('en-US','catalog.from_product_add')});
+ expect(blocked).toBeDisabled();expect(screen.getByDisplayValue('Keep this offer note')).toBeInTheDocument();
  const fresh={...detail,post:{...detail.post,version:5}};mocks.get.mockResolvedValue(fresh);mocks.products.mockResolvedValue([{product:{...syntheticProduct.product,recordVersion:8,name:{'ja-JP':'Updated Master','en-US':'Updated Master'},catalogData:{specification:{'en-US':'Updated 24 cartons','ja-JP':'Updated 24 cartons'}}}}]);
  fireEvent.click(screen.getByRole('button',{name:'Reload'}));await waitFor(()=>expect(view.onChange).toHaveBeenCalledWith(fresh));view.rerender(<I18nProvider><RecommendationFromProduct detail={fresh} onChange={view.onChange} onPendingChange={vi.fn()}/></I18nProvider>);
  expect(screen.getByDisplayValue('Keep this offer note')).toBeInTheDocument();expect(screen.getByDisplayValue('Original source variant')).toBeInTheDocument();expect(screen.getByText('Updated 24 cartons')).toBeInTheDocument();expect(screen.getByDisplayValue('Updated Master')).toBeDisabled();expect(reviewChoice()).not.toBeChecked();expect(submitChoice()).toBeDisabled();

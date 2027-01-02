@@ -50,3 +50,9 @@
 初拍写完 13 份后浏览器退出阶段仍占用本任务的 5715，复查脚本按单实例限制退出，未开始采集。结束原采集进程并释放端口后继续上述受影响的 11 张。
 
 最终 43 张修后图对应 43 份独立测量。手机编辑按钮完整显示，四语高级输入提示与焦点框分离。PM 可在原工作树使用本地 frontend/.qa/recheck.sh，默认输出独立 review 目录，使用 5715 端口。保留合成夹具和脚本用于二次验收，清理本次临时入口及依赖软链接。
+
+## #343 原生门禁退回的冲突草稿用例
+
+PM 授权的唯一扩展为 CI 53297655697 的 RecommendationFromProduct.test.tsx 第 47 行。合成提交遇到 409 后，日志第 803、1032 行显示 Product changed 已出现，按钮可访问名称仍带 loading 前缀。原四页检查不覆盖该组件，#336 已出现相同时序，重复原检查无法纠正同步查询。仅在此例等待精确译名恢复，再断言按钮禁用。保留草稿、主动重新加载、重新勾选和新版本请求断言。只运行 keeps offer text on version conflict 对应用例，复用其余证据。不改产品实现、全局等待配置或发布范围。
+
+本地 Vitest 1.6.1 执行 `vitest run --minWorkers=1 --maxWorkers=1 src/components/RecommendationFromProduct.test.tsx -t 'keeps offer text on version conflict'`，目标 1/1 通过，其他 8 项未执行。采用项目默认超时，目标耗时 1817ms。临时依赖链接已移除。
