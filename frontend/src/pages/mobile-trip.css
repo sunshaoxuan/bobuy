@@ -100,3 +100,32 @@
 @media (hover:none) {
   .picker-modal .customer-editor .ant-input:not(:focus):not(.ant-input-status-error):hover {border-color:#d9d9d9}
 }
+
+/* Keep the list readable while leaving the order and stock controls at full size. */
+@media (max-width:767px) {
+  .merchant-shell:has(.trip-people-tools) .merchant-header {
+    height:calc(70px + env(safe-area-inset-top));
+    padding-top:calc(12px + env(safe-area-inset-top));
+  }
+  .merchant-content:has(.trip-people-tools) {padding-top:12px}
+}
+.mobile-trip:has(.trip-people-tools) > h2 {margin-bottom:4px}
+.trip-people-tools {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.mobile-trip .trip-person {
+  background:white;margin:0;padding:0;border-top:var(--work-rule,var(--zen-line));
+  scroll-margin-block:calc(78px + env(safe-area-inset-top)) calc(76px + env(safe-area-inset-bottom))
+}
+.mobile-trip .trip-person > summary {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;
+  padding:10px 12px;min-height:44px;list-style:none;font-size:16px;line-height:1.5
+}
+.trip-person > summary::-webkit-details-marker {display:none}
+.trip-person-info {display:grid;gap:2px}
+.trip-person-info > span {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:2px 8px}
+.trip-person-info > span > * {min-width:0;overflow-wrap:anywhere}
+.trip-person-info b {white-space:normal}
+.trip-person-review {color:#894509;font-weight:550}
+.trip-person[open] > summary > .anticon {transform:rotate(90deg)}
+.trip-person-content {padding:0 12px 12px}
+.trip-person-content .stock-counts {margin:0}
+.trip-person-content .trip-actions:empty {display:none}

@@ -1,10 +1,12 @@
 import {Button,Input,Modal} from 'antd';
 import {useEffect,useRef,useState} from 'react';
 import type {ProductChoice} from './merchantProductLookup';
-import {localizedContent,useI18n} from '../i18n';
+import {choiceName} from './choiceName';
+import {useI18n} from '../i18n';
 import {capability,DraftError,submission,submitOrder,type Capability,type Content,type Submission,
   type SubmissionResult,type Summary} from './multiDraftApi';
 import {multiLabels} from './multiDraftLabels';
+import {linePrice,pricingLabels,draftOrdersChanged} from './draftPricing';
 import {submissionLabels} from './submissionLabels';
 
 type Props={
@@ -20,7 +22,7 @@ export function OrderReceipt({result,content}:{result:SubmissionResult;content:C
     <div>{l.draft} · v{result.revision}</div>
     <strong>{l.mapping}</strong>
     {content.lines.map((line,i)=><div key={line.draftLineId}>
-      <b>{i+1}. {line.spec} × {line.quantity} {line.unit}</b>
+      <b>{i+1}. {line.spec} × {line.quantity} {line.priceMode==='PER_100G'?pricingLabels[locale].packages:line.unit}</b>
     </div>)}
     <div>{l.next} · {result.nextActions.map(action=>action==='CONFIRM_ORDER'?l.confirm:action).join(' · ')}</div>
   </div>;
@@ -59,7 +61,9 @@ export default function DraftSubmission({catalog,loading,owner,base,content,revi
     try {
       const op=pending??submission(base,content,reasons);
       setPending(op);
-      complete(await submitOrder(owner,op,!!pending));
+      const result=await submitOrder(owner,op,!!pending);
+      complete(result);
+      draftOrdersChanged.dispatchEvent(new CustomEvent('created',{detail:base.tripId}));
     } catch(e) {
       const failure=e instanceof DraftError?e:new DraftError('pending');
       setError(failure);
@@ -70,7 +74,9 @@ export default function DraftSubmission({catalog,loading,owner,base,content,revi
   function message(code?:string) {
     switch (code) {
       case 'DRAFT_BASIS_MISMATCH':return l.spec;
-      case 'DRAFT_PRICE_PENDING':case 'DRAFT_PRICE_INVALID':return l.price;
+      case 'DRAFT_PRICING_DISABLED':return pricingLabels[locale].disabled;
+      case 'DRAFT_PRICE_PENDING':return content.lines.some(row=>row.pricing==='PENDING')?pricingLabels[locale].disabled:l.price;
+      case 'DRAFT_PRICE_INVALID':return l.price;
       case 'DRAFT_UNMATCHED':return m.review;
       case 'DRAFT_FRAGMENT_REQUIRED':return l.required;
       case 'DRAFT_SUBMISSION_DISABLED':case 'DRAFT_TRIP_REQUIRED':return l.closed;
@@ -91,7 +97,7 @@ export default function DraftSubmission({catalog,loading,owner,base,content,revi
       maskClosable={false} keyboard={false} footer={null}>
       <div className="md-stack">
         {content.lines.map((line,i)=><div key={line.draftLineId}>
-          {i+1}. {localizedContent(catalog[line.productId!]?.name??{},locale)||t('purchase.unnamed')} · {line.spec} × {line.quantity} {line.unit} · {line.unitPrice==null?m.auto:content.currency+' '+line.unitPrice}
+          {i+1}. {choiceName(catalog[line.productId!],locale)||t('purchase.unnamed')} · {line.spec} × {line.quantity} {line.priceMode==='PER_100G'?pricingLabels[locale].packages:line.unit} · {linePrice(line,content.currency,locale)}
         </div>)}
         {unused.length>0 && <strong>{l.unused}</strong>}
         {unused.map(({fragmentId,text})=><label key={fragmentId}>{text}

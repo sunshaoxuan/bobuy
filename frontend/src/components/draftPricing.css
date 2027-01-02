@@ -1,0 +1,11 @@
+.draft-counts {display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--zen-ink,#2d2926);font-size:14px}
+.draft-counts span {background:#f3f3f3;border-radius:8px;padding:5px 9px}
+.md-line .md-rate,.md-line .md-gift {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.md-line .md-rate .ant-input-number-affix-wrapper {width:100%;min-height:44px;border-radius:8px;box-shadow:none}
+.md-line .md-gift textarea.ant-input {height:auto;font-size:16px;white-space:pre-wrap}
+.md-line .md-gift textarea:focus-visible {outline:2px solid #795908;outline-offset:2px}
+.md-packages {display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
+@media(max-width:767px){
+  .multi-draft .md-packages .ant-input-number {width:72px}
+  .multi-draft .md-fields>.ant-select {min-width:0;flex:1 1 122px}
+}
