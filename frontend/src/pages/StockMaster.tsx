@@ -285,6 +285,7 @@ export default function StockMaster({
   const [toolbarCompact, setToolbarCompact] = useState(false);
   const [isDrawerVisible, setIsDrawerVisible] = useState(false);
   const [isQuickAddVisible, setIsQuickAddVisible] = useState(false);
+  const [numberEntryTarget,setNumberEntryTarget]=useState<HTMLDivElement|null>(null);
   const [photoQueueTarget, setPhotoQueueTarget] = useState<HTMLDivElement|null>(null);
   const [editingItem, setEditingItem] = useState<StockItem | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -898,7 +899,10 @@ export default function StockMaster({
 
 
       {embedded?<div className="record-intake-actions">
-        <Button data-testid="ai-quick-snap-button" type="primary" icon={<CameraOutlined />} onClick={() => setIsQuickAddVisible(true)}>{t('photo.intake_action')}</Button>
+        <div className="intake-methods">
+          <Button data-testid="ai-quick-snap-button" type="primary" icon={<CameraOutlined />} onClick={() => setIsQuickAddVisible(true)}>{t('photo.intake_action')}</Button>
+          <div ref={setNumberEntryTarget}/>
+        </div>
         <Input aria-label={t('stock.master.search_placeholder')} placeholder={t('stock.master.search_placeholder')} prefix={<SearchOutlined />} value={searchText} onChange={e=>searchChanged(e.target.value)}/>
         <Button icon={<PlusOutlined />} onClick={handleAddRow} data-testid="stock-master-add-row">{t('stock.master.add_row')}</Button>
       </div>:<div className={`stock-toolbar ${isMobile ? 'stock-toolbar-mobile' : ''} ${toolbarCompact ? 'stock-toolbar-compact' : ''}`}>
@@ -924,6 +928,7 @@ export default function StockMaster({
                 <Button data-testid="ai-quick-snap-button" type="primary" icon={<CameraOutlined />} onClick={() => setIsQuickAddVisible(true)} block>
                   {t('photo.title')}
                 </Button>
+                <div ref={setNumberEntryTarget}/>
             </div>
           </Space>
         ) : (
@@ -946,6 +951,7 @@ export default function StockMaster({
                 <Button data-testid="ai-quick-snap-button" type="primary" icon={<CameraOutlined />} onClick={() => setIsQuickAddVisible(true)}>
                   {t('photo.title')}
                 </Button>
+                <div ref={setNumberEntryTarget}/>
               </Space>
           </Space>
         )}
@@ -1312,9 +1318,7 @@ export default function StockMaster({
             onClick={handleAddRow}
           />
         </div>}
-      <div className="product-records-onboarding">
-        <CostcoOnboardingPanel suppliers={suppliers} photoOpen={isQuickAddVisible} photoQueueTarget={photoQueueTarget} onPhotoClose={()=>setIsQuickAddVisible(false)} onOpenProduct={setCatalogId} onConfirmed={refreshArchive}/>
-      </div>
+      <CostcoOnboardingPanel numberEntryTarget={numberEntryTarget} suppliers={suppliers} photoOpen={isQuickAddVisible} photoQueueTarget={photoQueueTarget} onPhotoClose={()=>setIsQuickAddVisible(false)} onOpenProduct={setCatalogId} onConfirmed={refreshArchive}/>
     </div>
   );
 }

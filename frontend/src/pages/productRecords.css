@@ -184,12 +184,56 @@
 .product-archive .record-intake-actions :focus-visible {outline:2px solid #795908;outline-offset:2px}
 @media(max-width:767px){
  .product-archive .record-intake-actions {grid-template-columns:minmax(0,1fr) auto}
- .product-archive .record-intake-actions .ant-btn-primary {grid-column:1/-1;text-align:center}
+ .product-archive .record-intake-actions .intake-methods {grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
  .product-archive .record-intake-actions .ant-input-affix-wrapper input {min-width:0}
 }
 
 .product-archive .product-catalog-panel .ant-btn {min-height:44px}
-.product-records-workspace .product-records-onboarding {margin-block-start:16px}
+.record-intake-actions .intake-methods {display:grid;grid-template-columns:auto auto;gap:8px}
+.intake-methods>div:empty {display:none}
+.intake-methods .item-entry {width:100%}
+@media(min-width:768px){
+  .product-archive .record-intake-actions .item-entry {height:100%}
+}
+.intake-methods:has(>div:empty)>.ant-btn {grid-column:1/-1}
+.item-entry.ant-btn {min-height:44px;white-space:normal;height:100%;padding-inline:10px;border-radius:8px}
+.item-entry .item-count {background:#f7e8dc;color:#743913;font-size:12px;border-radius:12px;min-width:20px;padding:1px 6px}
+.task-panel .ant-drawer-body {padding:16px 20px;overflow-wrap:anywhere}
+.task-panel .ant-drawer-close,.task-panel .ant-btn,.task-panel .ant-select-single,.task-panel [role=dialog] form input,.task-panel [role=dialog] button {min-height:44px;min-width:44px}
+.task-panel .ant-btn {border-radius:8px;white-space:normal;height:auto;max-width:100%}
+.task-panel .task-supplier {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px}
+.task-panel .task-supplier .ant-select-selector {border-radius:8px}
+.task-panel .task-supplier .ant-btn {max-width:175px;padding-inline:10px;line-height:1.35}
+.task-panel .ant-alert {margin-top:12px}
+.task-panel .task-history-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:20px 0 8px}
+.task-panel .task-history-heading h3 {margin:0;font-size:16px}
+.task-panel .task-record {border-top:1px solid var(--zen-line,#dedbd4)}
+.task-record summary,.task-record .task-state {display:flex;gap:8px;align-items:center;min-height:56px;padding:6px 0}
+.task-record summary {list-style:none;cursor:pointer}
+.task-record summary::-webkit-details-marker {display:none}
+.task-record summary::after {content:'';width:8px;height:8px;border:solid #666;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px;flex:none}
+.task-record details[open] summary::after {transform:rotate(225deg);margin-block:4px 0}
+.task-record .task-item {display:grid;gap:2px;min-width:0;flex:1}
+.task-record .task-item small,.task-record dt {font-size:12px;color:#62625b}
+.task-record .ant-tag {margin:0;white-space:normal;max-width:55%;color:#613e13;background:#fff7e7;border-color:#eedcb5}
+.task-record p,.task-panel .ant-drawer-body>p {margin:8px 0;font-size:14px;line-height:1.55;color:#565650}
+.task-record dl {display:grid;grid-template-columns:1fr 2fr;gap:6px 12px;padding:12px;background:var(--zen-bg,#f7f7f4);border-radius:8px}
+.task-record dd {margin:0}
+.task-record a {display:inline-flex;align-items:center;min-height:44px}
+.task-panel .ant-drawer-body>[role=dialog] {margin-top:12px;border-radius:12px;background:var(--zen-bg,#f7f7f4);padding:12px}
+.task-panel .ant-drawer-body>[role=dialog] h2 {font-size:16px;margin:0 0 10px}
+.task-panel form {display:flex;flex-wrap:wrap;gap:8px}
+.task-panel form label {width:100%}
+.task-panel form input,.task-panel form button {border-radius:8px;border:1px solid #dadad5;background:white;font:inherit;padding:8px 12px}
+.task-panel form input {width:100%;margin-top:4px}
+.task-panel form button {cursor:pointer}
+.task-panel form button[type=submit] {background:#252529;color:white}
+.task-panel form button:disabled {opacity:.55;cursor:default}
+.task-panel :focus-visible {outline:2px solid #795908;outline-offset:2px}
+@media(hover:hover) and (pointer:fine){
+ .task-panel summary:hover {background:var(--zen-bg,#f7f7f4)}
+ .task-panel form button:not(:disabled):hover {border-color:#795908}
+}
 
 /* Keep archive actions reachable without shortening product names. */
 .product-archive .record-view-bar .ant-segmented-item,
