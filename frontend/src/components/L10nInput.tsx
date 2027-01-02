@@ -13,6 +13,7 @@ export interface L10nInputProps {
   value?: L10nValues;
   onChange?: (next: L10nValues) => void;
   locales?: string[];
+  displayLanguages?: boolean;
   defaultLocale?: string;
   placeholder?: string;
   requestTranslation?: TranslateSuggestionFn;
@@ -31,6 +32,7 @@ export default function L10nInput({
   value = {},
   onChange,
   locales = DEFAULT_LOCALES,
+  displayLanguages = false,
   defaultLocale = 'zh-CN',
   placeholder,
   requestTranslation,
@@ -146,7 +148,7 @@ export default function L10nInput({
             onClick={() => setActiveLocale(locale)}
             disabled={disabled}
           >
-            {locale}
+            {displayLanguages ? ({ 'ja-JP':'日本語', 'zh-CN':'简体中文', 'zh-TW':'繁體中文', 'en-US':'English' } as Record<string,string>)[locale] ?? locale : locale}
           </Button>
         ))}
       </Space>

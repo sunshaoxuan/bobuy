@@ -5,4 +5,5 @@
 .product-trash-card dl{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,1.7fr);gap:8px;font-size:14px;line-height:1.6;margin:16px 0}
 .product-trash-card dt{color:#666}.product-trash-card dd{margin:0}
 .product-trash-card .ant-btn{height:auto;min-height:44px;white-space:normal}
-.product-trash-card{display:flex;flex-direction:column}.product-trash-card header>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.55;height:3.1em;overflow:hidden;overflow-wrap:anywhere}.product-trash-card>.ant-btn{margin-top:auto}
+.product-trash-card{display:flex;flex-direction:column}.product-trash-card header>strong{display:block;line-height:1.55;min-height:3.1em;overflow-wrap:anywhere}.product-trash-card>.ant-btn{margin-top:auto}
+.catalog-trash .product-trash-card dl {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
